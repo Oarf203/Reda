@@ -52,6 +52,64 @@ Start-Process $exe -ArgumentList 'doc','format' -NoNewWindow -Wait -RedirectStan
 
 ## 未验证（需要开一个编辑器窗口）
 
-- `connected:true` 之后的 `invoke` / `functions` / `external`
-- `format validate` 对真实 `.eprj3` 源文本的校验
-- `open --path` 的双向同步（盘上改动是否自动重载）
+## 编辑器窗口内验证（同日补测）
+
+打开 `Documents\LCEDA-Pro\example-projects\示例工程_快速入门.eprj2`（官方示例）后：
+
+| 命令 | 结果 |
+|---|---|
+| `open --path <eprj2>` | ✅ 5.8 s，`sessionId dd00be19…`，`renderId 1`，`headless:false` |
+| `doctor` | ✅ **`connected:true`**，`bridgeVersion 4.1.123.e61f456f`，`versionMatch:true`，`resultChannel:true` |
+| `session list` | ✅ `alive`，`origin:"cli"`，title `示例工程_快速入门 \| 嘉立创EDA(专业版) - V4.1.123` |
+| `functions --session <id>` | ✅ 扩展索引（`eext-common 0.1.32` 等，含 `registerFn` 清单） |
+| `invoke --code-file` | ✅ 编辑器里执行 JS，`eda` 命名空间 **119 个成员** |
+| `format validate <坏文件>` | ✅ 离线可用，**4 error + 1 warning**，逐条带 code / hint / fileLine |
+
+`invoke` 实测到的命名空间（与工序直接对应）：
+
+```
+dmt_Project    openProject / createProject / getCurrentProjectInfo / waitForReady / getReadyState
+dmt_Schematic  createSchematicPage / getAllSchematicPagesInfo / getCurrentSchematicPageInfo
+dmt_Pcb        createPcb / getAllPcbsInfo / getCurrentPcbInfo
+pcb_Drc        check / getCurrentRuleConfigurationName / getNetRules / getRegionRules / createNetClass
+pcb_Dfm        getDfmRules / getDfmAvailability / checkDfm
+lib_*          lib_Symbol / lib_Footprint / lib_Device / lib_LibrariesList
+```
+
+`format validate` 对一份故意写坏的 `.esch2` 给出的判据形态（可直接进检查器）：
+
+```json
+"summary": { "error": 4, "warning": 1,
+  "byCode": { "DATA_NOT_JSON": 1, "DOCHEAD_NOT_FIRST": 1, "MISSING_ID": 1,
+              "UNKNOWN_TYPE": 1, "RAW_NEWLINE_OR_GLUED": 1 } }
+```
+
+每条 problem 带 `severity / code / message / hint / fileLine / offset`——这正是
+"判据要有证据"想要的东西。
+
+## 对设计的修正
+
+1. **P8 有 `pcb_Drc.check()`**，P9 有 **`pcb_Dfm.checkDfm()`**：这两道工序可以真正自动化，
+   不只是"给检查清单"。原计划"只做 P0–P5"应调整为 **P0–P5 为主，P8/P9 提前**。
+2. **`waitForReady` 必须在读工程树之前调用**：`open` 之后立刻 `getCurrentProjectInfo()`
+   会拿到 `undefined`（实测 `EXECUTION_ERROR: Cannot read properties of undefined`），
+   这是"工程树异步构建"导致的，官方接口自带说明。
+3. **`invoke` 用 `--code-file`，不要用 `--code`**：`--code` 走命令行长度上限（Windows 约
+   32 KB），且 PowerShell 传参会被引号吃掉——实测 `--code` 返回空、`--code-file` 正常。
+
+## 仍未验证
+
+- `format validate` 对**合法** `.eprj3` 源文本的通过结果（需要先有 eprj3 工程）
+- `.eprj3` 的**双向同步**（盘上改动自动重载 / 编辑器保存自动落盘）：示例工程是 `.eprj2`
+  （SQLite），要验证得先在客户端「另存为工程文件夹」得到 eprj3
+- `pcb_Drc.check()` / `pcb_Dfm.checkDfm()` 的**真实输出结构**（要在一块真实 PCB 上跑）
+
+## 环境限制（重要）
+
+本机把 CLI 当子进程启动时，编辑器窗口会在**同一条命令结束时被一并结束**（父进程退出后
+子进程被回收）。所以"先 `open`、下一条命令再 `invoke`"跨命令用不了同一个会话：
+
+- 现象：`session list` 为空、`SESSION_NOT_FOUND`、`open` 偶发返回空；
+- 办法：**同一次命令里**做完 open → invoke → close；或在自己的终端里手动开编辑器窗口
+  （`origin:"user"` 的会话不会随 CLI 退出）。
+
