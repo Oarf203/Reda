@@ -1,7 +1,7 @@
 # .gitignore — Reda
 
 # 第三方参考工程（许可证各不相同，绝不进公开仓库）
-refs/
+/refs/
 *.eprj3/
 !examples/**/*.eprj3
 
