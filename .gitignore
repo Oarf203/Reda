@@ -1,0 +1,38 @@
+# .gitignore — Reda
+
+# 第三方参考工程（许可证各不相同，绝不进公开仓库）
+refs/
+*.eprj3/
+!examples/**/*.eprj3
+
+# 流水线状态与运行产物
+.pipeline/
+out/
+/proofs/
+*.log
+
+# 密钥与本地配置
+.env
+.env.*
+!.env.example
+config.local.*
+**/api-key*.txt
+**/*token*.txt
+
+# 模型与二进制缓存
+models/
+*.bin
+*.onnx
+__pycache__/
+.venv/
+node_modules/
+target/
+dist/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
