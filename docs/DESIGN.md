@@ -6,6 +6,7 @@
 > 目标平台：嘉立创 EDA 专业版桌面端（本机 `D:\JLC\lceda-pro\lceda-pro.exe`，
 > `JLCEDA Pro 4.1.123.e61f456f`，CLI 要求 ≥ 4.1.70）。
 > 本文只写设计，不含实现代码；所有"能驱动"的说法都附了本机实测过的命令。
+> **产品形态**：桌面 app（Tauri 壳 + Python 引擎 + CLI 内核），决策见 [decisions/0001](decisions/0001-desktop-shell.md)。
 
 ---
 
