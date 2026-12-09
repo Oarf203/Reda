@@ -234,3 +234,40 @@ openDocument + waitForDocumentReady + zoomToAllPrimitives + getCurrentRenderedAr
   正确做法是"新建页 → 重放 → 删旧页"，代价是一次 invoke，收益是可重复。
 - **网格要落在图框内**：第一次用 3 列 × 6 行（y 到 780）把 LED 压到标题栏上；
   改成 4 列 × 5 行（y 220–740）就干净了。图框约 x∈[50,1010]、y∈[0,820]。
+## 布局修正 + ERC 尝试（2026-12-09 收尾）
+
+### 布局：上排压出图框，已修
+
+第一版 4 列 × 5 行用 y=740 起步，U1/U2 的符号体越过了顶部图框线。
+改为 **y = 650 / 520 / 390 / 260 / 130**（每行比原来低 90），全部落在框内。
+出图：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)。
+
+### ERC：接口存在，但报 doctype 不支持
+
+| 调用 | 结果 |
+|---|---|
+| `eda.sch_Drc.check()` | 返回 **`false`**（布尔门禁；文档说 strict 模式下 warning 也算不通过） |
+| `eda.sch_Drc.check(false, false, true)` | 抛 `SCH_DrcUtil: doctype(0) not support check sch drc`（耗时 **125 s**） |
+| `eda.sch_SourceDrc.check(...)` | `尚未实现` |
+
+签名与语义（`doc api --class-name SCH_Drc --method-name check`）：
+
+```
+check(strict: boolean, userInterface: boolean, includeVerboseError: boolean) → boolean | ISCH_DrcError[]
+```
+
+- `includeVerboseError=false` 返回布尔门禁；`true` 返回条目数组，按 `type` 分
+  `fatalError` / `error` / `warn`；
+- **strict=true 时 warning 也算不通过**；典型场景：刻意保留的未连接引脚（`CHECKFLOATPIN`）
+  会让布尔门禁为 false，但零 error。
+
+`doctype(0)` 说明它对"原理图图页"这种文档不认，可能要传原理图文档而不是页。这一条还没试通。
+
+### 鼠标控制 ERC 的尝试（失败）
+
+用 `SetCursorPos + mouse_event` 注入点击：
+
+- ✅ 点画布会出选框、点标签页会切换 —— **注入本身有效**；
+- ❌ 点顶部菜单栏（文件/编辑/设计/…，试了 y=12/20/29/30/37/45/55 七个偏移）**没有任何反应**；
+- 结论：应用顶栏不吃合成点击（大概率是 Electron 原生菜单或非 DOM 命中区），
+  **ERC 需要人手点一次**：设计 → 检查。
