@@ -175,3 +175,31 @@ CC1/CC2   J1.3 → R5 → GND；J1.11 → R6 → GND（USB-C 5.1k 下拉）
 2. 让用户在客户端里按「检查」（ERC），或找 `DMT_EditorControl.getCurrentRenderedAreaImage()`
    做"渲染区域"截图；
 3. 合板：删 `Board1_1`，把 PCB1 挂到 `Board1`（`DMT_Board.createBoard(schematic, pcb)` 已在别处验证）。
+## 原理图渲染成功（2026-12-09，方案 2）
+
+不用人开文档，API 全自动：
+
+```
+open --path <…eprj3> --headless false          → session
+dmt_EditorControl.openDocument(page.uuid)      → tabId "6903f5c8d612cacd@d73436d8…"
+dmt_EditorControl.waitForDocumentReady(page.uuid, 60000) → true
+dmt_EditorControl.zoomToAllPrimitives(tabId)   → {left:-83.5, right:1172.5, bottom:-139.3, top:863.3}
+dmt_EditorControl.getCurrentRenderedAreaImage(tabId) → Blob(image/png, 253,681 B)
+```
+
+产物：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)（1794×1432）。
+
+三个关键点：
+
+1. **必须先 `openDocument`**：画布 API（渲染、区域查询、DRC）只对"已打开并激活"的文档有效。
+   之前截图是空白，就是因为只开了开始页。
+2. **`--headless false`**：渲染需要真实窗口；headless 下 `getPngFile` 会挂死。
+3. **`zoomToAllPrimitives` 再截图**：否则只截到视口一角。
+
+### 图上看出来的问题（下一步要修）
+
+- 器件**重叠**：U1（TP4056）与 U2（TLC555）挤在左下角，J1（TYPE-C）与 J2（PH2.0）互相压住；
+- 图框（标题栏）在右下，器件压到图框边上；
+- 网络标签彼此靠得太近（`VBUS_5V` 一列叠在一起）。
+
+解决：按网格重排器件（`sch_SourcePrimitiveComponent.update` 改 x/y），再重渲染。
