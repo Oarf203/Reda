@@ -71,3 +71,36 @@ sch/Schematic1/Schematic1.ecfg        0.3 KB  原理图配置
    再扩到整块板（目标 40+ 器件，ERC 0）。
 
 判据：**器件落盘后 `getAllSchematicsInfo` 能读出 BOM 数量的器件**，再谈 ERC。
+## 续：器件库与第一次放置（2026-12-09）
+
+### 库怎么找（关键发现）
+
+| 接口 | 结果 | 耗时 |
+|---|---|---|
+| `LIB_LibrariesList.getSystemLibraryUuid()` | `0819f05c4eef4c71ace90d822a990e87` | **1 ms** |
+| `LIB_LibrariesList.getLibrariesReadyState()` | `ready` | 1 ms |
+| `LIB_LibrariesList.getAllLibrariesList()` | `[]`（空数组，但系统库可用） | 153 ms |
+| **`LIB_Device.getByLcscIds("C16581")`** | **TP4056-42-ESOP8**，返回 uuid/symbol/footprint/全部属性 | **664 ms** |
+| `LIB_Device.search("NE555", …)` | **挂死**：单次调用不返回，整段 invoke 180 s 超时 | — |
+
+结论：**用 C 编号精确查（`getByLcscIds`），不要用模糊 `search`**。
+`search` 在 HALF_OFFLINE + 无登录态的 headless 会话里会一直等，等的不是库就绪，而是云端索引。
+
+### 第一次放置真器件
+
+```
+sch_SourcePrimitiveComponent.add({
+  projectId, schematicName: "Schematic1", pageName: "P1",
+  libraryUuid: "0819f05c4eef4c71ace90d822a990e87",
+  name: "TP4056-42-ESOP8",   // 用器件名，不要用 uuid
+  x: 0, y: 0, designator: "U1"
+})  → { primitiveId: "1126dc5428bf408c", designator: "U1" }
+```
+
+落盘证据：`sch/Schematic1/P1.esch2` **77.1 KB → 125.6 KB**（+48.5 KB，装进了 ESOP-8 的符号与属性）。
+
+### 现在的瓶颈
+
+不是能力，是**器件清单**：整块 555 呼吸灯要 ~20 个器件，每个都要一个立创 C 编号。
+`search` 不通，所以 C 编号要么事先查好（网页/客户端里看），要么改用
+`LIB_Device.searchByProperties({ supplierId: "C…" })` 逐条验证。
