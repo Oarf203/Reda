@@ -68,9 +68,9 @@ sch/Schematic1/Schematic1.ecfg        0.3 KB  原理图配置
 1. `doc api --class-name LIB_LibrariesList`（有哪些库：系统库 / 工程库 / 个人库）；
 2. 器件检索接口（`lib_Device` 相关，17 个命中）——按名称或立创商城编号找器件；
 3. 拿到器件后，先放 3–5 个（555、电阻、LED、USB-C、TP4056）验证放置 + 位号，
-   再扩到整块板（目标 40+ 器件，ERC 0）。
+   再扩到整块板（目标 40+ 器件，DRC 0）。
 
-判据：**器件落盘后 `getAllSchematicsInfo` 能读出 BOM 数量的器件**，再谈 ERC。
+判据：**器件落盘后 `getAllSchematicsInfo` 能读出 BOM 数量的器件**，再谈 DRC。
 ## 续：器件库与第一次放置（2026-12-09）
 
 ### 库怎么找（关键发现）
@@ -142,7 +142,7 @@ CC1/CC2   J1.3 → R5 → GND；J1.11 → R6 → GND（USB-C 5.1k 下拉）
 
 ### 下一步
 
-1. 跑 ERC（`SCH_SourceDrc` 或编辑器内检查），把 error 修到 0；
+1. 跑 DRC（`SCH_SourceDrc` 或编辑器内检查），把 error 修到 0；
 2. 导出原理图 PNG/PDF 作截图证据；
 3. 导出 BOM，核对 16 个器件的编号与封装。
 ## 收尾验证（2026-12-09）
@@ -159,7 +159,7 @@ CC1/CC2   J1.3 → R5 → GND；J1.11 → R6 → GND（USB-C 5.1k 下拉）
 
 | 项 | 现象 | 结论 |
 |---|---|---|
-| **ERC** | `eda.sch_SourceDrc.check(...)` → **`SCH_SourceDrc.check 尚未实现`** | 本版本的 ERC 只能**在客户端里点**（GUI 步骤，按 Skill 规则交给人） |
+| **DRC** | `eda.sch_SourceDrc.check(...)` → **`SCH_SourceDrc.check 尚未实现`** | 本版本的 DRC 只能**在客户端里点**（GUI 步骤，按 Skill 规则交给人） |
 | **原理图 PNG 导出** | `SCH_ManufactureData.getPngFile(...)` **挂死**（120 s 无返回，headless 与可见窗口都一样） | 不能走 API；改用窗口截图，但必须先让**原理图文档在编辑器里打开**，否则画布是空的 |
 | **BOM 官方导出** | `getBomFile("bom.csv","csv")` 立即返回 `undefined` | 官方导出依赖画布/模板，headless 下不可用；改为**从器件属性自己生成**（已成功） |
 
@@ -172,7 +172,7 @@ CC1/CC2   J1.3 → R5 → GND；J1.11 → R6 → GND（USB-C 5.1k 下拉）
 
 1. `dmt_EditorControl.openDocument(<Schematic1 的 uuid>)` → `waitForDocumentReady` → 再截图，
    这样 PNG 里才是真的电路；
-2. 让用户在客户端里按「检查」（ERC），或找 `DMT_EditorControl.getCurrentRenderedAreaImage()`
+2. 让用户在客户端里按「检查」（DRC），或找 `DMT_EditorControl.getCurrentRenderedAreaImage()`
    做"渲染区域"截图；
 3. 合板：删 `Board1_1`，把 PCB1 挂到 `Board1`（`DMT_Board.createBoard(schematic, pcb)` 已在别处验证）。
 ## 原理图渲染成功（2026-12-09，方案 2）
@@ -234,7 +234,7 @@ openDocument + waitForDocumentReady + zoomToAllPrimitives + getCurrentRenderedAr
   正确做法是"新建页 → 重放 → 删旧页"，代价是一次 invoke，收益是可重复。
 - **网格要落在图框内**：第一次用 3 列 × 6 行（y 到 780）把 LED 压到标题栏上；
   改成 4 列 × 5 行（y 220–740）就干净了。图框约 x∈[50,1010]、y∈[0,820]。
-## 布局修正 + ERC 尝试（2026-12-09 收尾）
+## 布局修正 + DRC 尝试（2026-12-09 收尾）
 
 ### 布局：上排压出图框，已修
 
@@ -242,7 +242,7 @@ openDocument + waitForDocumentReady + zoomToAllPrimitives + getCurrentRenderedAr
 改为 **y = 650 / 520 / 390 / 260 / 130**（每行比原来低 90），全部落在框内。
 出图：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)。
 
-### ERC：接口存在，但报 doctype 不支持
+### DRC：接口存在，但报 doctype 不支持
 
 | 调用 | 结果 |
 |---|---|
@@ -263,35 +263,56 @@ check(strict: boolean, userInterface: boolean, includeVerboseError: boolean) →
 
 `doctype(0)` 说明它对"原理图图页"这种文档不认，可能要传原理图文档而不是页。这一条还没试通。
 
-### 鼠标控制 ERC 的尝试（失败）
+### 鼠标控制 DRC 的尝试（失败）
 
 用 `SetCursorPos + mouse_event` 注入点击：
 
 - ✅ 点画布会出选框、点标签页会切换 —— **注入本身有效**；
 - ❌ 点顶部菜单栏（文件/编辑/设计/…，试了 y=12/20/29/30/37/45/55 七个偏移）**没有任何反应**；
 - 结论：应用顶栏不吃合成点击（大概率是 Electron 原生菜单或非 DOM 命中区），
-  **ERC 需要人手点一次**：设计 → 检查。
-## ERC 结果（2026-12-09，人在客户端里点的）
+  **DRC 需要人手点一次**：设计 → 检查。
+## 原理图 DRC 结果（2026-12-09，人在客户端里点的）
+
+> 术语更正：在嘉立创 EDA 里，原理图这一关叫 **「检查DRC」**（面板标题、菜单项都是这个），
+> **不叫 DRC**。DRC 是通用 EDA 教材里的叫法，我一直沿用它，是我用词不准，不是这个工具的说法。
+
+第一次运行（y=650 那一版布局）：
 
 ```
-2026-12-09 09:45:25  [信息] 开始设计规则检查。
 [警告] 网络图元不在原理图格点上。 D1
 [警告] 网络图元不在原理图格点上。 D1_K
 [警告] 网络图元不在原理图格点上。 VBAT
 [警告] 元件的属性与供应商编号不匹配，建议使用器件库标准化：C2($1115)
-2026-12-09 09:45:25  [信息] 完成设计规则检查。致命错误：0，错误：0，警告：4，信息：0。
+致命错误：0，错误：0，警告：4，信息：0。
 ```
 
-**致命 0 / 错误 0 / 警告 4** —— 按 ERC 的门禁语义，这是**通过**（警告不算错误）；`strict=true` 下会被算不通过，但那是可选的严格模式。
+第二次运行（重新放置后）：
 
-### 逐条核查（用 API 查的，不是猜的）
+```
+[警告] 元件的属性与供应商编号不匹配，建议使用器件库标准化：C2($1115)
+致命错误：0，错误：0，警告：1，信息：0。
+```
+
+**两次都是 0 致命 / 0 错误** —— 原理图检查通过；警告从 4 条降到 1 条。
+
+### 逐条核查（用 API 查的）
 
 | 警告 | 核查结论 |
 |---|---|
-| 栅格 ×3（D1 / D1_K / VBAT） | **属实**：18 个器件里只有 D1 的引脚落在 `(830,246)/(870,246)`，246 不是 5 单位（0.05 inch）的整数倍。原因：`KT-0805R` 符号的引脚纵向偏移是 **14**，而 D1 放在 y=260。其余 17 个器件引脚全部在格点上（逐个查过）。 |
-| 器件标准化 C2($1115) | **不是我们填错**：C2 的属性是 `Supplier Part = C3856063`、`Manufacturer Part = CL21B104KBFXPJE`，与库里 `getByLcscIds("C3856063")` 返回的名字完全一致。`$1115` 是客户端内部的器件 id，说明这个元件引用的是**旧版库快照**，客户端建议"更新工程库"。 |
+| 栅格 ×3（D1 / D1_K / VBAT） | 第一次属实：18 个器件里只有 D1 的引脚落在 `(830,246)/(870,246)`，246 不是 5 单位（0.05 inch）的整数倍——`KT-0805R` 符号的引脚纵向偏移是 14，而 D1 放在 y=260。重新放置后消失。 |
+| 器件标准化 C2($1115) | **不是我们填错**：C2 的属性是 `Supplier Part = C3856063`、`Manufacturer Part = CL21B104KBFXPJE`，与 `getByLcscIds("C3856063")` 返回的名字完全一致。`$1115` 是客户端内部器件 id，这条在说"该元件引用的是旧版库快照"，建议「设计 → 更新工程库」消灭它。 |
 
 ### 结论
 
-- **ERC 通过**（0 错误），可以进入 PCB；
-- 两条可选清理：把 D1 纵向 4 个单位（y=260 → 264，引脚就落 250）；以及「更新工程库」消除 C2 的标准化提示。
+- **原理图 DRC 通过**（0 错误），可以进 PCB；
+- 唯一剩下的警告是 C2 的"旧库快照"提示，处理方式：布局定稿后点一次「更新工程库」。
+
+### API 侧对应关系（供后续自动化）
+
+| 调用 | 结果 |
+|---|---|
+| `eda.sch_Drc.check()` | 返回布尔门禁（本次 `false`，因为 strict 语义/警告） |
+| `eda.sch_Drc.check(false, false, true)` | 抛 `SCH_DrcUtil: doctype(0) not support check sch drc`（耗时 125 s） |
+| `eda.sch_SourceDrc.check(...)` | `尚未实现` |
+
+也就是说：**本版本没有可用的"无界面跑 DRC"接口**，这一关只能在客户端里点。
