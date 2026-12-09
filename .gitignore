@@ -29,6 +29,9 @@ node_modules/
 target/
 dist/
 
+# 第三方克隆（skill 源），不进仓库
+.vendor/
+
 # 系统与编辑器
 .DS_Store
 Thumbs.db
