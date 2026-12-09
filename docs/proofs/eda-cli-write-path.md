@@ -316,3 +316,39 @@ check(strict: boolean, userInterface: boolean, includeVerboseError: boolean) →
 | `eda.sch_SourceDrc.check(...)` | `尚未实现` |
 
 也就是说：**本版本没有可用的"无界面跑 DRC"接口**，这一关只能在客户端里点。
+## PCB 侧：DRC 能无界面跑（2026-12-09）
+
+结论先说：**原理图的 DRC 只能人点，PCB 的 DRC 可以无界面跑。**
+
+```
+open --path <…eprj3> --headless true
+dmt_EditorControl.openDocument(pcb.uuid)          → 6.8 s
+dmt_EditorControl.waitForDocumentReady(...)       → true
+pcb_Drc.check()                                   → true        (5.4 s)
+pcb_Drc.checkDetailed()                           → { state:"passed", totalCount:0, failedItems:0, violations:[] }
+pcb_Drc.getDrcResult()                            → 同上
+pcb_Drc.getCurrentRuleConfigurationName()          → "JLCPCB Capability(Two Layers Board)"
+```
+
+- 默认规则就是**两层板**（和我们 60×40 两层板的计划一致）；
+- 导入变更也通了：`pcb_Document.importChanges(undefined, true)` —— **第二个参数 `force=true` 才会跳过确认弹窗**（不传就卡在弹窗上，240 s 超时，这是我第一次失败的原因）；
+- 导入后 `pcb/PCB1.epcb2`：**0.3 KB → 30.8 KB**。
+
+### 但这个 "passed" 暂时不能当证据
+
+- `pcb_Document.zoomToBoardOutline()` 返回 **false** → **板框还不存在**；
+- 没有板框、器件也没落位时，DRC 是空转，`totalCount:0` 说明不了问题。
+
+### 两个 API 踩坑
+
+| 调用 | 现象 |
+|---|---|
+| `pcb_PrimitiveComponent.getAll()` | 刚 `openDocument` 完立刻调会抛 `Cannot read properties of null (reading 'map')`——**要等文档真正就绪**（多等几秒重试） |
+| `pcb_Document.getPrimitivesInRegion({minX,…})` | 抛 `o is not iterable`，参数形状不是我以为的矩形对象 |
+
+### 下一步（顺序已定）
+
+1. 建板框：`PCB_PrimitivePolyline.create`（`polyType: "BOARD_OUTLINE"`，**60 mm = 2362 mil、40 mm = 1575 mil**）；
+2. 再 `importChanges(undefined, true)`，确认器件落位（`PCB_PrimitiveComponent.getAll()` 等就绪后计数）；
+3. 布局（`PCB_Document.autoLayout` 或手工坐标）→ 布线（`autoRouting` 有 900 s 上限，用 `startAutoRouting` 任务模型）；
+4. **再跑 `pcb_Drc.checkDetailed()`**，这次才有意义；目标 `totalCount:0`。
