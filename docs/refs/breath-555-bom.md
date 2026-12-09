@@ -7,7 +7,7 @@
 
 | 位号 | 器件 | 立创编号 | 状态 | 说明 |
 |---|---|---|---|---|
-| U1 | NE555（定时器） | **C504549** | 🟡 | 搜索命中，Extended Part；封装待确认（DIP-8 / SOP-8） |
+| U1 | **TLC555QDRG4**（CMOS 555） | **C7707** | ✅ | SOIC-8；**2.1 V 起**，3.7 V 锂电才能工作 |
 | U2 | TP4056（锂电充电） | **C16581** | ✅ | ESOP-8，`getByLcscIds` 返回完整属性 |
 
 ## 连接器
@@ -57,3 +57,28 @@
 2. 用 `sch_SourcePrimitiveComponent.add` 按位号批量放置（已实测可行：TP4056 → `U1` 落盘 +48.5 KB）；
 3. 用 `SCH_SourcePin.getGeometry()` 取每个器件的引脚坐标，再按网络逐段 `sch_SourcePrimitiveWire.add`；
 4. 跑 ERC / DRC，直到 0 error；导出 BOM 与截图。
+## 已放置（2026-12-09 实测）
+
+一次 invoke 放下 15 个器件，全部返回 `primitiveId`，`waitForPersistReady` 通过：
+
+```
+U2 NE555(旧)、J1 TYPE-C-16PIN、J2 PH2.0-2P
+R1 10k、R2 100k、R3 1k、R4 1.2k、R5 5.1k、R6 5.1k
+C1 10uF、C2 100nF、C3 10nF
+D1 KT-0805R、D2 KT-0805G、D3 KT-0805B
+```
+
+`sch/Schematic1/P1.esch2`：**125.6 KB → 517.3 KB**；重复的 `Schematic1_1` 已用
+`deleteSchematic` 删掉。
+
+### 一个真实的工程修正
+
+第一版把定时器选成了 **NE555**（原厂最低 4.5 V），但电池是 3.7 V 锂电——**根本起不来**。
+换成 **TLC555QDRG4（C7707，SOIC-8，2.1 V 起）**。这就是"信息收集"该拦住的问题：
+只看"555"这个词，选型会错；看 `Voltage - Supply` 才发现。
+
+### 库搜索的真相（更正前一条）
+
+之前记"`search` 会挂死"不准确：**冷启动时库列表要 ~5 秒初始化**，这期间调 `search`
+要么抛 `库列表尚未初始化完成`、要么等在云端索引上。重试 2–3 次（每次间隔 2.5 s）
+就能稳定命中。headless 会话同样可用，不需要登录态。
