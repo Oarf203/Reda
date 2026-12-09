@@ -203,3 +203,34 @@ dmt_EditorControl.getCurrentRenderedAreaImage(tabId) → Blob(image/png, 253,681
 - 网络标签彼此靠得太近（`VBUS_5V` 一列叠在一起）。
 
 解决：按网格重排器件（`sch_SourcePrimitiveComponent.update` 改 x/y），再重渲染。
+## 重排完成（2026-12-09，最终版）
+
+做法：**新建一页 → 4 列 × 5 行网格放 18 个器件 → 重连 → 渲染 → 删旧页**。
+
+```
+createSchematicPage(schematic.uuid)          → P4 (0525a7660411b170)
+18 × sch_SourcePrimitiveComponent.add(x,y)   → 全部 ok
+58 × wire.add + 58 × addNetLabel             → 全部 ok
+deleteSchematicPage(旧页)                     → P1/P2/P3 依次删掉
+waitForPersistReady                           → ok
+openDocument + waitForDocumentReady + zoomToAllPrimitives + getCurrentRenderedAreaImage
+```
+
+结果：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)（1794×1432，297 KB）。
+
+网格坐标（A4 图框内）：
+
+| 行 | y | 器件（x=140 / 370 / 600 / 830） |
+|---|---|---|
+| 1 | 740 | U1 TP4056 · U2 TLC555 · J1 TYPE-C · J2 PH2.0 |
+| 2 | 610 | R1 10k · R2 100k · R3 1k · R4 1.2k |
+| 3 | 480 | R5 5.1k · R6 5.1k · R7 1k · R8 1k |
+| 4 | 350 | C1 10µF · C2 100nF · C3 10nF · D1 红 |
+| 5 | 220 | D2 绿 · D3 蓝 |
+
+### 教训（写进工序经验）
+
+- **不要用 `update` 挪器件再补线**：桩线和标签还留在旧坐标上，网表会断。
+  正确做法是"新建页 → 重放 → 删旧页"，代价是一次 invoke，收益是可重复。
+- **网格要落在图框内**：第一次用 3 列 × 6 行（y 到 780）把 LED 压到标题栏上；
+  改成 4 列 × 5 行（y 220–740）就干净了。图框约 x∈[50,1010]、y∈[0,820]。
