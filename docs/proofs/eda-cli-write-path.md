@@ -145,3 +145,33 @@ CC1/CC2   J1.3 → R5 → GND；J1.11 → R6 → GND（USB-C 5.1k 下拉）
 1. 跑 ERC（`SCH_SourceDrc` 或编辑器内检查），把 error 修到 0；
 2. 导出原理图 PNG/PDF 作截图证据；
 3. 导出 BOM，核对 16 个器件的编号与封装。
+## 收尾验证（2026-12-09）
+
+### 能拿到的
+
+| 项 | 结果 |
+|---|---|
+| **BOM** | ✅ 18 个器件，字段：位号 / 型号 / LCSC 编号 / 封装 / datasheet URL；落 `docs/refs/breath-555-bom.csv` |
+| 器件属性全部可读 | `Supplier Part`、`Manufacturer Part`、`Supplier Footprint`、`Datasheet`、`JLCPCB Part Class` |
+| 窗口截图 | ✅ 能抓到窗口（`docs/refs/breath-555-window.png`），但**画布是空的**（见下） |
+
+### 拿不到 / 需要人做的
+
+| 项 | 现象 | 结论 |
+|---|---|---|
+| **ERC** | `eda.sch_SourceDrc.check(...)` → **`SCH_SourceDrc.check 尚未实现`** | 本版本的 ERC 只能**在客户端里点**（GUI 步骤，按 Skill 规则交给人） |
+| **原理图 PNG 导出** | `SCH_ManufactureData.getPngFile(...)` **挂死**（120 s 无返回，headless 与可见窗口都一样） | 不能走 API；改用窗口截图，但必须先让**原理图文档在编辑器里打开**，否则画布是空的 |
+| **BOM 官方导出** | `getBomFile("bom.csv","csv")` 立即返回 `undefined` | 官方导出依赖画布/模板，headless 下不可用；改为**从器件属性自己生成**（已成功） |
+
+### 待清理
+
+工程树里现在有两块板：`Board1`（有 Schematic1）和 `Board1_1`（有 PCB1），
+是早期"createSchematic/createPcb 返回 undefined 又重试"留下的。要合成一块板。
+
+### 下一步（精确到调用）
+
+1. `dmt_EditorControl.openDocument(<Schematic1 的 uuid>)` → `waitForDocumentReady` → 再截图，
+   这样 PNG 里才是真的电路；
+2. 让用户在客户端里按「检查」（ERC），或找 `DMT_EditorControl.getCurrentRenderedAreaImage()`
+   做"渲染区域"截图；
+3. 合板：删 `Board1_1`，把 PCB1 挂到 `Board1`（`DMT_Board.createBoard(schematic, pcb)` 已在别处验证）。
