@@ -482,3 +482,44 @@ pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
 - 自动布线**爱绕远路**：VBAT 一路沿着板顶走大半圈，右下角还留大片空白；
 - 板子 60×40 对 18 个 0805/ESOP-8/SOIC-8 来说偏大，器件散开后走线自然变长；
 - 下一步可以：① 缩到 50×30 逼布线紧凑；② 手工按网表分组再摆一版；③ 接受当前（电气无误）。
+## 布局优化（HPWL）+ FreeRouting 实测（2026-12-10）
+
+### ① HPWL 模拟退火布局（自己写的）
+
+脚本 `proofs/skill/optimize.js`：读 invoke 导出的焊盘几何，以
+**HPWL = Σ(网络包围盒宽 + 高)** 为目标，做 6 万次模拟退火（80% 小步移动、20% 交换位置），
+带三类惩罚：出板框、器件重叠、接口不靠边（J1 靠左、J2 靠下）。
+
+```
+基线 HPWL = 11 766 mil
+优化后     =  6 437 mil     （-45.3%）
+```
+
+按优化结果重摆 18 个器件 → 内置布线器重布 → **DRC 0 违规**。
+出图：[`docs/refs/breath-555-pcb-hpwl.png`](../refs/breath-555-pcb-hpwl.png)
+
+**代价**：器件全挤到左三分之一，板子右侧空着（板还是 60×40）。要根治得缩板框。
+
+### ② FreeRouting（开源 Specctra 布线器）跑通了
+
+| 步骤 | 结果 |
+|---|---|
+| 下载 CLI | `freerouting-cli-2.6.0-windows-x64.zip`（21.3 MB，**自带运行时，不需要 Java**）→ `D:\Reda\tools\freerouting\freerouting-cli.exe` |
+| 导出 DSN | `pcb_ManufactureData.getDsnFile("x.dsn")` → File → base64 → 落盘（清空走线后 10.1 KB） |
+| 布线 | `freerouting-cli -de in.dsn -do out.ses -mp 100`，**4.1 秒**完成：46 个网络全部布通，它自己报 0 violation，线长 249.5 mm，1 个过孔 |
+| 导入 SES | `pcb_Document.importAutoRouteSesFile(File)` → **true**（14.7 KB SES 成功进板） |
+
+**但 LCEDA 的 DRC 判它不合格**：25 条 `Track vs SMD Pad` 间距违规，
+实测间距 0.43–0.50 mm，而本板规则要求 **0.59843 mm**。
+
+试过喂规则文件 `-dr breath555.rules`（按 DSN 里的 `(rule (width 10.05) (clearance 6.03))`
+原样抄写），**输出的 SES 与不带规则时逐字节相同（15100 B）** → 规则文件没被采纳，
+多半是 DSN 的 `(resolution …)` 单位与 FR 的解释不一致。
+
+**结论**：FreeRouting 这条链**技术上是通的**（DSN→布→SES→导入全绿），
+卡在**规则单位对齐**上；要对齐得先搞清 DSN 的 resolution 单位，再写 .rules。
+
+### 当前状态
+
+已经恢复成内置布线器的结果（`autoroute-10`，**DRC 0 违规**，`PCB1.epcb2` 505.2 KB），
+FreeRouting 的结果没有留在板上。
