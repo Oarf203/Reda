@@ -612,3 +612,42 @@ pcb_ManufactureData.getPickAndPlaceFile("x.csv") → File（实际是 xlsx）
 | PCB 布局 | 六模块分区，50.8×29.2 mm |
 | 布线 | 自动布线 + 24 mil 间距规则，**DRC 0 违规** |
 | 制造包 | **Gerber / BOM / 坐标 全部导出** |
+## 原理图 DRC 走 API 成功（2026-12-10，V4.1.128）
+
+之前 `sch_Drc.check()` 拿不到明细（`doctype(0) not support`）。在**最新版 + 页面已 openDocument 且 state=ready**
+的条件下重试，**通了**：
+
+```js
+dmt_EditorControl.openDocument(page.uuid)            → tab
+getDocumentReadyState(page.uuid)                     → "ready"
+sch_Document.waitForAllDocsConsistent({timeoutMs:60000})
+sch_Drc.check(false, false, false)                   → true      // 门禁：通过
+sch_Drc.check(false, false, true)                     → [ 1 条 ]
+```
+
+唯一一条违规：
+
+```json
+[{ "type": "warn", "rule": "ATTRMATCHCODE",
+   "primitives": [
+     { "name": "C2($1I15)" }, { "name": "C3($1I20)" }, { "name": "C5($1I23)" } ] }]
+```
+
+即 **三颗 100 nF 电容（C2/C3/C5，同一料号 C3856063）的库快照不一致**（ATTRMATCHCODE =
+"元件属性与供应商编号不匹配，建议使用器件库标准化"）。**不是电气问题**，清掉的办法是
+客户端里「设计 → 更新工程库」（没有开放 API，`DMT_SourceProject` 的方法全部 @alpha 不可查）。
+
+**结论**：原理图 DRC = **0 错误 / 1 警告**；PCB DRC = **0 违规**。
+
+### 顺带记：GUI 点击的实测边界
+
+授权后试了鼠标/键盘驱动客户端，结论明确：
+
+| 操作 | 结果 |
+|---|---|
+| 点原理图里的 U1 | ✅ 选中（截图 hash 变化）—— 注入本身有效 |
+| 点顶部菜单「文件(F)」/「设计(D)」（多种 y 偏移、慢点击） | ❌ 无任何反应 |
+| `Alt` / `Alt+Down` | ❌ 菜单不激活（Down 只移动了左侧树的选中项） |
+| `WindowFromPoint(869,29)` | 命中子窗口 class=`C`，root=项目窗口 —— 菜单条在 **-webkit-app-region: drag** 区域内，点击被当拖窗口吃掉 |
+
+**所以 DRC 这类操作走 API，不要指望点菜单。**
