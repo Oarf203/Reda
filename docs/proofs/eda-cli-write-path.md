@@ -414,3 +414,33 @@ eda.pcb_PrimitivePolyline.create("", 11, poly)   // 11 = EPCB_LayerId.BOARD_OUTL
 
 1. **`open` 返回后必须立刻 `invoke`**：中间 sleep 10–15 秒，会话会消失（`SESSION_NOT_FOUND` / `closed-externally`）。
 2. **invoke 里的等待循环要算进预算**：我几次 `REQUEST_TIMEOUT` 都是自己的 `for` 循环（5×20 s）把 200 s 预算吃满，不是接口卡住。
+## PCB 布线 + DRC 清零（2026-12-10）
+
+### 结果
+
+```
+clearRouting()              → true
+startAutoRouting()          → job "autoroute-2"
+getAutoJobStatus(jobId)     → running 10% → 24% → … → 96% → completed 100%（约 16 s）
+pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
+```
+
+**PCB DRC：0 违规。** 出图：[`docs/refs/breath-555-pcb-routed.png`](../refs/breath-555-pcb-routed.png)
+
+### 过程（含一次走错）
+
+1. 自动布线第一次跑完，剩 **1 条** Safe Spacing：`Board Outline` vs `Slot Region`
+   —— 那是 USB-C 座子在板边的槽位，离板边太近；
+2. 我把 J1 从 x=200 挪到 300（+2.54 mm），**没有重布线就直接跑 DRC** →
+   违规从 1 条**涨到 52 条**（全部是 `Track vs SMD Pad`，间距 0.598 mm < 要求值）。
+   **教训：器件一挪，旧走线就成了垃圾，必须 `clearRouting()` 再重布。**
+3. `clearRouting()` → `startAutoRouting()` → 完成 → **0 违规**。
+
+### 关键经验
+
+| 事项 | 结论 |
+|---|---|
+| 会话存活 | CLI `open` 的会话会随进程消失；**用 `session list` 找到 `status:alive` 的那个 sessionId 复用**，可以连续 invoke（本次全程用 `daff28d5…`） |
+| 就绪判定 | `getDocumentReadyState(uuid)` 返回 `notLoaded` / `ready`，比 `waitForDocumentReady` 可靠；**ready 之前调用画布 API 会报「没有相关订阅」** |
+| 布线 | 作业模型比阻塞式 `autoRouting` 好：能看进度、能取消、不受 900 s 硬上限 |
+| DRC 结构 | `{ state, totalCount, failedItems, violations[] }`；每条含 `ruleName`/`errorType`/`layerIds`/`position`/`obj1Type`/`obj2Type`/`minDistance`/`clearance` |
