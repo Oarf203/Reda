@@ -352,3 +352,65 @@ pcb_Drc.getCurrentRuleConfigurationName()          → "JLCPCB Capability(Two La
 2. 再 `importChanges(undefined, true)`，确认器件落位（`PCB_PrimitiveComponent.getAll()` 等就绪后计数）；
 3. 布局（`PCB_Document.autoLayout` 或手工坐标）→ 布线（`autoRouting` 有 900 s 上限，用 `startAutoRouting` 任务模型）；
 4. **再跑 `pcb_Drc.checkDetailed()`**，这次才有意义；目标 `totalCount:0`。
+## PCB：板框 + 布局（2026-12-10）
+
+### 结构问题先解决
+
+之前导入失败的真因：**原理图挂在 Board1，PCB 挂在 Board1_1，不在同一块板下**。
+客户端弹窗原话：「原理图和PCB需要在同一个板子下才能使用此功能」。
+
+```
+dmt_Pcb.createPcb("Board1")  → ff19d2ccb0bd1b45（parentBoardName = Board1）
+pcb_Document.importChanges(undefined, true) → true
+pcb_PrimitiveComponent.getAll() → 18 个器件
+PCB1.epcb2: 30.8 KB → 393.9 KB
+```
+
+现在工程树只剩一块板：`Board1 → Schematic1(P5) + PCB1`。
+
+### 板框（API 建，不是手画）
+
+`PCB_PrimitivePolyline.create` 的文档写的是 `options.polygon`，但**运行时不认**（一直报
+`Cannot read properties of undefined (reading 'getSource')`）。看函数源码才发现是**位置参数**：
+
+```
+async create(t, n, i, r, s)   // net, layer, polygon, lineWidth, primitiveLock
+```
+
+正确写法：
+
+```js
+const poly = eda.pcb_MathPolygon.createPolygon([0,0,"L",W,0,"L",W,H,"L",0,H,"L",0,0]);
+eda.pcb_PrimitivePolyline.create("", 11, poly)   // 11 = EPCB_LayerId.BOARD_OUTLINE
+// → { primitiveType:"Polyline", layer:11, lineWidth:10, primitiveId:"3c6fe4dc6782b776" }
+```
+
+板框 = **60×40 mm = 2362.2 × 1574.8 mil**，左下角在原点。
+
+多边形源数组是**扁平命令式**（`[x,y,'L',x,y,...,'L',x0,y0]`），且用 **SVG 坐标（Y 向下）**。
+
+### 布局
+
+`PCB_PrimitiveComponent.modify(id, {x,y,rotation})` 也是位置参数。18 个器件按功能摆进板内：
+
+| 区域 | 器件 |
+|---|---|
+| 左侧（USB-C 入口） | J1 (200,800)、R5/R6 5.1k 下拉 |
+| 中左（充电） | U1 TP4056 (650,1050)、C1 10µF、R4 1.2k PROG |
+| 左下（指示灯） | D1 红 / D2 绿 + R7/R8 1k |
+| 中部（振荡） | U2 TLC555 (1350,1050)、R1 10k、R2 100k、C2 100nF、C3 10nF |
+| 右侧（输出+电池） | R3 1k、D3 蓝、J2 电池座 (2050,1100) |
+
+结果：**moved=18, errors=0, save=true**（8:51 落盘）。
+
+### 没跑完的两件（环境不稳，不是代码问题）
+
+| 项 | 现象 |
+|---|---|
+| PCB DRC | `waitForDocumentReady` 时真时假；一旦 false，`pcb_Drc.checkDetailed()` 报「扩展 API 不可用…没有相关订阅」。**就绪时是能跑的**（早先实测 `state:"passed"`）。 |
+| 布线 | 未开始 |
+
+### 两条操作经验（已踩）
+
+1. **`open` 返回后必须立刻 `invoke`**：中间 sleep 10–15 秒，会话会消失（`SESSION_NOT_FOUND` / `closed-externally`）。
+2. **invoke 里的等待循环要算进预算**：我几次 `REQUEST_TIMEOUT` 都是自己的 `for` 循环（5×20 s）把 200 s 预算吃满，不是接口卡住。
