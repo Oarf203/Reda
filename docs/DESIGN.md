@@ -206,6 +206,7 @@ projects/<project>/.pipeline/      项目实例（每个硬件项目一份）
   - 所有测试点可从顶层探到（不被器件压住）。
 - **产物**：布局坐标 + 截图 + `placement-check.json`。
 - **翻车**：摆得漂亮，装不进外壳。
+- **方法**：见 [`methods/布局布线方法.md`](methods/布局布线方法.md) §1（模块化顺序、十条硬约束、HPWL 起点）。
 
 ### P7 布线（Routing）
 
@@ -219,6 +220,7 @@ projects/<project>/.pipeline/      项目实例（每个硬件项目一份）
   - 模拟区回流路径与数字区不重叠。
 - **产物**：`routing.md`、`calc/current.csv`、`calc/impedance.csv`。
 - **翻车**：连完才发现电源线太细，只能重来。
+- **方法**：见 [`methods/布局布线方法.md`](methods/布局布线方法.md) §2（线宽按 IPC-2221、网络等级、布线器选型、动过必重布）。
 
 ### P8 电气检查（ERC/DRC + 自定义规则）
 
