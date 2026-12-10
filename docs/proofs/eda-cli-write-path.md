@@ -444,3 +444,41 @@ pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
 | 就绪判定 | `getDocumentReadyState(uuid)` 返回 `notLoaded` / `ready`，比 `waitForDocumentReady` 可靠；**ready 之前调用画布 API 会报「没有相关订阅」** |
 | 布线 | 作业模型比阻塞式 `autoRouting` 好：能看进度、能取消、不受 900 s 硬上限 |
 | DRC 结构 | `{ state, totalCount, failedItems, violations[] }`；每条含 `ruleName`/`errorType`/`layerIds`/`position`/`obj1Type`/`obj2Type`/`minDistance`/`clearance` |
+## 布局返工（2026-12-10，v2/v3）
+
+### v1 的问题（用户指出）
+
+自动布线跑完 DRC 虽然 0 违规，但看图就知道不行：
+器件挤在板中央一小块、J1/J2 埋在板内、旋转随意（C2/C3 180°、D1/D2 90°、D3 270°），
+走线互相绕。
+
+### 试过 autoLayout，结果更差
+
+`startAutoLayout()` 一秒就完成，但把 18 个器件全塞进 ~1100×1100 mil 的区域，
+还随意旋转。**自动布局对这张板没用**。
+
+### v2：按电路流程手工分区
+
+| 区 | 器件 |
+|---|---|
+| 左缘 | J1 USB-C |
+| 左上 | R5/R6 5.1k（CC 下拉） |
+| 中左 | U1 TP4056、C3 10nF（上方）、R4 1.2k（下方） |
+| 中下 | D1 红 + R7、D2 绿 + R8 |
+| 右中 | U2 TLC555、R1 10k（上）、R2 100k（右） |
+| 右下 | C1 10µF、C2 100nF |
+| 右缘 | J2 电池座 |
+| 右下角 | R3 1k + D3 蓝 |
+
+结果：DRC **0 违规**，走线不再纠缠。
+
+### v3：把电池座挪到下边缘、输出级靠近 U2
+
+`J2 → (900,180)`、`R3/D3 → (1900/2060,480)`，重布后仍 **0 违规**。
+出图：[`docs/refs/breath-555-pcb-v3.png`](../refs/breath-555-pcb-v3.png)
+
+### 仍不理想的地方（诚实记录）
+
+- 自动布线**爱绕远路**：VBAT 一路沿着板顶走大半圈，右下角还留大片空白；
+- 板子 60×40 对 18 个 0805/ESOP-8/SOIC-8 来说偏大，器件散开后走线自然变长；
+- 下一步可以：① 缩到 50×30 逼布线紧凑；② 手工按网表分组再摆一版；③ 接受当前（电气无误）。
