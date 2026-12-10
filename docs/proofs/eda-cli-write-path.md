@@ -568,3 +568,47 @@ FreeRouting 的结果没有留在板上。
 ① 手工画电源线（板子稀疏，2 条网络，工作量大但可控）；
 ② 走 `PCB_Drc.overwriteNetRules` 的正规规则路径（要先摸规则名）；
 ③ 接受 20 mil（电气上够 1 A）。
+## 缩板框 + 制造文件导出（2026-12-10）
+
+### 板框：60×40 → 50.8×29.2 mm
+
+做法（脚本 `proofs/skill/step80-shrink2.js`）：
+
+1. 先 `clearRouting()`（要挪器件，旧线必废）；
+2. 用**焊盘坐标**算内容 bbox = 2083 × 1080 mil；
+3. 目标 50×30 mm（1969×1181 mil）→ 等比缩放 **s = 0.849**，按内容左下标定到 (100,100)；
+4. 删掉旧板框（`pcb_PrimitivePolyline.delete`），按新尺寸重建（layer 11）；
+5. 以 `rules.clearance = 24` 重布 → **DRC 0 违规**。
+
+新板框：**2000 × 1150 mil = 50.8 × 29.2 mm**。
+焊盘 bbox：x[79,1875]、y[100,1017] —— 四边都有 79–133 mil 余量，全部在板内。
+
+出图：[`docs/refs/breath-555-pcb-shrunk.png`](../refs/breath-555-pcb-shrunk.png)
+
+### 制造文件（三个都导出来了）
+
+| 文件 | 大小 | 说明 |
+|---|---|---|
+| `breath555-gerber.zip` | 38.4 KB | 15 个成员：GTL/GBL/GTO/GBO/GTS/GBS/GTP/GKO/GDL/GDD + 3 个钻孔文件 + 飞针测试 json + 下单必读 |
+| `breath555-bom.tsv` | 2.3 KB | 18 行（**制表符分隔**，扩展名是 csv 但内容是 TSV） |
+| `breath555-pnp.xlsx` | 8.4 KB | 18 行贴片坐标，含 Mid X/Y（mm）、Layer、Rotation、Designator |
+
+调用：
+
+```js
+pcb_ManufactureData.getGerberFile("x.zip")   → File（zip）
+pcb_ManufactureData.getBomFile("x.csv","csv") → File（实际是 TSV）
+pcb_ManufactureData.getPickAndPlaceFile("x.csv") → File（实际是 xlsx）
+```
+
+**注意**：`getPickAndPlaceFile` 传 `.csv` 也会返回 **xlsx**（zip 头 `PK`），
+保存时按 `.xlsx` 存并按 xlsx 解析（openpyxl 读出来 19 行 × 18 列，正常）。
+
+### 现状
+
+| 工序 | 状态 |
+|---|---|
+| 原理图 | 18 器件、57 网络标签、DRC 0 错误 |
+| PCB 布局 | 六模块分区，50.8×29.2 mm |
+| 布线 | 自动布线 + 24 mil 间距规则，**DRC 0 违规** |
+| 制造包 | **Gerber / BOM / 坐标 全部导出** |
