@@ -7,7 +7,9 @@ from pathlib import Path
 from reda.core.jsonio import load_json, store
 from reda.pipeline.rules import evaluate
 
-IDS = tuple(f'P{i}' for i in range(13))
+from reda.pipeline import catalog
+
+IDS = catalog.BUILTINS
 CARDS = Path(__file__).resolve().parents[2] / 'steps'
 
 
@@ -22,10 +24,33 @@ def init(project, skip=()):
     return {'stages': len(IDS), 'skipped': list(skip)}
 
 
+def card_for(project, stage, root=None):
+    if stage in IDS:
+        card = load_json((root or CARDS) / f'{stage}.json')
+    else:
+        card = catalog.custom(project)[stage]
+    if project is not None:
+        order = catalog.ids(project)
+        index = order.index(stage)
+        card['requires'] = list(order[max(0,index-1):index])
+    return card
+
+
+def card_hash(project, stage, root):
+    if stage in IDS:
+        path = root / f'{stage}.json'
+        if load_json(path)['requires'] == card_for(project,stage,root)['requires']:
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(json.dumps(card_for(project, stage, root), sort_keys=True).encode()).hexdigest()
+
+
 def read_stage(project, stage):
-    if stage not in IDS:
+    if stage not in catalog.ids(project):
         raise ValueError('unknown stage')
-    state = load_json(project / '.pipeline' / f'{stage}.json')
+    path = project / '.pipeline' / f'{stage}.json'
+    if stage not in IDS and not path.exists():
+        return {'id':stage,'status':'pending'}
+    state = load_json(path)
     if state['status'] == 'passed' and (project/'.pipeline/shared.sqlite3').exists():
         from reda.pipeline.shared import inputs
         stamp, pending = inputs(project, stage)
@@ -56,9 +81,9 @@ def run(project, stage, cards=None):
     card_root = cards or CARDS
     # Follow skipped stages through to their own prerequisites.
     def blockers(current, seen):
-        if current in seen or current not in IDS:
+        if current in seen or current not in catalog.ids(project):
             raise ValueError('invalid template dependency')
-        card = load_json(card_root / f'{current}.json')
+        card = card_for(project,current,card_root)
         missing = []
         for dep in card['requires']:
             parent = read_stage(project, dep)
@@ -67,7 +92,7 @@ def run(project, stage, cards=None):
             else:
                 missing.extend(blockers(dep, seen | {current}))
                 if parent['status'] == 'passed':
-                    template_hash = hashlib.sha256((card_root / f'{dep}.json').read_bytes()).hexdigest()
+                    template_hash = card_hash(project,dep,card_root)
                     try:
                         artifacts_current = all(hashlib.sha256((project / name).read_bytes()).hexdigest() == digest
                                       for name, digest in parent['artifacts'].items())
@@ -83,9 +108,8 @@ def run(project, stage, cards=None):
         state = {'id': stage, 'status': 'blocked', 'requires': missing}
         store(state_path, state)
         return state
-    card_path = card_root / f'{stage}.json'
-    card = load_json(card_path)
-    state = {'id': stage, 'status': 'running', 'template_sha256': hashlib.sha256(card_path.read_bytes()).hexdigest()}
+    card = card_for(project,stage,card_root)
+    state = {'id': stage, 'status': 'running', 'template_sha256': card_hash(project,stage,card_root)}
     store(state_path, state)
     state.update(status='checking', artifacts={})
     store(state_path, state)

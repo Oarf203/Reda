@@ -40,7 +40,7 @@ def snapshot(db, stage):
 def handle(project, stage, action, payload):
     master = stage == 'project'
     if master:
-        state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.IDS}}
+        state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.catalog.ids(project)}}
     else:
         state = stages.read_stage(project, stage)
     with closing(connection(project)) as db, db:
@@ -112,7 +112,7 @@ def handle(project, stage, action, payload):
         context['project'] = project.name
         if master:
             context['progress'] = state['progress']
-        instructions = '你是项目主代理，负责规划、协调工序并总结进度。' if master else f'你是 {stage} 工序代理，负责本工序的分析与交付建议。'
+        instructions = '你是项目主代理，负责规划、协调工序并总结进度。' if master else f'你是 {stages.catalog.label(stage,project)} 工序代理，负责本工序的分析与交付建议。'
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
         def infer(current, guide):

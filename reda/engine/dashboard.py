@@ -30,10 +30,16 @@ def dashboard(action, project='', stage='', artifact=''):
         return handle(directory, stage, action, json.loads(artifact) if artifact else {})
     if action == 'create':
         return stages.init(directory)
+    if action == 'add_stage':
+        options = json.loads(stage) if stage else {}
+        return stages.catalog.add(directory, artifact, **options)
     if action == 'view':
-        states = [stages.read_stage(directory, s) for s in stages.IDS]
+        states = [stages.read_stage(directory, s) for s in stages.catalog.ids(directory)]
         for state in states:
-            card = load_json(stages.CARDS / (state['id'] + '.json'))
+            card = stages.card_for(directory,state['id'])
+            state['custom'] = state['id'] not in stages.IDS
+            state['name'] = card['name'] if state['custom'] else stages.catalog.NAMES[stages.IDS.index(state['id'])]
+            state['number'] = stages.catalog.label(state['id'],directory)
             state['rule'] = card['rule']
         ledger = directory / '.pipeline/ledger.jsonl'
         return dict(stages=states, files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')),

@@ -50,16 +50,35 @@ async function load(project) {
   if(folder.generation!==generation)return;
   folder.data=data;
   folder.children.replaceChildren();
+  const lead=el('button','P0　项目主代理',folder.children);
+  lead.className='lead-row'; lead.dataset.stage=''; lead.onclick=()=>select(project);
+  lead.setAttribute('aria-current',String(project===selectedProject&&!selectedStage));
   for(const [i,s] of data.stages.entries()) {
     const button=el('button','',folder.children);
-    button.dataset.stage=s.id;
-    el('small',s.id,button);el('span',names[i],button);
+    button.dataset.stage=s.id;button.className=s.custom?'custom-row':'builtin-row';
+    el('small',s.number,button);el('span',s.name,button);
+    if(s.custom)el('em','自定义',button);
     const dot=el('i','',button);dot.className=s.status;
-    button.title=names[i]+' · '+labels[s.status];
-    button.setAttribute('aria-label',`${s.id} ${button.title}`);
+    button.title=(s.name)+' · '+labels[s.status];
+    button.setAttribute('aria-label',`${s.number} ${button.title}`);
     button.setAttribute('aria-current',String(project===selectedProject&&s.id===selectedStage));
     button.onclick=()=>select(project,s.id);
   }
+  const add=el('details','',folder.children);el('summary','＋ 新建工序',add);
+  const form=el('form','',add), input=el('input','',form);
+  input.placeholder='工序名称';input.required=true;input.maxLength=80;input.setAttribute('aria-label','工序名称');
+  form.className='stage-add';
+  const anchor=el('select','',form);anchor.setAttribute('aria-label','参考工序');
+  for(const s of data.stages)el('option',`${s.number} ${s.name}`,anchor).value=s.id;
+  anchor.value=(selectedProject===project && selectedStage) || data.stages.at(-1).id;
+  const side=el('select','',form);side.setAttribute('aria-label','插入位置');
+  el('option','在该工序后面',side).value='after';el('option','在该工序前面',side).value='before';
+  const submit=el('button','添加',form);
+  form.onsubmit=async e=>{
+    e.preventDefault();submit.disabled=true;
+    try {const card=await invoke('add_stage',project,JSON.stringify({anchor:anchor.value,side:side.value}),input.value);await load(project);select(project,card.id);}
+    catch(e){error(e);submit.disabled=false;}
+  };
   if(project===selectedProject)render();
 }
 function addFolder(project) {
@@ -71,12 +90,22 @@ function addFolder(project) {
   node.ontoggle=()=>{if(node.open){select(project);load(project).catch(error);}};
   return folder;
 }
+function displayStage(data,key) {
+  const i=data?.stages.findIndex(s=>s.id===key) ?? -1;
+  return i<0?key:`${data.stages[i].number}　${data.stages[i].name}`;
+}
 function render() {
-  const box=$('#content');box.replaceChildren();
+  const center=$('#content');center.replaceChildren();
   const project=selectedProject, stage=selectedStage, data=folders.get(project)?.data;
   $('#crumb').textContent=project?'工作区 / '+project:'工作区';
-  $('#title').textContent=stage?stage+'　'+names[Number(stage.slice(1))]:project||'项目工作区';
-  if(!data){el('p',project?'正在读取项目…':'从左侧创建或展开项目文件夹。',box);return;}
+  $('#title').textContent=stage?displayStage(data,stage):project||'项目工作区';
+  if(!data){el('p',project?'正在读取项目…':'从左侧创建或展开项目文件夹。',center);return;}
+  const bar=el('div','',center);bar.className='chat-toolbar';
+  el('strong',stage?'工序代理':'项目主代理',bar);
+  const toggle=el('button','选项',bar);toggle.setAttribute('aria-expanded','false');
+  const box=el('section','',center);box.className='chat-options';box.hidden=true;
+  toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));};
+  renderAssistant(center,project,stage||'project',box);
   if(!stage){
     const changes=el('details','',box);el('summary','共享需求与变更',changes);
     const body=el('div','',changes);
@@ -97,7 +126,6 @@ function render() {
       if(view.changes.length && view.untracked_stages.length)el('p','尚无依赖登记，影响待判定：'+view.untracked_stages.join('、'),body);
     }
     changes.ontoggle=()=>{if(changes.open)showChanges().catch(error);};
-    renderAssistant(box,project,'project');
     el('p',`${data.stages.filter(s=>s.status==='passed').length} / ${data.stages.length} 道工序通过`,box);
     el('h2','工程文件',box);el('p',data.files.join('\n')||'暂无工程文件',box);
     el('h2','决策台账',box);
@@ -105,7 +133,7 @@ function render() {
     for(const d of data.decisions)el('p',`${d.stage} · ${d.kind} · ${d.owner}　${d.reason}`,box);
     const report=el('details','',box);el('summary','项目检查报告',report);
     for(const s of data.stages.filter(s=>s.evidence||s.requires)){
-      const button=el('button',`${s.id}　${labels[s.status]}`,report);button.onclick=()=>select(project,s.id);
+      const button=el('button',`${s.number}　${labels[s.status]}`,report);button.onclick=()=>select(project,s.id);
     }
     return;
   }
@@ -115,15 +143,14 @@ function render() {
   const previous=data.stages.slice(0,index).reverse().find(item=>item.status!=='skipped');
   const next=data.stages.slice(index+1).find(item=>item.status!=='skipped');
   for(const [label,target] of [['上一工序',previous],['下一工序',next]]) {
-    const button=el('button',target?`${label} · ${target.id} ${names[Number(target.id.slice(1))]}`:label,sequence);
+    const button=el('button',target?`${label} · ${displayStage(data,target.id)}`:label,sequence);
     button.disabled=!target;
     if(target)button.onclick=()=>select(project,target.id);
   }
-  renderAssistant(box,project,stage);
   el('p','当前状态　'+labels[s.status],box);
-  if(s.requires)el('p','等待前置工序　'+s.requires.join('、'),box);
+  if(s.requires)el('p','等待前置工序　'+s.requires.map(k=>displayStage(data,k)).join('、'),box);
   el('h2','检查输入',box);el('p',s.rule.files.join('、'),box);
-  const run=el('button','运行 '+stage,box);run.className='primary';run.disabled=s.status==='skipped';
+  const run=el('button','运行 '+s.number,box);run.className='primary';run.disabled=s.status==='skipped';
   run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);await load(project);}catch(e){error(e);run.disabled=false;}};
   if(s.evidence){el('h2','检查结果',box);el('pre',JSON.stringify(s.evidence,null,2),box);}
   for(const file of Object.keys(s.artifacts||{})){
@@ -205,21 +232,23 @@ providerForm.onsubmit = async event => {
     showProviders(); render();
   } catch (e) { $('#model-error').textContent = String(e); }
 };
-function renderAssistant(box,project,stage) {
+function renderAssistant(box,project,stage,options) {
   const panel = el('section','',box), key = JSON.stringify([project,stage]);
   const master = stage === 'project';
-  el('h2',master?'项目主代理':'工序代理',panel);
-  const settings=el('details','',panel);el('summary','代理配置',settings);
+  panel.className='chat-panel';
+  const messages=el('div','',panel);messages.className='chat-messages';
+  const composer=el('div','',panel);composer.className='chat-composer';
+  const settings=el('details','',options);el('summary','代理配置',settings);
   const choice=el('select','',settings);choice.setAttribute('aria-label','代理模型');
   el('option',master?'使用全局默认模型':'继承项目模型',choice).value='';
   for(const name of Object.keys(config.profiles))el('option',name,choice).value=name;
   const role=el('textarea','',settings);role.placeholder='这个代理负责什么？';role.maxLength=2000;
   const apply=el('button','保存代理配置',settings);apply.disabled=true;
   let provider=config.active;
-  const section = el('details','',panel), heading=el('summary','会话分段',section);
+  const section = el('details','',options), heading=el('summary','会话分段',section);
   const handoffText=el('textarea','',section); handoffText.placeholder='交给下一段的目标、依据和下一步'; handoffText.maxLength=1500;
   const compress=el('button','压缩上下文',section), rotate=el('button','交接并新开',section);
-  const archives=el('div','',section), opening=el('pre','',panel);
+  const archives=el('div','',section), opening=el('pre','',messages);
   let token;
   async function changeSegment(action){
     if(!token)return;
@@ -227,14 +256,14 @@ function renderAssistant(box,project,stage) {
     catch(e){status.textContent=String(e);}
   }
   compress.onclick=()=>changeSegment('compress'); rotate.onclick=()=>changeSegment('handoff');
-  const transcript = el('div','',panel), memory = el('details','',panel);
+  const transcript = el('div','',messages), memory = el('details','',options);
   el('summary',master?'项目主代理记忆':'工序记忆',memory);
   const notes = el('textarea','',memory), save = el('button','保存记忆',memory);
   notes.maxLength=8000; notes.setAttribute('aria-label','工序记忆');
-  const question = el('textarea','',panel); question.placeholder='继续这道工序的对话…'; question.maxLength=8000;
-  const send = el('button','发送给 '+provider,panel), status = el('p','',panel);
+  const question = el('textarea','',composer); question.placeholder=master?'与项目主代理对话…':'与工序代理对话…'; question.maxLength=8000;
+  const send = el('button','发送给 '+provider,composer), status = el('pre','',messages);
   let version;
-  const follow = master ? null : el('button','跟随主代理模型（Ctrl+Shift+M）',panel);
+  const follow = master ? null : el('button','跟随主代理模型（Ctrl+Shift+M）',options);
   if (follow) {
     follow.id='follow-project-model'; follow.disabled=true;
     follow.setAttribute('aria-keyshortcuts','Control+Shift+M');
@@ -271,6 +300,7 @@ function renderAssistant(box,project,stage) {
       const size=p==null?'未上报':`${p} tokens${u.window?' / '+u.window+' ('+(100*p/u.window).toFixed(1)+'%)':''}`;
       el('small',`末次请求上下文 ${size} · 缓存命中 ${c==null?'未上报':c+' tokens'+(p?' ('+(100*c/p).toFixed(1)+'%)':'')}`,transcript);
     }
+    messages.scrollTop=messages.scrollHeight;
     notes.placeholder=thread.sections.map(s=>'## '+s).join('\n');
     notes.value=thread.memory; version=thread.version; save.disabled=false;
     send.disabled=pendingThreads.has(key);
@@ -294,7 +324,7 @@ function renderAssistant(box,project,stage) {
     pendingThreads.add(key);send.disabled=true;status.textContent='等待模型回复…';
     try {
       const updates=new window.__TAURI__.core.Channel();
-      let live=''; updates.onmessage=piece=>{live+=piece;status.textContent=live;};
+      let live=''; updates.onmessage=piece=>{live+=piece;status.textContent=live;messages.scrollTop=messages.scrollHeight;};
       await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify({provider,question:question.value}),updates});
       question.value='';status.textContent='';
     }

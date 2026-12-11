@@ -1,11 +1,11 @@
 """Project-scoped file navigation and bounded text previews."""
 from pathlib import Path
-from reda.pipeline.stages import IDS
+from reda.pipeline.catalog import ids
 
 
 def files(project, action, stage, relative):
     if action == 'stage_dir':
-        if stage not in IDS: raise ValueError('请选择工序')
+        if stage not in ids(project): raise ValueError('请选择工序')
         relative = 'stages/' + stage
     path = (project / relative).resolve()
     if not path.is_relative_to(project): raise ValueError('路径超出项目')

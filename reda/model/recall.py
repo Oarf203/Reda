@@ -54,7 +54,7 @@ def encode_context(context, limit=10000):
     packed = {}
     def encode(value):
         return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
-    priority = ('id','project','status','progress','requires','handoff','late_receipts','checkpoint','capabilities','stages','shared','receipts','evidence')
+    priority = ('id','project','status','progress','requires','handoff','late_receipts','checkpoint','capabilities','stage_directory','stages','shared','receipts','evidence')
     for key in priority:
         if key not in context:
             continue

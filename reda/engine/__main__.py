@@ -30,7 +30,7 @@ def main():
         if name == 'init':
             command.add_argument('--skip', nargs='*', choices=stages.IDS, default=[])
         if name in ('run', 'decision'):
-            command.add_argument('stage', choices=stages.IDS)
+            command.add_argument('stage')
         if name == 'decision':
             command.add_argument('kind', choices=['selection', 'waiver', 'revision'])
             command.add_argument('--owner', required=True)
@@ -47,7 +47,7 @@ def main():
             if args.command == 'init':
                 result = stages.init(args.project, args.skip)
             elif args.command == 'status':
-                result = [stages.read_stage(args.project, stage) for stage in stages.IDS]
+                result = [stages.read_stage(args.project, stage) for stage in stages.catalog.ids(args.project)]
             elif args.command == 'decision':
                 result = stages.decision(args.project, args.stage, args.kind, args.owner, args.reason, args.rule)
             else:

@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from uuid import uuid4
 
-from reda.pipeline.stages import IDS
+from reda.pipeline.catalog import ids
 
 TOOLS = {'publish_record':'key, value, evidence (first publication only)',
          'cite_record':'key, version, evidence (verified consumption)',
@@ -37,7 +37,7 @@ def inputs(project, stage):
 
 
 def operate(project, stage, action='shared_status', args=None):
-    if stage not in (*IDS, 'project'):
+    if stage not in (*ids(project), 'project'):
         raise ValueError('未知工序')
     args = args or {}
     with closing(sqlite3.connect(project/'.pipeline/shared.sqlite3', timeout=10)) as db, db:
@@ -62,7 +62,7 @@ def operate(project, stage, action='shared_status', args=None):
                 if stage=='project' or stage in (c['origin'],heads[c['key']]['owner']) or any(p[0]==stage for p in c['affected']):
                     c['reviews'] = [dict(r) for r in db.execute('SELECT stage,key,evidence FROM reviews WHERE change_id=?',(c['id'],))]
                     result.append(c);visible.add(c['key'])
-            return dict(untracked_stages=[s for s in IDS if s not in {r['stage'] for r in refs} | {v['owner'] for v in heads.values()}] if stage=='project' else [], records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],changes=result,
+            return dict(untracked_stages=[s for s in ids(project) if s not in {r['stage'] for r in refs} | {v['owner'] for v in heads.values()}] if stage=='project' else [], records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],changes=result,
                         dependencies=[r for r in refs if stage=='project' or r['stage']==stage])
         key = args.get('key',''); head=heads.get(key)
         if action == 'lookup_record':

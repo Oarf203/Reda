@@ -8,10 +8,11 @@ from reda.pipeline import stages
 def respond(project, stage, context, infer, wake):
     master = stage == 'project'
     if master:
-        context['stages'] = {s: stage_tools.catalog(s)['plugin'] for s in stages.IDS}
-        guide = '需要派工时仅返回 {"tool":"delegate","args":{"stage":"P8","task":"具体任务"}}。按回执继续或向用户汇总。'
+        context['stages'] = {s: stage_tools.catalog(s,project)['plugin'] for s in stages.catalog.ids(project)}
+        context['stage_directory'] = {s: stages.catalog.label(s,project)+' '+stages.card_for(project,s)['name'] for s in stages.catalog.ids(project)}
+        guide = '用户使用展示编号，请按 stage_directory 的键派工。需要派工时仅返回 {"tool":"delegate","args":{"stage":"P8","task":"具体任务"}}。按回执继续或向用户汇总。'
     else:
-        context['capabilities'] = stage_tools.catalog(stage)
+        context['capabilities'] = stage_tools.catalog(stage,project)
         guide = '需要读取输入或执行检查时，仅返回 {"tool":"工具名","args":{}}。read_input 参数为 file。只使用 capabilities 中的工具。'
     guide += ' 需查细节可用 memory_search，args 为 kind(records/changes/notes/turns), query, offset(默认0)。记录原文可用 lookup_record，args 为 key 和可选 version。'
     receipts = []
@@ -34,7 +35,7 @@ def respond(project, stage, context, infer, wake):
                 receipt = operate(project, stage, name, args)
             elif master:
                 target, task = args.get('stage'), args.get('task')
-                if name != 'delegate' or target not in stages.IDS or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
+                if name != 'delegate' or target not in stages.catalog.ids(project) or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
                     raise ValueError('无效的工序派单')
                 if stages.read_stage(project,target)['status'] == 'skipped':
                     raise ValueError(f'{target} 已跳过')
