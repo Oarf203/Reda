@@ -2,37 +2,21 @@
 
 > 依据：[DESIGN.md](DESIGN.md)（13 工序）· [decisions/0001](decisions/0001-desktop-shell.md)（产品形态）·
 > [PLAN.md](PLAN.md)（赛程）· [验收报告.md](验收报告.md)（BREATH-555 实跑实证）
-> 状态：立项通过，**开始正式开发**。
+截至 2026-12-11，核心工作台已进入 `main`（实现基线 `f703b11`）。M0–M4 有可运行实现，M5 的三个独立案例与演示视频仍待交付。
 
----
+## 0. 当前实现
 
-## 0. 技术栈（沿用 ADR 0001，不改）
+| 入口 | 职责与存储 |
+|---|---|
+| [桌面壳](../shell/) / [界面](../ui/) | Tauri 2 管理 Python 子进程。左侧项目文件夹展开 13 道工序，中间为主代理或工序对话与报告，右侧浏览项目文件和 Git 快照。 |
+| [引擎入口](../reda/engine/) | CLI 与桌面命令共用 Python 业务逻辑。项目支持仅保留当前文件或手动记录本地 Git 快照。 |
+| [工序](../reda/pipeline/) / [检查器](../reda/checks/) | 项目 `.pipeline/P*.json` 保存状态和产物引用，`ledger.jsonl` 保存决定。共享记录、依赖版本和变更复核保存在项目 SQLite 数据库。 |
+| [代理与记忆](../reda/model/) | 支持供应商配置、同步派单、受限工具、流式输出及供应商用量。SQLite 持久化对话、工序记忆、交接分段和派单回执。 |
+| [EDA 驱动](../reda/ops/) | 读取文件夹工程，通过官方 CLI 在副本上修改器件位置，保存后独立读回坐标和哈希。 |
 
-```
-Tauri 2 壳（Rust，自写 ~1k 行）      窗口 / 文件选择 / 进程管理 / 打包
-  └─ Python sidecar（引擎）           ops / checks / pipeline / model
-        └─ lceda-pro CLI（子进程）     open / invoke / doc / format validate
-HTML + JS（3 屏）                     工程 / 工序 / 报告
-```
+## 验证入口
 
-| 层 | 选型 | 理由 |
-|---|---|---|
-| 壳 | **Tauri 2**（Rust） | 3–8 MB，比 Electron 轻一个量级；本机已有 Rust 工具链 |
-| 引擎 | **Python 3.11+**，标准库优先，`pytest` 做测试 | 判据/状态机/CLI 驱动迭代最快；评审能 `pip install` 复现 |
-| UI | 原生 HTML/CSS/JS（不用框架） | 3 个页面，引框架是负债 |
-| 存储 | 文件（`.pipeline/state.json` + `ledger.jsonl`） | 可 diff、可进 Git、评审能直接看 |
-| 与 EDA 的接口 | `lceda-pro` CLI（子进程） | 官方唯一稳定面；MCP 模式作为可选加速 |
-| 协议 | MIT | 赛事要求开源，MIT 最省心 |
-
-**明确不引入**：数据库、Web 框架、ORM、前端构建链、LLM SDK（模型调用走一个薄 `model.py`）。
-
-> 两条早先已定的决定（原文见对话 seq 9108 / 9539）：
-> 1. **"agent 要做桌面 app"** —— 所以壳是产品形态的一部分，不是可选包装（ADR 0001）；
-> 2. **"按要做的硬件工程项目建工序，可能不同的项目有不同的工序，但整体还是 13 步"** ——
->    工序模板全局一份、**按项目实例化**，项目可以 `skipped` 掉不做的工序，但编号不重排；
->    好处是**经验按工序累积可复用**，而**不同项目的相同工序状态互不干扰**。
-
----
+仓库根目录运行 `python -B -m unittest discover -s tests -v`。2026-12-11 本机通过 16 项测试。`cargo build --locked --manifest-path shell/Cargo.toml` 构建桌面开发版。代理调度用例使用模拟模型，样板实证见[验收报告](验收报告.md)。
 
 ## 1. 要解决什么（痛点 → 判据）
 
@@ -88,9 +72,9 @@ HTML + JS（3 屏）                     工程 / 工序 / 报告
 
 2026-12-11 三项 M3 验收通过。仓库根目录运行 `python -m reda.engine init --project <项目目录>` 初始化 13 步，按需追加 `--skip P5 P6`。`run P6 --project <目录>` 复核前置并执行共享规则，`status --project <目录>` 查看项目状态。P4、P8 调用现有检查器。人工复核工序按对应模板提供产物及 `reviews/P编号.json`，含 `reviewer`、`approved: true` 和 `artifact_sha256`；P6 还从 `placement.json` 读取实测 `max_decoupling_mm`。`decision P6 waiver --project <目录> --rule <规则号> --owner <责任人> --reason <理由>` 追加决定。豁免记录供复查。复跑 `python -m unittest discover -s tests -v`。
 
-### M4 · 三屏 UI（3 天）
+### M4 · 项目工作区、工序与报告（已实现）
 
-- **工程**：顶部**项目下拉**（切换项目）→ 列出各项目的 `.eprj3` 与工序进度；
+- **工程**：左侧**项目文件夹**（切换项目）→ 列出各项目的 `.eprj3` 与工序进度；
 - **工序**：按当前项目实例渲染 13 张卡（绿/红/灰=skipped/黄=blocked），点开看判据与证据；
 - **报告**：判据表 + 证据文件链接 + 台账；
 - **判据**：UI 切项目时工序列表跟着换（实例数据，不是模板）；点"跑 P8"后报告页出现检查器输出且证据可点开。
