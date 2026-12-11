@@ -1,0 +1,69 @@
+"""Desktop dashboard operations over the local projects directory."""
+import json
+import os
+import sys
+from pathlib import Path
+
+from reda.core.jsonio import load_json
+from reda.pipeline import stages
+
+
+def dashboard(action, project='', stage='', artifact=''):
+    root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
+    if action == 'list':
+        return sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink()
+                      and (p / '.pipeline/P0.json').is_file()) if root.is_dir() else []
+    if action in ('providers', 'activate', 'configure', 'save_profile'):
+        from reda.model import providers
+        if action == 'providers':
+            return providers.settings()
+        return providers.activate(project, json.loads(artifact) if action != 'activate' else None,
+                                  set_active=action != 'save_profile')
+    directory = (root / project).resolve()
+    if not project or directory.parent != root or directory.name != project:
+        raise ValueError('请输入有效的项目目录名')
+    if action in ('shared_status', 'decide_change'):
+        from reda.pipeline import shared
+        return shared.operate(directory, stage, action, json.loads(artifact) if artifact else {})
+    if action in ('ask', 'thread', 'memory', 'agent', 'compress', 'handoff', 'archive'):
+        from reda.model.conversations import handle
+        return handle(directory, stage, action, json.loads(artifact) if artifact else {})
+    if action == 'create':
+        return stages.init(directory)
+    if action == 'view':
+        states = [stages.read_stage(directory, s) for s in stages.IDS]
+        for state in states:
+            card = load_json(stages.CARDS / (state['id'] + '.json'))
+            state['rule'] = card['rule']
+        ledger = directory / '.pipeline/ledger.jsonl'
+        return dict(stages=states, files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')),
+                    decisions=[json.loads(line) for line in ledger.read_text(encoding='utf8').splitlines() if line.strip()])
+    if action in ('version_status','version_mode','version_save','version_files','version_preview'):
+        from reda.engine.versions import manage
+        return manage(directory, action, json.loads(artifact) if artifact else {})
+    if action in ('files','stage_dir'):
+        from reda.engine.files import files
+        return files(directory,action,stage,artifact)
+    if action == 'run':
+        return stages.run(directory, stage)
+    if action == 'evidence':
+        state = stages.read_stage(directory, stage)
+        path = (directory / artifact).resolve()
+        if artifact not in state.get('artifacts', {}) or not path.is_relative_to(directory):
+            raise ValueError('未登记的工序产物')
+        with path.open('rb') as stream:
+            data = stream.read(32769)
+        return data[:32768].decode('utf-8-sig', errors='replace') + ('\n…' if len(data) > 32768 else '')
+    raise ValueError('未知操作')
+
+
+def main():
+    try:
+        print(json.dumps(dashboard(*sys.argv[1:])))
+    except (OSError, ValueError, KeyError) as error:
+        print(json.dumps(str(error)))
+        sys.exit(2)
+
+
+if __name__ == '__main__':
+    main()

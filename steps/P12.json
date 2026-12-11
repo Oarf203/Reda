@@ -1,0 +1,14 @@
+{
+  "id": "P12",
+  "name": "Retrospective",
+  "requires": [
+    "P11"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "review.md",
+      "reviews/P12.json"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "state": "failed",
+  "totalCount": 1,
+  "failedItems": 0,
+  "violations": [
+    {
+      "ruleName": "copperThickness1oz",
+      "errorType": "Safe Spacing",
+      "layerIds": [
+        12
+      ],
+      "position": {
+        "x": 4.527999999999998,
+        "y": 800
+      },
+      "obj1": "3c6fe4dc6782b776",
+      "obj1Type": "Board Outline",
+      "obj2": "4b000a4c986178b4e76",
+      "obj2Type": "Slot Region",
+      "explanation": "copperThickness1oz",
+      "minDistance": 0.9055999999999995,
+      "clearance": 1.1800000000000002,
+      "globalIndex": "err62"
+    }
+  ],
+  "checkedAt": 1796865050626
+}

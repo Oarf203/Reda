@@ -1,0 +1,73 @@
+"""Local Git snapshots with a private index, scoped to a single Reda project."""
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+from contextlib import closing
+
+
+def manage(project, action, args):
+    state = project / '.pipeline'
+    if not (state / 'P0.json').is_file() or state.resolve().parent != project:
+        raise ValueError('请选择已初始化的项目')
+    repo = state / 'versions.git'
+    if repo.resolve().parent != state:
+        raise ValueError('版本库路径无效')
+
+    def git(*argv, optional=False):
+        env = {k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
+        cmd = ['git','-c','core.hooksPath=NUL' if os.name=='nt' else 'core.hooksPath=/dev/null',
+               '-c','user.name=Reda','-c','user.email=reda@localhost','-c','commit.gpgSign=false',
+               '--git-dir='+str(repo),'--work-tree='+str(project), *argv]
+        try:
+            result = subprocess.run(cmd, cwd=project, env=env, capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError('Git 操作超时') from exc
+        if result.returncode and not optional:
+            raise ValueError(result.stderr.decode('utf8','replace')[:600])
+        return result.stdout if not result.returncode else b''
+
+    with closing(sqlite3.connect(state/'version-policy.sqlite3',timeout=30)) as db, db:
+        db.execute('CREATE TABLE IF NOT EXISTS policy(mode TEXT NOT NULL)')
+        db.execute('BEGIN IMMEDIATE')
+        row=db.execute('SELECT mode FROM policy').fetchone()
+        mode=row[0] if row else 'latest'
+        if action=='version_mode':
+            mode=args.get('mode')
+            if mode not in ('latest','full'):raise ValueError('未知保留方式')
+            if mode=='full' and not (repo/'HEAD').exists():
+                subprocess.run(['git','init','--bare',str(repo)],cwd=project,check=True,capture_output=True)
+            db.execute('DELETE FROM policy');db.execute('INSERT INTO policy VALUES(?)',(mode,))
+        if action=='version_save':
+            if mode!='full':raise ValueError('请先启用全量记录')
+            message=args.get('message','').strip() or '保存项目版本'
+            if len(message)>200:raise ValueError('版本说明最多 200 字')
+            # The Git directory lives inside the excluded runtime directory. Existing
+            # repositories and parent worktrees retain their own index and references.
+            git('add','-A','--','.',':(exclude).pipeline',':(exclude).git')
+            tree=git('write-tree').strip().decode('ascii')
+            parent=git('rev-parse','--verify','HEAD',optional=True).strip().decode('ascii')
+            if not parent or tree != git('rev-parse','HEAD^{tree}').strip().decode('ascii'):
+                commit=git('commit-tree',tree,*(['-p',parent] if parent else []),'-m',message).strip().decode('ascii')
+                git('update-ref','HEAD',commit,parent or '0'*len(commit))
+        history=[]
+        if (repo/'HEAD').is_file() and git('rev-parse','--verify','HEAD',optional=True):
+            for line in git('log','--format=%H%x09%aI%x09%s').decode('utf8','replace').splitlines():
+                oid,date,subject=line.split('\t',2)
+                history.append(dict(id=oid,date=date,message=subject))
+        if action in ('version_files','version_preview'):
+            oid=args.get('id','')
+            if not any(h['id']==oid for h in history):raise ValueError('版本不存在')
+            entries=git('ls-tree','-rz',oid).split(b'\0'); blobs={}
+            for entry in filter(None,entries):
+                meta,name=entry.split(b'\t',1); _,kind,blob=meta.split()
+                if kind==b'blob':blobs[name.decode('utf8','replace')]=blob.decode('ascii')
+            if action=='version_files':return sorted(blobs)
+            blob=blobs.get(args.get('path'))
+            if not blob:raise ValueError('文件不在此版本中')
+            size=int(git('cat-file','-s',blob))
+            if size>32768:return {'text':f'文件大小 {size} 字节，超出历史预览上限'}
+            data=git('cat-file','blob',blob)
+            return {'text':'二进制文件' if b'\0' in data else data.decode('utf-8-sig','replace')}
+        return {'mode':mode,'history':history}

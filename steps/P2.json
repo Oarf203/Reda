@@ -1,0 +1,14 @@
+{
+  "id": "P2",
+  "name": "Architecture",
+  "requires": [
+    "P1"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "arch.md",
+      "reviews/P2.json"
+    ]
+  }
+}

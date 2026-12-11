@@ -1,0 +1,169 @@
+{
+  "pcb_sha256": "3c54f2c27c22fd71a3f7d33a0a19d9f22df4020c0e76b40fb2f49e72a808b5d1",
+  "pnp_sha256": "54fbdad61078fb56eec149e1b026ee5d34e0152d5a60cd9b1929752df60c6f7d",
+  "source": "proofs/breath555-backup-20261210.zip",
+  "rows": [
+    {
+      "ref": "C1",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "C2",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "C3",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "D1",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "D2",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "D3",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "J1",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "J2",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R1",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R2",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R3",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R4",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R5",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R6",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R7",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "R8",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "U1",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    },
+    {
+      "ref": "U2",
+      "dx_mm": 0.0,
+      "dy_mm": 0.0,
+      "angle": 0,
+      "pnp_angle": "0",
+      "layer": 1,
+      "pnp_layer": "T"
+    }
+  ]
+}

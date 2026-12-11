@@ -1,0 +1,14 @@
+{
+  "id": "P11",
+  "name": "First article",
+  "requires": [
+    "P10"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "first-article.md",
+      "reviews/P11.json"
+    ]
+  }
+}

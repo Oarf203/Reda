@@ -1,0 +1,14 @@
+{
+  "id": "P7",
+  "name": "Routing",
+  "requires": [
+    "P6"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "routing.md",
+      "reviews/P7.json"
+    ]
+  }
+}

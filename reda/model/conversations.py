@@ -1,0 +1,138 @@
+"""One durable conversation per project and stage, with editable scoped memory."""
+from contextlib import closing
+from datetime import datetime, timezone
+import sqlite3
+import json
+from reda.model import segments
+
+from reda.model import providers, orchestrator
+from reda.pipeline import stages
+
+SECTIONS = ('长期事实', '决定与理由', '踩过的坑', '未完成的事', '偏好与约束', '操作步骤')
+
+
+def connection(project):
+    db = sqlite3.connect(project / '.pipeline' / 'conversations.sqlite3', timeout=5)
+    db.executescript('''CREATE TABLE IF NOT EXISTS turns (
+        id INTEGER PRIMARY KEY, stage TEXT NOT NULL, question TEXT NOT NULL,
+        answer TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, created TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS turns_stage ON turns(stage,id);
+        CREATE TABLE IF NOT EXISTS notes(stage TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL);''')
+    db.execute('CREATE TABLE IF NOT EXISTS agents(scope TEXT PRIMARY KEY, profile TEXT NOT NULL, role TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS turn_usage(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+    db.row_factory = sqlite3.Row
+    segments.install(db)
+    return db
+
+
+def snapshot(db, stage):
+    segment = segments.current(db, stage)
+    turns = [dict(row) for row in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id', (stage,segment['start_id']))]
+    receipts = [dict(row) for row in db.execute('SELECT id,origin,target,task,result FROM dispatches WHERE parent=? AND delivered=? AND origin<>delivered ORDER BY rowid',(stage,segment['number']))]
+    for turn in turns:
+        row = db.execute('SELECT data FROM turn_usage WHERE turn_id=?',(turn['id'],)).fetchone()
+        if row: turn['usage'] = json.loads(row[0])
+    note = db.execute('SELECT body,version FROM notes WHERE stage=?', (stage,)).fetchone()
+    return dict(turns=turns, segment=segment, receipts=receipts, memory=note['body'] if note else '', version=note['version'] if note else 0,
+                sections=SECTIONS)
+
+
+def handle(project, stage, action, payload):
+    master = stage == 'project'
+    if master:
+        state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.IDS}}
+    else:
+        state = stages.read_stage(project, stage)
+    with closing(connection(project)) as db, db:
+        if action in ('compress','handoff','archive'):
+            return segments.operation(db, project, stage, action, payload)
+        previous = snapshot(db, stage)
+        seg = previous['segment']
+        config = providers.settings()
+        if action == 'agent':
+            if payload.get('inherit_only') is True and not master:
+                db.execute("UPDATE agents SET profile='' WHERE scope=?", (stage,))
+            else:
+                profile, role = payload['profile'], payload['role']
+                if (profile and profile not in config['profiles']) or not isinstance(role, str) or len(role) > 2000:
+                    raise ValueError('代理配置无效')
+                db.execute('INSERT OR REPLACE INTO agents VALUES(?,?,?)', (stage, profile, role))
+        row = db.execute('SELECT profile,role FROM agents WHERE scope=?', (stage,)).fetchone()
+        parent = db.execute("SELECT profile FROM agents WHERE scope='project'").fetchone()
+        profile = row['profile'] if row else ''
+        route = profile or (parent['profile'] if parent else '') or config['active']
+        role = row['role'] if row else ''
+        previous['agent'] = dict(profile=profile, effective=route, role=role)
+        if action in ('thread', 'agent'):
+            if seg['handoff']:
+                from reda.pipeline import shared
+                versions=json.loads(seg['handoff'])['versions']
+                previous['updated_since']=[r['key'] for r in shared.operate(project,stage)['records'] if versions.get(r['key'])!=r['version']]
+            return previous
+        if action == 'memory':
+            text = payload['text']
+            if not isinstance(text, str) or len(text) > 8000:
+                raise ValueError('工序记忆上限为 8000 字符')
+            db.execute('BEGIN IMMEDIATE')
+            if snapshot(db, stage)['version'] != payload['version']:
+                raise ValueError('工序记忆已更新，请重新打开后编辑')
+            db.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?)', (stage, text, payload['version']+1))
+            return snapshot(db, stage)
+        history = []
+        size = 0
+        replay = [t for t in previous['turns'] if t['id'] > seg['covered']]
+        if len(replay)>8 or sum(len(t['question'])+len(t['answer']) for t in replay)>22400:
+            db.execute('BEGIN IMMEDIATE')
+            if segments.current(db,stage)['number'] != seg['number']:raise ValueError('对话已换段，请重试')
+            seg=segments.compact(db,stage,replay,seg)
+            db.commit()
+            replay=[t for t in replay if t['id']>seg['covered']]
+        for turn in reversed(replay[-8:]):
+            pair = [{'role':'user','content':turn['question']}, {'role':'assistant','content':turn['answer']}]
+            size += sum(len(message['content']) for message in pair)
+            if size > 32000:
+                break
+            history[0:0] = pair
+        context = {k:state[k] for k in ('id','status','requires','evidence') if k in state}
+        from reda.pipeline import shared
+        from reda.model import recall
+        question = payload['question']
+        view = shared.operate(project, stage)
+        context['shared'] = recall.brief(view, question)
+        if seg['checkpoint']:
+            context['checkpoint'] = seg['checkpoint']
+        if seg['handoff']:
+            handoff = json.loads(seg['handoff'])
+            versions = handoff.pop('versions')
+            handoff['updated_since'] = [r['key'] for r in view['records'] if versions.get(r['key']) != r['version']]
+            context['handoff'] = handoff
+        if previous['receipts']:
+            context['late_receipts'] = [{**r,'result':json.loads(r['result'])['answer'][:700]} for r in previous['receipts'][-4:]]
+        selected_memory = recall.notes(previous['memory'], question)
+        context['project'] = project.name
+        if master:
+            context['progress'] = state['progress']
+        instructions = '你是项目主代理，负责规划、协调工序并总结进度。' if master else f'你是 {stage} 工序代理，负责本工序的分析与交付建议。'
+        if payload.get('provider', route) != route:
+            raise ValueError('代理模型配置已更改，请刷新后再发送')
+        def infer(current, guide):
+            return providers.ask(route, payload['question'], current, history, selected_memory,
+                                 instructions + '\n' + role + '\n' + guide)
+
+        def wake(target, task):
+            return segments.dispatch(db, stage, seg['number'], target, task,
+                                     lambda target, task: handle(project, target, 'ask', {'question': task}))
+
+        result = orchestrator.respond(project, stage, context, infer, wake)
+        db.execute('BEGIN IMMEDIATE')
+        latest = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
+        rotated = segments.current(db,stage)['number'] != seg['number']
+        if rotated:
+            result['answer'] = f"第 {seg['number']} 段发起的请求已完成。\n" + result['answer']
+        if not rotated and (latest or 0) != (previous['turns'][-1]['id'] if previous['turns'] else seg['start_id']):
+            raise ValueError('此工序已收到另一条回复，请刷新后继续')
+        turn = db.execute('INSERT INTO turns(stage,question,answer,provider,model,created) VALUES(?,?,?,?,?,?)',
+                   (stage,payload['question'],result['answer'],result['provider'],result['model'],datetime.now(timezone.utc).isoformat()))
+        if result.get('usage'):
+            db.execute('INSERT INTO turn_usage VALUES(?,?)',(turn.lastrowid,json.dumps(result['usage'])))
+        return result

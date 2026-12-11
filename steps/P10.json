@@ -1,0 +1,14 @@
+{
+  "id": "P10",
+  "name": "Fabrication package",
+  "requires": [
+    "P9"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "fab-manifest.json",
+      "reviews/P10.json"
+    ]
+  }
+}

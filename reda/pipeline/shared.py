@@ -1,0 +1,127 @@
+"""Project contracts, pinned references and rework requests. All mutations are serialized."""
+import json
+import re
+import sqlite3
+from contextlib import closing
+from uuid import uuid4
+
+from reda.pipeline.stages import IDS
+
+TOOLS = {'publish_record':'key, value, evidence (first publication only)',
+         'cite_record':'key, version, evidence (verified consumption)',
+         'request_change':'key, version, value, reason, evidence',
+         'review_output':'id, key, evidence (revalidated output)', 'lookup_record':'key, optional version',
+         'resume_change':'id, evidence', 'shared_status':'no parameters'}
+
+
+def text(args, key):
+    value = args.get(key)
+    if not isinstance(value, str) or not 0 < len(value.strip()) <= 3000:
+        raise ValueError('缺少或过长的字段 '+key)
+    return value.strip()
+
+
+def inputs(project, stage):
+    if not (project/'.pipeline/shared.sqlite3').exists():
+        return {}, []
+    view = operate(project, stage)
+    versions = {r['key']:r['version'] for r in view['dependencies']}
+    heads = {r['key']:r['version'] for r in view['records']}
+    pending = {key for key,version in versions.items() if version != heads[key]}
+    pending.update(key for c in view['changes'] if c['status']=='review' for owner,key in c['pending'] if owner==stage)
+    # An unchanged intermediate output can still require a fresh downstream check.
+    for change in view['changes']:
+        if change['status'] in ('review', 'closed') and any(s == stage for s, _ in change['affected']):
+            versions['change:' + change['id']] = change['base'] + 1
+    return versions, sorted(pending)
+
+
+def operate(project, stage, action='shared_status', args=None):
+    if stage not in (*IDS, 'project'):
+        raise ValueError('未知工序')
+    args = args or {}
+    with closing(sqlite3.connect(project/'.pipeline/shared.sqlite3', timeout=10)) as db, db:
+        db.row_factory = sqlite3.Row
+        db.executescript('''CREATE TABLE IF NOT EXISTS records(key TEXT,version INTEGER,owner TEXT,value TEXT,evidence TEXT,PRIMARY KEY(key,version));
+        CREATE TABLE IF NOT EXISTS refs(stage TEXT,key TEXT,version INTEGER,evidence TEXT,PRIMARY KEY(stage,key));
+        CREATE TABLE IF NOT EXISTS changes(id TEXT PRIMARY KEY,origin TEXT,key TEXT,base INTEGER,value TEXT,reason TEXT,evidence TEXT,status TEXT,affected TEXT);
+        CREATE TABLE IF NOT EXISTS reviews(change_id TEXT,stage TEXT,key TEXT,evidence TEXT,PRIMARY KEY(change_id,stage,key));
+        CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,stage TEXT,action TEXT,body TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP);''')
+        db.execute('BEGIN IMMEDIATE')
+        heads = {r['key']:dict(r) for r in db.execute('SELECT * FROM records ORDER BY version')}
+        refs = [dict(r) for r in db.execute('SELECT * FROM refs')]
+        changes = [dict(r) for r in db.execute('SELECT * FROM changes ORDER BY rowid')]
+        def pending(c):
+            reviewed = {(r[0],r[1]) for r in db.execute('SELECT stage,key FROM reviews WHERE change_id=?',(c['id'],))}
+            return [pair for pair in json.loads(c['affected']) if tuple(pair) not in reviewed]
+        if action == 'shared_status':
+            visible = {r['key'] for r in refs if r['stage']==stage}
+            result = []
+            for c in changes:
+                c['pending'] = pending(c); c['affected'] = json.loads(c['affected'])
+                if stage=='project' or stage in (c['origin'],heads[c['key']]['owner']) or any(p[0]==stage for p in c['affected']):
+                    c['reviews'] = [dict(r) for r in db.execute('SELECT stage,key,evidence FROM reviews WHERE change_id=?',(c['id'],))]
+                    result.append(c);visible.add(c['key'])
+            return dict(untracked_stages=[s for s in IDS if s not in {r['stage'] for r in refs} | {v['owner'] for v in heads.values()}] if stage=='project' else [], records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],changes=result,
+                        dependencies=[r for r in refs if stage=='project' or r['stage']==stage])
+        key = args.get('key',''); head=heads.get(key)
+        if action == 'lookup_record':
+            if not head: raise ValueError('未知记录')
+            row = db.execute('SELECT * FROM records WHERE key=? AND version=?',(key,args.get('version',head['version']))).fetchone()
+            if not row: raise ValueError('未知版本')
+            return dict(row)
+        if action == 'publish_record':
+            if not isinstance(key,str) or not re.fullmatch(r'[\w.-]{1,80}',key) or head:
+                raise ValueError('编号无效或已有版本，请提出变更')
+            db.execute('INSERT INTO records VALUES(?,1,?,?,?)',(key,stage,text(args,'value'),text(args,'evidence')))
+            result={'key':key,'version':1}
+        elif action in ('cite_record','request_change'):
+            if not head or type(args.get('version')) is not int or args['version']!=head['version']:
+                raise ValueError('记录版本已变化，请刷新')
+            evidence=text(args,'evidence')
+            if action=='cite_record':
+                if head['owner']==stage: raise ValueError('不能引用本工序自己的输出')
+                db.execute('INSERT OR REPLACE INTO refs VALUES(?,?,?,?)',(stage,key,head['version'],evidence))
+                result={'cited':key,'version':head['version']}
+            else:
+                cid=uuid4().hex[:16];db.execute('INSERT INTO changes VALUES(?,?,?,?,?,?,?,?,?)',(cid,stage,key,head['version'],text(args,'value'),text(args,'reason'),evidence,'proposed','[]'))
+                result={'id':cid,'status':'proposed'}
+        elif action == 'decide_change':
+            c=next((c for c in changes if c['id']==args.get('id')),None)
+            if stage!='project' or not c or c['status']!='proposed':raise ValueError('无待决定的变更')
+            accepted=args.get('accept'); reason=text(args,'reason')
+            if type(accepted) is not bool:raise ValueError('需要明确的变更决定')
+            affected=[];status='rejected'
+            if accepted:
+                head=heads[c['key']];key=c['key']
+                if head['version']!=c['base']:raise ValueError('提案依据的版本已过期')
+                db.execute('INSERT INTO records VALUES(?,?,?,?,?)',(key,c['base']+1,head['owner'],c['value'],c['evidence']))
+                # Traverse only declared dependencies. Each owner reviews its published outputs.
+                queue=[key];seen=set()
+                while queue:
+                    changed=queue.pop(0)
+                    if changed in seen:continue
+                    seen.add(changed)
+                    for ref in refs:
+                        if ref['key']!=changed:continue
+                        pair=[ref['stage'],changed]
+                        affected.append(pair)
+                        queue.extend(k for k,v in heads.items() if v['owner']==ref['stage'])
+                status='review'
+            db.execute('UPDATE changes SET status=?,affected=? WHERE id=?',(status,json.dumps(affected),c['id']))
+            result={'id':c['id'],'status':status,'affected':affected,'reason':reason}
+        elif action=='review_output':
+            c=next((c for c in changes if c['id']==args.get('id') and c['status']=='review'),None)
+            if not c or [stage,key] not in pending(c):raise ValueError('没有对应的待复核项')
+            owner=heads[key]['owner']
+            if any(s==owner for s,k in pending(c)):raise ValueError('上游尚未复核')
+            if not any(r['stage']==stage and r['key']==key and r['version']==heads[key]['version'] for r in refs):raise ValueError('先引用当前生效版本')
+            db.execute('INSERT INTO reviews VALUES(?,?,?,?)',(c['id'],stage,key,text(args,'evidence')))
+            result={'id':c['id'],'pending':pending(c),'resume_at':c['origin']}
+        elif action=='resume_change':
+            c=next((c for c in changes if c['id']==args.get('id')),None)
+            if not c or c['status']!='review' or c['origin']!=stage or pending(c):raise ValueError('须由发起工序在复核完成后恢复')
+            text(args,'evidence');db.execute("UPDATE changes SET status='closed' WHERE id=?",(c['id'],));result={'id':c['id'],'status':'closed','resume_at':stage}
+        else:raise ValueError('未知共享记录操作')
+        db.execute('INSERT INTO events(stage,action,body) VALUES(?,?,?)',(stage,action,json.dumps(dict(args=args,result=result),ensure_ascii=False)))
+        return result

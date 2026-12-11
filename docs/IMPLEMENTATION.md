@@ -57,7 +57,7 @@ HTML + JS（3 屏）                     工程 / 工序 / 报告
 - 关窗回收子进程。
 - **判据**：连续开关 10 次，任务管理器 **0 个残留 python.exe**。
 
-> 先做这个是因为进程管理一旦出错，后面每加一个功能都要返工（ADR 0001 的原话）。
+2026-12-11 已验收。Windows 本机离线构建成功，窗口启动时和点击按钮时共用同一条 ping 调用。`powershell -ExecutionPolicy Bypass -File scripts/m0-recycle-test.ps1` 连续 10 轮收到引擎响应、正常关窗、Python 子进程残留为 0。当前开发版从源码树运行，依赖本机 Python。
 
 ### M1 · 只读解析器 + 两个检查器（2–3 天，可离线、可 CI）
 
@@ -72,6 +72,8 @@ HTML + JS（3 屏）                     工程 / 工序 / 报告
 - 每次写操作前后**比对产物哈希**（`ok:true` 不算成功）；
 - **判据**：对 BREATH-555 跑一遍"读器件数 → 改一个坐标 → 读回"，前后哈希不同且数值相符。
 
+2026-12-11 已通过 M2 写入验收。`python -m reda.engine move-copy --project <工程.eprj3> --ref C1 --x 875 --y 1250` 在全新副本调用官方 CLI，关闭会话后重新读取 PCB。BREATH-555 的 18 个器件中仅 C1 从 (850,1250) 移至 (875,1250) mil。源 PCB SHA-256 为 `3c54f2c27c22fd71a3f7d33a0a19d9f22df4020c0e76b40fb2f49e72a808b5d1`，保存后副本为 `1d48161c377d529a9e4006a27851b751f56cd23dabac9a1d4f1cde7c054ed04b`。官方严格格式校验在移动前后均报告 4 条 `SCHEMA_REQUIRED`，该样板的严格格式校验仍未通过。
+
 ### M3 · 工序实例化 + 状态机 + 台账（3 天）
 
 - **模板 → 实例**：`steps/P0..P12.json`（全局一份）+ `projects/<p>/.pipeline/P*.json`（每项目一份）；
@@ -83,6 +85,8 @@ HTML + JS（3 屏）                     工程 / 工序 / 报告
   1. 新建两个项目 → 各自生成 13 个实例，**状态互不影响**（A 的 P6 passed 不会让 B 的 P6 变绿）；
   2. 改一次 P6 模板判据 → 两个项目的 P6 检查行为同时改变；
   3. `reda run P6` 在 P5 未通过时返回 `blocked`；豁免不写理由则拒绝。
+
+2026-12-11 三项 M3 验收通过。仓库根目录运行 `python -m reda.engine init --project <项目目录>` 初始化 13 步，按需追加 `--skip P5 P6`。`run P6 --project <目录>` 复核前置并执行共享规则，`status --project <目录>` 查看项目状态。P4、P8 调用现有检查器。人工复核工序按对应模板提供产物及 `reviews/P编号.json`，含 `reviewer`、`approved: true` 和 `artifact_sha256`；P6 还从 `placement.json` 读取实测 `max_decoupling_mm`。`decision P6 waiver --project <目录> --rule <规则号> --owner <责任人> --reason <理由>` 追加决定。豁免记录供复查。复跑 `python -m unittest discover -s tests -v`。
 
 ### M4 · 三屏 UI（3 天）
 

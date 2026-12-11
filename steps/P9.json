@@ -1,0 +1,14 @@
+{
+  "id": "P9",
+  "name": "Manufacturability",
+  "requires": [
+    "P8"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "dfm.md",
+      "reviews/P9.json"
+    ]
+  }
+}

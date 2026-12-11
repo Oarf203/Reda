@@ -8,7 +8,7 @@
 ## 现状
 
 BREATH-555 的**实跑验收全部完成**（原理图 DRC 0 错误、PCB DRC 0 违规、网表 0 不一致、
-Gerber/BOM/坐标三件齐）；**Reda 的代码一行还没写**，实施计划已定到 M0–M5。
+Gerber/BOM/坐标三件齐）；**M0 桌面壳与 Python 引擎已实现**，开发版在 Windows 连续开关 10 次，10 次真实 ping 成功、正常退出、Python 残留为 0。
 
 ---
 
@@ -31,9 +31,7 @@ Gerber/BOM/坐标三件齐）；**Reda 的代码一行还没写**，实施计划
 
 ## 下一步
 
-**先做 M0 壳骨架**：建 `shell/`（Tauri 2）与 `reda/engine/__main__.py --ping`，写
-`scripts/m0-recycle-test.ps1` 自动开关窗口 10 次并数 python 残留进程，**0 残留**才算过；
-过了把判据写回 `docs/IMPLEMENTATION.md` 的 M0 段。
+**M1 进行中。** P4-netlist 已从 CLI 对 BREATH-555 v2 实际导出的 68 个引脚核对通过。独立意图与精简样例位于 `examples/breath555/`。复跑 `python -m unittest discover -s tests -p test_netlist_cli.py -v`，覆盖接错、缺失、额外引脚及无法读取输入。P8-drc 已通过 BREATH-555 两份历史报告验证：`step91.json` 最终版零违规，`step53.json` 早期版一条板框与槽区间距违规。`examples/breath555/pcb-drc-{pass,fail}.json` 分别取自这两份报告的 `value.drc`。运行 `python -m unittest discover -s tests -v` 可复验两个检查器。M1 已有文件夹工程只读入口 `python -m reda.engine inspect --project <工程.eprj3>`。12 月 10 日备份读出 18 个器件、67 个物理焊盘、15 个网络，64 个逻辑引脚与同版 `breath555.net` 比对零差异。同版坐标已核验。用无界面 EDA 从备份副本导出贴片表，18 个位号全部匹配，原始 X/Y × 0.0254 与 Ref X/Y 的最大轴向差为 0 mm（导出精度内）。样本均为顶层 0°。证据在 `docs/proofs/backup-placement-check.xlsx` 和同名 JSON。下一步 M2 在工程副本移动一个器件，按位号读回并核对 PCB 哈希变化。全套 unittest 7 项通过。
 
 M0 之后按 IMPLEMENTATION 顺序：M1 只读解析器 + 两个检查器（P4 网表 / P8 DRC），
 M2 CLI 驱动层，M3 工序实例化+状态机（**按项目下拉 13 步、可 skipped、编号不重排**），

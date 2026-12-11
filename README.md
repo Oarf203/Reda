@@ -1,70 +1,46 @@
-# Reda · 许愿机（立创 EDA 许愿式硬件开发 Agent）
+# Reda · 立创 EDA 许愿式硬件开发 Agent
 
-> 把"我想要一块能……的板"拆成 **13 道有判据的工序**，每道工序出门必须带一份可复查的证据。
+Reda 是一个 Windows 桌面工作台，把“我想做一块什么板”拆成 13 道有验收依据的工序。一个项目对应一个文件夹、一个主代理对话。展开项目后，每道工序有自己的代理、工具、对话和记忆。
 
-立创 EDA 专业版的 AI Agent 参赛作品（《AI 驱动硬件开发工具生态热身赛》，AI Agent 赛道）。
-设计说明见 [`docs/DESIGN.md`](docs/DESIGN.md)，执行计划见 [`docs/PLAN.md`](docs/PLAN.md)。
+## 当前能做什么
 
-## 它解决什么
+| 能力 | 在 Reda 中的用法 |
+|---|---|
+| 项目统筹与工序执行 | 在主对话中派工，例如让 P8 复核 PCB 间距。工序代理按自己的模型和工具权限接单，将检查结果送回主对话。前置条件未满足时显示阻塞原因。 |
+| 模型接入 | 在供应商卡片中保存和切换 OpenAI Chat Completions 兼容配置。工序可以指定模型或继承项目主代理。支持流式文本和供应商上报的输入 token、缓存命中统计。 |
+| 对话与交接 | 每道工序独立续聊，支持压缩、交接开新段和只读归档。历史可检索，跨段派单回执按任务 ID 投递。 |
+| 需求变更与经验复用 | 需求和设计结论按版本引用。下游可以提出变更，主代理页面支持采纳或驳回，并跟踪受影响工序的复核。闭环后可保存带条件、例外和证据的经验卡。 |
+| EDA 检查与写入 | 读取文件夹格式 `.eprj3` 工程的 PCB 器件、坐标、焊盘和网络。P4 比对设计接线意图与导出网表，P8 核对已保存的 DRC 报告。通过官方 CLI 移动器件时，在独立副本上保存并从磁盘读回核验。 |
+| 文件与版本 | 右栏预览项目文件，可跳转到工序目录。每个项目可选择仅保留当前文件，或手动保存本地 Git 快照、查看历史内容。 |
 
-硬件开发最常见的起点是一句许愿："我想要一块能测 0–30 V、2 A 的电子负载。"
-这句话里没有可验收的约束——电压范围、精度、散热、接口、成本都空着。
+工序依次为需求规格、参考与对标、架构选型、电源树、原理图、器件封装、布局、布线、电气检查、可制造性、制造包、首件验证和复盘。P4 和 P8 已接入专用检查器，其余工序以模板、产物和人工复核记录为主。[工序模板](steps/) · [工作区截图](docs/proofs/workspace-tree.png)
 
-本项目的做法不是让模型直接画板，而是把许愿拆成 13 道工序：
+## 先跑一个离线案例
 
-```
-许愿受理 → 找参考 → 架构选型 → 电源树 → 原理图 → 器件与封装
-        → 布局 → 布线 → 电气检查 → 可制造性 → 制造包 → 首件验证 → 复盘
-```
+在仓库根目录用 Python 3.11+ 执行以下命令，无需模型密钥。
 
-每道工序都是一张"工位卡"：写明这一步交什么、判据是什么、上一步产物在哪；
-**判据只认检查器**（模型不能自评通过），**工序不能跳级**，**决策必须落台账**。
-
-## 现在能跑什么
-
-> 开发中。当前状态见 [`docs/PLAN.md`](docs/PLAN.md) 的时间线；下面这张表每周更新。
-
-**2026-12-10 更新**：用一块真实小板（BREATH-555：锂电 + Type-C 充电 + 555 呼吸灯）
-**人工 + CLI 完整走了一遍 13 道工序**，全流程证据见 [`docs/验收报告.md`](docs/验收报告.md)。
-结论：流程与判据成立（原理图 DRC 0 错误、PCB DRC 0 违规、网表 0 不一致、制造文件三件齐）；
-Reda 自己的自动化代码尚未实现（立项审核中）。
-
-| 工序 | 当前能力 | 证据 |
-|---|---|---|
-| P0 许愿受理 → 规格 | 人工 | 验收报告 §2 |
-| P1 参考与对标 | 人工（读教程/视频并抄判据） | `docs/refs/` |
-| P2 架构与选型 | 人工 + 库检索（NE555 → TLC555 纠错） | 验收报告 §6 |
-| P3 电源树 | 人工（线宽按 IPC-2221 选，未做压降书） | — |
-| P4 原理图 | **CLI 已验证**：建页/放件/连线/网络标签/渲染 | `docs/refs/breath-555-schematic-v2.png` |
-| P5 器件与封装 | **CLI 已验证**：15 个立创编号在库可解析 | `docs/fab/breath555-bom.tsv` |
-| P6 布局 | **CLI 已验证**：模块化分区 + 板框缩放；机器初解用 HPWL 退火 | `docs/methods/布局布线方法.md` |
-| P7 布线 | **CLI 已验证**：作业式自动布线 + `rules.clearance` | 同上 |
-| P8 电气检查 | **CLI 已验证**：原理图 DRC 与 PCB DRC 均可无界面取结果 | `docs/proofs/eda-cli-write-path.md` |
-| P9 可制造性 | CLI 规则集 `JLCPCB Capability(Two Layers Board)` | — |
-| P10 制造包 | **CLI 已验证**：Gerber / BOM / 坐标三件齐 | `docs/fab/` |
-| P11 首件验证 | 未做（无实物） | — |
-| P12 复盘 | 报告 + 方法手册 + 坑清单 | `docs/proofs/`、`docs/methods/` |
-
-## 怎么用（占位，随实现更新）
-
-```bash
-# 1. 确认立创 EDA 桌面端与 CLI（≥ 4.1.70）
-lceda-pro doctor
-
-# 2. 打开一个 .eprj3 工程（双向同步：盘上改动自动重载）
-lceda-pro open --path "D:/projects/demo/demo.eprj3"
-
-# 3. 跑某道工序的检查
-python -m reda.check P3 --project D:/projects/demo
+```powershell
+python -m reda.engine check P4-netlist --netlist examples/breath555/pins.enet.json --intent examples/breath555/intent.json
+python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-pass.json
+python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
 ```
 
-## 依赖
+第一条核对 BREATH-555 的 68 个引脚。后两条分别返回零违规和一条板框与槽区的间距违规。检查器以退出码 `0` 表示通过、`1` 表示发现差异或违规、`2` 表示输入无法验证。[样板验收报告](docs/验收报告.md)
 
-- 立创 EDA 专业版桌面端 **≥ 4.1.70**（CLI 内置，网页版不行）
-- Python 3.11+ / Node 20+（实现细节见后续提交）
-- 一个模型 API Key（`REDA_API_KEY`，**不要提交到仓库**）
+## 启动桌面开发版
+
+Windows 需要 Python 3.11+、Rust/Cargo、MSVC C++ 构建工具和 WebView2。以下命令在源码根目录运行。
+
+```powershell
+cargo run --locked --manifest-path shell/Cargo.toml
+```
+
+在左侧创建项目，再用「模型设置」填写 API 基址、模型 ID 和密钥环境变量名。预置 DeepSeek 配置读取 `DEEPSEEK_API_KEY`。要实际操作 EDA 工程，需要安装带 `lceda-pro` CLI 的嘉立创 EDA 专业版。项目文件的 Git 快照功能需要本地 Git。
+
+## 验证范围
+
+运行 `python -B -m unittest discover -s tests -v` 可复跑引擎回归。测试覆盖代理路由与工具权限、项目隔离、对话归档、变更回派、检查器和 Git 快照，模型协作用例使用模拟响应。BREATH-555 已通过人工与官方 CLI 生成 Gerber、BOM 和贴片坐标表，首件实物验证仍待完成。[测试](tests/) · [制造文件](docs/fab/) · [技术设计](docs/DESIGN.md) · [实施记录](docs/IMPLEMENTATION.md)
 
 ## 许可证
 
-[MIT](LICENSE)。第三方参考工程不进入本仓库（见 `.gitignore` 的 `refs/`），
-只以"优点 → 落到哪道工序 → 怎么验收"的形式引用结论。
+[MIT](LICENSE)

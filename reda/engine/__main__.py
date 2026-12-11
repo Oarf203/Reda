@@ -1,0 +1,77 @@
+"""Reda engine command-line entry point."""
+import argparse
+import json
+
+from reda.checks import drc, netlist as netlist_check
+
+
+def main():
+    parser = argparse.ArgumentParser(prog='reda.engine')
+    parser.add_argument('--ping', action='store_true')
+    commands = parser.add_subparsers(dest='command')
+    checks = commands.add_parser('check').add_subparsers(dest='checker', required=True)
+    netlist = checks.add_parser('P4-netlist')
+    netlist.add_argument('--netlist', required=True)
+    netlist.add_argument('--intent', required=True)
+    pcb = checks.add_parser('P8-drc')
+    pcb.add_argument('--report', required=True, help='saved pcb_Drc.checkDetailed() result')
+    inspect = commands.add_parser('inspect')
+    inspect.add_argument('--project', required=True)
+    move = commands.add_parser('move-copy', help='move one PCB component in a new temporary copy')
+    move.add_argument('--project', required=True)
+    move.add_argument('--ref', required=True)
+    for axis in ('--x', '--y'):
+        move.add_argument(axis, type=float, required=True, help='absolute PCB coordinate in mil')
+    from pathlib import Path
+    from reda.pipeline import stages
+    for name in ('init', 'run', 'status', 'decision'):
+        command = commands.add_parser(name)
+        command.add_argument('--project', type=Path, required=True)
+        if name == 'init':
+            command.add_argument('--skip', nargs='*', choices=stages.IDS, default=[])
+        if name in ('run', 'decision'):
+            command.add_argument('stage', choices=stages.IDS)
+        if name == 'decision':
+            command.add_argument('kind', choices=['selection', 'waiver', 'revision'])
+            command.add_argument('--owner', required=True)
+            command.add_argument('--reason', required=True)
+            command.add_argument('--rule')
+    args = parser.parse_args()
+    if args.ping and not args.command:
+        print(json.dumps({'ok': True}))
+        return 0
+    if args.ping or not args.command:
+        parser.error('choose either --ping or check')
+    try:
+        if args.command in ('init', 'status', 'decision', 'run'):
+            if args.command == 'init':
+                result = stages.init(args.project, args.skip)
+            elif args.command == 'status':
+                result = [stages.read_stage(args.project, stage) for stage in stages.IDS]
+            elif args.command == 'decision':
+                result = stages.decision(args.project, args.stage, args.kind, args.owner, args.reason, args.rule)
+            else:
+                result = stages.run(args.project, args.stage)
+            print(json.dumps(result))
+            return int(args.command == 'run' and result['status'] in ('blocked', 'failed'))
+        if args.command == 'move-copy':
+            from reda.ops.driver import move_copy
+            print(json.dumps(move_copy(args.project, args.ref, args.x, args.y)))
+            return 0
+        if args.command == 'inspect':
+            from reda.ops.parse_eprj3 import inspect_project
+            print(json.dumps(inspect_project(args.project)))
+            return 0
+        if args.checker == 'P8-drc':
+            report = drc.check(args.report)
+        else:
+            report = netlist_check.check(args.netlist, args.intent)
+    except (OSError, ValueError) as error:
+        print(json.dumps({'check': getattr(args, 'checker', args.command), 'status': 'unverified', 'error': str(error)}))
+        return 2
+    print(json.dumps(report))
+    return int(report['status'] == 'fail')
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

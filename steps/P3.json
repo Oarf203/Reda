@@ -1,0 +1,14 @@
+{
+  "id": "P3",
+  "name": "Power",
+  "requires": [
+    "P2"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "power.md",
+      "reviews/P3.json"
+    ]
+  }
+}

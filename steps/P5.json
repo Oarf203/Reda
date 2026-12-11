@@ -1,0 +1,14 @@
+{
+  "id": "P5",
+  "name": "Parts",
+  "requires": [
+    "P4"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "parts.csv",
+      "reviews/P5.json"
+    ]
+  }
+}

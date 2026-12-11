@@ -1,0 +1,12 @@
+{
+  "id": "P0",
+  "name": "Requirements",
+  "requires": [],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "spec.md",
+      "reviews/P0.json"
+    ]
+  }
+}

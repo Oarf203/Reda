@@ -1,0 +1,14 @@
+{
+  "id": "P4",
+  "name": "Schematic",
+  "requires": [
+    "P3"
+  ],
+  "rule": {
+    "kind": "netlist",
+    "files": [
+      "schematic.net",
+      "intent.json"
+    ]
+  }
+}

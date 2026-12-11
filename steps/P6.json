@@ -1,0 +1,15 @@
+{
+  "id": "P6",
+  "name": "Placement",
+  "requires": [
+    "P5"
+  ],
+  "rule": {
+    "kind": "review",
+    "files": [
+      "placement.json",
+      "reviews/P6.json"
+    ],
+    "max_decoupling_mm": 3.0
+  }
+}
