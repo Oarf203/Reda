@@ -7,8 +7,7 @@ from urllib import error, parse, request
 
 from reda.core.jsonio import store
 
-DEFAULT = {'active': 'DeepSeek', 'profiles': {'DeepSeek': {
-    'base_url': 'https://api.deepseek.com', 'model': 'deepseek-v4-pro', 'key_env': 'DEEPSEEK_API_KEY'}}}
+DEFAULT = {'active': '', 'profiles': {}}
 
 
 def settings_path():

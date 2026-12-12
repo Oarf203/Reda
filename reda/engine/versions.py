@@ -1,13 +1,33 @@
 """Local Git snapshots with a private index, scoped to a single Reda project."""
 import os
 from pathlib import Path
-import re
+import tempfile
 import sqlite3
 import subprocess
 from contextlib import closing
 
 
+def checkpoint(folder, message):
+    """Called under the project writer lock, including for nested EDA folders."""
+    for root in (folder, *folder.parents):
+        if (root / '.pipeline/P0.json').is_file():
+            if (root / '.pipeline/version-policy.sqlite3').exists():
+                result = _manage(root,'version_auto',{'message':message})
+                if result['mode']=='full':
+                    return result['history'][0]['id']
+            break
+    return None
+
+
 def manage(project, action, args):
+    if action in ('version_save','version_mode'):
+        from reda.core.locks import writer
+        with writer(project):
+            return _manage(project, action, args)
+    return _manage(project, action, args)
+
+
+def _manage(project, action, args):
     state = project / '.pipeline'
     if not (state / 'P0.json').is_file() or state.resolve().parent != project:
         raise ValueError('请选择已初始化的项目')
@@ -39,7 +59,7 @@ def manage(project, action, args):
             if mode=='full' and not (repo/'HEAD').exists():
                 subprocess.run(['git','init','--bare',str(repo)],cwd=project,check=True,capture_output=True)
             db.execute('DELETE FROM policy');db.execute('INSERT INTO policy VALUES(?)',(mode,))
-        if action=='version_save':
+        if action=='version_save' or (action=='version_auto' and mode=='full'):
             if mode!='full':raise ValueError('请先启用全量记录')
             message=args.get('message','').strip() or '保存项目版本'
             if len(message)>200:raise ValueError('版本说明最多 200 字')
@@ -56,13 +76,31 @@ def manage(project, action, args):
             for line in git('log','--format=%H%x09%aI%x09%s').decode('utf8','replace').splitlines():
                 oid,date,subject=line.split('\t',2)
                 history.append(dict(id=oid,date=date,message=subject))
-        if action in ('version_files','version_preview'):
+        if action in ('version_files','version_preview','version_restore','version_diff'):
             oid=args.get('id','')
             if not any(h['id']==oid for h in history):raise ValueError('版本不存在')
+            if action=='version_diff':
+                changes=git('diff-tree','--root','--no-commit-id','--name-status','--no-renames','-r','-z',oid)
+                fields=changes.decode('utf8','replace').rstrip('\0').split('\0')
+                return [{'status':code,'path':path} for code,path in zip(fields[::2],fields[1::2])]
             entries=git('ls-tree','-rz',oid).split(b'\0'); blobs={}
             for entry in filter(None,entries):
                 meta,name=entry.split(b'\t',1); _,kind,blob=meta.split()
-                if kind==b'blob':blobs[name.decode('utf8','replace')]=blob.decode('ascii')
+                if action=='version_restore' and meta.split()[0] not in (b'100644',b'100755'):
+                    raise ValueError('恢复仅支持普通工程文件')
+                if kind==b'blob':blobs[name.decode('utf8')]=blob.decode('ascii')
+            if action=='version_restore':
+                output=Path(tempfile.mkdtemp(prefix='reda-restore-'+oid[:7]+'-')).resolve()
+                for name,blob in blobs.items():
+                    dest=(output/name).resolve()
+                    if not dest.is_relative_to(output) or ':' in name or '\\' in name:
+                        raise ValueError('无效快照路径')
+                    dest.parent.mkdir(parents=True,exist_ok=True)
+                    with dest.open('xb') as stream:
+                        stream.write(git('cat-file','blob',blob))
+                    if git('hash-object','--no-filters',str(dest)).strip().decode('ascii')!=blob:
+                        raise ValueError('恢复文件哈希不一致')
+                return {'path':str(output),'count':len(blobs),'id':oid}
             if action=='version_files':return sorted(blobs)
             blob=blobs.get(args.get('path'))
             if not blob:raise ValueError('文件不在此版本中')

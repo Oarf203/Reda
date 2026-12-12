@@ -10,6 +10,10 @@ def main():
     parser.add_argument('--ping', action='store_true')
     commands = parser.add_subparsers(dest='command')
     checks = commands.add_parser('check').add_subparsers(dest='checker', required=True)
+    from reda.checks import engineering
+    checks_by_name = {fn.__name__: key for key,fn in engineering.REGISTRY.items()}
+    for name in checks_by_name:
+        checks.add_parser(name).add_argument('--project',required=True)
     netlist = checks.add_parser('P4-netlist')
     netlist.add_argument('--netlist', required=True)
     netlist.add_argument('--intent', required=True)
@@ -62,7 +66,9 @@ def main():
             from reda.ops.parse_eprj3 import inspect_project
             print(json.dumps(inspect_project(args.project)))
             return 0
-        if args.checker == 'P8-drc':
+        if args.checker in checks_by_name:
+            report = engineering.check(args.project, checks_by_name[args.checker])
+        elif args.checker == 'P8-drc':
             report = drc.check(args.report)
         else:
             report = netlist_check.check(args.netlist, args.intent)
@@ -70,7 +76,7 @@ def main():
         print(json.dumps({'check': getattr(args, 'checker', args.command), 'status': 'unverified', 'error': str(error)}))
         return 2
     print(json.dumps(report))
-    return int(report['status'] == 'fail')
+    return {'pass':0, 'fail':1, 'unverified':2}[report['status']]
 
 
 if __name__ == '__main__':

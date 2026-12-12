@@ -41,6 +41,12 @@ def sha(path):
 
 
 def move_copy(project, ref, x, y):
+    from reda.core.locks import writer
+    with writer(project):
+        return _move_copy(project, ref, x, y)
+
+
+def _move_copy(project, ref, x, y):
     project = Path(project).resolve(strict=True)
     if project.suffix.lower() != '.eprj3' or not all(math.isfinite(v) for v in (x, y)):
         raise ValueError('expected .eprj3 project and finite coordinates')
@@ -48,12 +54,33 @@ def move_copy(project, ref, x, y):
     if len(boards) != 1:
         raise ValueError('move-copy requires exactly one PCB')
     source = boards[0]
-    before = read_pcb(source)['components']
+    baseline = read_pcb(source)
+    before = baseline['components']
     if ref not in before or (before[ref]['x'], before[ref]['y']) == (x, y):
         raise ValueError('expected an existing designator and changed coordinates')
     original_hash = sha(source)
-    dest = Path(tempfile.mkdtemp(prefix='reda-m2-')) / project.stem
-    shutil.copytree(project.parent, dest)
+    from reda.engine.versions import checkpoint
+    version = checkpoint(project.parent, f'Before moving {ref}')
+    work = Path(tempfile.mkdtemp(prefix='reda-edit-'))
+    backup = work / 'recovery' / project.stem
+    dest = work / 'candidate' / project.stem
+    shutil.copytree(project.parent, backup, ignore=shutil.ignore_patterns('.pipeline', '.git'))
+    if sha(backup/'pcb'/source.name) != original_hash:
+        raise ValueError('source changed during backup')
+    shutil.copytree(backup, dest)
+    try:
+        result = _edit(project, ref, x, y, dest, source, baseline, original_hash)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        restored = work / 'restored' / project.stem
+        shutil.copytree(backup, restored)
+        if sha(restored/'pcb'/source.name) != original_hash:
+            raise ValueError(f'recovery verification failed: {backup}') from exc
+        raise ValueError(f'{exc}; restored copy: {restored/project.name}') from exc
+    return dict(result, recovery=str(backup/project.name), snapshot=version)
+
+
+def _edit(project, ref, x, y, dest, source, baseline, original_hash):
+    before = baseline['components']
     changed = dest / 'pcb' / source.name
     if sha(changed) != original_hash:
         raise ValueError('source changed during copy')
@@ -76,8 +103,13 @@ def move_copy(project, ref, x, y):
             raise ValueError(f'disk readback did not match at {changed}')
     finally:
         call('session', 'close', '--session', sid)
-    after = read_pcb(changed)['components']
+    from reda.ops.board_diff import compare
+    updated = read_pcb(changed)
+    after = updated['components']
+    delta = compare(baseline,updated)
+    if delta['connections'] or delta['added'] or delta['removed']:
+        raise ValueError('unexpected component or network change')
     if after != expected or sha(changed) == original_hash or sha(source) != original_hash:
         raise ValueError('post-close verification failed')
-    return dict(status='pass', project=str(dest/project.name), ref=ref, components=len(before),
+    return dict(status='pass', project=str(dest/project.name), ref=ref, components=len(before), changes=delta,
                 before=before[ref], after=after[ref], before_sha256=original_hash, after_sha256=sha(changed))

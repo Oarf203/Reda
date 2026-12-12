@@ -17,7 +17,7 @@ class ProjectDispatchTests(unittest.TestCase):
             if 'receipts' in context:
                 answer = '发现间距违规'
             elif context['id'] == 'project':
-                answer = json.dumps({'tool':'delegate','args':{'stage':'P8','task':'复查间距'}})
+                answer = json.dumps({'tool':'delegate','args':{'stage':'P9','task':'复查间距'}})
             else:
                 self.assertIn('check_drc', context['capabilities']['tools'])
                 answer = json.dumps({'tool':'check_drc','args':{}})

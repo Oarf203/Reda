@@ -1,6 +1,11 @@
 #![windows_subsystem = "windows"]
 use std::{env, path::Path, process::Command};
 
+fn engine_root() -> std::path::PathBuf {
+    env::var_os("REDA_ENGINE_ROOT").map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_owned())
+}
+
 #[tauri::command]
 fn engine_ping(window: tauri::Window) -> Result<serde_json::Value, String> {
     let mut cmd = Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
@@ -9,7 +14,7 @@ fn engine_ping(window: tauri::Window) -> Result<serde_json::Value, String> {
         cmd.creation_flags(0x08000000);
     }
     let output = cmd.args(["-B", "-m", "reda.engine", "--ping"])
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
+        .current_dir(engine_root())
         .output().map_err(|e| e.to_string())?;
     if !output.status.success() { return Err(String::from_utf8_lossy(&output.stderr).into_owned()); }
     let reply: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
@@ -24,7 +29,7 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
         let mut cmd = Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
         let output = cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage, &artifact])
-            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).output().map_err(|e| e.to_string())?;
+            .current_dir(engine_root()).output().map_err(|e| e.to_string())?;
         let reply = serde_json::from_slice(&output.stdout).map_err(|_| String::from_utf8_lossy(&output.stderr).into_owned())?;
         if output.status.success() { Ok(reply) } else { Err(format!("{reply}")) }
     }).await.map_err(|e| e.to_string())?
@@ -38,7 +43,7 @@ async fn ask_stream(project: String, stage: String, artifact: String, updates: t
         let mut cmd=Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
         let mut child=cmd.args(["-B","-u","-m","reda.engine.dashboard","ask",&project,&stage,&artifact])
-            .env("REDA_STREAM_SCOPE",&stage).current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
+            .env("REDA_STREAM_SCOPE",&stage).current_dir(engine_root())
             .stdout(Stdio::piped()).spawn().map_err(|e|e.to_string())?;
         let mut result=serde_json::Value::Null;
         for line in BufReader::new(child.stdout.take().unwrap()).lines() {

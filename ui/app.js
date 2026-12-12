@@ -1,7 +1,20 @@
 const $ = s => document.querySelector(s);
+const wallpaper = $('#wallpaper');
+function setWallpaper(value) {
+  wallpaper.value = value === 'pixel' ? 'pixel' : 'glass';
+  document.documentElement.dataset.wallpaper = wallpaper.value;
+}
+try { setWallpaper(localStorage.getItem('reda.wallpaper')); }
+catch { setWallpaper('glass'); }
+wallpaper.onchange = () => {
+  setWallpaper(wallpaper.value);
+  try { localStorage.setItem('reda.wallpaper',wallpaper.value); }
+  catch { error('壁纸已切换，但无法保存偏好'); }
+};
 const names = ['需求规格','参考与对标','架构选型','电源树','原理图','器件封装','布局','布线','电气检查','可制造性','制造包','首件验证','复盘'];
 const labels = {pending:'待开始',running:'运行中',checking:'检查中',passed:'通过',failed:'未通过',blocked:'受阻',skipped:'已跳过'};
 const folders = new Map();
+const drafts = new Map();
 let selectedProject = '', selectedStage = '';
 function el(tag,text,parent) {
   const node = document.createElement(tag);
@@ -20,7 +33,9 @@ async function browse(path, action='files') {
   const view=await invoke(action,project,selectedStage,path);
   if(seq!==browseRequest||project!==selectedProject)return;
   const here=view.path??path;
-  el('strong',project+'/'+(here==='.'?'':here),list);
+  const owner=folders.get(project)?.data?.stages.find(s=>here===`stages/${s.id}` || here.startsWith(`stages/${s.id}/`));
+  if(owner)el('strong',`${owner.number} ${owner.name}`,list);
+  el('small',project+'/'+(here==='.'?'':here),list);
   if(here && here!=='.')el('button','↑ 上一级',list).onclick=()=>browse(here.split('/').slice(0,-1).join('/')).catch(error);
   for(const item of view.items||[]){
     const child=[here==='.'?'':here,item.name].filter(Boolean).join('/');
@@ -36,7 +51,8 @@ function select(project,stage='') {
   const changed=project!==selectedProject;
   selectedProject=project; selectedStage=stage; error('');
   $('#jump').disabled=!stage;
-  if(changed){browse('').catch(error);showVersions().catch(error);}
+  browse('').catch(error);
+  if(changed)showVersions().catch(error);
   for(const [name,folder] of folders) {
     for(const button of folder.node.querySelectorAll('button[data-stage]')) {
       button.setAttribute('aria-current',String(name===project && button.dataset.stage===stage));
@@ -84,38 +100,91 @@ async function load(project) {
 function addFolder(project) {
   const node=el('details','',$('#tree'));
   const summary=el('summary','',node);
-  el('span','📁',summary).setAttribute('aria-hidden','true');el('span',project,summary);
+  el('span',project,summary);
   const folder={node,children:el('div','',node),generation:0,data:null};
   folders.set(project,folder);
   node.ontoggle=()=>{if(node.open){select(project);load(project).catch(error);}};
   return folder;
 }
 function displayStage(data,key) {
+  if(key==='project')return 'P0 项目主代理';
   const i=data?.stages.findIndex(s=>s.id===key) ?? -1;
   return i<0?key:`${data.stages[i].number}　${data.stages[i].name}`;
 }
+let activeTab='files';
+function switchPanel(page){
+  activeTab=page;
+  for(const button of document.querySelectorAll('#tabs button')){
+    const current=button.dataset.page===page;
+    button.setAttribute('aria-pressed',String(current));
+    const pane=document.getElementById(button.dataset.page);
+    pane.hidden=!current;
+    const detail=pane.querySelector(':scope > details.auto');
+    if(detail)detail.open=current;
+  }
+  $('#panel-body').scrollTop=0;
+}
+for(const button of document.querySelectorAll('#tabs button')) button.onclick=()=>switchPanel(button.dataset.page);
 function render() {
   const center=$('#content');center.replaceChildren();
   const project=selectedProject, stage=selectedStage, data=folders.get(project)?.data;
   $('#crumb').textContent=project?'工作区 / '+project:'工作区';
   $('#title').textContent=stage?displayStage(data,stage):project||'项目工作区';
-  if(!data){el('p',project?'正在读取项目…':'从左侧创建或展开项目文件夹。',center);return;}
+  for(const id of ['tasks','changes','proof'])document.getElementById(id).replaceChildren();
+  $('#progress').textContent=data?`${data.stages.filter(s=>s.status==='passed').length} / ${data.stages.length} 通过`:'';
+  switchPanel(activeTab);
+  if(!data){el('p',project?'正在读取项目…':'暂无项目',center);return;}
   const bar=el('div','',center);bar.className='chat-toolbar';
   el('strong',stage?'工序代理':'项目主代理',bar);
   const toggle=el('button','选项',bar);toggle.setAttribute('aria-expanded','false');
   const box=el('section','',center);box.className='chat-options';box.hidden=true;
   toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));};
   renderAssistant(center,project,stage||'project',box);
-  if(!stage){
-    const changes=el('details','',box);el('summary','共享需求与变更',changes);
+  {
+    const tasks=el('details','',$('#tasks'));
+    tasks.className='auto';
+    el('summary','后台任务',tasks);
+    const jobs=el('div','',tasks);
+    let timer;
+    async function updateJobs(){
+      clearTimeout(timer);
+      if(!tasks.isConnected || !tasks.open)return;
+      const rows=(await invoke('jobs',project)).filter(job=>!stage||job.target===stage);
+      if(!tasks.isConnected || !tasks.open)return;
+      const expanded=new Set([...jobs.querySelectorAll('details[open]')].map(row=>row.dataset.id));
+      jobs.replaceChildren();
+      const states={queued:'排队中',running:'运行中',failed:'失败',done:'已完成',interrupted:'已中断',cancelled:'已取消'};
+      if(!rows.length)el('p','暂无后台任务',jobs);
+      for(const job of rows){
+        const item=el('details','',jobs);
+        item.dataset.id=job.id;
+        item.open=expanded.has(job.id);
+        el('summary',`${displayStage(data,job.target)} · ${states[job.state]}`,item);
+        el('small',`${job.provider} · ${job.id.slice(0,8)}`,item);
+        el('p',job.task,item);
+        if(job.result)el('pre',JSON.parse(job.result).answer,item);
+        if(job.state==='done')continue;
+        const cancel=['queued','running'].includes(job.state);
+        const btn=el('button',cancel?'取消任务':'重试',item);
+        btn.onclick=async()=>{
+          btn.disabled=true;
+          try{await invoke(cancel?'cancel_job':'retry_job',project,'',job.id);await updateJobs();}
+          catch(e){error(e);btn.disabled=false;}
+        };
+      }
+      if(rows.some(j=>!j.result))timer=setTimeout(()=>updateJobs().catch(error),2500);
+    }
+    tasks.ontoggle=()=>updateJobs().catch(error);
+    const changes=el('details','',$('#changes'));changes.className='auto';
+    el('summary','共享需求与变更',changes);
     const body=el('div','',changes);
     async function showChanges(){
-      const view=await invoke('shared_status',project,'project');body.replaceChildren();
-      for(const record of view.records)el('p',`${record.key}@${record.version} · ${record.owner}　${record.value}`,body);
+      const view=await invoke('shared_status',project,stage||'project');body.replaceChildren();
+      for(const record of view.records)el('p',`${record.key}@${record.version} · ${displayStage(data,record.owner)}　${record.value}`,body);
       for(const change of view.changes){
-        el('p',`${change.origin} 提议修改 ${change.key}@${change.base} → ${change.value}。${change.reason}　证据：${change.evidence}`,body);
-        el('small',`${change.status} · 待复核 ${change.pending.map(p=>p.join('/')).join('、')||'无'} · 返回 ${change.origin}`,body);
-        if(change.status==='proposed'){
+        el('p',`${displayStage(data,change.origin)} 提议修改 ${change.key}@${change.base} → ${change.value}。${change.reason}　证据：${change.evidence}`,body);
+        el('small',`${change.status} · 待复核 ${change.pending.map(([s,k])=>displayStage(data,s)+'/'+k).join('、')||'无'} · 返回 ${displayStage(data,change.origin)}`,body);
+        if(!stage && change.status==='proposed'){
           const why=el('input','',body);why.placeholder='决定理由';
           for(const [label,accept] of [['采纳','true'],['驳回','false']]){
             const button=el('button',label,body);button.onclick=async()=>{try{await invoke('decide_change',project,'project',JSON.stringify({id:change.id,accept:accept==='true',reason:why.value}));await showChanges();}catch(e){error(e);}};
@@ -123,14 +192,49 @@ function render() {
         }
       }
       if(!view.records.length)el('p','暂无共享记录',body);
-      if(view.changes.length && view.untracked_stages.length)el('p','尚无依赖登记，影响待判定：'+view.untracked_stages.join('、'),body);
+      if(view.changes.length && view.untracked_stages.length)el('p','尚无依赖登记，影响待判定：'+view.untracked_stages.map(s=>displayStage(data,s)).join('、'),body);
     }
     changes.ontoggle=()=>{if(changes.open)showChanges().catch(error);};
     el('p',`${data.stages.filter(s=>s.status==='passed').length} / ${data.stages.length} 道工序通过`,box);
     el('h2','工程文件',box);el('p',data.files.join('\n')||'暂无工程文件',box);
+    const proof=$('#proof');
+    for(const item of data.stages.filter(s=>stage?s.id===stage:s.evidence||s.requires)){
+      const entry=el('details','',proof);
+      el('summary',`${item.number} ${item.name} · ${labels[item.status]}`,entry);
+      entry.open=Boolean(stage);
+      if(item.requires)el('p','前置：'+item.requires.map(id=>displayStage(data,id)).join('、'),entry);
+      if(item.evidence){
+        const ev=item.evidence;
+        if(ev.error)el('p',ev.error,entry);
+        if(Array.isArray(ev.violations)){
+          el('strong',`违规 ${ev.violations.length} 项`,entry);
+          for(const v of ev.violations.slice(0,3)){
+            el('p',v.errorType,entry).className='violation';
+            el('small',[v.obj1Type,v.obj2Type].filter(Boolean).join(' / '),entry);
+            if(Number.isFinite(v.minDistance)&&Number.isFinite(v.clearance))
+              el('p',`实测 ${+v.minDistance.toFixed(4)} · 要求 ${+v.clearance.toFixed(4)}`,entry);
+          }
+        }
+        const raw=el('details','',entry);el('summary','原始报告',raw);
+        el('pre',JSON.stringify(ev,null,2),raw);
+      }
+      for(const file of Object.keys(item.artifacts||{})){
+        const show=el('button',file,entry), preview=el('pre','',entry);
+        show.onclick=async()=>{
+          try{preview.textContent=await invoke('evidence',project,item.id,file);}
+          catch(e){preview.textContent=String(e);}
+        };
+      }
+      if(!item.evidence&&!item.requires)el('p','暂无检查结果',entry);
+      if(!stage)el('button','进入工序',entry).onclick=()=>select(project,item.id);
+    }
+    if(!proof.childElementCount)el('p','暂无检查证据',proof);
+    switchPanel(activeTab);
+  }
+  if(!stage){
     el('h2','决策台账',box);
     if(!data.decisions.length)el('p','暂无记录',box);
-    for(const d of data.decisions)el('p',`${d.stage} · ${d.kind} · ${d.owner}　${d.reason}`,box);
+    for(const d of data.decisions)el('p',`${displayStage(data,d.stage)} · ${d.kind} · ${d.owner}　${d.reason}`,box);
     const report=el('details','',box);el('summary','项目检查报告',report);
     for(const s of data.stages.filter(s=>s.evidence||s.requires)){
       const button=el('button',`${s.number}　${labels[s.status]}`,report);button.onclick=()=>select(project,s.id);
@@ -151,7 +255,7 @@ function render() {
   if(s.requires)el('p','等待前置工序　'+s.requires.map(k=>displayStage(data,k)).join('、'),box);
   el('h2','检查输入',box);el('p',s.rule.files.join('、'),box);
   const run=el('button','运行 '+s.number,box);run.className='primary';run.disabled=s.status==='skipped';
-  run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);await load(project);}catch(e){error(e);run.disabled=false;}};
+  run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);if(selectedProject===project&&selectedStage===stage)switchPanel('proof');await load(project);}catch(e){error(e);run.disabled=false;}};
   if(s.evidence){el('h2','检查结果',box);el('pre',JSON.stringify(s.evidence,null,2),box);}
   for(const file of Object.keys(s.artifacts||{})){
     const button=el('button','查看 '+file,box),preview=el('pre','',box);
@@ -160,10 +264,11 @@ function render() {
 }
 $('#create').onsubmit=async e=>{
   e.preventDefault();const input=e.target.querySelector('input'),name=input.value.trim();
-  try{await invoke('create',name);addFolder(name).node.open=true;input.value='';}catch(e){error(e);}
+  try{await invoke('create',name,'',$('#create-scheme').value);addFolder(name).node.open=true;input.value='';}catch(e){error(e);}
 };
 async function start(){
   await window.__TAURI__.core.invoke('engine_ping');
+  syncScheme(await invoke('model_scheme'));
   const projects=await invoke('list');projects.forEach(addFolder);
   if(projects.length)folders.get(projects[0]).node.open=true;else render();
 }
@@ -186,13 +291,49 @@ function editProvider(name = '') {
   }
   providerForm.elements.namedItem(name ? 'model' : 'name').focus();
 }
+function syncScheme(scheme) {
+  const select = $('#create-scheme');
+  const custom = select.querySelector('[value="custom"]');
+  custom.disabled = !scheme.routes.project;
+  custom.textContent = custom.disabled ? '自定义方案（待配置）' : '自定义方案';
+  select.value = scheme.mode;
+}
+const schemeForm = $('#scheme-form');
+$('#edit-scheme').onclick = async () => {
+  try {
+    const scheme = await invoke('model_scheme');
+    const routes = $('#scheme-routes'); routes.replaceChildren();
+    for (const [i, name] of ['项目主代理', ...names].entries()) {
+      const scope = i === 0 ? 'project' : `P${i-1}`;
+      const select = el('select','',el('label',`P${i} ${name}`,routes));
+      select.name = scope;
+      el('option', i ? '跟随项目主代理' : '请选择项目模型', select).value = '';
+      for (const profile of Object.keys(config.profiles)) el('option',profile,select).value = profile;
+      select.value = scheme.routes[scope] || '';
+    }
+    schemeForm.elements.mode.value = scheme.mode;
+    schemeForm.elements.mode.onchange = () => {routes.hidden=schemeForm.elements.mode.value==='default';};
+    schemeForm.elements.mode.onchange();
+    $('#model-title').textContent='项目模型方案'; $('#provider-list').hidden=true;schemeForm.hidden=false;
+    $('#model-error').textContent='';
+  } catch(e) { $('#model-error').textContent=String(e); }
+};
+$('#scheme-back').onclick=()=>showProviders();
+schemeForm.onsubmit=async e=>{
+  e.preventDefault();
+  const {mode,...routes}=Object.fromEntries(new FormData(schemeForm));
+  try {syncScheme(await invoke('save_model_scheme','','',JSON.stringify({mode,routes})));showProviders();}
+  catch(err){$('#model-error').textContent=String(err);}
+};
 function showProviders() {
+  schemeForm.hidden=true;
   $('#model-title').textContent = '模型供应商';
   $('#provider-list').hidden = false;
   providerForm.hidden = true;
   $('#model-error').textContent = '';
   const cards = $('#provider-cards');
   cards.replaceChildren();
+  if (!Object.keys(config.profiles).length) el('p','尚未配置模型。添加自己的供应商后，点击「设为默认」。',cards);
   for (const [name, profile] of Object.entries(config.profiles)) {
     const card = el('article','',cards);
     card.className = 'provider-card';
@@ -261,6 +402,9 @@ function renderAssistant(box,project,stage,options) {
   const notes = el('textarea','',memory), save = el('button','保存记忆',memory);
   notes.maxLength=8000; notes.setAttribute('aria-label','工序记忆');
   const question = el('textarea','',composer); question.placeholder=master?'与项目主代理对话…':'与工序代理对话…'; question.maxLength=8000;
+  question.value=drafts.get(key)||'';
+  question.oninput=()=>drafts.set(key,question.value);
+  question.setAttribute('aria-label',master?'项目消息':'工序消息');
   const send = el('button','发送给 '+provider,composer), status = el('pre','',messages);
   let version;
   const follow = master ? null : el('button','跟随主代理模型（Ctrl+Shift+M）',options);
@@ -271,7 +415,7 @@ function renderAssistant(box,project,stage,options) {
       follow.disabled=true;
       try {
         const thread=await invoke('agent',project,stage,JSON.stringify({inherit_only:true}));
-        provider=thread.agent.effective; choice.value=''; send.textContent='发送给 '+provider;
+        provider=thread.agent.effective; choice.value=''; send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置';
         status.textContent='已跟随项目主代理模型：'+provider;
       } catch(e){status.textContent=String(e);} finally {follow.disabled=false;}
     };
@@ -279,7 +423,7 @@ function renderAssistant(box,project,stage,options) {
   async function refreshThread() {
     const thread=await invoke('thread',project,stage);
     provider=thread.agent.effective; choice.value=thread.agent.profile; role.value=thread.agent.role;
-    send.textContent='发送给 '+provider; apply.disabled=false;
+    send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置'; apply.disabled=false;
     if (follow) follow.disabled=false;
     const seg=thread.segment;
     token={number:seg.number,last:thread.turns.at(-1)?.id??seg.start_id};
@@ -288,7 +432,7 @@ function renderAssistant(box,project,stage,options) {
     if(seg.handoff){const h=JSON.parse(seg.handoff);lines.push('交接下一步　'+h.next,h.summary);}
     if(thread.updated_since?.length)lines.push('交接后已更新：'+thread.updated_since.join('、'));
     if(seg.checkpoint)lines.push('压缩检查点',seg.checkpoint);
-    for(const r of thread.receipts)lines.push(`第 ${r.origin} 段派单 ${r.id} · ${r.target}`,JSON.parse(r.result).answer);
+    for(const r of thread.receipts)lines.push(`第 ${r.origin} 段派单 ${r.id} · ${displayStage(folders.get(project)?.data,r.target)}`,JSON.parse(r.result).answer);
     opening.textContent=lines.join('\n');archives.replaceChildren();
     for(let n=seg.number-1;n>0;n--){const group=el('details','',archives);el('summary','归档第 '+n+' 段',group);const pre=el('pre','',group);
       group.ontoggle=async()=>{if(group.open)try{const archive=await invoke('archive',project,stage,JSON.stringify({number:n}));pre.textContent=archive.turns.map(t=>`#${t.id} 你：${t.question}\n${t.provider}：${t.answer}`).join('\n\n')||'本段无已完成问答';}catch(e){pre.textContent=String(e);}};}
@@ -303,7 +447,7 @@ function renderAssistant(box,project,stage,options) {
     messages.scrollTop=messages.scrollHeight;
     notes.placeholder=thread.sections.map(s=>'## '+s).join('\n');
     notes.value=thread.memory; version=thread.version; save.disabled=false;
-    send.disabled=pendingThreads.has(key);
+    send.disabled=!provider || pendingThreads.has(key);
   }
   save.disabled=send.disabled=true;
   refreshThread().catch(e=>status.textContent=String(e));
@@ -311,7 +455,7 @@ function renderAssistant(box,project,stage,options) {
     apply.disabled=true;
     try {
       const thread=await invoke('agent',project,stage,JSON.stringify({profile:choice.value,role:role.value}));
-      provider=thread.agent.effective; send.textContent='发送给 '+provider; status.textContent='代理配置已保存';
+      provider=thread.agent.effective; send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置'; status.textContent='代理配置已保存';
     } catch(e){status.textContent=String(e);} finally {apply.disabled=false;}
   };
   save.onclick=async()=>{
@@ -322,11 +466,14 @@ function renderAssistant(box,project,stage,options) {
   send.onclick=async()=>{
     if(!question.value.trim()||pendingThreads.has(key))return;
     pendingThreads.add(key);send.disabled=true;status.textContent='等待模型回复…';
+    const sent=question.value;
     try {
       const updates=new window.__TAURI__.core.Channel();
       let live=''; updates.onmessage=piece=>{live+=piece;status.textContent=live;messages.scrollTop=messages.scrollHeight;};
       await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify({provider,question:question.value}),updates});
-      question.value='';status.textContent='';
+      if(drafts.get(key)===sent)drafts.delete(key);
+      if(question.value===sent)question.value='';
+      status.textContent='';
     }
     catch(e){status.textContent=String(e);}
     finally {pendingThreads.delete(key);if(panel.isConnected)await refreshThread().catch(e=>status.textContent=String(e));else if(selectedProject===project&&selectedStage===stage)render();}

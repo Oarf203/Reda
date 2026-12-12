@@ -35,6 +35,21 @@ async function showVersions() {
         const files = await send('version_files', {id:entry.id});
         el('small', entry.date, body);
         const preview = el('pre', '', body);
+        const diff = el('button','与前一版比较',body);
+        diff.onclick = async () => {
+          try {
+            const changes = await send('version_diff',{id:entry.id});
+            preview.textContent = changes.map(r=>`${({A:'新增',D:'删除',M:'修改'})[r.status]||r.status} ${r.path}`).join('\n') || '无差异';
+          } catch(e) {error(e);}
+        };
+        const restore = el('button','恢复到新目录',body);
+        restore.onclick = async () => {
+          restore.disabled = true;
+          try {
+            const result = await send('version_restore',{id:entry.id});
+            preview.textContent = `已恢复 ${result.count} 个文件\n${result.path}`;
+          } catch(e) {error(e);} finally {restore.disabled=false;}
+        };
         for (const path of files) {
           const button = el('button', path, body);
           button.onclick = async () => {

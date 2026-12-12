@@ -17,18 +17,23 @@ def ranked(rows, query):
     wanted = terms(query)
     def score(row):
         key = str(row.get('key', '')).casefold()
-        exact = bool(key and key in query.casefold())
+        exact = bool(key and (key in wanted or re.search(r'(?<![a-z0-9_.-])'+re.escape(key)+r'(?![a-z0-9_.-])',query.casefold())))
         return exact, len(wanted & terms(json.dumps(row, ensure_ascii=False)))
     return sorted(rows, key=score, reverse=True)
 
 
 def brief(view, question):
-    records = ranked(view['records'], question)
-    changes = ranked([c for c in view['changes'] if c['status'] in ('proposed','review')], question)
-    return {'record_count':len(records), 'open_change_count':len(changes),
-            'records':[{'key':r['key'],'version':r['version'],'owner':r['owner'],'value':r['value'][:180]} for r in records[:6]],
-            'changes':[{'id':c['id'],'key':c['key'],'status':c['status'],'proposed_value':c['value'][:120],
-                        'pending':c['pending'][:4]} for c in changes[:4]]}
+    records = ranked(reversed(view['records']), question)
+    changes = ranked(reversed(view['changes']), question)
+    active = [c for c in changes if c['status'] in ('proposed','review')]
+    chosen = changes[:1] + [c for c in active if c not in changes[:1]][:2]
+    return {'record_count':len(records), 'open_change_count':len(active),
+            'records':[{'key':r['key'],'version':r['version'],'owner':r['owner'],
+                        'value':r['value'][:180],'evidence':r.get('evidence','')[:80]} for r in records[:5]],
+            'changes':[{'id':c['id'],'key':c['key'],'status':c['status'],'base':c['base'],
+                        'proposed_value':c['value'][:100], 'reason':c['reason'][:140],
+                        'decision_reason':(c.get('decision_reason') or '')[:140],
+                        'pending':c['pending'][:3]} for c in chosen]}
 
 
 def notes(text, question, limit=1400):
@@ -50,22 +55,71 @@ def notes(text, question, limit=1400):
     return '\n'.join(lines)[:limit]
 
 
+def history_hits(db, stage, question, through):
+    wanted = terms(question)
+    if not wanted:
+        return []
+    matches = []
+    for turn_id, prompt, answer in db.execute(
+            'SELECT id,question,answer FROM turns WHERE stage=? AND id<=? ORDER BY id DESC',
+            (stage, through)):
+        raw = prompt + '\n' + answer
+        common = wanted & terms(raw)
+        if not common:
+            continue
+        token = max(common, key=lambda t: (len(t), t))
+        start = max(0, raw.casefold().find(token) - 55)
+        matches.append((len(common), turn_id, {'id':turn_id, 'offset':start,
+                                               'excerpt':raw[start:start+160]}))
+    return [item for _, _, item in sorted(matches, reverse=True)[:2]]
+
+
 def encode_context(context, limit=10000):
+    if limit < 2:
+        raise ValueError('JSON context needs at least two characters')
     packed = {}
     def encode(value):
         return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
-    priority = ('id','project','status','progress','requires','handoff','late_receipts','checkpoint','capabilities','stage_directory','stages','shared','receipts','evidence')
-    for key in priority:
-        if key not in context:
-            continue
-        value = context[key]
-        if len(encode({**packed, key:value})) > limit:
-            room = max(0, limit - len(encode(packed)) - 100)
-            raw = encode(value)
-            value = {'excerpt':raw[:room//2], 'truncated':True}
-        candidate = {**packed, key:value}
-        if len(encode(candidate)) <= limit:
-            packed = candidate
+    def fit(value, budget):
+        raw = encode(value)
+        if len(raw) <= budget:
+            return value
+        lo, hi = 0, min(len(raw), budget)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if len(encode({'excerpt':raw[:mid], 'truncated':True})) <= budget:
+                lo = mid
+            else:
+                hi = mid - 1
+        return {'excerpt':raw[:lo], 'truncated':True}
+
+    budgets = {'id':32,'project':120,'status':36,'requires':150,'progress':350,
+               'evidence':1050,'receipts':1350,'handoff':1100,'shared':1900,
+               'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
+               'checkpoint':550,'history_hits':420}
+    values = dict(context)
+    for field, first in [('handoff', ('next','updated_since','source','through')),
+                         ('shared', ('changes','records'))]:
+        if isinstance(values.get(field),dict):
+            value = values[field]
+            values[field] = {**{k:value[k] for k in first if k in value}, **value}
+    if isinstance(values.get('shared'),dict) and len(encode(values['shared']))>budgets['shared']:
+        shared_values = values['shared']
+        values['shared'] = {
+            'records':fit(shared_values.get('records',[]), 850),
+            'changes':fit(shared_values.get('changes',[]), 850),
+            'record_count':shared_values.get('record_count'),
+            'open_change_count':shared_values.get('open_change_count'),
+        }
+    # Reserve each section before redistributing spare room to the largest evidence.
+    for key, budget in budgets.items():
+        if key in values:
+            candidate = {**packed, key:fit(values[key],budget)}
+            if len(encode(candidate)) <= limit:
+                packed = candidate
+    for key in packed:
+        room = limit - len(encode(packed)) + len(encode(packed[key]))
+        packed[key] = fit(values[key],room)
     return encode(packed)
 
 
@@ -78,6 +132,17 @@ def retrieve(project, stage, args):
     if kind in ('turns','notes'):
         with closing(connection(project)) as db:
             if kind=='turns':
+                if 'id' in args:
+                    turn_id = args['id']
+                    if type(turn_id) is not int:
+                        raise ValueError('需要消息编号')
+                    row = db.execute('SELECT question,answer FROM turns WHERE stage=? AND id=?',
+                                     (stage,turn_id)).fetchone()
+                    if not row:
+                        raise ValueError('当前对话没有此消息')
+                    raw = row['question'] + '\n' + row['answer']
+                    return {'id':turn_id, 'excerpt':raw[offset:offset+1000],
+                            'next_offset':offset+1000 if offset+1000<len(raw) else None}
                 rows=[dict(r) for r in db.execute('SELECT id,question,answer FROM turns WHERE stage=? ORDER BY id DESC',(stage,))]
             else:
                 row=db.execute('SELECT body FROM notes WHERE stage=?',(stage,)).fetchone()

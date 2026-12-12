@@ -55,7 +55,8 @@ def operation(db, project, stage, action, args):
     if not next_step or len(next_step)>1500:raise ValueError('请填写下一步，最多 1500 字')
     records=shared.operate(project,stage)['records']
     active_tasks=[dict(r) for r in db.execute('SELECT id,target,task FROM dispatches WHERE parent=? AND delivered IS NULL',(stage,))]
-    handoff=dict(source=seg['number'],through=last,next=next_step,summary=excerpt(rows) or seg['checkpoint'],
+    recent = [r for r in rows if r['id'] > seg['covered']]
+    handoff=dict(source=seg['number'],through=last,next=next_step,summary='\n'.join(filter(None,(seg['checkpoint'],excerpt(recent)))),
                  versions={r['key']:r['version'] for r in records},tasks=active_tasks)
     db.execute('INSERT INTO segments(stage,number,start_id,handoff) VALUES(?,?,?,?)',(stage,seg['number']+1,last,json.dumps(handoff,ensure_ascii=False)))
     return current(db,stage)

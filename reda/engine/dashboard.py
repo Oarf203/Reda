@@ -11,17 +11,32 @@ from reda.pipeline import stages
 def dashboard(action, project='', stage='', artifact=''):
     root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
     if action == 'list':
-        return sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink()
+        from reda.model.jobs import recover
+        import sqlite3
+        names = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink()
                       and (p / '.pipeline/P0.json').is_file()) if root.is_dir() else []
+        for name in names:
+            try:
+                recover(root/name)
+                stages.recover_checks(root/name)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                print(f'{name}: {exc}', file=sys.stderr)
+        return names
     if action in ('providers', 'activate', 'configure', 'save_profile'):
         from reda.model import providers
         if action == 'providers':
             return providers.settings()
         return providers.activate(project, json.loads(artifact) if action != 'activate' else None,
                                   set_active=action != 'save_profile')
+    if action in ('model_scheme','save_model_scheme'):
+        from reda.model import schemes
+        return schemes.get() if action == 'model_scheme' else schemes.save(json.loads(artifact))
     directory = (root / project).resolve()
     if not project or directory.parent != root or directory.name != project:
         raise ValueError('请输入有效的项目目录名')
+    if action in ('jobs','cancel_job','retry_job'):
+        from reda.model.jobs import manage
+        return manage(directory,action,artifact)
     if action in ('shared_status', 'decide_change'):
         from reda.pipeline import shared
         return shared.operate(directory, stage, action, json.loads(artifact) if artifact else {})
@@ -29,7 +44,8 @@ def dashboard(action, project='', stage='', artifact=''):
         from reda.model.conversations import handle
         return handle(directory, stage, action, json.loads(artifact) if artifact else {})
     if action == 'create':
-        return stages.init(directory)
+        from reda.model import schemes
+        return schemes.create(directory, artifact or 'default')
     if action == 'add_stage':
         options = json.loads(stage) if stage else {}
         return stages.catalog.add(directory, artifact, **options)
@@ -44,7 +60,7 @@ def dashboard(action, project='', stage='', artifact=''):
         ledger = directory / '.pipeline/ledger.jsonl'
         return dict(stages=states, files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')),
                     decisions=[json.loads(line) for line in ledger.read_text(encoding='utf8').splitlines() if line.strip()])
-    if action in ('version_status','version_mode','version_save','version_files','version_preview'):
+    if action in ('version_status','version_mode','version_save','version_files','version_preview','version_diff','version_restore'):
         from reda.engine.versions import manage
         return manage(directory, action, json.loads(artifact) if artifact else {})
     if action in ('files','stage_dir'):

@@ -19,7 +19,7 @@ class SegmentTests(unittest.TestCase):
             elif 'receipts' in context:
                 answer='Checked'
             else:
-                answer=json.dumps({'tool':'delegate','args':{'stage':'P8','task':'Check PCB'}})
+                answer=json.dumps({'tool':'delegate','args':{'stage':'P9','task':'Check PCB'}})
             return dict(provider=name, model='test',answer=answer)
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, REDA_PROJECTS=tmp), patch('reda.model.providers.ask',side_effect=mock):

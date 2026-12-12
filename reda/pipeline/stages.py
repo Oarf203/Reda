@@ -72,7 +72,30 @@ def decision(project, stage, kind, owner, reason, rule=None):
     return record
 
 
+def recover_checks(project):
+    from reda.core.locks import writer, Busy
+    try:
+        with writer(project):
+            for key in catalog.ids(project):
+                path = project / '.pipeline' / f'{key}.json'
+                if not path.is_file():
+                    continue
+                state = load_json(path)
+                if state.get('status') in ('running','checking'):
+                    state.update(status='failed', evidence={'status':'unverified',
+                                 'error':'检查进程已中断，请重新运行'})
+                    store(path,state)
+    except Busy:
+        return
+
+
 def run(project, stage, cards=None):
+    from reda.core.locks import writer
+    with writer(project):
+        return _run(project, stage, cards)
+
+
+def _run(project, stage, cards=None):
     state = read_stage(project, stage)
     if state['status'] == 'skipped':
         return state

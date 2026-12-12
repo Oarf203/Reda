@@ -1,0 +1,39 @@
+/* Keep the pixel pattern in the gutters, outside the reading area. */
+html[data-wallpaper="pixel"] {
+  --ink:#25334a; --muted:#42516a; --line:#8798a6;
+  --mint:#94e0ba; --paper:#fffdf2; --shadow:#3b5064;
+  --bevel:inset 2px 2px white,inset -2px -2px #9aafbc;
+}
+html[data-wallpaper="pixel"] body {
+  font-family:Consolas,'Microsoft YaHei UI',monospace;
+  background:repeating-conic-gradient(#7fc9bd 0 25%,#a3e0c9 25% 50%) 0 0/12px 12px;
+}
+html[data-wallpaper="pixel"] body * {
+  border-radius:0; backdrop-filter:none; transition:none;
+}
+html[data-wallpaper="pixel"] :is(body>aside,body>main,#browser,dialog,.chat-options) {
+  background:#e8eff1; border:2px solid var(--ink);
+  box-shadow:var(--bevel),3px 3px var(--shadow);
+}
+html[data-wallpaper="pixel"] body>main {background:var(--paper)}
+html[data-wallpaper="pixel"] header {background:var(--mint);border-bottom:2px solid var(--ink)}
+html[data-wallpaper="pixel"] body>aside:first-of-type header strong::before {
+  background:#224660;color:#fff3aa;border-radius:0;box-shadow:3px 3px #549288;
+}
+html[data-wallpaper="pixel"] :is(button,select,#tabs, .chat-composer) {
+  background:#e0ebf3; border:2px solid var(--ink); box-shadow:var(--bevel);
+}
+html[data-wallpaper="pixel"] :is(input,textarea) {
+  background:white;border:2px solid #536881;box-shadow:inset 2px 2px #cad6dd;
+}
+html[data-wallpaper="pixel"] :is(#tree button,#listing button,#tabs button) {
+  background:transparent;border:1px solid transparent;box-shadow:none;
+}
+html[data-wallpaper="pixel"] :is(#tree button[aria-current=true],#tabs button[aria-pressed=true],button.primary,.chat-composer button:enabled,#create button) {
+  color:var(--ink);background:#ffe18a;border-color:var(--ink);box-shadow:inset 2px 2px #fff4c8,inset -2px -2px #cc9140;
+}
+html[data-wallpaper="pixel"] :is(#tree button,#tabs button,#listing button,button):enabled:hover {background:#c2f3dc;color:var(--ink)}
+html[data-wallpaper="pixel"] button:enabled:active {box-shadow:inset 3px 3px #91adaa;transform:translate(1px,1px)}
+html[data-wallpaper="pixel"] #tree i {box-shadow:1px 1px var(--ink)}
+html[data-wallpaper="pixel"] .chat-messages strong:nth-of-type(odd)+pre {background:#d5f3df;border-left:4px solid #387e72}
+html[data-wallpaper="pixel"] #panel-body pre {background:var(--paper)}

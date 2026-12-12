@@ -13,6 +13,14 @@ def label(key, project):
     return f'P{ids(project).index(key)+1}'
 
 
+def directory(project):
+    """Pin display numbers to existing immutable storage keys for one request."""
+    cards = custom(project)
+    names = dict(zip(BUILTINS, NAMES))
+    names.update({key: card['name'] for key, card in cards.items()})
+    return {f'P{i}': (key, names[key]) for i, key in enumerate(ordered(cards), 1)}
+
+
 def ordered(cards):
     sequence = list(BUILTINS)
     for key, card in cards.items():

@@ -2,21 +2,31 @@
 import json
 from pathlib import Path
 
-from reda.core.jsonio import load_json
+from reda.checks import engineering
 from reda.pipeline import stages, shared, lessons
 
 
 def catalog(stage, project=None):
     rule = stages.card_for(project,stage)['rule']
-    return {'plugin': rule['kind'], 'inputs': rule['files'],
+    spec = {'plugin': rule['kind'], 'inputs': list(rule['files']),
             'tools': ['read_input', 'check_' + rule['kind'], *shared.TOOLS, 'save_lesson', 'find_lessons'],
             'arguments': {**shared.TOOLS, 'save_lesson':'id,topic,condition,method,exception,evidence', 'find_lessons':'query'}}
+    if stage in engineering.REGISTRY:
+        key = engineering.REGISTRY[stage].__name__
+        spec['tools'].insert(0, 'verify_' + key)
+        spec['inputs'].append(f'checks/{key}.json')
+        spec['arguments']['verify_' + key] = 'no arguments; reads checks/' + key + '.json'
+    return spec
 
 
 def execute(project, stage, name, args):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
+    if name.startswith('verify_'):
+        if args:
+            raise ValueError('检查工具无需参数')
+        return engineering.check(project,stage)
     if name in shared.TOOLS:
         return shared.operate(project, stage, name, args)
     if name in ('save_lesson', 'find_lessons'):

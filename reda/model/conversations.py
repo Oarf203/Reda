@@ -22,13 +22,17 @@ def connection(project):
     db.execute('CREATE TABLE IF NOT EXISTS turn_usage(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
     db.row_factory = sqlite3.Row
     segments.install(db)
+    from reda.model import jobs
+    jobs.install(db)
     return db
 
 
 def snapshot(db, stage):
     segment = segments.current(db, stage)
     turns = [dict(row) for row in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id', (stage,segment['start_id']))]
-    receipts = [dict(row) for row in db.execute('SELECT id,origin,target,task,result FROM dispatches WHERE parent=? AND delivered=? AND origin<>delivered ORDER BY rowid',(stage,segment['number']))]
+    receipts = [dict(row) for row in db.execute('''SELECT id,origin,target,task,result FROM dispatches
+        WHERE parent=? AND delivered=? AND (origin<>delivered OR id IN (SELECT id FROM jobs))
+        ORDER BY rowid''',(stage,segment['number']))]
     for turn in turns:
         row = db.execute('SELECT data FROM turn_usage WHERE turn_id=?',(turn['id'],)).fetchone()
         if row: turn['usage'] = json.loads(row[0])
@@ -37,7 +41,7 @@ def snapshot(db, stage):
                 sections=SECTIONS)
 
 
-def handle(project, stage, action, payload):
+def handle(project, stage, action, payload, *, job_id=None):
     master = stage == 'project'
     if master:
         state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.catalog.ids(project)}}
@@ -99,6 +103,9 @@ def handle(project, stage, action, payload):
         question = payload['question']
         view = shared.operate(project, stage)
         context['shared'] = recall.brief(view, question)
+        through = max(seg['covered'], seg['start_id'])
+        if through:
+            context['history_hits'] = recall.history_hits(db, stage, question, through)
         if seg['checkpoint']:
             context['checkpoint'] = seg['checkpoint']
         if seg['handoff']:
@@ -107,7 +114,7 @@ def handle(project, stage, action, payload):
             handoff['updated_since'] = [r['key'] for r in view['records'] if versions.get(r['key']) != r['version']]
             context['handoff'] = handoff
         if previous['receipts']:
-            context['late_receipts'] = [{**r,'result':json.loads(r['result'])['answer'][:700]} for r in previous['receipts'][-4:]]
+            context['late_receipts'] = [dict(id=r['id'],target=r['target'],result=json.loads(r['result'])['answer'][:700],task=r['task'][:160]) for r in reversed(previous['receipts'][-4:])]
         selected_memory = recall.notes(previous['memory'], question)
         context['project'] = project.name
         if master:
@@ -116,6 +123,10 @@ def handle(project, stage, action, payload):
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
         def infer(current, guide):
+            if job_id:
+                row = db.execute('SELECT state FROM jobs WHERE id=?',(job_id,)).fetchone()
+                if not row or row[0]!='running':
+                    raise ValueError('任务已停止')
             return providers.ask(route, payload['question'], current, history, selected_memory,
                                  instructions + '\n' + role + '\n' + guide)
 
@@ -123,8 +134,12 @@ def handle(project, stage, action, payload):
             return segments.dispatch(db, stage, seg['number'], target, task,
                                      lambda target, task: handle(project, target, 'ask', {'question': task}))
 
-        result = orchestrator.respond(project, stage, context, infer, wake)
+        result = orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id))
         db.execute('BEGIN IMMEDIATE')
+        if job_id:
+            from reda.model import jobs
+            if not jobs.finish(db,job_id,'done',result):
+                return {'cancelled':True}
         latest = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
         rotated = segments.current(db,stage)['number'] != seg['number']
         if rotated:

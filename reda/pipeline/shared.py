@@ -55,10 +55,15 @@ def operate(project, stage, action='shared_status', args=None):
             reviewed = {(r[0],r[1]) for r in db.execute('SELECT stage,key FROM reviews WHERE change_id=?',(c['id'],))}
             return [pair for pair in json.loads(c['affected']) if tuple(pair) not in reviewed]
         if action == 'shared_status':
+            decisions = {}
+            for event in db.execute("SELECT body FROM events WHERE action='decide_change' ORDER BY id"):
+                decision = json.loads(event['body'])['args']
+                decisions[decision['id']] = decision['reason']
             visible = {r['key'] for r in refs if r['stage']==stage}
             result = []
             for c in changes:
                 c['pending'] = pending(c); c['affected'] = json.loads(c['affected'])
+                c['decision_reason'] = decisions.get(c['id'])
                 if stage=='project' or stage in (c['origin'],heads[c['key']]['owner']) or any(p[0]==stage for p in c['affected']):
                     c['reviews'] = [dict(r) for r in db.execute('SELECT stage,key,evidence FROM reviews WHERE change_id=?',(c['id'],))]
                     result.append(c);visible.add(c['key'])

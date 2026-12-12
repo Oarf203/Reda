@@ -32,6 +32,8 @@ main { display:flex; flex-direction:column; height:100vh; min-height:0; overflow
 .chat-composer textarea { max-height:24vh; }
 #browser { border-left: 1px solid #d1ddd5; min-width: 0; } #listing { overflow: auto; padding: 8px; } #listing > * { display: block; max-width: 100%; overflow-wrap: anywhere; margin: 4px 0; } #listing button { text-align: left; } #jump { margin: 8px; }
 #model-dialog { width: min(620px, 94vw); max-height: 85vh; padding: 20px; }
+#create {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px} #create input {grid-column:1} #create button {grid-column:2;grid-row:1} #create-scheme {grid-column:1/-1;min-width:0}
+#scheme-form {display:grid;padding:10px 0;gap:10px} #scheme-routes {display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px} #scheme-routes select {width:100%}
 #model-dialog [hidden] { display: none; }
 .model-head, .provider-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .model-head h2 { margin: 0; font-size: 22px; }
