@@ -42,7 +42,11 @@ def sha(path):
 
 def move_copy(project, ref, x, y):
     from reda.core.locks import writer
-    with writer(project):
+    from reda.core import security
+    folder = Path(project).resolve().parent
+    root = next((p for p in (folder,*folder.parents) if (p/'.pipeline/P0.json').is_file()),folder)
+    with writer(project), security.session(root,'project'), security.guard(
+            root,'project','copy',str(Path(project).resolve().relative_to(root)),[ref,x,y]):
         return _move_copy(project, ref, x, y)
 
 
@@ -89,6 +93,8 @@ def _edit(project, ref, x, y, dest, source, baseline, original_hash):
     try:
         if Path(session['path']).resolve() != dest / project.name:
             raise ValueError('editor opened unexpected project')
+        from reda.core.security import checkpoint as check_permission
+        check_permission()
         reply = call('invoke', '--session', sid, '--code-file', Path(__file__).with_name('move.js'),
                      '--args', json.dumps(dict(ref=ref, x=x, y=y)), '--timeout', '60000', timeout=70)
         if not isinstance(reply, dict) or reply.get('saved') is not True or reply.get('count') != len(before):

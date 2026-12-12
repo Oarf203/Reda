@@ -6,14 +6,47 @@ from pathlib import Path
 
 from reda.core.jsonio import load_json
 from reda.pipeline import stages
+from reda.engine import recycle
 
+from reda.core import security
 
 def dashboard(action, project='', stage='', artifact=''):
     root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
+    directory=(root/project).resolve()
+    if action.startswith('security_'):
+        if project and (directory.parent!=root or directory.name!=project):raise ValueError('无效项目')
+        result=security.manage(directory, stage or 'project',action,json.loads(artifact or '{}'))
+        if action=='security_stop' and root.is_dir():
+            from reda.model.jobs import stop_all
+            for folder in root.iterdir():
+                if folder.resolve().parent==root and (folder/'.pipeline/conversations.sqlite3').is_file():
+                    stop_all(folder)
+        return result
+    if action in ('list','recycle_list','providers','model_scheme','cancel_job'):
+        return _dashboard(action,project,stage,artifact)
+    if action in ('activate','configure','save_profile','save_model_scheme'):
+        with security.guard(root,'project','note',action,artifact):
+            return _dashboard(action,project,stage,artifact)
+    if not project or directory.parent!=root or directory.name!=project:raise ValueError('无效项目')
+    actor=stage if stage and action!='add_stage' else 'project'
+    if action=='create':
+        with security.guard(root,'project','project','create: '+project,artifact):
+            return _dashboard(action,project,stage,artifact)
+    resource=action
+    if action in ('files','evidence'):
+        resource=security.safe_path(directory,artifact).relative_to(directory).as_posix()
+    with security.guard(directory,actor,security.classify(action),resource,[stage,artifact]):
+        return _dashboard(action,project,stage,artifact)
+
+
+def _dashboard(action, project='', stage='', artifact=''):
+    root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
+    if action == 'recycle_list':
+        return recycle.entries(root)
     if action == 'list':
         from reda.model.jobs import recover
         import sqlite3
-        names = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink()
+        names = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and not recycle.hidden(p)
                       and (p / '.pipeline/P0.json').is_file()) if root.is_dir() else []
         for name in names:
             try:
@@ -34,6 +67,13 @@ def dashboard(action, project='', stage='', artifact=''):
     directory = (root / project).resolve()
     if not project or directory.parent != root or directory.name != project:
         raise ValueError('请输入有效的项目目录名')
+    if action in ('archive_item','restore_item'):
+        return recycle.change(directory,stage,action=='archive_item')
+    if recycle.hidden(directory):
+        raise ValueError('项目已移入回收站')
+    if action in ('library','library_save'):
+        from reda.model.library import manage
+        return manage(directory,stage,json.loads(artifact) if action=='library_save' else None)
     if action in ('jobs','cancel_job','retry_job'):
         from reda.model.jobs import manage
         return manage(directory,action,artifact)

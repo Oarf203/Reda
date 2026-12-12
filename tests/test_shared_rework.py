@@ -32,6 +32,10 @@ class SharedReworkTests(unittest.TestCase):
             act('P3','review_output',id=cid,key='REQ',evidence='2 A rated output still sufficient')
             act('P4','review_output',id=cid,key='POWER',evidence='schematic checked')
             self.assertEqual(act('P6','resume_change',id=cid,evidence='layout resumed')['status'],'closed')
+            with self.assertRaisesRegex(ValueError,'待审批'):
+                act('P6','save_lesson',id=cid,topic='charging',condition='small board',method='estimate temperature',exception='external heatsink',evidence='thermal estimate')
+            request,=dashboard('security_view','charger')['approvals']
+            dashboard('security_decide','charger','project',json.dumps(dict(id=request['id'],choice='once')))
             act('P6','save_lesson',id=cid,topic='charging',condition='small board',method='estimate temperature',exception='external heatsink',evidence='thermal estimate')
             second=Path(tmp)/'new';stages.init(second)
             self.assertEqual(execute(second,'P6','find_lessons',{'query':'charging'})[0]['project'],'charger')

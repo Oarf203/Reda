@@ -47,6 +47,19 @@ def main():
     if args.ping or not args.command:
         parser.error('choose either --ping or check')
     try:
+        from reda.core import security
+        if args.command!='move-copy':
+            root = Path(getattr(args,'project',None) or Path.cwd()).resolve()
+            if root.is_file():root=root.parent
+            op={'init':'project','decision':'project','run':'check','status':'read','inspect':'read','check':'analysis'}[args.command]
+            security.authorize(root,getattr(args,'stage','project'),op,args.command,vars(args) | {'project':str(root)})
+        return execute(args, stages, engineering, checks_by_name)
+    except (OSError,ValueError) as error:
+        print(json.dumps({'status':'unverified','error':str(error)}));return 2
+
+
+def execute(args, stages, engineering, checks_by_name):
+    try:
         if args.command in ('init', 'status', 'decision', 'run'):
             if args.command == 'init':
                 result = stages.init(args.project, args.skip)

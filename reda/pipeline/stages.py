@@ -91,7 +91,13 @@ def recover_checks(project):
 
 def run(project, stage, cards=None):
     from reda.core.locks import writer
+    from reda.model.library import preferences
     with writer(project):
+        if stage not in catalog.ids(project):
+            raise ValueError('未知工序')
+        tool = 'check_' + card_for(project,stage,cards)['rule']['kind']
+        if tool in preferences(project,stage)['disabled']:
+            raise ValueError('检查插件已停用，请先在插件库启用')
         return _run(project, stage, cards)
 
 

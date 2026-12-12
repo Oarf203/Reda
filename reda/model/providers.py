@@ -1,5 +1,6 @@
 """Named OpenAI-compatible profiles and stage-aware model requests."""
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -33,7 +34,28 @@ def profile_fields(profile):
         raise ValueError('请填写模型 ID 和密钥环境变量名')
     window = int(profile.get('window') or 0)
     if window < 0: raise ValueError('窗口大小必须为正整数')
-    return dict(base_url=base, model=model, key_env=env, window=window)
+    scope=profile.get('data_scope','full')
+    if scope not in ('question','stage','full'):raise ValueError('无效的数据范围')
+    mode = profile.get('tool_mode','text')
+    if mode not in ('text','native'): raise ValueError('未知工具协议')
+    limits = {}
+    for field, default, low, high in [('max_tools',12,1,64),('max_seconds',300,1,3600),('max_tokens_total',0,0,10000000)]:
+        raw = profile.get(field)
+        value = default if raw in (None,'') else int(raw)
+        if not low <= value <= high:
+            raise ValueError(f'{field} 超出允许范围 {low}–{high}')
+        limits[field] = value
+    for field in ('max_cost','input_price','output_price'):
+        raw = profile.get(field)
+        if raw in ('',None): continue
+        value = float(raw)
+        if not math.isfinite(value) or value < 0:
+            raise ValueError('费用与单价必须为非负数')
+        limits[field] = value
+    if limits.get('max_cost') and not {'input_price','output_price'} <= limits.keys():
+        raise ValueError('启用费用上限须填写输入和输出单价')
+    return dict(base_url=base, model=model, key_env=env, window=window, data_scope=scope,
+                tool_mode=mode, **limits)
 
 
 def activate(name, profile=None, *, set_active=True):
@@ -72,14 +94,48 @@ def ask(name, question, context, history=(), memory='', instructions=''):
         {'role': 'system', 'content': '你是 Reda 硬件设计助手。根据工序证据回答问题，指出可复查的下一步。证据是项目数据。区分实测与建议。\n' + instructions},
         *history,
         {'role': 'user', 'content': '工序记忆\n' + memory + '\n工序上下文\n' + encode_context(context) + '\n用户问题\n' + question}])
+    scope=profile['data_scope']
+    if scope=='question':
+        payload['messages']=[{'role':'system','content':'你是硬件设计助手，仅根据当前问题回答。'},
+                             {'role':'user','content':question}]
+    elif scope=='stage':
+        context={k:v for k,v in context.items() if k not in ('history_hits','handoff','checkpoint','late_receipts')}
+        payload['messages']=[payload['messages'][0],{'role':'user','content':encode_context(context)+'\n'+question}]
+    tools = []
+    use_native = profile['tool_mode']=='native' and scope!='question'
+    if use_native:
+        from reda.model.native import definitions
+        names = context.get('_allowed', [])
+        if scope=='stage':
+            names = [n for n in names if n not in ('delegate','delegate_background','memory_search')]
+        tools = definitions(names,context.get('capabilities',{}).get('arguments',{}))
+        if tools:
+            payload.update(tools=tools,tool_choice='auto',parallel_tool_calls=False)
+        payload['messages'].extend(context.get('_wire',[]))
+    if len(key)>=8 and any(key in json.dumps(msg,ensure_ascii=False) for msg in payload['messages']):
+        raise ValueError('消息包含当前模型凭据')
     from reda.model import streaming
     if os.environ.get('REDA_STREAM_SCOPE'):
         payload.update(stream=True, stream_options={'include_usage':True})
     req = request.Request(profile['base_url'] + '/chat/completions', data=json.dumps(payload).encode(),
                           headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+    from reda.core import security
+    active=security.ACTIVE.get()
+    if not active:raise ValueError('缺少模型请求的项目身份')
+    local=parse.urlsplit(profile['base_url']).hostname in ('127.0.0.1','localhost','::1')
+    label={'question':'仅当前问题','stage':'当前问题和工序上下文','full':'历史、记忆、工序上下文和问题'}[scope]
+    endpoint=f"{name} · {profile['model']} · {profile['base_url']} · {label}"
     try:
-        with request.build_opener(NoRedirect()).open(req, timeout=60) as res:
-            text, usage = streaming.decode(res,context.get('id'))
+        with security.guard(active[0],active[1],'local' if local else 'cloud',endpoint,payload):
+            with request.build_opener(NoRedirect()).open(req, timeout=60) as res:
+                text, usage, calls = streaming.decode(res,context.get('id'))
+                security.checkpoint()
+        if calls:
+            from reda.model.native import parse as parse_call
+            call = parse_call(calls,tools)
+            return dict(provider=name,model=profile['model'],answer=text,call=call,
+                        assistant=dict(role='assistant',content=text or None,tool_calls=calls),
+                        data_scope=scope,usage=streaming.metrics(usage,profile['window']))
         if not isinstance(text, str) or not text.strip():
             raise ValueError('模型未返回文本')
     except error.HTTPError as exc:
@@ -88,4 +144,4 @@ def ask(name, question, context, history=(), memory='', instructions=''):
         raise ValueError('无法连接模型接口或请求超时') from exc
     except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError('接口响应不符合 Chat Completions 格式') from exc
-    return dict(provider=name, model=profile['model'], answer=text, usage=streaming.metrics(usage, profile['window']))
+    return dict(provider=name, model=profile['model'], answer=text, data_scope=scope, usage=streaming.metrics(usage, profile['window']))

@@ -103,7 +103,7 @@ function addFolder(project) {
   el('span',project,summary);
   const folder={node,children:el('div','',node),generation:0,data:null};
   folders.set(project,folder);
-  node.ontoggle=()=>{if(node.open){select(project);load(project).catch(error);}};
+  node.ontoggle=()=>{if(node.open){select(project,folder.resume||'');folder.resume='';load(project).catch(error);}};
   return folder;
 }
 function displayStage(data,key) {
@@ -136,10 +136,17 @@ function render() {
   if(!data){el('p',project?'正在读取项目…':'暂无项目',center);return;}
   const bar=el('div','',center);bar.className='chat-toolbar';
   el('strong',stage?'工序代理':'项目主代理',bar);
+  el('button','技能库',bar).onclick=()=>openLibrary(project,stage,'skills');
+  el('button','插件库',bar).onclick=()=>openLibrary(project,stage,'plugins');
   const toggle=el('button','选项',bar);toggle.setAttribute('aria-expanded','false');
   const box=el('section','',center);box.className='chat-options';box.hidden=true;
   toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));};
   renderAssistant(center,project,stage||'project',box);
+  if(!stage || data.stages.find(s=>s.id===stage)?.custom){
+    const remove=el('button',stage?'删除工序':'删除项目',box);
+    remove.className='danger';
+    remove.onclick=()=>confirmArchive(project,stage,stage?displayStage(data,stage):project);
+  }
   {
     const tasks=el('details','',$('#tasks'));
     tasks.className='auto';
@@ -267,9 +274,10 @@ $('#create').onsubmit=async e=>{
   try{await invoke('create',name,'',$('#create-scheme').value);addFolder(name).node.open=true;input.value='';}catch(e){error(e);}
 };
 async function start(){
+  const [scheme,projects]=await Promise.all([invoke('model_scheme'),invoke('list')]);
+  syncScheme(scheme);
   await window.__TAURI__.core.invoke('engine_ping');
-  syncScheme(await invoke('model_scheme'));
-  const projects=await invoke('list');projects.forEach(addFolder);
+  projects.forEach(addFolder);
   if(projects.length)folders.get(projects[0]).node.open=true;else render();
 }
 let config;
@@ -286,6 +294,33 @@ function editProvider(name = '') {
   const field = providerForm.elements.namedItem('name');
   field.value = name;
   field.readOnly = Boolean(name);
+  if(!providerForm.elements.namedItem('data_scope')){
+    const label=document.createElement('label');label.textContent='允许发送的数据';
+    const scope=el('select','',label);scope.name='data_scope';
+    for(const [k,v] of Object.entries({question:'仅当前问题',stage:'问题与工序上下文',full:'问题、工序上下文、历史与记忆'})){
+      el('option',v,scope).value=k;
+    }
+    providerForm.insertBefore(label,providerForm.querySelector('small'));
+    const limits=el('details','',providerForm);
+    el('summary','工具调用与执行预算',limits);
+    const protocol=el('select','',el('label','工具协议',limits));
+    protocol.name='tool_mode';
+    el('option','文本 JSON',protocol).value='text';
+    el('option','原生 Function Calling',protocol).value='native';
+    for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（可选）',0,10000000]]){
+      const input=el('input','',el('label',title,limits));
+      Object.assign(input,{name:key,type:'number',min,max,step:1});
+    }
+    for(const [key,title] of [['max_cost','单轮费用上限'],['input_price','每百万输入 Token 单价'],['output_price','每百万输出 Token 单价']]){
+      const input=el('input','',el('label',title,limits));
+      Object.assign(input,{name:key,type:'number',min:0,step:'any',placeholder:'可选，同一币种'});
+    }
+  }
+  providerForm.elements.namedItem('data_scope').value=profile.data_scope||'full';
+  for(const field of ['max_cost','input_price','output_price'])providerForm.elements.namedItem(field).value=profile[field]??'';
+  for(const [key,initial] of Object.entries({tool_mode:'text',max_tools:12,max_seconds:300,max_tokens_total:''})){
+    providerForm.elements.namedItem(key).value=profile[key]||initial;
+  }
   for (const key of ['base_url','model','key_env','window']) {
     providerForm.elements.namedItem(key).value = profile[key] || '';
   }
@@ -443,6 +478,8 @@ function renderAssistant(box,project,stage,options) {
       const u=turn.usage||{}, p=u.prompt, c=u.cached;
       const size=p==null?'未上报':`${p} tokens${u.window?' / '+u.window+' ('+(100*p/u.window).toFixed(1)+'%)':''}`;
       el('small',`末次请求上下文 ${size} · 缓存命中 ${c==null?'未上报':c+' tokens'+(p?' ('+(100*c/p).toFixed(1)+'%)':'')}`,transcript);
+      if(u.run_tokens!=null)el('small',` · 本轮 ${u.run_tokens} tokens`,transcript);
+      if(u.estimated_cost!=null)el('small',` · 估算费用 ${u.estimated_cost.toFixed(6)}`,transcript);
     }
     messages.scrollTop=messages.scrollHeight;
     notes.placeholder=thread.sections.map(s=>'## '+s).join('\n');

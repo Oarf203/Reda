@@ -19,7 +19,7 @@ fn engine_ping(window: tauri::Window) -> Result<serde_json::Value, String> {
     if !output.status.success() { return Err(String::from_utf8_lossy(&output.stderr).into_owned()); }
     let reply: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
     if reply["ok"] != true { return Err(format!("Invalid reply: {reply}")); }
-    window.set_title("Reda - engine online").map_err(|e| e.to_string())?;
+    window.set_title("Reda Workspace").map_err(|e| e.to_string())?;
     Ok(reply)
 }
 

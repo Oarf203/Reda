@@ -10,8 +10,8 @@ foreach ($round in 1..$Count) {
             Start-Sleep -Milliseconds 150
             $app.Refresh()
             if ($app.HasExited) { throw "App exited before ping: $($app.ExitCode)" }
-        } until ($app.MainWindowTitle -eq 'Reda - engine online' -or (Get-Date) -ge $deadline)
-        if ($app.MainWindowTitle -ne 'Reda - engine online') { throw "Round $round timed out awaiting engine ping" }
+        } until ($app.MainWindowTitle -eq 'Reda Workspace' -or (Get-Date) -ge $deadline)
+        if ($app.MainWindowTitle -ne 'Reda Workspace') { throw "Round $round timed out awaiting engine ping" }
         if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(10000)) { throw 'App did not close normally' }
         if ($app.ExitCode -ne 0) { throw "App exit code: $($app.ExitCode)" }
         $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id)" | Where-Object { $_.Name -like 'python*.exe' })

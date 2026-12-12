@@ -2,11 +2,17 @@
 
 Reda 是一个 Windows 桌面工作台，把“我想做一块什么板”拆成 13 道有验收依据的工序。一个项目对应一个文件夹、一个主代理对话。展开项目后，每道工序有自己的代理、工具、对话和记忆。
 
+**源码导航**：[逐文件说明与本地数据位置](docs/FILES.md)。
+
+选中主代理或工序即可打开「技能库」和「插件库」。在「选项」里可将项目或自定义工序移入回收站，左下角可恢复。「安全中心」管理操作策略、云端模型授权和审计记录。
+
+E1 首版：在「模型设置 → 编辑 → 工具调用与执行预算」选择文本 JSON 或原生 Function Calling（单步一个工具）。默认最多调用 12 次工具、运行 300 秒。Token 和费用预算按单个代理的一轮请求统计，在步骤间检查，不能作为供应商账单硬上限。原生调用已用模拟接口验证。
+
 ## Windows 单文件版
 
-[下载 Reda.exe（Windows x64，13.3 MiB）](https://github.com/Oarf203/Reda/raw/cb042a47c9749914e8aee2eb8fe781f5c582ba3b/Reda.exe)
+[下载 Reda.exe（Windows x64，13.3 MiB）](https://github.com/Oarf203/Reda/raw/3a79ee750634ddd2acb8a72ef34f5025d3957263/Reda.exe)
 
-SHA-256：`f1318add28891b3b0440ba48d6126183a531cb24a9f52e4d9b647bec49c4338c`
+SHA-256：`c9b05d26a0a54616b4dce98cccc5c1f6d035f500dfc11721b48550110eab073c`
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 

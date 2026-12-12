@@ -29,19 +29,28 @@ def connection(project):
 
 def snapshot(db, stage):
     segment = segments.current(db, stage)
-    turns = [dict(row) for row in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id', (stage,segment['start_id']))]
+    turns = [dict(row) for row in db.execute('''SELECT t.*,u.data AS usage_json FROM turns t LEFT JOIN turn_usage u
+             ON t.id=u.turn_id WHERE t.stage=? AND t.id>? ORDER BY t.id''', (stage,segment['start_id']))]
     receipts = [dict(row) for row in db.execute('''SELECT id,origin,target,task,result FROM dispatches
         WHERE parent=? AND delivered=? AND (origin<>delivered OR id IN (SELECT id FROM jobs))
         ORDER BY rowid''',(stage,segment['number']))]
     for turn in turns:
-        row = db.execute('SELECT data FROM turn_usage WHERE turn_id=?',(turn['id'],)).fetchone()
-        if row: turn['usage'] = json.loads(row[0])
+        usage = turn.pop('usage_json')
+        if usage: turn['usage'] = json.loads(usage)
     note = db.execute('SELECT body,version FROM notes WHERE stage=?', (stage,)).fetchone()
     return dict(turns=turns, segment=segment, receipts=receipts, memory=note['body'] if note else '', version=note['version'] if note else 0,
                 sections=SECTIONS)
 
 
 def handle(project, stage, action, payload, *, job_id=None):
+    if action=='ask':
+        from reda.core.security import session, ACTIVE
+        with session(project,stage,'' if ACTIVE.get() else job_id or ''):
+            return _handle(project,stage,action,payload,job_id=job_id)
+    return _handle(project,stage,action,payload,job_id=job_id)
+
+
+def _handle(project, stage, action, payload, *, job_id=None):
     master = stage == 'project'
     if master:
         state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.catalog.ids(project)}}
@@ -120,6 +129,8 @@ def handle(project, stage, action, payload, *, job_id=None):
         if master:
             context['progress'] = state['progress']
         instructions = '你是项目主代理，负责规划、协调工序并总结进度。' if master else f'你是 {stages.catalog.label(stage,project)} 工序代理，负责本工序的分析与交付建议。'
+        from reda.model.library import instructions as skills_for
+        instructions += '\n' + skills_for(project, stage)
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
         def infer(current, guide):
@@ -133,8 +144,12 @@ def handle(project, stage, action, payload, *, job_id=None):
         def wake(target, task):
             return segments.dispatch(db, stage, seg['number'], target, task,
                                      lambda target, task: handle(project, target, 'ask', {'question': task}))
+        from reda.core.security import checkpoint
+        checkpoint()
 
-        result = orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id))
+        result = orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id),
+                                      profile=config.get('profiles',{}).get(route))
+        checkpoint()
         db.execute('BEGIN IMMEDIATE')
         if job_id:
             from reda.model import jobs

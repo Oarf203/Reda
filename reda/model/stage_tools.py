@@ -6,7 +6,7 @@ from reda.checks import engineering
 from reda.pipeline import stages, shared, lessons
 
 
-def catalog(stage, project=None):
+def catalog(stage, project=None, *, unfiltered=False):
     rule = stages.card_for(project,stage)['rule']
     spec = {'plugin': rule['kind'], 'inputs': list(rule['files']),
             'tools': ['read_input', 'check_' + rule['kind'], *shared.TOOLS, 'save_lesson', 'find_lessons'],
@@ -16,10 +16,24 @@ def catalog(stage, project=None):
         spec['tools'].insert(0, 'verify_' + key)
         spec['inputs'].append(f'checks/{key}.json')
         spec['arguments']['verify_' + key] = 'no arguments; reads checks/' + key + '.json'
+    if project is not None and not unfiltered:
+        from reda.model.library import preferences
+        disabled = preferences(project,stage)['disabled']
+        spec['tools'] = [t for t in spec['tools'] if t not in disabled]
+        spec['arguments'] = {k:v for k,v in spec['arguments'].items() if k not in disabled}
     return spec
 
 
 def execute(project, stage, name, args):
+    from reda.core import security
+    resource=name
+    if name=='read_input' and isinstance(args,dict):
+        resource=security.safe_path(project,args.get('file','')).relative_to(project.resolve()).as_posix()
+    with security.guard(project,stage,security.classify(name),resource,args):
+        return _execute(project,stage,name,args)
+
+
+def _execute(project,stage,name,args):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')

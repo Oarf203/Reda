@@ -1,0 +1,15 @@
+.workspace-actions {display:flex;gap:6px;margin:8px;flex-wrap:wrap}
+.workspace-actions button,.workspace-actions #models {margin:0;flex:auto;padding:5px}
+.chat-toolbar {gap:6px;flex-wrap:wrap}
+.chat-toolbar strong {margin-right:auto}
+#manager {width:min(540px,94vw);max-height:85vh;padding:18px}
+#manager-body article {display:flex;align-items:center;gap:8px;padding-block:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#manager-body article label {display:flex;align-items:center;flex:1;min-width:0;gap:10px}
+#manager-body article input {width:17px;height:17px;flex:none;accent-color:#127467}
+#manager-body article span {flex:1;white-space:pre-wrap}
+#manager-body form {display:block;padding:8px 0}
+#manager-body details {margin:10px 0}
+#manager-body summary {font-weight:600}
+#manager-error,.danger {color:#a1372c}
+#manager-body footer {display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.chat-options {z-index:4}

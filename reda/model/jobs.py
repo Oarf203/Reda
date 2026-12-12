@@ -58,10 +58,23 @@ def recover(project):
         reconcile(db,project)
 
 
+def stop_all(project):
+    from reda.model.conversations import connection
+    with closing(connection(project)) as db,db:
+        db.execute('BEGIN IMMEDIATE')
+        pending=db.execute('SELECT id FROM jobs JOIN dispatches USING(id) WHERE delivered IS NULL').fetchall()
+        for row in pending:
+            finish(db,row['id'],'cancelled',{'answer':'用户已全局停止'})
+
+
 def enqueue(project, target, task, retry_of=None):
     from reda.model.conversations import connection, handle
     if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
         raise ValueError('任务描述无效')
+    from reda.core import security
+    security.checkpoint()
+    epoch=security.control()[0]
+    security.ensure(epoch)
     if stages.read_stage(project,target)['status']=='skipped':
         raise ValueError('已跳过的工序不能接单')
     provider = handle(project,target,'thread',{})['agent']['effective']
@@ -80,6 +93,9 @@ def enqueue(project, target, task, retry_of=None):
         db.execute("INSERT INTO dispatches VALUES(?,'project',?,?,?,NULL,NULL)",
                    (task_id,origin,target,task))
         db.execute("INSERT INTO jobs VALUES(?,'queued',?,?,?)",(task_id,time.time(),retry_of,provider))
+        db.execute('CREATE TABLE IF NOT EXISTS job_epochs(id TEXT PRIMARY KEY, epoch INTEGER)')
+        db.execute('INSERT INTO job_epochs VALUES(?,?)',(task_id,epoch))
+        security.ensure(epoch)
         db.commit()
         try:
             child = subprocess.Popen([sys.executable,'-B','-m','reda.model.jobs',str(project),task_id],
@@ -113,7 +129,19 @@ def _run(project, task_id):
         row=db.execute('SELECT target,task,provider FROM jobs JOIN dispatches USING(id) WHERE id=?',(task_id,)).fetchone()
         db.commit()
         try:
-            handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
+            from reda.core import security
+            epoch=db.execute('SELECT epoch FROM job_epochs WHERE id=?',(task_id,)).fetchone()
+            if not epoch:raise ValueError('旧任务需要重新派发')
+            root_id=task_id
+            seen=set()
+            while root_id not in seen:
+                seen.add(root_id)
+                parent=db.execute('SELECT retry_of FROM jobs WHERE id=?',(root_id,)).fetchone()
+                if not parent or not parent[0]:break
+                root_id=parent[0]
+            with security.session(project,'project',root_id):
+                security.ensure(epoch[0])
+                handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
         except Exception as exc:
             db.execute('BEGIN IMMEDIATE')
             finish(db,task_id,'failed',{'answer':str(exc)[:500]})

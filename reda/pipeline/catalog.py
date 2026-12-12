@@ -27,7 +27,7 @@ def ordered(cards):
         anchor = card.get('anchor')
         index = sequence.index(anchor) + (card['side'] == 'after') if anchor else len(sequence)
         sequence.insert(index, key)
-    return tuple(sequence)
+    return tuple(key for key in sequence if not cards.get(key, {}).get('archived'))
 
 
 def custom(project):
