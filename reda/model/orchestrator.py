@@ -31,7 +31,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     else:
         context['capabilities'] = stage_tools.catalog(stage,project)
         if readonly:
-            allowed = ('read_input','lookup_record','shared_status','find_lessons','memory_search')
+            allowed = ('read_input','lookup_record','shared_status','find_lessons','memory_search','board_query')
             allowed += tuple(t for t in context['capabilities']['tools'] if t.startswith('verify_'))
             context['capabilities']['tools'] = [t for t in allowed if t not in disabled]
             context['capabilities']['arguments'] = {k:v for k,v in context['capabilities']['arguments'].items() if k in allowed}
@@ -138,6 +138,9 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         except (OSError,ValueError) as error:
             receipt = {'error':str(error)[:500]}
         receipts.append({'tool':name,'result':receipt})
+        from reda.engine.operations import record
+        record(project,stage,'tool',dict(name=name,status=receipt.get('status',receipt.get('state',
+               'error' if 'error' in receipt else 'completed')) if isinstance(receipt,dict) else 'completed'))
         if native:
             content=json.dumps(receipt,ensure_ascii=False)
             if len(content)>2200:

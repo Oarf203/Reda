@@ -1,6 +1,6 @@
 """Built-in stage plugins. Only the installed template selects the checker and inputs."""
 import json
-from pathlib import Path
+import sys
 
 from reda.checks import engineering
 from reda.pipeline import stages, shared, lessons
@@ -16,6 +16,11 @@ def catalog(stage, project=None, *, unfiltered=False):
         spec['tools'].insert(0, 'verify_' + key)
         spec['inputs'].append(f'checks/{key}.json')
         spec['arguments']['verify_' + key] = 'no arguments; reads checks/' + key + '.json'
+    spec['tools'].append('board_query')
+    spec['arguments']['board_query']='query: exact designator, pin (U2.3) or net name'
+    if stage=='P6':
+        spec['tools'].append('move_candidate')
+        spec['arguments']['move_candidate']='manifest (engineering/.../*.eprj3), ref, x, y in mil; creates a separate copy'
     if project is not None and not unfiltered:
         from reda.model.library import preferences
         disabled = preferences(project,stage)['disabled']
@@ -37,6 +42,16 @@ def _execute(project,stage,name,args):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
+    if name in ('board_query','move_candidate'):
+        from reda.ops import workspace
+        if name=='board_query':
+            if args.keys()-{'query'}:raise ValueError('工程查询仅支持 query')
+            return workspace.index(project,args.get('query',''))
+        if set(args)!={'manifest','ref','x','y'} or not all(isinstance(args[k],str) for k in ('manifest','ref')):
+            raise ValueError('请提供工程、位号和目标坐标')
+        if any(type(args[k]) not in (int,float) or not -sys.float_info.max <= args[k] <= sys.float_info.max for k in ('x','y')):
+            raise ValueError('坐标必须为有限数字')
+        return workspace.move(project,args)
     if name.startswith('verify_'):
         if args:
             raise ValueError('检查工具无需参数')

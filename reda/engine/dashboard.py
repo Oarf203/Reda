@@ -24,6 +24,19 @@ def dashboard(action, project='', stage='', artifact=''):
         return result
     if action in ('list','recycle_list','providers','model_scheme','cancel_job'):
         return _dashboard(action,project,stage,artifact)
+    if action=='model_health':
+        from reda.model.providers import health_summary
+        return health_summary()
+    if action=='model_probe':
+        if project and (directory.parent!=root or directory.name!=project):raise ValueError('无效项目')
+        from reda.model import providers
+        from reda.engine.operations import record_request
+        with security.guard(directory,'project','analysis','model_probe',artifact):
+            rates = providers.settings()['profiles'].get(artifact, {})
+            result = providers.probe(directory, artifact)
+            if project:
+                record_request(directory, 'project', result, rates, result['latency_ms'], 'probe')
+            return result
     if action in ('activate','configure','save_profile','save_model_scheme'):
         with security.guard(root,'project','note',action,artifact):
             return _dashboard(action,project,stage,artifact)
@@ -35,6 +48,8 @@ def dashboard(action, project='', stage='', artifact=''):
     resource=action
     if action in ('files','evidence'):
         resource=security.safe_path(directory,artifact).relative_to(directory).as_posix()
+    if action=='import_board':
+        resource=action+': '+Path(artifact).name
     with security.guard(directory,actor,security.classify(action),resource,[stage,artifact]):
         return _dashboard(action,project,stage,artifact)
 
@@ -71,6 +86,9 @@ def _dashboard(action, project='', stage='', artifact=''):
         return recycle.change(directory,stage,action=='archive_item')
     if recycle.hidden(directory):
         raise ValueError('项目已移入回收站')
+    if action in ('doctor','timeline','project_index','resume_checks','import_board','evaluate','ack_edit'):
+        from reda.engine.operations import perform
+        return perform(directory,stage or 'project',action,artifact)
     if action in ('library','library_save'):
         from reda.model.library import manage
         return manage(directory,stage,json.loads(artifact) if action=='library_save' else None)

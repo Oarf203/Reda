@@ -28,6 +28,17 @@ def main():
         move.add_argument(axis, type=float, required=True, help='absolute PCB coordinate in mil')
     from pathlib import Path
     from reda.pipeline import stages
+    operations = {'doctor':'doctor', 'evaluate':'evaluate', 'timeline':'timeline',
+                  'project-index':'project_index', 'resume-checks':'resume_checks', 'import-board':'import_board'}
+    for name in operations:
+        command = commands.add_parser(name)
+        command.add_argument('--project', type=Path, required=name!='evaluate')
+        if name == 'timeline':
+            command.add_argument('--stage', default='project')
+        if name == 'project-index':
+            command.add_argument('--query', default='')
+        if name == 'import-board':
+            command.add_argument('--source', required=True)
     for name in ('init', 'run', 'status', 'decision'):
         command = commands.add_parser(name)
         command.add_argument('--project', type=Path, required=True)
@@ -48,6 +59,19 @@ def main():
         parser.error('choose either --ping or check')
     try:
         from reda.core import security
+        if args.command in operations:
+            from reda.engine.operations import evaluate, perform
+            root = (args.project or Path.cwd()).resolve()
+            stage = getattr(args, 'stage', 'project')
+            action = operations[args.command]
+            arg = getattr(args, 'query', '') or getattr(args, 'source', '')
+            resource = action + ': ' + Path(arg).name if action == 'import_board' else action
+            with security.guard(root, stage, security.classify(action), resource, [stage, arg]):
+                result = perform(root, stage, action, arg) if args.project else evaluate()
+            print(json.dumps(result))
+            if result.get('blocked'):
+                return 1 if result['results'][result['blocked']]['status'] == 'fail' else 2
+            return int(result.get('ok') is False)
         if args.command!='move-copy':
             root = Path(getattr(args,'project',None) or Path.cwd()).resolve()
             if root.is_file():root=root.parent

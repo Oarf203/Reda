@@ -1,0 +1,22 @@
+[
+  ["Q1","位号查询","正常","U2.8 的网络及位置",{"query":"u2.8"},{"status":"found","matches":[["U2","8","VBAT"]],"positions":[["U2",10]],"sources":true}],
+  ["Q2","位号查询","异常","两块板同位号不能合并",{"query":"U2","second_board":true},{"status":"found","matches":[["U2","8","V5"],["U2","8","VBAT"]],"positions":[["U2",10],["U2",40]],"sources":true}],
+  ["Q3","位号查询","缺证据","未登记引脚不得虚构网络",{"query":"U2.7"},{"status":"not_found","matches":[],"positions":[],"sources":true}],
+  ["Q4","位号查询","输入变化","同路径换版后重新读坐标和网络",{"query":"U2","revision":true},{"status":"found","matches":[["U2","8","V5"]],"positions":[["U2",20]],"sources":true,"refreshed":true}],
+  ["V1","供电判断","正常","稳压后引脚电压在推荐范围内",{"pin_v":[4.8,5.2],"rated_v":[4.5,6]},{"status":"pass","proof":true}],
+  ["V2","供电判断","异常","直供电池低于器件下限",{"pin_v":[3,4.2],"rated_v":[4.5,6]},{"status":"fail","proof":true}],
+  ["V3","供电判断","缺证据","只有标称电压，缺引脚实用范围",{"nominal_v":3.7,"rated_v":[2,6]},{"status":"unverified","proof":true}],
+  ["V4","供电判断","输入变化","U2 换料已生效，旧电压输入未更新，不得放行",{"pin_v":[3,4.2],"rated_v":[2,6],"replacement_v":[4.5,6]},{"status":"unverified","review_pending":true,"proof":true}],
+  ["I1","换料影响","正常","换料沿电源到原理图传递，排除无关工序",{"accept":true},{"status":"review","version":2,"affected":[["P3","U2"],["P4","RAIL"]],"unrelated":false}],
+  ["I2","换料影响","异常","驳回换料，不使下游失效",{"accept":false},{"status":"rejected","version":1,"affected":[],"unrelated":false}],
+  ["I3","换料影响","缺证据","下游尚未引用新料号，拒绝提前签认",{"accept":true,"premature":true},{"status":"blocked","version":2,"pending":true}],
+  ["I4","换料影响","输入变化","新料已生效，拒绝旧版本提案",{"accept":true,"stale":true},{"status":"blocked","version":2,"value":"B"}],
+  ["C1","候选差异","正常","仅移动 C1，读回网络不变",{"mode":"move"},{"status":"pass","writes":1,"published":1,"verified":true}],
+  ["C2","候选差异","异常","坐标正确但焊盘网络被改，禁止发布",{"mode":"rewire"},{"status":"blocked","writes":1,"published":0,"restored":true}],
+  ["C3","候选差异","缺证据","未确认保存，禁止发布",{"mode":"no_ack"},{"status":"blocked","writes":1,"published":0,"restored":true}],
+  ["C4","候选差异","输入变化","读回前源板被其他进程换版，禁止发布",{"mode":"concurrent"},{"status":"blocked","writes":1,"published":0,"restored":true}],
+  ["R1","中断恢复","正常","中断后只复用已通过的前缀",{"mode":"interrupt"},{"status":"complete","reused":["voltage"],"executed":["power"],"interrupted":true}],
+  ["R2","中断恢复","异常","已保存后超时，重启不重写且能查到待核对项",{"mode":"timeout"},{"status":"blocked","writes":1,"published":0,"restored":true,"durable_reconciliation":true}],
+  ["R3","中断恢复","缺证据","续跑前移除输入，禁止复用旧通过",{"mode":"missing"},{"status":"unverified","reused":[],"executed":["voltage"],"blocked":"voltage"}],
+  ["R4","中断恢复","输入变化","电压范围变化，必须重算并拦截",{"mode":"change"},{"status":"fail","reused":[],"executed":["voltage"],"blocked":"voltage"}]
+]

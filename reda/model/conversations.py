@@ -134,12 +134,22 @@ def _handle(project, stage, action, payload, *, job_id=None):
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
         def infer(current, guide):
+            import time
+            started=time.monotonic()
             if job_id:
                 row = db.execute('SELECT state FROM jobs WHERE id=?',(job_id,)).fetchone()
                 if not row or row[0]!='running':
                     raise ValueError('任务已停止')
-            return providers.ask(route, payload['question'], current, history, selected_memory,
-                                 instructions + '\n' + role + '\n' + guide)
+            from reda.engine.operations import record, record_request
+            try:
+                reply=providers.ask(route, payload['question'], current, history, selected_memory,
+                                    instructions + '\n' + role + '\n' + guide)
+            except (ValueError,OSError):
+                record(project,stage,'request_error',{'provider':route})
+                raise
+            rates = config.get('profiles', {}).get(reply['provider'], {})
+            record_request(project, stage, reply, rates, round((time.monotonic()-started)*1000))
+            return reply
 
         def wake(target, task):
             return segments.dispatch(db, stage, seg['number'], target, task,

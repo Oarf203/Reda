@@ -1,10 +1,13 @@
 """Read-only engineering checks, indexed by permanent stage key."""
 import hashlib
+import json
 import math
+import sqlite3
 import zipfile
 from pathlib import Path
 
 from reda.core.jsonio import load_json
+from reda.pipeline import shared
 
 
 def number(value):
@@ -92,17 +95,59 @@ def fabrication(project, data):
 REGISTRY = {'P2':voltage,'P3':power,'P5':footprint,'P6':placement,'P10':fabrication}
 
 
+def input_versions(project, stage):
+    versions, pending = shared.inputs(project, stage)
+    if pending:
+        raise ValueError('共享输入待复核，请更新引用并复核：' + '、'.join(pending))
+    return versions
+
+
+def inputs_current(project, stage, cached):
+    try:
+        return cached.get('input_versions') == input_versions(project, stage)
+    except (ValueError, KeyError, sqlite3.Error):
+        return False
+
+
+def verify_part_limits(project, stage, versions, details):
+    limits = {item['ref'].casefold(): item['operating_v'] for item in details}
+    if len(limits) != len(details):
+        raise ValueError('供电检查存在重复位号')
+    for record in shared.operate(project, stage)['records']:
+        key = record['key']
+        if key not in versions:
+            continue
+        try:
+            part = json.loads(record['value'])
+        except json.JSONDecodeError:
+            part = None
+        if not isinstance(part, dict) or 'operating_v' not in part:
+            if key.casefold() in limits and versions[key] > 1:
+                raise ValueError(f'{key} 换料后缺少可核对的工作电压范围')
+            continue
+        ref = name(part.get('ref', key))
+        rated = list(map(number, rows(part['operating_v'])))
+        if limits.get(ref.casefold()) != rated:
+            raise ValueError(f'{ref} 与共享记录 {key} v{versions[key]} 不符，请更新 checks/voltage.json')
+
+
 def check(project, stage):
     fn = REGISTRY[stage]
     relative = f'checks/{fn.__name__}.json'
     project = Path(project).resolve()
     result = dict(check=fn.__name__, source=relative)
     try:
+        versions = input_versions(project, stage)
         path = local(project,relative)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         details = list(fn(project,load_json(path)))
+        if fn is voltage and versions:
+            verify_part_limits(project, stage, versions, details)
         if digest != hashlib.sha256(path.read_bytes()).hexdigest():
             raise ValueError('input changed during check')
-        return dict(result,status='pass' if all(d['ok'] for d in details) else 'fail',sha256=digest,details=details)
-    except (OSError,ValueError,KeyError,TypeError,OverflowError,zipfile.BadZipFile) as exc:
+        if versions != input_versions(project, stage):
+            raise ValueError('检查期间共享输入已变化，请重新检查')
+        return dict(result,status='pass' if all(d['ok'] for d in details) else 'fail',
+                    sha256=digest,details=details,input_versions=versions)
+    except (OSError,ValueError,KeyError,TypeError,OverflowError,zipfile.BadZipFile,sqlite3.Error) as exc:
         return dict(result,status='unverified',error=str(exc))

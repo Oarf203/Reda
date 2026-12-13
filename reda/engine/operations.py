@@ -1,0 +1,184 @@
+"""Project telemetry, diagnostics and resumable local checks."""
+import json
+import os
+import shutil
+import sqlite3
+import sys
+from contextlib import closing
+
+from reda.checks import drc, engineering, netlist
+from reda.core import security
+from reda.core.jsonio import load_json, store
+from reda.core.locks import writer
+from reda.pipeline import stages
+from reda.model import providers, stage_tools
+from reda.ops import driver, edit_journal, workspace
+
+
+SAMPLES = ('pins.enet.json', 'intent.json', 'pcb-drc-pass.json', 'pcb-drc-fail.json')
+
+
+def record(project, stage, kind, detail):
+    path = project / '.pipeline/operations.db'
+    if not path.parent.is_dir():
+        return
+    try:
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute('''CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,
+                       ts TEXT DEFAULT CURRENT_TIMESTAMP,stage TEXT,kind TEXT,body TEXT)''')
+            db.execute('INSERT INTO events(stage,kind,body) VALUES(?,?,?)',
+                       (stage, kind, json.dumps(detail, ensure_ascii=False)))
+    except sqlite3.Error as exc:
+        # A logging failure must not trigger a repeat API charge or board edit.
+        print(f'时间线写入失败: {exc}', file=sys.stderr)
+
+
+def record_request(project, stage, reply, rates, ms, kind='model'):
+    usage = dict(reply.get('usage') or {})
+    if (all(rates.get(k) is not None for k in ('input_price', 'output_price')) and
+            all(usage.get(k) is not None for k in ('prompt', 'completion'))):
+        usage['request_cost'] = (usage['prompt'] * rates['input_price'] +
+                                 usage['completion'] * rates['output_price']) / 1_000_000
+    detail = dict(provider=reply['provider'],model=reply['model'],ms=ms,usage=usage,
+                  fallback=reply.get('fallback_from'))
+    for field in ('fallback_reason','protocol','streamed','native','text'):
+        if field in reply:
+            detail[field] = reply[field]
+    record(project, stage, kind, detail)
+
+
+def timeline(project, scope='project'):
+    path = project / '.pipeline/operations.db'
+    recent, totals = [], {}
+    if path.exists():
+        sql = 'SELECT ts,stage,kind,body FROM events'
+        params = ()
+        if scope != 'project':
+            sql += ' WHERE stage=?'
+            params = (scope,)
+        with closing(sqlite3.connect(path)) as db:
+            for ts, stage, kind, body in db.execute(sql + ' ORDER BY id DESC', params):
+                if len(recent) >= 80 and kind not in ('model', 'probe'):
+                    continue
+                data = json.loads(body)
+                if len(recent) < 80:
+                    recent.append(dict(time=ts, stage=stage, kind=kind, detail=data))
+                if kind not in ('model', 'probe'):
+                    continue
+                usage = data.get('usage') or {}
+                group = totals.setdefault((data['provider'], data['model']), dict(requests=0,
+                    prompt=0, completion=0, cached=0, reported=0, unknown=0, cost=0, priced=0))
+                group['requests'] += 1
+                if usage.get('prompt') is None or usage.get('completion') is None:
+                    group['unknown'] += 1
+                group['prompt'] += usage.get('prompt') or 0
+                group['completion'] += usage.get('completion') or 0
+                if usage.get('cached') is not None and usage.get('prompt') is not None:
+                    group['cached'] += usage['cached']
+                    group['reported'] += usage['prompt']
+                if usage.get('request_cost') is not None:
+                    group['priced'] += 1
+                    group['cost'] += usage['request_cost']
+    return dict(events=edit_journal.pending(project, scope) + recent,
+                totals=[dict(provider=p,model=m,**v) for (p,m),v in totals.items()])
+
+
+def doctor(project):
+    try:
+        config = providers.settings()
+        active = config.get('active', '')
+        profile = providers.profile_fields(config['profiles'][active]) if active else {}
+        model = f"{active} / {profile['protocol']}" if active else '请添加并激活模型配置'
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        profile, model = {}, '配置无效，请检查模型设置'
+    root = stages.CARDS.parent / 'examples/breath555'
+    missing = [file for file in SAMPLES if not (root/file).is_file()]
+    return {'Python':sys.version.split()[0], 'Git':shutil.which('git') or '未安装，无法使用快照',
+            'EDA CLI':driver.cli_path() or '未找到 lceda-pro，检查 PATH',
+            '默认模型':model, '模型凭据':'已设置' if os.environ.get(profile.get('key_env','')) else '未设置',
+            '离线样例':'缺少 ' + '、'.join(missing) if missing else '齐全',
+            '项目工序':len(stages.catalog.ids(project)),
+            '工程清单':sorted(p.relative_to(project).as_posix() for p in project.rglob('*.eprj3')
+                          if not {'.pipeline','.git'}.intersection(p.parts) and p.is_file()),
+            '运行状态':'已停止' if security.control()[1] else '可运行'}
+
+
+def evaluate():
+    root = stages.CARDS.parent / 'examples/breath555'
+    results = []
+    for name, expected, fn, files, counts in [
+            ('netlist', 'pass', netlist.check, SAMPLES[:2], {'actual_pins':68, 'expected_pins':68}),
+            ('drc-pass', 'pass', drc.check, SAMPLES[2:3], {'totalCount':0}),
+            ('drc-fail', 'fail', drc.check, SAMPLES[3:], {'totalCount':1})]:
+        try:
+            report = fn(*(root/file for file in files))
+            actual = report['status']
+            ok = actual == expected and all(report.get(k) == v for k,v in counts.items())
+        except (OSError, ValueError, KeyError, TypeError):
+            actual, ok = 'unverified', False
+        results.append(dict(case=name, expected=expected, actual=actual, ok=ok))
+    return dict(ok=all(r['ok'] for r in results), cases=results)
+
+
+def resume(project):
+    path = project / '.pipeline/checkpoints.json'
+    with writer(project), security.session(project,'project'):
+        try:
+            previous = load_json(path) if path.exists() else {}
+        except ValueError:
+            previous = {}
+        results, reused = {}, []
+        changed = not isinstance(previous, dict)
+        for stage, fn in engineering.REGISTRY.items():
+            security.checkpoint()
+            name = fn.__name__
+            if stages.read_stage(project, stage)['status'] == 'skipped':
+                changed = changed or name in previous
+                continue
+            source = security.safe_path(project, 'checks/'+name+'.json')
+            tool = 'verify_' + name
+            if tool not in stage_tools.catalog(stage,project)['tools']:
+                raise ValueError('插件已停用：'+tool)
+            cached = previous.get(name) if not changed else None
+            if (isinstance(cached,dict) and cached.get('check') == name and name != 'fabrication'
+                    and cached.get('status') == 'pass' and source.is_file()
+                    and driver.sha(source) == cached.get('sha256')
+                    and engineering.inputs_current(project, stage, cached)):
+                security.authorize(project,stage,'analysis',tool,{})
+                results[name] = cached
+                reused.append(name)
+            else:
+                changed = True
+                results[name] = stage_tools.execute(project,stage,tool,{})
+            security.checkpoint()
+            store(path,results)
+            status = results[name]['status']
+            record(project,stage,'check',dict(name=name,status=status,reused=name in reused))
+            if status != 'pass':
+                return dict(complete=False, blocked=name, reused=reused, results=results)
+        return dict(complete=True, reused=reused, results=results)
+
+
+def perform(project, stage, action, arg=''):
+    if not (project/'.pipeline/P0.json').is_file():
+        raise ValueError('请先初始化 Reda 项目')
+    if stage != 'project' and stage not in stages.catalog.ids(project):
+        raise ValueError('工序不存在')
+    if action == 'doctor':
+        return doctor(project)
+    if action == 'timeline':
+        return timeline(project,stage)
+    if action == 'project_index':
+        return workspace.index(project,arg)
+    if action == 'resume_checks':
+        return resume(project)
+    if action == 'ack_edit':
+        result = edit_journal.acknowledge(project,stage,arg)
+    elif action == 'import_board':
+        result = workspace.adopt(project,arg)
+    elif action == 'evaluate':
+        result = evaluate()
+    else:
+        raise ValueError('未知工程操作')
+    record(project,stage,action,result)
+    return result

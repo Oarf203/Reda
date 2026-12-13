@@ -21,6 +21,10 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    if name=='resume_checks':return 'check'
+    if name in ('doctor','timeline'):return 'read'
+    if name in ('board_query','project_index','evaluate','model_probe'):return 'analysis'
+    if name in ('import_board','move_candidate','ack_edit'):return 'copy'
     if name in READ or name=='find_lessons':return 'read'
     if name.startswith('verify_'):return 'analysis'
     if name.startswith('check_'):return 'check'

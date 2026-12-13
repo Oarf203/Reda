@@ -295,6 +295,9 @@ function editProvider(name = '') {
   field.value = name;
   field.readOnly = Boolean(name);
   if(!providerForm.elements.namedItem('data_scope')){
+    const api=el('select','',el('label','接口协议',providerForm));api.name='protocol';
+    for(const [value,label] of Object.entries({chat:'Chat Completions',responses:'OpenAI Responses',messages:'Anthropic Messages'}))el('option',label,api).value=value;
+    const backup=el('select','',el('label','备用配置',providerForm));backup.name='fallback';
     const label=document.createElement('label');label.textContent='允许发送的数据';
     const scope=el('select','',label);scope.name='data_scope';
     for(const [k,v] of Object.entries({question:'仅当前问题',stage:'问题与工序上下文',full:'问题、工序上下文、历史与记忆'})){
@@ -306,7 +309,23 @@ function editProvider(name = '') {
     const protocol=el('select','',el('label','工具协议',limits));
     protocol.name='tool_mode';
     el('option','文本 JSON',protocol).value='text';
-    el('option','原生 Function Calling',protocol).value='native';
+    const native=el('option','原生 Function Calling',protocol);native.value='native';
+    const stream=el('select','',el('label','响应方式',providerForm));stream.name='stream';
+    el('option','流式优先（SSE）',stream).value='true';
+    el('option','非流式（JSON）',stream).value='false';
+    const base=providerForm.elements.namedItem('base_url');
+    const hint=providerForm.querySelector('small');
+    api.onchange=scope.onchange=base.oninput=()=>{
+      native.disabled=scope.value==='question';
+      if(native.disabled)protocol.value='text';
+      const suffix={chat:'/chat/completions',responses:'/responses',messages:'/messages'}[api.value];
+      const url=base.value.trim().replace(/\/+$/,'');
+      const wrong=/\/(chat\/completions|responses|messages)$/.test(url)&&!url.endsWith(suffix);
+      base.setCustomValidity(wrong?'地址末尾与所选协议不符，请更正协议或使用 API 基址。':'');
+      hint.textContent=wrong?base.validationMessage:`请求地址：${url||'API 基址'}${url.endsWith(suffix)?'':suffix}`;
+    };
+    providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,limits,providerForm.querySelector('div'));
+    el('small','仅当前问题时不调用工具。备用模型须使用相同数据范围、工具模式和单价；临时不可用时最多切换一次。',backup.parentNode);
     for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（可选）',0,10000000]]){
       const input=el('input','',el('label',title,limits));
       Object.assign(input,{name:key,type:'number',min,max,step:1});
@@ -318,12 +337,19 @@ function editProvider(name = '') {
   }
   providerForm.elements.namedItem('data_scope').value=profile.data_scope||'full';
   for(const field of ['max_cost','input_price','output_price'])providerForm.elements.namedItem(field).value=profile[field]??'';
+  providerForm.elements.namedItem('protocol').value=profile.protocol||'chat';
+  const backup=providerForm.elements.namedItem('fallback');backup.replaceChildren();
+  el('option','不回退',backup).value='';
+  for(const key of Object.keys(config.profiles))if(key!==name)el('option',key,backup).value=key;
+  backup.value=profile.fallback||'';
+  providerForm.elements.namedItem('stream').value=String(profile.stream!==false);
   for(const [key,initial] of Object.entries({tool_mode:'text',max_tools:12,max_seconds:300,max_tokens_total:''})){
     providerForm.elements.namedItem(key).value=profile[key]||initial;
   }
   for (const key of ['base_url','model','key_env','window']) {
     providerForm.elements.namedItem(key).value = profile[key] || '';
   }
+  providerForm.elements.namedItem('protocol').onchange();
   providerForm.elements.namedItem(name ? 'model' : 'name').focus();
 }
 function syncScheme(scheme) {
@@ -369,6 +395,7 @@ function showProviders() {
   const cards = $('#provider-cards');
   cards.replaceChildren();
   if (!Object.keys(config.profiles).length) el('p','尚未配置模型。添加自己的供应商后，点击「设为默认」。',cards);
+  const health = invoke('model_health').catch(()=>({}));
   for (const [name, profile] of Object.entries(config.profiles)) {
     const card = el('article','',cards);
     card.className = 'provider-card';
@@ -376,10 +403,34 @@ function showProviders() {
     const title = el('div','',card);
     el('strong',name,title);
     if (active) el('small','当前默认',title).className = 'active-provider';
-    el('p',profile.model,card);
-    el('small',profile.base_url,card);
+    el('p',`${profile.model} · ${profile.protocol||'chat'}${profile.fallback?' · 备用 '+profile.fallback:''}`,card);
+    const address=el('small',profile.base_url,card);
+    const state=el('small','',card);
+    function updateHealth(all) {
+      const info=all[name];
+      if (!info) return;
+      address.textContent=info.endpoint||profile.base_url;
+      state.textContent=info.error||(info.retry_in?`冷却中，约 ${info.retry_in} 秒后可重试`:info.failures?`临时失败 ${info.failures} 次`:'');
+    }
+    health.then(updateHealth);
+    const output=el('p','',card);output.className='probe-result';output.setAttribute('role','status');
     const actions = el('footer','',card);
     el('button','编辑',actions).onclick = () => editProvider(name);
+    const test=el('button','检测模型',actions);
+    test.title='仅发送一次固定问题，不带工程资料，不执行工具，可能计费';
+    test.onclick=async()=>{
+      test.disabled=true;test.textContent='检测中…';output.textContent='';
+      try {
+        const r=await invoke('model_probe',selectedProject,'project',name);
+        const tool=r.native?'原生工具已响应':profile.tool_mode==='native'?'未观察到工具调用':'未请求原生工具';
+        const transport=r.streamed?'SSE 流式响应':'JSON 响应';
+        output.textContent=`${r.latency_ms} ms · ${transport} · ${tool}\n输入 ${r.usage.prompt??'未上报'} / 输出 ${r.usage.completion??'未上报'} tokens`;
+      } catch(e) { output.textContent=String(e); }
+      finally {
+        test.textContent='重新检测';test.disabled=false;
+        invoke('model_health').then(updateHealth).catch(()=>{});
+      }
+    };
     if (!active) {
       const use = el('button','设为默认',actions);
       use.onclick = async () => {
@@ -400,6 +451,7 @@ $('#dismiss').onclick = () => $('#model-dialog').close();
 providerForm.onsubmit = async event => {
   event.preventDefault();
   const {name, ...fields} = Object.fromEntries(new FormData(providerForm));
+  fields.stream=fields.stream==='true';
   if (!editingProfile && Object.hasOwn(config.profiles, name.trim())) {
     $('#model-error').textContent = '已有同名配置，请从列表中编辑。'; return;
   }

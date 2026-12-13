@@ -42,5 +42,10 @@ main { display:flex; flex-direction:column; height:100vh; min-height:0; overflow
 .provider-card { padding: 14px; border: 1px solid #cddbd2; border-radius: 8px; overflow-wrap: anywhere; }
 .provider-card:has(.active-provider) { border-color: #51916b; background: #f1f8f3; }
 .active-provider { margin-left: 10px; padding: 2px 7px; background: #d6ebdd; border-radius: 10px; }
-.provider-card p { margin: 6px 0; } .provider-card footer { justify-content: flex-end; margin-top: 8px; }
+.provider-card p { margin: 6px 0; } .provider-card footer { justify-content: flex-end; margin-top: 8px; flex-wrap:wrap; }
+#model-form {gap:9px;overflow-wrap:anywhere}
+#model-form details label {margin-top:6px}
+.provider-card small {display:block}
+.provider-card .probe-result {font-variant-numeric:tabular-nums;white-space:pre-line;border-left:3px solid var(--line);padding-left:9px}
+.provider-card .probe-result:empty {display:none}
 #models { margin: auto 10px 12px; } dialog { width: min(420px, 90vw); border: 1px solid #b8c8bd; border-radius: 8px; color: inherit; } dialog::backdrop { background: #18382e55; } dialog label { display: grid; gap: 3px; width: 100%; } #model-form { display: grid; padding: 10px 0 0; } dialog select, textarea { font: inherit; padding: 6px; } textarea { display: block; width: 100%; min-height: 65px; margin: 8px 0; resize: vertical; box-sizing: border-box; }

@@ -54,8 +54,17 @@ def profile_fields(profile):
         limits[field] = value
     if limits.get('max_cost') and not {'input_price','output_price'} <= limits.keys():
         raise ValueError('启用费用上限须填写输入和输出单价')
+    protocol=profile.get('protocol','chat')
+    if protocol not in ('chat','responses','messages'):raise ValueError('未知模型协议')
+    from reda.model.adapters import endpoint
+    endpoint(base,protocol)
+    if scope=='question':mode='text'
+    if not isinstance(profile.get('fallback',''),str):raise ValueError('备用模型配置无效')
+    stream = profile.get('stream',True)
+    if type(stream) is not bool:
+        raise ValueError('流式配置无效')
     return dict(base_url=base, model=model, key_env=env, window=window, data_scope=scope,
-                tool_mode=mode, **limits)
+                tool_mode=mode, protocol=protocol, stream=stream, fallback=profile.get('fallback',''), **limits)
 
 
 def activate(name, profile=None, *, set_active=True):
@@ -80,11 +89,56 @@ class NoRedirect(request.HTTPRedirectHandler):
 
 
 def ask(name, question, context, history=(), memory='', instructions=''):
-    from reda.model.recall import encode_context
-    config = settings()
-    if name not in config['profiles']:
+    from reda.model.adapters import Unavailable
+    profiles = settings()['profiles']
+    if name not in profiles:
         raise ValueError('代理指定的模型配置不存在')
-    profile = profile_fields(config['profiles'][name])
+    primary = profile_fields(profiles[name])
+    history = list(history)  # A backup must not restore turns omitted for the primary window.
+    try:
+        return _ask(name, primary, question, context, history, memory, instructions)
+    except Unavailable as exc:
+        other = primary['fallback']
+        if not other or other == name or other not in profiles or context.get('_probe'):
+            raise
+        backup = profile_fields(profiles[other])
+        if any(backup.get(k) != primary.get(k) for k in ('data_scope','tool_mode','input_price','output_price')):
+            raise ValueError('备用模型的数据范围、工具模式或价格不匹配')
+        try:
+            result = _ask(other, backup, question, context, history, memory, instructions)
+        except ValueError as backup_error:
+            raise ValueError(f'{name}：{exc}；备用 {other}：{backup_error}') from backup_error
+        result.update(fallback_from=name, fallback_reason=str(exc))
+        return result
+
+
+def health_summary():
+    from reda.model import adapters, health
+    result = {}
+    for name, raw in settings()['profiles'].items():
+        try:
+            profile = profile_fields(raw)
+            result[name] = dict(health.status(profile),endpoint=adapters.endpoint(profile['base_url'],profile['protocol']))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            result[name] = {'error':'请检查配置与接口路径'}
+    return result
+
+
+def probe(project,name):
+    from reda.core.security import session
+    import time
+    started=time.monotonic()
+    with session(project,'project'):
+        result = ask(name, 'Call reda_probe with {} if available, otherwise reply OK.',
+                     {'_allowed':['reda_probe'], '_probe':True})
+    return dict(provider=name, model=result['model'], latency_ms=round((time.monotonic()-started)*1000),
+                protocol=result['protocol'], streamed=result['streamed'], text=bool(result['answer']),
+                native=bool(result.get('call')), usage=result['usage'])
+
+
+def _ask(name, profile, question, context, history, memory, instructions):
+    from reda.model import adapters
+    from reda.model.recall import encode_context
     if not isinstance(question, str) or not question.strip() or len(question) > 8000:
         raise ValueError('问题长度应为 1–8000 字符')
     key = os.environ.get(profile['key_env'])
@@ -95,7 +149,10 @@ def ask(name, question, context, history=(), memory='', instructions=''):
         *history,
         {'role': 'user', 'content': '工序记忆\n' + memory + '\n工序上下文\n' + encode_context(context) + '\n用户问题\n' + question}])
     scope=profile['data_scope']
-    if scope=='question':
+    if context.get('_probe'):
+        payload['messages'] = [{'role':'system', 'content':'Check API compatibility.'},
+                               {'role':'user', 'content':question}]
+    elif scope=='question':
         payload['messages']=[{'role':'system','content':'你是硬件设计助手，仅根据当前问题回答。'},
                              {'role':'user','content':question}]
     elif scope=='stage':
@@ -115,33 +172,60 @@ def ask(name, question, context, history=(), memory='', instructions=''):
     if len(key)>=8 and any(key in json.dumps(msg,ensure_ascii=False) for msg in payload['messages']):
         raise ValueError('消息包含当前模型凭据')
     from reda.model import streaming
-    if os.environ.get('REDA_STREAM_SCOPE'):
-        payload.update(stream=True, stream_options={'include_usage':True})
-    req = request.Request(profile['base_url'] + '/chat/completions', data=json.dumps(payload).encode(),
-                          headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+    if (os.environ.get('REDA_STREAM_SCOPE') or context.get('_probe')) and profile['stream']:
+        payload['stream'] = True
+        if profile['protocol']=='chat':
+            payload['stream_options'] = {'include_usage':True}
+    removed = adapters.fit(payload, profile['window'], len(history) if scope=='full' else 0)
+    del history[:removed]
+    suffix,headers,payload=adapters.prepare(profile,payload,key)
+    url = adapters.endpoint(profile['base_url'],profile['protocol'])
+    req = request.Request(url,data=json.dumps(payload).encode(),headers=headers)
     from reda.core import security
     active=security.ACTIVE.get()
     if not active:raise ValueError('缺少模型请求的项目身份')
     local=parse.urlsplit(profile['base_url']).hostname in ('127.0.0.1','localhost','::1')
     label={'question':'仅当前问题','stage':'当前问题和工序上下文','full':'历史、记忆、工序上下文和问题'}[scope]
-    endpoint=f"{name} · {profile['model']} · {profile['base_url']} · {label}"
+    if context.get('_probe'):
+        label = '仅固定探测问题'
+    endpoint = f"{name} · {profile['model']} · {url} · {label}"
+    from reda.model import health
+    if not context.get('_probe') and not health.allow(profile):
+        raise adapters.Unavailable(f"模型冷却中，{health.status(profile)['retry_in']} 秒后再试")
     try:
         with security.guard(active[0],active[1],'local' if local else 'cloud',endpoint,payload):
-            with request.build_opener(NoRedirect()).open(req, timeout=60) as res:
-                text, usage, calls = streaming.decode(res,context.get('id'))
+            # Only an initial HTTP rejection can trigger a retry, never a partial body.
+            try:
+                response = request.build_opener(NoRedirect()).open(req, timeout=15 if context.get('_probe') else 60)
+            except error.HTTPError as exc:
+                exc.close()
+                if exc.code in (429,502,503,504):
+                    raise adapters.Unavailable(f'供应商暂不可用 HTTP {exc.code}',
+                                               (exc.headers or {}).get('Retry-After')) from None
+                hints = {401:'请检查密钥环境变量',403:'请检查模型访问权限',
+                         404:f'请核对模型 ID 和实际接口地址 {url}',400:'请检查协议、工具和流式选项'}
+                raise ValueError(f'供应商返回 HTTP {exc.code} {hints.get(exc.code, "")}') from None
+            with response as res:
+                streamed = 'text/event-stream' in res.headers.get('Content-Type','').lower()
+                text, usage, calls = adapters.decode(res,profile['protocol'],context.get('id'))
                 security.checkpoint()
+        result = dict(provider=name,model=profile['model'],answer=text,data_scope=scope,
+                      protocol=profile['protocol'],streamed=streamed,usage=streaming.metrics(usage,profile['window']))
         if calls:
             from reda.model.native import parse as parse_call
-            call = parse_call(calls,tools)
-            return dict(provider=name,model=profile['model'],answer=text,call=call,
-                        assistant=dict(role='assistant',content=text or None,tool_calls=calls),
-                        data_scope=scope,usage=streaming.metrics(usage,profile['window']))
-        if not isinstance(text, str) or not text.strip():
+            result.update(call=parse_call(calls,tools),
+                          assistant=dict(role='assistant',content=text or None,tool_calls=calls))
+        elif not isinstance(text, str) or not text.strip():
             raise ValueError('模型未返回文本')
-    except error.HTTPError as exc:
-        raise ValueError(f'供应商返回 HTTP {exc.code}') from None
+    except adapters.Unavailable as exc:
+        health.failure(profile,exc.retry_after)
+        raise
     except (error.URLError, TimeoutError, ConnectionError) as exc:
-        raise ValueError('无法连接模型接口或请求超时') from exc
-    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
-        raise ValueError('接口响应不符合 Chat Completions 格式') from exc
-    return dict(provider=name, model=profile['model'], answer=text, data_scope=scope, usage=streaming.metrics(usage, profile['window']))
+        raise ValueError('无法连接模型接口或请求超时，未自动重发') from exc
+    except (KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f'接口响应不符合 {suffix} 格式') from exc
+    else:
+        health.success(profile)
+        return result
+    finally:
+        health.release(profile)
