@@ -3,6 +3,8 @@ import json
 import os
 import time
 
+from reda.core.jsonio import _unique_object
+
 
 def _frames(response):
     from reda.core.security import checkpoint
@@ -26,7 +28,7 @@ def _frames(response):
         if frame == b'[DONE]':
             yield None
             return
-        packet = json.loads(frame)
+        packet = json.loads(frame,object_pairs_hook=_unique_object)
         if not isinstance(packet, dict) or packet.get('error') or event == 'error' or packet.get('type') == 'error':
             raise ValueError('模型流返回错误')
         if event:
@@ -53,7 +55,7 @@ def decode(response, scope):
     if 'text/event-stream' not in response.headers.get('Content-Type', ''):
         raw = response.read(2_000_001)
         if len(raw)>2_000_000: raise ValueError('模型响应超过限制')
-        data = json.loads(raw)
+        data = json.loads(raw,object_pairs_hook=_unique_object)
         choice = data['choices'][0]
         if choice.get('finish_reason') in ('length','content_filter'):
             raise ValueError('模型回复被截断，未执行工具')
@@ -75,8 +77,9 @@ def decode(response, scope):
             delta = choice.get('delta') or {}
             for part in delta.get('tool_calls') or []:
                 index = part['index']
-                if index != 0:
-                    raise ValueError('当前仅支持单步工具调用')
+                from reda.model.tool_registry import MAX_BATCH
+                if type(index) is not int or not 0 <= index < MAX_BATCH:
+                    raise ValueError('工具分片序号无效')
                 call = calls.setdefault(index,dict(id='',type='function',function=dict(name='',arguments='')))
                 if part.get('type') not in (None,'function'):raise ValueError('不支持的调用类型')
                 call['id'] += part.get('id') or ''
@@ -87,7 +90,9 @@ def decode(response, scope):
             chunks.append(piece)
             emit(piece)
     if not finished: raise ValueError('流式回复中断，请重试')
-    return ''.join(chunks),usage,list(calls.values())
+    if set(calls) != set(range(len(calls))):
+        raise ValueError('工具分片序号不连续')
+    return ''.join(chunks),usage,[calls[i] for i in sorted(calls)]
 
 
 def decode_events(response, protocol, scope):
@@ -185,7 +190,7 @@ def _messages(packets, emit):
                     block['text'] = block.get('text','') + ''.join(pieces)
                 if block['type']=='tool_use':
                     if pieces:
-                        block['input'] = json.loads(''.join(pieces))
+                        block['input'] = json.loads(''.join(pieces),object_pairs_hook=_unique_object)
                     if not isinstance(block.get('input'),dict):
                         raise ValueError('Messages 工具参数无效')
                 content.append(block)

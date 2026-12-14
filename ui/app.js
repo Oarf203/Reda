@@ -281,7 +281,7 @@ async function start(){
   if(projects.length)folders.get(projects[0]).node.open=true;else render();
 }
 let config;
-const pendingThreads = new Set();
+const pendingThreads = new Map();
 const providerForm = $('#model-form');
 let editingProfile = '';
 function editProvider(name = '') {
@@ -310,14 +310,20 @@ function editProvider(name = '') {
     protocol.name='tool_mode';
     el('option','文本 JSON',protocol).value='text';
     const native=el('option','原生 Function Calling',protocol);native.value='native';
+    const batch=el('select','',el('label','原生工具调用方式',limits));
+    batch.name='batch_reads';
+    el('option','每次一个（兼容模式）',batch).value='false';
+    el('option','批量只读（每次最多 4 个）',batch).value='true';
+    el('small','独立文件读取最多两项并发，按请求顺序返回并逐项计入预算。共用工程索引的查询按顺序执行。写入、检查和派工须单独调用。',limits);
     const stream=el('select','',el('label','响应方式',providerForm));stream.name='stream';
     el('option','流式优先（SSE）',stream).value='true';
     el('option','非流式（JSON）',stream).value='false';
     const base=providerForm.elements.namedItem('base_url');
     const hint=providerForm.querySelector('small');
-    api.onchange=scope.onchange=base.oninput=()=>{
+    api.onchange=scope.onchange=protocol.onchange=base.oninput=()=>{
       native.disabled=scope.value==='question';
       if(native.disabled)protocol.value='text';
+      batch.disabled=protocol.value!=='native';
       const suffix={chat:'/chat/completions',responses:'/responses',messages:'/messages'}[api.value];
       const url=base.value.trim().replace(/\/+$/,'');
       const wrong=/\/(chat\/completions|responses|messages)$/.test(url)&&!url.endsWith(suffix);
@@ -343,6 +349,7 @@ function editProvider(name = '') {
   for(const key of Object.keys(config.profiles))if(key!==name)el('option',key,backup).value=key;
   backup.value=profile.fallback||'';
   providerForm.elements.namedItem('stream').value=String(profile.stream!==false);
+  providerForm.elements.namedItem('batch_reads').value=String(profile.batch_reads===true);
   for(const [key,initial] of Object.entries({tool_mode:'text',max_tools:12,max_seconds:300,max_tokens_total:''})){
     providerForm.elements.namedItem(key).value=profile[key]||initial;
   }
@@ -452,6 +459,7 @@ providerForm.onsubmit = async event => {
   event.preventDefault();
   const {name, ...fields} = Object.fromEntries(new FormData(providerForm));
   fields.stream=fields.stream==='true';
+  fields.batch_reads=fields.tool_mode==='native' && fields.batch_reads==='true';
   if (!editingProfile && Object.hasOwn(config.profiles, name.trim())) {
     $('#model-error').textContent = '已有同名配置，请从列表中编辑。'; return;
   }
@@ -460,6 +468,73 @@ providerForm.onsubmit = async event => {
     showProviders(); render();
   } catch (e) { $('#model-error').textContent = String(e); }
 };
+const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',
+  find_lessons:'检索经验',memory_search:'检索记忆',delegate:'派工',delegate_background:'后台派工',move_candidate:'移动副本器件',
+  check_netlist:'网表检查',check_drc:'设计规则检查',check_review:'工序审查',publish_record:'发布共享记录',
+  verify_voltage:'核验电压',verify_placement:'核验布局',verify_footprint:'核验封装',verify_power:'核验功耗',verify_fabrication:'核验制造包'};
+const toolStates={error:'失败',completed:'完成',pass:'通过',passed:'通过',fail:'未通过',failed:'未通过',unverified:'证据不足',queued:'已排队',no_match:'无匹配',select_board:'需指定板文件',stale:'快照已失效',
+  invalid_arguments:'参数待修正',unknown_board:'未找到指定板',missing_input:'缺少输入',approval_required:'等待审批',access_denied:'未获授权',transient_read:'暂时无法读取',busy:'工程占用中',
+  snapshot_changed:'快照已失效',reconcile_pending:'副本待核对',write_failed:'写入未确认',dispatch_failed:'派工未完成'};
+const needsReview=s=>['error','fail','failed','unverified','select_board','stale'].includes(s.status);
+const toolLabel=s=>toolStates[s.status==='stale'?'stale':s.code]||toolStates[s.status]||s.status;
+
+function showLiveTools(box,run) {
+  const steps=Array.from(run.steps.values()).sort((a,b)=>a.number-b.number);
+  box.replaceChildren();
+  box.hidden=!steps.length;
+  if(!steps.length)return;
+  const active=steps.filter(s=>s.phase!=='finished').length;
+  const stop=steps.find(s=>s.status==='stale'||['approval_required','snapshot_changed','reconcile_pending','write_failed','dispatch_failed'].includes(s.code));
+  const headline=run.error?'本轮已中断':stop?toolLabel(stop):active?`${active} 项处理中`:'等待模型回复';
+  el('div',`本轮工具 ${steps.length} 次 · ${headline}`,box).setAttribute('role','status');
+  for(const s of steps){
+    const row=el('div','',box);row.className='live-row';
+    const working=s.phase==='running'||s.phase==='retrying';
+    row.dataset.active=String(working&&!run.error);
+    row.dataset.error=String(needsReview(s));
+    el('b',[traceToolNames[s.tool]||s.tool,s.target].filter(Boolean).join(' · '),row);
+    const clock=el('time',s.ms==null?'':`${s.ms} ms`,row);
+    if(working&&!run.error)clock.dataset.start=s.started;
+    const phase=run.error&&s.phase!=='finished'?'已中断':({running:'执行中',returned:'已返回，等待同批核对',retrying:'正在重试'})[s.phase]||toolLabel(s);
+    const page=s.total_bytes!=null?`${s.end_byte} / ${s.total_bytes} 字节`:s.page?`已读 ${s.page.end} / ${s.page.total} 项`:'';
+    const hint=s.status==='stale'?'':s.more?'可续读':page?'已读完':'';
+    el('small',[phase,s.parallel?'并发读取':'',s.continuation?'续读':'',s.attempts>1&&!working?'已重试':'',page,hint].filter(Boolean).join(' · '),row);
+  }
+  updateClocks(box);
+}
+function updateClocks(box){
+  for(const clock of box.querySelectorAll('time[data-start]'))clock.textContent=`${((performance.now()-Number(clock.dataset.start))/1000).toFixed(1)} 秒`;
+}
+function renderToolTrace(parent,steps) {
+  const trace=el('details','',parent);
+  trace.className='tool-trace';
+  const failures=steps.filter(needsReview).length;
+  const title=el('summary',`工具调用 ${steps.length} 次${failures?`，${failures} 项需查看`:''}`,trace);
+  title.dataset.error=String(failures>0);
+  for (const s of steps) {
+    const row=el('details','',trace);
+    const version=s.result?.boards?.[0]?.snapshot;
+    const label=toolLabel(s);
+    const result=s.result||{}, page=result.page, fragment=result.fragment;
+    const fields={boards:'板文件',matches:'焊盘',links:'关联',placements:'位置',related:'相关器件',pages:'原理图页',warnings:'提示',connections:'引脚连接',topology:'拓扑'};
+    let range='',progress=s.truncated?'结果已截断':'';
+    if(s.tool==='read_input' && result.total_bytes!=null) {
+      range=result.end_byte>result.start_byte?`${result.start_byte+1}–${result.end_byte} / ${result.total_bytes} 字节`:'空文件';
+    } else if(s.tool==='board_query' && page) {
+      range=`${fields[page.field]||page.field} ${page.start+1}${fragment?'（分片）':`–${page.end}`} / ${page.total}`;
+    }
+    if(s.status==='stale')progress='';
+    else if(result.next)progress='可续读';
+    else if(page)progress='本项已读完';
+    else if(range && !s.truncated)progress='已读完';
+    else if(result.boards?.[0]?.topology_limited)progress='';
+    const text=[traceToolNames[s.tool]||s.tool,s.query||s.file,label,s.parallel?'并发读取':'',s.attempts>1?`已重试 ${s.attempts-1} 次`:'',`${s.ms} ms`,
+      version?`快照 ${version.slice(0,10)}`:'',range,progress,result.boards?.[0]?.topology_limited?'拓扑仅展示部分记录':''].filter(Boolean).join(' · ');
+    el('summary',text,row).dataset.error=String(needsReview(s));
+    if(s.code && s.result?.hint)el('p',s.result.hint,row);
+    el('pre',JSON.stringify(s.result,null,2),row);
+  }
+}
 function renderAssistant(box,project,stage,options) {
   const panel = el('section','',box), key = JSON.stringify([project,stage]);
   const master = stage === 'project';
@@ -492,7 +567,21 @@ function renderAssistant(box,project,stage,options) {
   question.value=drafts.get(key)||'';
   question.oninput=()=>drafts.set(key,question.value);
   question.setAttribute('aria-label',master?'项目消息':'工序消息');
+  const liveTools=el('section','',messages);
+  liveTools.className='live-tools';liveTools.hidden=true;
   const send = el('button','发送给 '+provider,composer), status = el('pre','',messages);
+  function attach(run){
+    run.paint=(toolsChanged=true)=>{
+      if(!panel.isConnected)return;
+      const atBottom=messages.scrollHeight-messages.clientHeight-messages.scrollTop<50;
+      if(toolsChanged)showLiveTools(liveTools,run);
+      status.textContent=run.error||run.text||(run.steps.size?'':'等待模型回复…');
+      if(atBottom)messages.scrollTop=messages.scrollHeight;
+    };
+    run.tick=()=>{if(panel.isConnected)updateClocks(liveTools);};
+    run.paint();
+  }
+  if(pendingThreads.has(key))attach(pendingThreads.get(key));
   let version;
   const follow = master ? null : el('button','跟随主代理模型（Ctrl+Shift+M）',options);
   if (follow) {
@@ -521,12 +610,28 @@ function renderAssistant(box,project,stage,options) {
     if(seg.checkpoint)lines.push('压缩检查点',seg.checkpoint);
     for(const r of thread.receipts)lines.push(`第 ${r.origin} 段派单 ${r.id} · ${displayStage(folders.get(project)?.data,r.target)}`,JSON.parse(r.result).answer);
     opening.textContent=lines.join('\n');archives.replaceChildren();
-    for(let n=seg.number-1;n>0;n--){const group=el('details','',archives);el('summary','归档第 '+n+' 段',group);const pre=el('pre','',group);
-      group.ontoggle=async()=>{if(group.open)try{const archive=await invoke('archive',project,stage,JSON.stringify({number:n}));pre.textContent=archive.turns.map(t=>`#${t.id} 你：${t.question}\n${t.provider}：${t.answer}`).join('\n\n')||'本段无已完成问答';}catch(e){pre.textContent=String(e);}};}
+    for(let n=seg.number-1;n>0;n--){
+      const group=el('details','',archives);
+      el('summary','归档第 '+n+' 段',group);
+      const history=el('div','',group);
+      group.ontoggle=async()=>{
+        if(!group.open)return;
+        try{
+          const archive=await invoke('archive',project,stage,JSON.stringify({number:n}));
+          history.textContent=archive.turns.length?'':'本段无已完成问答';
+          for(const t of archive.turns){
+            el('pre',`#${t.id} 你：${t.question}\n${t.provider}：${t.answer}`,history);
+            if(t.steps?.length)renderToolTrace(history,t.steps);
+          }
+        }catch(e){history.textContent=String(e);}
+      };
+    }
     transcript.replaceChildren();
     for(const turn of thread.turns){
       el('strong','你',transcript); el('pre',turn.question,transcript);
-      el('strong',turn.provider+' · '+turn.model,transcript); el('pre',turn.answer,transcript);
+      el('strong',turn.provider+' · '+turn.model,transcript);
+      el('pre',turn.answer,transcript);
+      if(turn.steps?.length)renderToolTrace(transcript,turn.steps);
       const u=turn.usage||{}, p=u.prompt, c=u.cached;
       const size=p==null?'未上报':`${p} tokens${u.window?' / '+u.window+' ('+(100*p/u.window).toFixed(1)+'%)':''}`;
       el('small',`末次请求上下文 ${size} · 缓存命中 ${c==null?'未上报':c+' tokens'+(p?' ('+(100*c/p).toFixed(1)+'%)':'')}`,transcript);
@@ -554,18 +659,37 @@ function renderAssistant(box,project,stage,options) {
   };
   send.onclick=async()=>{
     if(!question.value.trim()||pendingThreads.has(key))return;
-    pendingThreads.add(key);send.disabled=true;status.textContent='等待模型回复…';
-    const sent=question.value;
+    const sent=question.value, run={steps:new Map(),text:''};
+    pendingThreads.set(key,run);
+    send.disabled=true;
+    attach(run);
+    messages.scrollTop=messages.scrollHeight;
+    const timer=setInterval(()=>run.tick(),250);
     try {
       const updates=new window.__TAURI__.core.Channel();
-      let live=''; updates.onmessage=piece=>{live+=piece;status.textContent=live;messages.scrollTop=messages.scrollHeight;};
-      await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify({provider,question:question.value}),updates});
+      updates.onmessage=frame=>{
+        if(pendingThreads.get(key)!==run)return;
+        const event=frame.tool_progress;
+        if(event){
+          const previous=run.steps.get(event.number);
+          run.steps.set(event.number,{started:performance.now(),...previous,...event});
+          run.text='';
+        } else if(typeof frame.delta==='string')run.text+=frame.delta;
+        run.paint(Boolean(event));
+      };
+      await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify({provider,question:sent}),updates});
       if(drafts.get(key)===sent)drafts.delete(key);
       if(question.value===sent)question.value='';
       status.textContent='';
+      liveTools.replaceChildren();liveTools.hidden=true;
+    } catch(e){
+      run.error=String(e);run.paint();
+    } finally {
+      clearInterval(timer);
+      pendingThreads.delete(key);
+      if(panel.isConnected)await refreshThread().catch(e=>{status.textContent=String(e);send.disabled=!provider;});
+      else if(selectedProject===project&&(selectedStage||'project')===stage)render();
     }
-    catch(e){status.textContent=String(e);}
-    finally {pendingThreads.delete(key);if(panel.isConnected)await refreshThread().catch(e=>status.textContent=String(e));else if(selectedProject===project&&selectedStage===stage)render();}
   };
 }
 document.addEventListener('keydown',event=>{

@@ -111,6 +111,16 @@ class Workspace(unittest.TestCase):
             return dict(saved=self.saved, count=3)
         self.assertEqual((action, args[0]), ('session', 'close'))
 
+    def test_own_candidate_is_distinct_from_source_snapshot(self):
+        self.saved = True
+        replies = iter([dict(answer=json.dumps(dict(tool='board_query',args={'query':'R1'}))),
+                        dict(answer=json.dumps(dict(tool='move_candidate',args=self.args))),dict(answer='ok')])
+        with patch.object(driver,'call',side_effect=self.fake_cli),security.session(self.project,'P6'):
+            result = orchestrator.respond(self.project,'P6',{},lambda *_:next(replies),None)
+        self.assertTrue(result['answer'].startswith('ok'))
+        self.assertEqual(result['steps'][1]['status'],'pass')
+        self.assertEqual(self.imported.read_bytes(),board())
+
     def test_agent_copy_and_readback(self):
         self.saved = True
         replies = iter([dict(answer=json.dumps(dict(tool='move_candidate',args=self.args))), dict(answer='ok')])
@@ -133,6 +143,29 @@ class Workspace(unittest.TestCase):
             result = orchestrator.respond(self.project, 'P6', {}, lambda *_: next(replies), None, readonly=True)
             self.assertIn('后台分析只允许读取', result['answer'])
             call.assert_not_called()
+
+    def test_agent_timeout_stops_before_model_can_resend(self):
+        self.saved = True
+        def timeout(action,*args,**kwargs):
+            reply = self.fake_cli(action,*args,**kwargs)
+            if action=='invoke':
+                raise ValueError('REQUEST_TIMEOUT after save')
+            return reply
+        def ask():
+            replies = iter([dict(answer=json.dumps(dict(tool='move_candidate',args=self.args)))])
+            return orchestrator.respond(self.project,'P6',{},lambda *_:next(replies),None)
+        with patch.object(driver,'call',side_effect=timeout) as cli, security.session(self.project,'P6'):
+            first = ask()
+            second = ask()
+        self.assertEqual([c.args[0] for c in cli.call_args_list],['open','invoke','session'])
+        pending, = [e['detail'] for e in dashboard('timeline','sample','P6')['events'] if e['kind']=='edit']
+        for result in (first,second):
+            self.assertEqual(result['reason'],'reconcile_pending')
+            self.assertEqual(result['steps'][0]['result']['operation_id'],pending['operation_id'])
+            self.assertNotIn(str(self.copy.parent),result['answer'])
+            self.assertIn('禁止重发',result['answer'])
+        self.assertFalse((self.project/'candidates').exists())
+        self.assertEqual(self.imported.read_bytes(),board())
 
     def test_timeout_survives_restart_and_blocks_replay(self):
         self.saved = True

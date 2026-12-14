@@ -36,6 +36,12 @@ def pending(root, scope='project'):
                 for ts,stage,body in rows if scope in ('project',stage)]
 
 
+class PendingEdit(ValueError):
+    def __init__(self, operation_id, message):
+        self.operation_id = operation_id
+        super().__init__(message)
+
+
 class EditIntent:
     def __init__(self, root, manifest, stage, ref, x, y):
         self.root = root
@@ -48,7 +54,7 @@ class EditIntent:
         for event in pending(root):
             prior = event['detail']
             if Path(prior['manifest']) == Path(self.manifest):
-                raise ValueError('该工程有待核对的副本操作，禁止重发：' + prior['operation_id'])
+                raise PendingEdit(prior['operation_id'], '该工程有待核对的副本操作，禁止重发：' + prior['operation_id'])
 
     def begin(self, candidate, backup, before, sid):
         self.detail.update(candidate=str(candidate), recovery=str(backup), before=before, session_id=sid)

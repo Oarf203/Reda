@@ -22,7 +22,7 @@ class Gateway(BaseHTTPRequestHandler):
             return
         status, body, headers = self.server.replies.pop(0)
         if isinstance(body,list):
-            content = b''.join(b'data: '+json.dumps(frame).encode()+b'\n\n' for frame in body)
+            content = b''.join(b'data: '+(b'[DONE]' if frame is None else json.dumps(frame).encode())+b'\n\n' for frame in body)
             mime = 'text/event-stream'
         else:
             content = json.dumps(body).encode()
@@ -60,6 +60,88 @@ class RoundtripTests(unittest.TestCase):
 
     def respond(self,*bodies):
         self.server.replies.extend((200,body,{}) for body in bodies)
+
+    def test_messages_batch_correlates_errors_and_archives_steps(self):
+        self.configure('messages',batch_reads=True,max_tools=2)
+        self.respond(dict(stop_reason='tool_use',content=[
+            dict(type='tool_use',id='a',name='board_query',input=dict(board_file='missing')),
+            dict(type='tool_use',id='b',name='board_query',input=dict(query='U2'))]),
+            dict(stop_reason='end_turn',content=[dict(type='text',text='done')]))
+        self.ask()
+        (_,initial),(_,follow)=self.server.received
+        self.assertFalse(initial['tool_choice']['disable_parallel_tool_use'])
+        self.assertNotIn('tools',follow)
+        actions,results=follow['messages'][-2:]
+        self.assertEqual([c['id'] for c in actions['content']],['a','b'])
+        self.assertEqual([c['tool_use_id'] for c in results['content']],['a','b'])
+        self.assertTrue(results['content'][0]['is_error'])
+        self.assertNotIn('is_error',results['content'][1])
+        self.assertEqual(json.loads(results['content'][1]['content']),dict(boards=[]))
+        turn,=dashboard('thread','sample','P6')['turns']
+        self.assertEqual(turn['answer'],'done')
+        self.assertEqual([s['status'] for s in turn['steps']],['error','no_match'])
+        dashboard('handoff','sample','P6',json.dumps(dict(number=1,last=turn['id'],next='review')))
+        archived=dashboard('archive','sample','P6','{"number":1}')['turns'][0]
+        self.assertEqual(archived['steps'],turn['steps'])
+
+    def test_responses_batch_pairs_each_call_id(self):
+        self.configure('responses',batch_reads=True)
+        self.respond(dict(status='completed',output=[dict(type='function_call',id='fc'+i,call_id=i,
+                     name='board_query',arguments=json.dumps(dict(query=i))) for i in ('A','B')]),
+                     dict(status='completed',output=[dict(type='message',content=[dict(type='output_text',text='done')])]))
+        self.ask()
+        (_,initial),(_,follow)=self.server.received
+        self.assertTrue(initial['parallel_tool_calls'])
+        items=follow['input'][-4:]
+        self.assertEqual([i['type'] for i in items],['function_call']*2+['function_call_output']*2)
+        self.assertEqual([i['call_id'] for i in items],['A','B','A','B'])
+        self.assertNotIn('receipts',follow['input'][1]['content'])
+
+    def test_chat_batch_interleaved_stream(self):
+        self.configure('chat',batch_reads=True)
+        parts=[dict(index=i,id=str(i),type='function',function=dict(name='board_query',arguments='{"query":"')) for i in (1,0)]
+        suffix=[dict(index=i,function=dict(arguments=f'U{i}"}}')) for i in (0,1)]
+        self.respond([dict(choices=[dict(delta=dict(tool_calls=p))]) for p in (parts,suffix)]+[None],
+                     dict(choices=[dict(message=dict(content='done'))]))
+        answer=self.ask()
+        self.assertEqual([s['query'] for s in answer['steps']],['U0','U1'])
+        (_,initial),(_,follow)=self.server.received
+        self.assertTrue(initial['parallel_tool_calls'])
+        actions,first,second=follow['messages'][-3:]
+        self.assertEqual([c['id'] for c in actions['tool_calls']],['0','1'])
+        self.assertEqual([first['tool_call_id'],second['tool_call_id']],['0','1'])
+        self.assertNotIn('_error',first)
+
+    def test_invalid_single_read_can_be_corrected_without_executing_bad_args(self):
+        from reda.model import stage_tools
+        self.configure('messages',max_tools=2)
+        def call(identifier,query):
+            return dict(stop_reason='tool_use',content=[dict(type='tool_use',id=identifier,name='board_query',input=dict(query=query))])
+        self.respond(call('bad',3),call('fixed','U2.3'),dict(stop_reason='end_turn',content=[dict(type='text',text='done')]))
+        with patch.object(stage_tools,'execute',wraps=stage_tools.execute) as execute:
+            result=self.ask()
+        execute.assert_called_once()
+        self.assertEqual(execute.call_args.args[3],{'query':'U2.3'})
+        self.assertEqual(result['steps'][0]['code'],'invalid_arguments')
+        failed=self.server.received[1][1]['messages'][-1]['content'][0]
+        self.assertEqual(failed['tool_use_id'],'bad')
+        self.assertTrue(failed['is_error'])
+        self.assertIn('query',json.loads(failed['content'])['error'])
+        self.assertNotIn('tools',self.server.received[2][1])
+
+    def test_invalid_batch_executes_nothing(self):
+        self.configure('messages',batch_reads=True)
+        read=dict(type='tool_use',id='a',name='board_query',input=dict(query='U2'))
+        other=dict(read,id='b',input=dict(query='C1'))
+        write=dict(other,name='move_candidate',input=dict(manifest='demo',ref='C1',x=0,y=0))
+        for bad in (write,dict(other,id='a'),dict(other,name='delegate'),dict(other,input=dict(query=1))):
+            self.respond(dict(stop_reason='tool_use',content=[read,bad]))
+            with self.assertRaises(ValueError): self.ask()
+        for options in (dict(batch_reads=False),dict(batch_reads=True,max_tools=1)):
+            self.configure('messages',**options)
+            self.respond(dict(stop_reason='tool_use',content=[read,other]))
+            with self.assertRaises(ValueError): self.ask()
+        self.assertFalse(any(e['kind']=='tool' for e in dashboard('timeline','sample')['events']))
 
     def test_responses_round_trip(self):
         self.configure('responses',base_url=self.base+'/responses/')

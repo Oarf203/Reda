@@ -45,8 +45,14 @@ def operation(db, project, stage, action, args):
         number=args.get('number')
         if type(number) is not int or not 1<=number<seg['number']:raise ValueError('未知归档段')
         boundaries=db.execute('SELECT start_id FROM segments WHERE stage=? AND number IN (?,?) ORDER BY number',(stage,number,number+1)).fetchall()
-        rows=db.execute('SELECT * FROM turns WHERE stage=? AND id>? AND id<=? ORDER BY id',(stage,boundaries[0][0],boundaries[1][0]))
-        return {'number':number,'turns':[dict(r) for r in rows]}
+        rows=db.execute('''SELECT t.*,s.data AS steps_json FROM turns t LEFT JOIN turn_tools s
+                         ON t.id=s.turn_id WHERE t.stage=? AND t.id>? AND t.id<=? ORDER BY t.id''',
+                        (stage,boundaries[0][0],boundaries[1][0]))
+        turns = [dict(r) for r in rows]
+        for turn in turns:
+            data = turn.pop('steps_json')
+            if data: turn['steps'] = json.loads(data)
+        return {'number':number,'turns':turns}
     rows=[dict(r) for r in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id',(stage,seg['start_id']))]
     last=rows[-1]['id'] if rows else seg['start_id']
     if args.get('number')!=seg['number'] or args.get('last')!=last:raise ValueError('对话已更新，请刷新并核对交接')
@@ -68,7 +74,7 @@ def dispatch(db, parent, origin, target, task, wake):
     try:
         reply=wake(target,task)
     except Exception as exc:
-        reply={'provider':'系统','answer':'派单失败：'+str(exc)}
+        reply={'provider':'系统','status':'unverified','reason':'dispatch_failed','answer':'派单失败：'+str(exc)}
     db.execute('BEGIN IMMEDIATE')
     destination=current(db,parent)['number']
     db.execute('UPDATE dispatches SET result=?,delivered=? WHERE id=? AND delivered IS NULL',

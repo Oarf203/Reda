@@ -39,6 +39,7 @@ def build(out):
             for sample in ('pins.enet.json','intent.json','pcb-drc-pass.json','pcb-drc-fail.json'):
                 relative = Path('examples/breath555') / sample
                 archive.write(ROOT/relative, relative)
+            archive.write(ROOT/'examples/schematic-v1.esch2','examples/schematic-v1.esch2')
             archive.write(ROOT/'LICENSE','LICENSE')
             archive.write(ROOT/'shell/target/release/reda-shell.exe','reda-shell.exe')
         compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'

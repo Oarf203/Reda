@@ -13,6 +13,7 @@ from reda.core.locks import writer
 from reda.pipeline import stages
 from reda.model import providers, stage_tools
 from reda.ops import driver, edit_journal, workspace
+from reda.engine import schematic_eval
 
 
 SAMPLES = ('pins.enet.json', 'intent.json', 'pcb-drc-pass.json', 'pcb-drc-fail.json')
@@ -93,6 +94,8 @@ def doctor(project):
         profile, model = {}, '配置无效，请检查模型设置'
     root = stages.CARDS.parent / 'examples/breath555'
     missing = [file for file in SAMPLES if not (root/file).is_file()]
+    if not (root.parent/schematic_eval.SAMPLE).is_file():
+        missing.append(schematic_eval.SAMPLE)
     return {'Python':sys.version.split()[0], 'Git':shutil.which('git') or '未安装，无法使用快照',
             'EDA CLI':driver.cli_path() or '未找到 lceda-pro，检查 PATH',
             '默认模型':model, '模型凭据':'已设置' if os.environ.get(profile.get('key_env','')) else '未设置',
@@ -117,7 +120,8 @@ def evaluate():
         except (OSError, ValueError, KeyError, TypeError):
             actual, ok = 'unverified', False
         results.append(dict(case=name, expected=expected, actual=actual, ok=ok))
-    return dict(ok=all(r['ok'] for r in results), cases=results)
+    schematic = schematic_eval.evaluate(root.parent)
+    return dict(ok=all(r['ok'] for r in results) and schematic['ok'], cases=results, schematic=schematic)
 
 
 def resume(project):
@@ -169,6 +173,13 @@ def perform(project, stage, action, arg=''):
     if action == 'timeline':
         return timeline(project,stage)
     if action == 'project_index':
+        if isinstance(arg,str) and arg.startswith('index:{'):
+            from reda.core.jsonio import _unique_object
+            arg = json.loads(arg[6:],object_pairs_hook=_unique_object)
+        if isinstance(arg,dict):
+            if set(arg) != {'query','board_file'}:
+                raise ValueError('工程查询需要 query 和 board_file')
+            return workspace.index(project, arg['query'], arg['board_file'])
         return workspace.index(project,arg)
     if action == 'resume_checks':
         return resume(project)

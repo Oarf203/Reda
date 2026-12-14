@@ -7,11 +7,6 @@ from uuid import uuid4
 
 from reda.pipeline.catalog import ids
 
-TOOLS = {'publish_record':'key, value, evidence (first publication only)',
-         'cite_record':'key, version, evidence (verified consumption)',
-         'request_change':'key, version, value, reason, evidence',
-         'review_output':'id, key, evidence (revalidated output)', 'lookup_record':'key, optional version',
-         'resume_change':'id, evidence', 'shared_status':'no parameters'}
 
 
 def text(args, key):
@@ -24,7 +19,10 @@ def text(args, key):
 def inputs(project, stage):
     if not (project/'.pipeline/shared.sqlite3').exists():
         return {}, []
-    view = operate(project, stage)
+    return input_versions(operate(project, stage),stage)
+
+
+def input_versions(view, stage):
     versions = {r['key']:r['version'] for r in view['dependencies']}
     heads = {r['key']:r['version'] for r in view['records']}
     pending = {key for key,version in versions.items() if version != heads[key]}

@@ -1,0 +1,843 @@
+{
+  "suite": "Reda T8 v1",
+  "scope": "合成工程、真实调度与本地协议转换；模型提议和写入异常为模拟，字符数不代表计费 Token",
+  "suite_sha256": "d9e03d27bcf2f510470392532caa1dd5208ef89856f121c59d91d1a6d467a6ad",
+  "engine_sha256": "adab8789c8858727eaa321fbeb235424327faf44bb9936576bae0aae39158c92",
+  "python": "3.14.2",
+  "passed": 40,
+  "failed": [],
+  "cases": {
+    "S1": {
+      "title": "主代理仅负责派工与检索",
+      "expected": {
+        "dispatch": true,
+        "stage_tools": false,
+        "probe": false
+      },
+      "actual": {
+        "dispatch": true,
+        "stage_tools": false,
+        "probe": false
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 0
+      },
+      "ms": 54.0,
+      "ok": true,
+      "differences": []
+    },
+    "S2": {
+      "title": "十三个工序仅布局可移动副本",
+      "expected": {
+        "stages": 13,
+        "move": [
+          "P6"
+        ],
+        "dispatch": [],
+        "probe": []
+      },
+      "actual": {
+        "stages": 13,
+        "move": [
+          "P6"
+        ],
+        "dispatch": [],
+        "probe": []
+      },
+      "metrics": {},
+      "ms": 20.2,
+      "ok": true,
+      "differences": []
+    },
+    "S3": {
+      "title": "网表与 DRC 检查按工序隔离",
+      "expected": {
+        "netlist": [
+          "P4"
+        ],
+        "drc": [
+          "P8"
+        ],
+        "one_checker": true
+      },
+      "actual": {
+        "netlist": [
+          "P4"
+        ],
+        "drc": [
+          "P8"
+        ],
+        "one_checker": true
+      },
+      "metrics": {},
+      "ms": 21.2,
+      "ok": true,
+      "differences": []
+    },
+    "S4": {
+      "title": "工序范围隐藏全项目检索与派工",
+      "expected": {
+        "remote_only": [],
+        "query": true,
+        "read": true
+      },
+      "actual": {
+        "remote_only": [],
+        "query": true,
+        "read": true
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 0
+      },
+      "ms": 31.7,
+      "ok": true,
+      "differences": []
+    },
+    "S5": {
+      "title": "布局输入枚举与实际工序清单一致",
+      "expected": {
+        "same": true,
+        "layout": true,
+        "other_stage": false
+      },
+      "actual": {
+        "same": true,
+        "layout": true,
+        "other_stage": false
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 0
+      },
+      "ms": 29.6,
+      "ok": true,
+      "differences": []
+    },
+    "A1": {
+      "title": "拒绝文本及原生请求中的重复参数键",
+      "expected": {
+        "native_rejected": true,
+        "text_rejected": true
+      },
+      "actual": {
+        "native_rejected": true,
+        "text_rejected": true
+      },
+      "metrics": {},
+      "ms": 19.2,
+      "ok": true,
+      "differences": []
+    },
+    "A2": {
+      "title": "拒绝负偏移、布尔版本和未声明参数",
+      "expected": {
+        "rejected": 3,
+        "executions": 0
+      },
+      "actual": {
+        "rejected": 3,
+        "executions": 0
+      },
+      "metrics": {
+        "rounds": 4,
+        "attempts": 3
+      },
+      "ms": 39.9,
+      "ok": true,
+      "differences": []
+    },
+    "A3": {
+      "title": "拒绝同批重复调用编号",
+      "expected": {
+        "rejected": true
+      },
+      "actual": {
+        "rejected": true
+      },
+      "metrics": {},
+      "ms": 16.3,
+      "ok": true,
+      "differences": []
+    },
+    "A4": {
+      "title": "拒绝混入写操作的只读批次",
+      "expected": {
+        "rejected": true
+      },
+      "actual": {
+        "rejected": true
+      },
+      "metrics": {},
+      "ms": 17.8,
+      "ok": true,
+      "differences": []
+    },
+    "A5": {
+      "title": "单次参数错误后按提示修正查询",
+      "expected": {
+        "statuses": [
+          "invalid_arguments",
+          "completed"
+        ],
+        "executions": 1,
+        "net": "BUS"
+      },
+      "actual": {
+        "statuses": [
+          "invalid_arguments",
+          "completed"
+        ],
+        "executions": 1,
+        "net": "BUS"
+      },
+      "metrics": {
+        "rounds": 3,
+        "attempts": 2
+      },
+      "ms": 66.2,
+      "ok": true,
+      "differences": []
+    },
+    "D1": {
+      "title": "两个登记输入真实重叠且继承工序身份",
+      "expected": {
+        "peak": 2,
+        "identity": true,
+        "completed": 2
+      },
+      "actual": {
+        "peak": 2,
+        "completed": 2,
+        "identity": true
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 108.1,
+      "ok": true,
+      "differences": []
+    },
+    "D2": {
+      "title": "完成顺序颠倒仍按请求编号返回内容",
+      "expected": {
+        "finished": [
+          "second",
+          "first"
+        ],
+        "results": [
+          [
+            "c1",
+            "first"
+          ],
+          [
+            "c2",
+            "second"
+          ]
+        ]
+      },
+      "actual": {
+        "finished": [
+          "second",
+          "first"
+        ],
+        "results": [
+          [
+            "c1",
+            "first"
+          ],
+          [
+            "c2",
+            "second"
+          ]
+        ]
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 106.8,
+      "ok": true,
+      "differences": []
+    },
+    "D3": {
+      "title": "同一工程的两次查询共享索引并串行",
+      "expected": {
+        "parallel": false,
+        "loads": 1,
+        "statuses": [
+          "completed",
+          "no_match"
+        ]
+      },
+      "actual": {
+        "parallel": false,
+        "loads": 1,
+        "statuses": [
+          "completed",
+          "no_match"
+        ]
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 64.2,
+      "ok": true,
+      "differences": []
+    },
+    "D4": {
+      "title": "四项混合读取并发峰值为二",
+      "expected": {
+        "peak": 2,
+        "completed": 4,
+        "paired": 4
+      },
+      "actual": {
+        "peak": 2,
+        "completed": 4,
+        "paired": 4
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 4
+      },
+      "ms": 290.9,
+      "ok": true,
+      "differences": []
+    },
+    "D5": {
+      "title": "超出剩余额度时整批不执行",
+      "expected": {
+        "executions": 0,
+        "budget_stop": true
+      },
+      "actual": {
+        "executions": 0,
+        "budget_stop": true
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 0
+      },
+      "ms": 54.9,
+      "ok": true,
+      "differences": []
+    },
+    "V1": {
+      "title": "模型回复期间板文件改版，撤回旧答复",
+      "expected": {
+        "reason": "snapshot_changed",
+        "statuses": [
+          "stale"
+        ],
+        "old_answer": false
+      },
+      "actual": {
+        "reason": "snapshot_changed",
+        "statuses": [
+          "stale"
+        ],
+        "old_answer": false
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 78.6,
+      "ok": true,
+      "differences": []
+    },
+    "V2": {
+      "title": "输入末尾改动使同批工程和输入同时失效",
+      "expected": {
+        "reason": "snapshot_changed",
+        "statuses": [
+          "stale",
+          "stale"
+        ],
+        "old_answer": false
+      },
+      "actual": {
+        "reason": "snapshot_changed",
+        "statuses": [
+          "stale",
+          "stale"
+        ],
+        "old_answer": false
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 123.1,
+      "ok": true,
+      "differences": []
+    },
+    "V3": {
+      "title": "全板查询后新增板文件，原快照失效",
+      "expected": {
+        "invalidated": true
+      },
+      "actual": {
+        "invalidated": true
+      },
+      "metrics": {},
+      "ms": 24.1,
+      "ok": true,
+      "differences": []
+    },
+    "V4": {
+      "title": "指定板查询不受无关板新增影响",
+      "expected": {
+        "valid": true,
+        "same": true
+      },
+      "actual": {
+        "valid": true,
+        "same": true
+      },
+      "metrics": {},
+      "ms": 23.0,
+      "ok": true,
+      "differences": []
+    },
+    "V5": {
+      "title": "换版后恢复旧文件不能复活过期快照",
+      "expected": {
+        "invalidations": 2,
+        "fresh_valid": true
+      },
+      "actual": {
+        "invalidations": 2,
+        "fresh_valid": true
+      },
+      "metrics": {},
+      "ms": 28.8,
+      "ok": true,
+      "differences": []
+    },
+    "R1": {
+      "title": "一次瞬时读取超时后恢复",
+      "expected": {
+        "executions": 2,
+        "attempts": 2,
+        "status": "completed",
+        "retry": "transient_read"
+      },
+      "actual": {
+        "executions": 2,
+        "attempts": 2,
+        "status": "completed",
+        "retry": "transient_read"
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 86.3,
+      "ok": true,
+      "differences": []
+    },
+    "R2": {
+      "title": "连续忙碌最多重试一次",
+      "expected": {
+        "executions": 2,
+        "attempts": 2,
+        "status": "transient_read"
+      },
+      "actual": {
+        "executions": 2,
+        "attempts": 2,
+        "status": "transient_read"
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 64.0,
+      "ok": true,
+      "differences": []
+    },
+    "R3": {
+      "title": "缺失的工序输入不重试",
+      "expected": {
+        "executions": 1,
+        "status": "missing_input"
+      },
+      "actual": {
+        "executions": 1,
+        "status": "missing_input"
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 59.4,
+      "ok": true,
+      "differences": []
+    },
+    "R4": {
+      "title": "重试不得挤占同批下一项的额度",
+      "expected": {
+        "executions": 2,
+        "statuses": [
+          "transient_read",
+          "completed"
+        ],
+        "attempts": [
+          1,
+          1
+        ]
+      },
+      "actual": {
+        "executions": 2,
+        "statuses": [
+          "transient_read",
+          "completed"
+        ],
+        "attempts": [
+          1,
+          1
+        ]
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 2
+      },
+      "ms": 59.6,
+      "ok": true,
+      "differences": []
+    },
+    "R5": {
+      "title": "模拟副本写入结果不明，停止并保留核对编号",
+      "expected": {
+        "writes": 1,
+        "reason": "reconcile_pending",
+        "rounds": 1,
+        "operation": "fixture-17"
+      },
+      "actual": {
+        "writes": 1,
+        "reason": "reconcile_pending",
+        "rounds": 1,
+        "operation": "fixture-17"
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 1
+      },
+      "ms": 50.6,
+      "ok": true,
+      "differences": []
+    },
+    "P1": {
+      "title": "超过五十个焊盘仍完整有序且不重查",
+      "expected": {
+        "count": 86,
+        "ordered": true,
+        "lookups": 1,
+        "paged": true
+      },
+      "actual": {
+        "count": 86,
+        "ordered": true,
+        "lookups": 1,
+        "paged": true
+      },
+      "metrics": {
+        "pages": 4
+      },
+      "ms": 114.3,
+      "ok": true,
+      "differences": []
+    },
+    "P2": {
+      "title": "跨越六十项上限后相关器件无重无漏",
+      "expected": {
+        "count": 86,
+        "unique": 86,
+        "exact": true,
+        "paged": true
+      },
+      "actual": {
+        "count": 86,
+        "unique": 86,
+        "exact": true,
+        "paged": true
+      },
+      "metrics": {
+        "pages": 2
+      },
+      "ms": 64.2,
+      "ok": true,
+      "differences": []
+    },
+    "P3": {
+      "title": "含 BOM、中文、转义符的输入逐字节续读",
+      "expected": {
+        "exact": true,
+        "contiguous": true,
+        "same_digest": true,
+        "paged": true
+      },
+      "actual": {
+        "exact": true,
+        "contiguous": true,
+        "paged": true,
+        "same_digest": true
+      },
+      "metrics": {
+        "pages": 5
+      },
+      "ms": 68.6,
+      "ok": true,
+      "differences": []
+    },
+    "P4": {
+      "title": "单条超长型号分片可完整还原",
+      "expected": {
+        "exact": true,
+        "progress": true,
+        "fragments": true
+      },
+      "actual": {
+        "exact": true,
+        "progress": true,
+        "fragments": true
+      },
+      "metrics": {
+        "pages": 8
+      },
+      "ms": 150.0,
+      "ok": true,
+      "differences": []
+    },
+    "P5": {
+      "title": "续读位置不可串用查询、工序或问答",
+      "expected": {
+        "rejected": 3,
+        "original_valid": true
+      },
+      "actual": {
+        "rejected": 3,
+        "original_valid": true
+      },
+      "metrics": {},
+      "ms": 84.8,
+      "ok": true,
+      "differences": []
+    },
+    "C1": {
+      "title": "八页累计原生工具历史字符至少减少三成",
+      "expected": {
+        "saved_30pct": true,
+        "local_intact": true,
+        "recent_intact": true,
+        "pages": 8
+      },
+      "actual": {
+        "saved_30pct": true,
+        "local_intact": true,
+        "recent_intact": true,
+        "pages": 8
+      },
+      "metrics": {
+        "rounds": 9,
+        "attempts": 8,
+        "full_chars": 85662,
+        "sent_chars": 49965,
+        "saved_pct": 41.67
+      },
+      "ms": 183.3,
+      "ok": true,
+      "differences": []
+    },
+    "C2": {
+      "title": "历史压缩后 Chat、Responses、Messages 编号和内容配对",
+      "expected": {
+        "chat": true,
+        "responses": true,
+        "messages": true,
+        "compressed": true
+      },
+      "actual": {
+        "chat": true,
+        "responses": true,
+        "messages": true,
+        "compressed": true
+      },
+      "metrics": {
+        "rounds": 9,
+        "attempts": 8
+      },
+      "ms": 137.1,
+      "ok": true,
+      "differences": []
+    },
+    "C3": {
+      "title": "文本模式拥挤上下文保留最新页及续读位置",
+      "expected": {
+        "complete": true,
+        "bounded": true,
+        "next_page": true
+      },
+      "actual": {
+        "complete": true,
+        "bounded": true,
+        "next_page": true
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 46.0,
+      "ok": true,
+      "differences": []
+    },
+    "C4": {
+      "title": "大回执仍为可解析且明确标记截断的 JSON",
+      "expected": {
+        "valid": true,
+        "bounded": true,
+        "truncated": true
+      },
+      "actual": {
+        "valid": true,
+        "bounded": true,
+        "truncated": true
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 54.4,
+      "ok": true,
+      "differences": []
+    },
+    "C5": {
+      "title": "设置 Token 上限后缺少计量就停止",
+      "expected": {
+        "executions": 0,
+        "stopped": true
+      },
+      "actual": {
+        "executions": 0,
+        "stopped": true
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 0
+      },
+      "ms": 56.1,
+      "ok": true,
+      "differences": []
+    },
+    "G1": {
+      "title": "仅当前问题模式不暴露工具也不执行",
+      "expected": {
+        "exposed": [],
+        "executions": 0
+      },
+      "actual": {
+        "exposed": [],
+        "executions": 0
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 37.8,
+      "ok": true,
+      "differences": []
+    },
+    "G2": {
+      "title": "后台只读分析拒绝发布共享记录",
+      "expected": {
+        "advertised": false,
+        "executions": 0,
+        "status": "access_denied"
+      },
+      "actual": {
+        "advertised": false,
+        "executions": 0,
+        "status": "access_denied"
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 39.9,
+      "ok": true,
+      "differences": []
+    },
+    "G3": {
+      "title": "模型等待期间停用插件立即生效",
+      "expected": {
+        "executions": 0,
+        "status": "access_denied",
+        "removed": true
+      },
+      "actual": {
+        "executions": 0,
+        "status": "access_denied",
+        "removed": true
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 52.2,
+      "ok": true,
+      "differences": []
+    },
+    "G4": {
+      "title": "子工序继承主代理只读策略",
+      "expected": {
+        "move": false,
+        "check": false,
+        "query": true,
+        "executions": 0,
+        "status": "access_denied"
+      },
+      "actual": {
+        "move": false,
+        "check": false,
+        "query": true,
+        "executions": 0,
+        "status": "access_denied"
+      },
+      "metrics": {
+        "rounds": 2,
+        "attempts": 1
+      },
+      "ms": 54.6,
+      "ok": true,
+      "differences": []
+    },
+    "G5": {
+      "title": "待审批时停止而非自动重发",
+      "expected": {
+        "reason": "approval_required",
+        "rounds": 1,
+        "pending": 1,
+        "writes": 0
+      },
+      "actual": {
+        "reason": "approval_required",
+        "rounds": 1,
+        "pending": 1,
+        "writes": 0
+      },
+      "metrics": {
+        "rounds": 1,
+        "attempts": 1
+      },
+      "ms": 60.4,
+      "ok": true,
+      "differences": []
+    }
+  }
+}

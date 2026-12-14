@@ -56,7 +56,8 @@ def validate(path):
 
 
 def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
 
 
 def move_copy(project, ref, x, y, *, publish=None):
@@ -68,14 +69,19 @@ def move_copy(project, ref, x, y, *, publish=None):
             root,'project','copy',str(Path(project).resolve().relative_to(root)),[ref,x,y]):
         intent = None
         if (root/'.pipeline/P0.json').is_file():
-            from reda.ops.edit_journal import EditIntent
+            from reda.ops.edit_journal import EditIntent, PendingEdit
             intent = EditIntent(root, Path(project).resolve(), 'P6' if publish else 'project', ref, x, y)
-        result = _move_copy(project, ref, x, y, intent)
-        # Keep the intent pending until publication has also succeeded.
-        result = publish(result) if publish else result
-        if intent:
-            intent.finish('completed')
-        return result
+        try:
+            result = _move_copy(project, ref, x, y, intent)
+            # Keep the intent pending until publication has also succeeded.
+            result = publish(result) if publish else result
+            if intent:
+                intent.finish('completed')
+            return result
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            if intent and intent.active:
+                raise PendingEdit(intent.id, str(exc)) from exc
+            raise
 
 
 def _move_copy(project, ref, x, y, intent):

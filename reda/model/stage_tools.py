@@ -1,6 +1,10 @@
 """Built-in stage plugins. Only the installed template selects the checker and inputs."""
+from functools import partial
 import json
-import sys
+
+from reda.core.jsonio import _unique_object
+from reda.model.pages import board_receipt, board_page, input_page
+from reda.model import tool_registry as registry
 
 from reda.checks import engineering
 from reda.pipeline import stages, shared, lessons
@@ -8,55 +12,61 @@ from reda.pipeline import stages, shared, lessons
 
 def catalog(stage, project=None, *, unfiltered=False):
     rule = stages.card_for(project,stage)['rule']
-    spec = {'plugin': rule['kind'], 'inputs': list(rule['files']),
-            'tools': ['read_input', 'check_' + rule['kind'], *shared.TOOLS, 'save_lesson', 'find_lessons'],
-            'arguments': {**shared.TOOLS, 'save_lesson':'id,topic,condition,method,exception,evidence', 'find_lessons':'query'}}
+    names = registry.stage_names(stage,rule['kind'])
+    inputs = list(rule['files'])
     if stage in engineering.REGISTRY:
-        key = engineering.REGISTRY[stage].__name__
-        spec['tools'].insert(0, 'verify_' + key)
-        spec['inputs'].append(f'checks/{key}.json')
-        spec['arguments']['verify_' + key] = 'no arguments; reads checks/' + key + '.json'
-    spec['tools'].append('board_query')
-    spec['arguments']['board_query']='query: exact designator, pin (U2.3) or net name'
-    if stage=='P6':
-        spec['tools'].append('move_candidate')
-        spec['arguments']['move_candidate']='manifest (engineering/.../*.eprj3), ref, x, y in mil; creates a separate copy'
+        inputs.append(f'checks/{engineering.REGISTRY[stage].__name__}.json')
     if project is not None and not unfiltered:
         from reda.model.library import preferences
         disabled = preferences(project,stage)['disabled']
-        spec['tools'] = [t for t in spec['tools'] if t not in disabled]
-        spec['arguments'] = {k:v for k,v in spec['arguments'].items() if k not in disabled}
-    return spec
+        names = [n for n in names if n not in disabled]
+    return dict(plugin=rule['kind'],inputs=inputs,tools=names)
 
 
-def execute(project, stage, name, args):
+def execute(project, stage, name, args, *, snapshot=None, pages=None):
     from reda.core import security
+    registry.validate(name,args)
     resource=name
-    if name=='read_input' and isinstance(args,dict):
+    if name=='read_input':
         resource=security.safe_path(project,args.get('file','')).relative_to(project.resolve()).as_posix()
     with security.guard(project,stage,security.classify(name),resource,args):
-        return _execute(project,stage,name,args)
+        if snapshot is not None and snapshot.project != project.resolve():
+            raise ValueError('工程快照不属于当前项目')
+        if pages is None or name not in ('board_query','read_input'):
+            if 'cursor' in args:
+                raise registry.InvalidArguments('续读仅限原问答')
+            return _execute(project,stage,name,args,snapshot)
+        params = dict(args)
+        cursor = params.pop('cursor',None)
+        source = (snapshot,stage,name,params)
+        issue = partial(pages.issue,source)
+        state = pages.resolve(source,cursor) if cursor else ()
+        if name=='board_query':
+            if state:
+                if name not in catalog(stage,project)['tools']:
+                    raise security.AccessDenied('此代理已停用该插件')
+                return board_page(issue,*state)
+            return board_receipt(_execute(project,stage,name,params,snapshot),issue)
+        result = _execute(project,stage,name,dict(params,_position=state),snapshot)
+        if result['truncated']:
+            result['next'] = dict(excerpt=issue(result['end_byte'],result['sha256']))
+        return result
 
 
-def _execute(project,stage,name,args):
+def _execute(project,stage,name,args,snapshot):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
     if name in ('board_query','move_candidate'):
         from reda.ops import workspace
         if name=='board_query':
-            if args.keys()-{'query'}:raise ValueError('工程查询仅支持 query')
-            return workspace.index(project,args.get('query',''))
-        if set(args)!={'manifest','ref','x','y'} or not all(isinstance(args[k],str) for k in ('manifest','ref')):
-            raise ValueError('请提供工程、位号和目标坐标')
-        if any(type(args[k]) not in (int,float) or not -sys.float_info.max <= args[k] <= sys.float_info.max for k in ('x','y')):
-            raise ValueError('坐标必须为有限数字')
-        return workspace.move(project,args)
+            if snapshot is not None:
+                return snapshot.query(**args,full=True)
+            return workspace.index(project, **args)
+        return workspace.move(project,args,snapshot=snapshot)
     if name.startswith('verify_'):
-        if args:
-            raise ValueError('检查工具无需参数')
         return engineering.check(project,stage)
-    if name in shared.TOOLS:
+    if name in registry.SHARED:
         return shared.operate(project, stage, name, args)
     if name in ('save_lesson', 'find_lessons'):
         return lessons.access(project, stage, name, args)
@@ -67,11 +77,9 @@ def _execute(project,stage,name,args):
         path = (project / file).resolve()
         if not path.is_relative_to(project.resolve()):
             raise ValueError('文件超出项目目录')
-        with path.open('rb') as stream:
-            excerpt = stream.read(4097)
-        return {'file': file, 'excerpt': excerpt[:4096].decode('utf-8-sig', errors='replace'), 'truncated': len(excerpt)>4096}
-    if args:
-        raise ValueError('检查工具无需参数')
+        return input_page(path,file,*args.get('_position',()))
+    if registry.TOOLS[name].group!='check':
+        raise ValueError('缺少工序工具执行入口')
     state = stages.run(project, stage)
     return {key:state[key] for key in ('id','status','requires','evidence') if key in state}
 
@@ -81,11 +89,11 @@ def request_from(answer):
     if text.startswith('```json') and text.endswith('```'):
         text = text[7:-3].strip()
     try:
-        value = json.loads(text)
-    except ValueError:
+        value = json.loads(text,object_pairs_hook=_unique_object)
+    except json.JSONDecodeError:
         return None
     if isinstance(value, dict) and 'tool' in value:
-        if not isinstance(value['tool'], str) or not isinstance(value.get('args'), dict):
+        if set(value)!={'tool','args'} or not isinstance(value['tool'], str) or not isinstance(value.get('args'), dict):
             raise ValueError('代理工具请求格式无效')
         return value['tool'], value['args']
     return None

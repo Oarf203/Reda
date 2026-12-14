@@ -1,0 +1,49 @@
+[
+  ["S1", "主代理仅负责派工与检索", {"dispatch":true,"stage_tools":false,"probe":false}],
+  ["S2", "十三个工序仅布局可移动副本", {"stages":13,"move":["P6"],"dispatch":[],"probe":[]}],
+  ["S3", "网表与 DRC 检查按工序隔离", {"netlist":["P4"],"drc":["P8"],"one_checker":true}],
+  ["S4", "工序范围隐藏全项目检索与派工", {"remote_only":[],"query":true,"read":true}],
+  ["S5", "布局输入枚举与实际工序清单一致", {"same":true,"layout":true,"other_stage":false}],
+
+  ["A1", "拒绝文本及原生请求中的重复参数键", {"native_rejected":true,"text_rejected":true}],
+  ["A2", "拒绝负偏移、布尔版本和未声明参数", {"rejected":3,"executions":0}],
+  ["A3", "拒绝同批重复调用编号", {"rejected":true}],
+  ["A4", "拒绝混入写操作的只读批次", {"rejected":true}],
+  ["A5", "单次参数错误后按提示修正查询", {"statuses":["invalid_arguments","completed"],"executions":1,"net":"BUS"}],
+
+  ["D1", "两个登记输入真实重叠且继承工序身份", {"peak":2,"identity":true,"completed":2}],
+  ["D2", "完成顺序颠倒仍按请求编号返回内容", {"finished":["second","first"],"results":[["c1","first"],["c2","second"]]}],
+  ["D3", "同一工程的两次查询共享索引并串行", {"parallel":false,"loads":1,"statuses":["completed","no_match"]}],
+  ["D4", "四项混合读取并发峰值为二", {"peak":2,"completed":4,"paired":4}],
+  ["D5", "超出剩余额度时整批不执行", {"executions":0,"budget_stop":true}],
+
+  ["V1", "模型回复期间板文件改版，撤回旧答复", {"reason":"snapshot_changed","statuses":["stale"],"old_answer":false}],
+  ["V2", "输入末尾改动使同批工程和输入同时失效", {"reason":"snapshot_changed","statuses":["stale","stale"],"old_answer":false}],
+  ["V3", "全板查询后新增板文件，原快照失效", {"invalidated":true}],
+  ["V4", "指定板查询不受无关板新增影响", {"valid":true,"same":true}],
+  ["V5", "换版后恢复旧文件不能复活过期快照", {"invalidations":2,"fresh_valid":true}],
+
+  ["R1", "一次瞬时读取超时后恢复", {"executions":2,"attempts":2,"status":"completed","retry":"transient_read"}],
+  ["R2", "连续忙碌最多重试一次", {"executions":2,"attempts":2,"status":"transient_read"}],
+  ["R3", "缺失的工序输入不重试", {"executions":1,"status":"missing_input"}],
+  ["R4", "重试不得挤占同批下一项的额度", {"executions":2,"statuses":["transient_read","completed"],"attempts":[1,1]}],
+  ["R5", "模拟副本写入结果不明，停止并保留核对编号", {"writes":1,"reason":"reconcile_pending","rounds":1,"operation":"fixture-17"}],
+
+  ["P1", "超过五十个焊盘仍完整有序且不重查", {"count":86,"ordered":true,"lookups":1,"paged":true}],
+  ["P2", "跨越六十项上限后相关器件无重无漏", {"count":86,"unique":86,"exact":true,"paged":true}],
+  ["P3", "含 BOM、中文、转义符的输入逐字节续读", {"exact":true,"contiguous":true,"same_digest":true,"paged":true}],
+  ["P4", "单条超长型号分片可完整还原", {"exact":true,"progress":true,"fragments":true}],
+  ["P5", "续读位置不可串用查询、工序或问答", {"rejected":3,"original_valid":true}],
+
+  ["C1", "八页累计原生工具历史字符至少减少三成", {"saved_30pct":true,"local_intact":true,"recent_intact":true,"pages":8}],
+  ["C2", "历史压缩后 Chat、Responses、Messages 编号和内容配对", {"chat":true,"responses":true,"messages":true,"compressed":true}],
+  ["C3", "文本模式拥挤上下文保留最新页及续读位置", {"complete":true,"bounded":true,"next_page":true}],
+  ["C4", "大回执仍为可解析且明确标记截断的 JSON", {"valid":true,"bounded":true,"truncated":true}],
+  ["C5", "设置 Token 上限后缺少计量就停止", {"executions":0,"stopped":true}],
+
+  ["G1", "仅当前问题模式不暴露工具也不执行", {"exposed":[],"executions":0}],
+  ["G2", "后台只读分析拒绝发布共享记录", {"advertised":false,"executions":0,"status":"access_denied"}],
+  ["G3", "模型等待期间停用插件立即生效", {"executions":0,"status":"access_denied","removed":true}],
+  ["G4", "子工序继承主代理只读策略", {"move":false,"check":false,"query":true,"executions":0,"status":"access_denied"}],
+  ["G5", "待审批时停止而非自动重发", {"reason":"approval_required","rounds":1,"pending":1,"writes":0}]
+]

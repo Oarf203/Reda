@@ -1,5 +1,7 @@
-"""Translate the engine's single-tool conversation to and from provider wire formats."""
+"""Translate tool turns to and from provider wire formats."""
 import json
+
+from reda.core.jsonio import _unique_object
 
 
 ENDPOINTS = {'chat':'/chat/completions', 'responses':'/responses', 'messages':'/messages'}
@@ -26,26 +28,38 @@ def endpoint(base, protocol):
 
 def convert_history(messages, protocol):
     items = []
+    results = None
     for msg in messages:
         if msg['role'] == 'tool':
             if protocol == 'responses':
                 items.append(dict(type='function_call_output',call_id=msg['tool_call_id'],output=msg['content']))
             else:
+                if results is None:
+                    results = []
+                    items.append(dict(role='user',content=results))
                 block = dict(type='tool_result',tool_use_id=msg['tool_call_id'],content=msg['content'])
-                items.append(dict(role='user',content=[block]))
-        elif msg.get('tool_calls'):
-            call, = msg['tool_calls']
+                if msg.get('_error'):
+                    block['is_error'] = True
+                results.append(block)
+            continue
+        results = None
+        if not msg.get('tool_calls'):
+            items.append(msg)
+            continue
+        blocks = []
+        if msg.get('content'):
+            if protocol == 'responses':
+                items.append(dict(role='assistant',content=msg['content']))
+            else:
+                blocks.append(dict(type='text',text=msg['content']))
+        for call in msg['tool_calls']:
             fn = call['function']
             if protocol == 'responses':
-                if msg.get('content'):
-                    items.append(dict(role='assistant',content=msg['content']))
                 items.append(dict(type='function_call',call_id=call['id'],name=fn['name'],arguments=fn['arguments']))
             else:
-                blocks = [dict(type='text',text=msg['content'])] if msg.get('content') else []
                 blocks.append(dict(type='tool_use',id=call['id'],name=fn['name'],input=json.loads(fn['arguments'])))
-                items.append(dict(role='assistant',content=blocks))
-        else:
-            items.append(msg)
+        if protocol == 'messages':
+            items.append(dict(role='assistant',content=blocks))
     return items
 
 
@@ -54,7 +68,8 @@ def prepare(profile, payload, key):
     headers = {'Content-Type':'application/json','Authorization':'Bearer '+key}
     messages = payload['messages']
     if protocol == 'chat':
-        return '/chat/completions', headers, payload
+        return '/chat/completions', headers, dict(payload,messages=[
+            {k:v for k,v in m.items() if k!='_error'} for m in messages])
     functions = [tool['function'] for tool in payload.get('tools', [])]
     body = dict(model=payload['model'])
     if payload.get('stream'):
@@ -63,7 +78,7 @@ def prepare(profile, payload, key):
         body.update(input=convert_history(messages, protocol),store=False)
         if functions:
             body.update(tools=[dict(type='function',strict=False,**fn) for fn in functions],
-                        tool_choice='auto',parallel_tool_calls=False)
+                        tool_choice='auto',parallel_tool_calls=payload.get('parallel_tool_calls',False))
     elif protocol == 'messages':
         headers.pop('Authorization')
         headers.update({'x-api-key':key,'anthropic-version':'2023-06-01'})
@@ -72,7 +87,7 @@ def prepare(profile, payload, key):
         body.update(system=messages[0]['content'],messages=convert_history(messages[1:],protocol),max_tokens=output)
         if functions:
             body.update(tools=[dict(name=fn['name'],description=fn['description'],input_schema=fn['parameters'])
-                               for fn in functions],tool_choice=dict(type='auto',disable_parallel_tool_use=True))
+                               for fn in functions],tool_choice=dict(type='auto',disable_parallel_tool_use=not payload.get('parallel_tool_calls',False)))
     else:
         raise ValueError('未知模型协议')
     return ENDPOINTS[protocol], headers, body
@@ -89,7 +104,7 @@ def decode(response, protocol, stage):
     else:
         raw = response.read(2_000_001)
         if len(raw)>2_000_000: raise ValueError('模型响应超过限制')
-        data = json.loads(raw)
+        data = json.loads(raw,object_pairs_hook=_unique_object)
     if data.get('error'):
         raise ValueError('模型接口返回错误，未执行工具')
     calls = []

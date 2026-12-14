@@ -98,6 +98,19 @@ def encode_context(context, limit=10000):
                'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
                'checkpoint':550,'history_hits':420}
     values = dict(context)
+    receipts = values.get('receipts')
+    if isinstance(receipts,list) and receipts and isinstance(receipts[0],dict):
+        # Keep whole tool pages. An escaped JSON prefix may cut off the continuation.
+        budgets['receipts'] = 3400
+        recent = []
+        for step in receipts:
+            if len(encode([*recent,step]))>budgets['receipts']:
+                break
+            recent.append(step)
+        values['receipts'] = recent
+        if len(recent)<len(receipts):
+            recent.append({'omitted_steps':len(receipts)-len(recent)})
+            budgets['receipts'] = len(encode(recent))
     for field, first in [('handoff', ('next','updated_since','source','through')),
                          ('shared', ('changes','records'))]:
         if isinstance(values.get(field),dict):

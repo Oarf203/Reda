@@ -63,8 +63,12 @@ def profile_fields(profile):
     stream = profile.get('stream',True)
     if type(stream) is not bool:
         raise ValueError('流式配置无效')
+    batch = profile.get('batch_reads',False)
+    if type(batch) is not bool:
+        raise ValueError('只读批量调用配置无效')
     return dict(base_url=base, model=model, key_env=env, window=window, data_scope=scope,
-                tool_mode=mode, protocol=protocol, stream=stream, fallback=profile.get('fallback',''), **limits)
+                tool_mode=mode, batch_reads=batch and mode=='native', protocol=protocol,
+                stream=stream, fallback=profile.get('fallback',''), **limits)
 
 
 def activate(name, profile=None, *, set_active=True):
@@ -159,15 +163,16 @@ def _ask(name, profile, question, context, history, memory, instructions):
         context={k:v for k,v in context.items() if k not in ('history_hits','handoff','checkpoint','late_receipts')}
         payload['messages']=[payload['messages'][0],{'role':'user','content':encode_context(context)+'\n'+question}]
     tools = []
+    batch = False
     use_native = profile['tool_mode']=='native' and scope!='question'
     if use_native:
         from reda.model.native import definitions
-        names = context.get('_allowed', [])
-        if scope=='stage':
-            names = [n for n in names if n not in ('delegate','delegate_background','memory_search')]
-        tools = definitions(names,context.get('capabilities',{}).get('arguments',{}))
+        from reda.model.tool_registry import in_scope
+        names = [n for n in context.get('_allowed',[]) if in_scope(n,scope)]
+        tools = definitions(names,{},inputs=context.get('capabilities',{}).get('inputs'))
         if tools:
-            payload.update(tools=tools,tool_choice='auto',parallel_tool_calls=False)
+            batch = profile['batch_reads'] and context.get('_batch_limit',1)>1 and not context.get('_probe')
+            payload.update(tools=tools,tool_choice='auto',parallel_tool_calls=batch)
         payload['messages'].extend(context.get('_wire',[]))
     if len(key)>=8 and any(key in json.dumps(msg,ensure_ascii=False) for msg in payload['messages']):
         raise ValueError('消息包含当前模型凭据')
@@ -207,14 +212,21 @@ def _ask(name, profile, question, context, history, memory, instructions):
                 raise ValueError(f'供应商返回 HTTP {exc.code} {hints.get(exc.code, "")}') from None
             with response as res:
                 streamed = 'text/event-stream' in res.headers.get('Content-Type','').lower()
-                text, usage, calls = adapters.decode(res,profile['protocol'],context.get('id'))
+                # A reply based on engineering evidence must pass the final version check before display.
+                scope_id = None if context.get('_check_snapshot') else context.get('id')
+                text, usage, calls = adapters.decode(res,profile['protocol'],scope_id)
                 security.checkpoint()
         result = dict(provider=name,model=profile['model'],answer=text,data_scope=scope,
                       protocol=profile['protocol'],streamed=streamed,usage=streaming.metrics(usage,profile['window']))
         if calls:
-            from reda.model.native import parse as parse_call
-            result.update(call=parse_call(calls,tools),
-                          assistant=dict(role='assistant',content=text or None,tool_calls=calls))
+            from reda.model.native import parse_batch
+            limit = context['_batch_limit'] if tools and batch else 1
+            parsed = parse_batch(calls,tools,limit,allow_read_correction=True)
+            result['assistant'] = dict(role='assistant',content=text or None,tool_calls=calls)
+            if len(parsed)==1:
+                result['call'] = parsed[0]
+            else:
+                result['calls'] = parsed
         elif not isinstance(text, str) or not text.strip():
             raise ValueError('模型未返回文本')
     except adapters.Unavailable as exc:
