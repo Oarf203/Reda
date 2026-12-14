@@ -149,15 +149,17 @@
 | `docs/decisions/0001-desktop-shell.md` | Tauri 和 Python 组合的选型理由。 |
 | `docs/合规检查.md` | 赛事规则与交付前核验清单。 |
 | `docs/报名表文案.md` | 参赛项目简介。 |
+| `hardware/BREATH-555-R3/` | 当前 R3 工程、制造文件、复核脚本与检查记录。 |
+| `hardware/BREATH-555-R3.zip` | 可独立下载的首件评审包。 |
 | `docs/验收报告.md` | 样板实跑与软件复验结果。 |
 | `docs/methods/布局布线方法.md` | 布局、布线经验和复核流程。 |
 | `examples/breath555/intent.json` | 独立接线意图。 |
 | `examples/breath555/pins.enet.json` | 从样板导出网表提取的引脚记录。 |
-| `examples/breath555/pcb-drc-fail.json` | 单条间距违规反例。 |
+| `examples/breath555/pcb-drc-fail.json` | 旧版单条间距违规反例。 |
 | `examples/breath555/pcb-drc-pass.json` | 零违规正例。 |
-| `docs/fab/breath555-bom.tsv` | 样板物料清单。 |
-| `docs/fab/breath555-gerber.zip` | 样板制造图层归档。 |
-| `docs/fab/breath555-pnp.xlsx` | 样板贴片坐标表。 |
+| `docs/fab/breath555-bom.tsv` | R3 物料清单。 |
+| `docs/fab/breath555-gerber.zip` | R3 制造图层归档。 |
+| `docs/fab/breath555-pnp.xlsx` | R3 贴片坐标表。 |
 | `docs/proofs/backup-placement-check.json` | 备份版逐件坐标差异与哈希。 |
 | `docs/proofs/backup-placement-check.xlsx` | 与早期备份同版的官方贴片表。 |
 | `docs/proofs/cli-smoke.md` | 官方 CLI 能力探测记录。 |
@@ -174,8 +176,8 @@
 | 文件 | 用途 |
 |---|---|
 | `docs/refs/arturo-blender.md` | 外部工具集成方法对照。 |
-| `docs/refs/breath-555-bom.csv` | 样板候选物料草表。 |
-| `docs/refs/breath-555-bom.md` | 物料选型与库编号说明。 |
+| `docs/refs/breath-555-bom.csv` | 历史实验物料草表。 |
+| `docs/refs/breath-555-bom.md` | 旧版物料选型与库编号说明。 |
 | `docs/refs/breath-555-pcb-freerouting.png` | 外部布线器结果记录。 |
 | `docs/refs/breath-555-pcb-hpwl.png` | 线长优化布局参考。 |
 | `docs/refs/breath-555-pcb-modular.png` | 分模块布局结果。 |

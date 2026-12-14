@@ -22,11 +22,17 @@ SHA-256：`c9b05d26a0a54616b4dce98cccc5c1f6d035f500dfc11721b48550110eab073c`
 |---|---|
 | ![液态玻璃](docs/proofs/wall-glass.png) | ![像素风格](docs/proofs/wall-pixel.png) |
 
-## BREATH-555 对照基线
+## BREATH-555 R3 单节锂电呼吸灯
 
-**BREATH-555 原始项目由国产模型 DeepSeek V4.1 Flash 在 DeepSeek Harness（DSH）中完成**，操作嘉立创 EDA 专业版官方 CLI，并由人工参与复核。仓库中的网表、DRC 报告与制造文件来自这次基线运行。Reda 后续以这些产物验证了自己的检查器。
+[下载完整工程包](hardware/BREATH-555-R3.zip) · [工程与接线](hardware/BREATH-555-R3/) · [制造文件](hardware/BREATH-555-R3/fab/) · [验收记录](docs/验收报告.md)
 
-后续将用 **Reda 从相同教程独立复刻 BREATH-555**，比较两个工作环境完成同一任务的过程和结果。再用 Reda **额外测试三个独立项目**，观察它在其他需求上的表现。[对照计划](docs/PLAN.md) · [原始样板验收记录](docs/验收报告.md)
+TLC555 产生缓慢变化的定时电压，TLV9002 缓冲该信号并调节红色 LED 电流。按标称值计算，一个呼吸周期约 **4.23 秒**。Type-C 接口提供 5 V 输入，TP4056 的充电电流设计目标约 200 mA。需另配带保护板的单节 4.2 V 锂电池包和 10 kΩ NTC 探头。
+
+![BREATH-555 R3 电路板](hardware/BREATH-555-R3/fab/R3-board.png)
+
+**首件评审版**。35 个器件、104 个逻辑引脚，网表与预期接线一致，PCB DRC 为零违规。原理图保留 7 条警告。呼吸效果、温升、充电终止和温度保护都还需要实测。J2 电池座与 J3 探头座同型，接线前务必核对极性。
+
+本版用嘉立创 EDA 专业版 CLI 和专用脚本完成改版。Reda 用这些文件做离线复核，独立完成全流程设计的验证仍在[计划](docs/PLAN.md)中。
 
 ## 当前能做什么
 
@@ -51,7 +57,7 @@ python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-pass.json
 python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
 ```
 
-第一条核对 BREATH-555 的 68 个引脚。后两条分别返回零违规和一条板框与槽区的间距违规。检查器以退出码 `0` 表示通过、`1` 表示发现差异或违规、`2` 表示输入无法验证。[样板验收报告](docs/验收报告.md)
+第一条核对 R3 的 104 个逻辑引脚。后两条分别返回R3 零违规和旧版保留的单条间距违规反例。检查器以退出码 `0` 表示通过、`1` 表示发现差异或违规、`2` 表示输入无法验证。[样板验收报告](docs/验收报告.md)
 
 ## 启动桌面开发版
 
@@ -65,7 +71,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 验证范围
 
-运行 `python -B -m unittest discover -s tests -v` 可复跑引擎回归。测试覆盖代理路由与工具权限、项目隔离、对话归档、变更回派、检查器和 Git 快照，模型协作用例使用模拟响应。BREATH-555 已通过人工与官方 CLI 生成 Gerber、BOM 和贴片坐标表，首件实物验证仍待完成。[测试](tests/) · [制造文件](docs/fab/) · [技术设计](docs/DESIGN.md) · [实施记录](docs/IMPLEMENTATION.md)
+运行 `python -B -m unittest discover -s tests -v` 可复跑引擎回归。测试覆盖代理路由与工具权限、项目隔离、对话归档、变更回派、检查器和 Git 快照，模型协作用例使用模拟响应。BREATH-555 R3 已通过官方 CLI 生成 Gerber、BOM 和贴片坐标表，首件实物验证仍待完成。[测试](tests/) · [制造文件](hardware/BREATH-555-R3/fab/) · [技术设计](docs/DESIGN.md) · [实施记录](docs/IMPLEMENTATION.md)
 
 ## 许可证
 

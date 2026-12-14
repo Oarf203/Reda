@@ -1,0 +1,7 @@
+{
+  "check": "P4-netlist",
+  "status": "pass",
+  "expected_pins": 104,
+  "actual_pins": 104,
+  "differences": []
+}

@@ -1,0 +1,29 @@
+{
+  "pin_count": 104,
+  "components": 35,
+  "supply_pad_distance_mm": {
+    "C3.1 to U2.8": 2.81,
+    "C5.1 to U1.4": 2.426,
+    "C6.1 to U1.5": 2.426,
+    "C7.1 to U3.8": 2.861
+  },
+  "period_s": 4.2282,
+  "estimated_red_LED": [
+    {
+      "volts": 3,
+      "peak_mA": 0.708,
+      "mean_mA": 0.312
+    },
+    {
+      "volts": 3.7,
+      "peak_mA": 0.878,
+      "mean_mA": 0.389
+    },
+    {
+      "volts": 4.2,
+      "peak_mA": 0.999,
+      "mean_mA": 0.444
+    }
+  ],
+  "measured": false
+}

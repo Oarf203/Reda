@@ -1,0 +1,90 @@
+{
+  "name": "BREATH-555-R3",
+  "owner_uuid": "3d6debee883dde83690841161b2b7ed0",
+  "creator_uuid": "3d6debee883dde83690841161b2b7ed0",
+  "created_at": "2026-12-08 11:12:44",
+  "updated_at": "2026-12-08 11:12:44",
+  "modifier_uuid": "3d6debee883dde83690841161b2b7ed0",
+  "content": "TLC555 / temperature monitored 1S / R3",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "3241348b1ea7b854",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "f030e32e9d43f1c9": {
+        "uuid": "f030e32e9d43f1c9",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "e766c5bd6ee8dc84": {
+        "uuid": "e766c5bd6ee8dc84",
+        "name": "Schematic1",
+        "board": "f030e32e9d43f1c9",
+        "source": "",
+        "version": "1797211216730",
+        "updateTime": 1797211216730
+      }
+    },
+    "sheets": {
+      "3241348b1ea7b854": {
+        "uuid": "3241348b1ea7b854",
+        "title": "P5",
+        "schematic_uuid": "e766c5bd6ee8dc84",
+        "zIndex": 6,
+        "source": "",
+        "version": "1797211216730",
+        "updateTime": 1797211216730
+      }
+    },
+    "pcbs": {
+      "ff19d2ccb0bd1b45": {
+        "uuid": "ff19d2ccb0bd1b45",
+        "title": "PCB1",
+        "board": "f030e32e9d43f1c9",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1797211678695",
+        "updateTime": 1797211678695
+      }
+    },
+    "panels": {},
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "3d6debee883dde83690841161b2b7ed0"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "3241348b1ea7b854",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}

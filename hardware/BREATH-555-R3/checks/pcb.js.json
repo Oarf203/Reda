@@ -1,0 +1,109 @@
+{
+  "sch": [
+    {
+      "type": "warn",
+      "rule": "NETOBJECTONGRID",
+      "primitives": [
+        {
+          "primitiveId": "010949d76bba57ed",
+          "sheet": "3241348b1ea7b854",
+          "name": "D1"
+        }
+      ]
+    },
+    {
+      "type": "warn",
+      "rule": "NETOBJECTONGRID",
+      "primitives": [
+        {
+          "primitiveId": "d939e2b0b5108f74",
+          "sheet": "3241348b1ea7b854",
+          "name": "D3"
+        }
+      ]
+    },
+    {
+      "type": "warn",
+      "rule": "NETOBJECTONGRID",
+      "primitives": [
+        {
+          "primitiveId": "2637c14889c0f3d9",
+          "sheet": "3241348b1ea7b854",
+          "name": "DRIVE"
+        }
+      ]
+    },
+    {
+      "type": "warn",
+      "rule": "NETOBJECTONGRID",
+      "primitives": [
+        {
+          "primitiveId": "fdbd674d926f54e5",
+          "sheet": "3241348b1ea7b854",
+          "name": "FB"
+        }
+      ]
+    },
+    {
+      "type": "warn",
+      "rule": "NETOBJECTONGRID",
+      "primitives": [
+        {
+          "primitiveId": "d4b1ffb84fe3c017",
+          "sheet": "3241348b1ea7b854",
+          "name": "USB"
+        }
+      ]
+    },
+    {
+      "type": "warn",
+      "rule": "NETOBJECTONGRID",
+      "primitives": [
+        {
+          "primitiveId": "bf103882beeedc09",
+          "sheet": "3241348b1ea7b854",
+          "name": "RED"
+        }
+      ]
+    },
+    {
+      "type": "warn",
+      "rule": "ATTRMATCHCODE",
+      "primitives": [
+        {
+          "primitiveId": "32a31ae48723284e",
+          "sheet": "3241348b1ea7b854",
+          "name": "C2($1I17)"
+        },
+        {
+          "primitiveId": "3f982974661d4870",
+          "sheet": "3241348b1ea7b854",
+          "name": "C3($1I18)"
+        },
+        {
+          "primitiveId": "4781309f90638662",
+          "sheet": "3241348b1ea7b854",
+          "name": "C5($1I20)"
+        },
+        {
+          "primitiveId": "15acdcf7521250f2",
+          "sheet": "3241348b1ea7b854",
+          "name": "C7($1I22)"
+        }
+      ]
+    }
+  ],
+  "imported": true,
+  "count": 35,
+  "missing": [],
+  "route": "completed",
+  "pours": 2,
+  "save": true,
+  "drc": {
+    "state": "passed",
+    "totalCount": 0,
+    "failedItems": 0,
+    "violations": [],
+    "checkedAt": 1797211680596
+  }
+}

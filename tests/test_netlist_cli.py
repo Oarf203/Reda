@@ -18,10 +18,10 @@ class NetlistCliTests(unittest.TestCase):
 
     def test_board(self):
         code, report = self.run_check(SAMPLE / 'pins.enet.json')
-        self.assertEqual((code, report['actual_pins'], report['differences']), (0, 68, []))
+        self.assertEqual((code, report['actual_pins'], report['differences']), (0, 104, []))
 
     def test_changes(self):
-        for pin, mode, want, got in [('U2.3', 'wire', 'OUT_555', 'GND'),
+        for pin, mode, want, got in [('U3.1', 'wire', 'BUF', 'DRIVE'),
                                      ('J1.4', 'delete', '', None),
                                      ('J1.99', 'add', None, '')]:
             with self.subTest(pin=pin), tempfile.TemporaryDirectory() as tmp:

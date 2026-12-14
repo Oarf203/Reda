@@ -1,3 +1,5 @@
+> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](../验收报告.md)和[配套制造文件](../../hardware/BREATH-555-R3/fab/)。
+
 # 写路径打通：CLI + Source API 实测记录（2026-12-08）
 
 > 目标：验证"官方 Skill + lceda-pro CLI"能真的写进一个 `.eprj3` 工程。
@@ -11,7 +13,7 @@
 | Skill | `github.com/easyeda/easyeda-cli-skill`（Apache-2.0），装到 `~/.dsh/skills/easyeda-cli` |
 | 检测结果 | `lceda-pro` **4.1.126.e878aa07**，`D:/JLC/lceda-pro/lceda-pro.exe`，在 PATH 上 |
 | 模式 | `HALF_OFFLINE` |
-| 工程 | `$env:USERPROFILE/Documents/LCEDA-Pro/projects/BREATH-555`（`format: folder`） |
+| 工程 | `<旧工程目录>`（`format: folder`） |
 
 ## 已验证的写序列（按顺序，全部 `ok:true`）
 

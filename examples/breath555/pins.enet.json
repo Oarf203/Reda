@@ -1,116 +1,169 @@
 {
   "components": {
     "C1": {
+      "props": {
+        "Designator": "C1"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "THR_TRIG"
+          "net": "RAMP"
         },
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "C1"
       }
     },
     "C2": {
+      "props": {
+        "Designator": "C2"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "CONT_555"
+          "net": "CTRL"
         },
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "C2"
       }
     },
     "C3": {
+      "props": {
+        "Designator": "C3"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "VBAT"
+          "net": "BAT"
         },
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "C3"
       }
     },
     "C4": {
+      "props": {
+        "Designator": "C4"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "VBUS_5V"
+          "net": "USB"
         },
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "C4"
       }
     },
     "C5": {
+      "props": {
+        "Designator": "C5"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "VBUS_5V"
+          "net": "USB"
         },
         "2": {
           "net": "GND"
         }
-      },
+      }
+    },
+    "C6": {
       "props": {
-        "Designator": "C5"
+        "Designator": "C6"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BAT"
+        },
+        "2": {
+          "net": "GND"
+        }
+      }
+    },
+    "C7": {
+      "props": {
+        "Designator": "C7"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BAT"
+        },
+        "2": {
+          "net": "GND"
+        }
       }
     },
     "D1": {
-      "pinInfoMap": {
-        "1": {
-          "net": "VBAT"
-        },
-        "2": {
-          "net": "D1_K"
-        }
-      },
       "props": {
         "Designator": "D1"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "USB"
+        },
+        "2": {
+          "net": "RED"
+        }
       }
     },
     "D2": {
-      "pinInfoMap": {
-        "1": {
-          "net": "VBAT"
-        },
-        "2": {
-          "net": "D2_K"
-        }
-      },
       "props": {
         "Designator": "D2"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "USB"
+        },
+        "2": {
+          "net": "GRN"
+        }
       }
     },
     "D3": {
-      "pinInfoMap": {
-        "1": {
-          "net": "LED_A"
-        },
-        "2": {
-          "net": "GND"
-        }
-      },
       "props": {
         "Designator": "D3"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "DRIVE"
+        },
+        "2": {
+          "net": "FB"
+        }
       }
     },
     "J1": {
+      "props": {
+        "Designator": "J1"
+      },
       "pinInfoMap": {
         "1": {
           "net": "GND"
         },
+        "2": {
+          "net": "USB"
+        },
+        "3": {
+          "net": "CC1"
+        },
+        "4": {
+          "net": ""
+        },
+        "5": {
+          "net": ""
+        },
+        "6": {
+          "net": ""
+        },
+        "7": {
+          "net": "USB"
+        },
+        "8": {
+          "net": "GND"
+        },
+        "9": {
+          "net": "GND"
+        },
         "10": {
-          "net": "VBUS_5V"
+          "net": "USB"
         },
         "11": {
           "net": "CC2"
@@ -125,96 +178,215 @@
           "net": ""
         },
         "15": {
-          "net": "VBUS_5V"
+          "net": "USB"
         },
         "16": {
           "net": "GND"
         },
         "17": {
           "net": "GND"
-        },
-        "2": {
-          "net": "VBUS_5V"
-        },
-        "3": {
-          "net": "CC1"
-        },
-        "4": {
-          "net": ""
-        },
-        "5": {
-          "net": ""
-        },
-        "6": {
-          "net": ""
-        },
-        "7": {
-          "net": "VBUS_5V"
-        },
-        "8": {
-          "net": "GND"
-        },
-        "9": {
-          "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "J1"
       }
     },
     "J2": {
+      "props": {
+        "Designator": "J2"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "VBAT"
+          "net": "BAT"
         },
         "2": {
           "net": "GND"
         }
-      },
+      }
+    },
+    "J3": {
       "props": {
-        "Designator": "J2"
+        "Designator": "J3"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "NTC"
+        },
+        "2": {
+          "net": "GND"
+        }
       }
     },
     "R1": {
-      "pinInfoMap": {
-        "1": {
-          "net": "VBAT"
-        },
-        "2": {
-          "net": "DIS_555"
-        }
-      },
       "props": {
         "Designator": "R1"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BAT"
+        },
+        "2": {
+          "net": "DIS"
+        }
+      }
+    },
+    "R10": {
+      "props": {
+        "Designator": "R10"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "T2"
+        },
+        "2": {
+          "net": "RAMP"
+        }
+      }
+    },
+    "R11": {
+      "props": {
+        "Designator": "R11"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BUF"
+        },
+        "2": {
+          "net": "MID"
+        }
+      }
+    },
+    "R12": {
+      "props": {
+        "Designator": "R12"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "MID"
+        },
+        "2": {
+          "net": "DIM"
+        }
+      }
+    },
+    "R13": {
+      "props": {
+        "Designator": "R13"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "DIM"
+        },
+        "2": {
+          "net": "GND"
+        }
+      }
+    },
+    "R14": {
+      "props": {
+        "Designator": "R14"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BAT"
+        },
+        "2": {
+          "net": "FB"
+        }
+      }
+    },
+    "R15": {
+      "props": {
+        "Designator": "R15"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BAT"
+        },
+        "2": {
+          "net": "FB"
+        }
+      }
+    },
+    "R16": {
+      "props": {
+        "Designator": "R16"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "DRIVE"
+        },
+        "2": {
+          "net": "FB"
+        }
+      }
+    },
+    "R17": {
+      "props": {
+        "Designator": "R17"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "USB"
+        },
+        "2": {
+          "net": "DIV"
+        }
+      }
+    },
+    "R18": {
+      "props": {
+        "Designator": "R18"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "DIV"
+        },
+        "2": {
+          "net": "TEMP"
+        }
+      }
+    },
+    "R19": {
+      "props": {
+        "Designator": "R19"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "TEMP"
+        },
+        "2": {
+          "net": "NTC"
+        }
       }
     },
     "R2": {
-      "pinInfoMap": {
-        "1": {
-          "net": "DIS_555"
-        },
-        "2": {
-          "net": "THR_TRIG"
-        }
-      },
       "props": {
         "Designator": "R2"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "DIS"
+        },
+        "2": {
+          "net": "T1"
+        }
       }
     },
     "R3": {
-      "pinInfoMap": {
-        "1": {
-          "net": "OUT_555"
-        },
-        "2": {
-          "net": "LED_A"
-        }
-      },
       "props": {
         "Designator": "R3"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "FB"
+        },
+        "2": {
+          "net": "GND"
+        }
       }
     },
     "R4": {
+      "props": {
+        "Designator": "R4"
+      },
       "pinInfoMap": {
         "1": {
           "net": "PROG"
@@ -222,12 +394,12 @@
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "R4"
       }
     },
     "R5": {
+      "props": {
+        "Designator": "R5"
+      },
       "pinInfoMap": {
         "1": {
           "net": "CC1"
@@ -235,12 +407,12 @@
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "R5"
       }
     },
     "R6": {
+      "props": {
+        "Designator": "R6"
+      },
       "pinInfoMap": {
         "1": {
           "net": "CC2"
@@ -248,41 +420,54 @@
         "2": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "R6"
       }
     },
     "R7": {
-      "pinInfoMap": {
-        "1": {
-          "net": "CHRG_N"
-        },
-        "2": {
-          "net": "D1_K"
-        }
-      },
       "props": {
         "Designator": "R7"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "CHG"
+        },
+        "2": {
+          "net": "RED"
+        }
       }
     },
     "R8": {
-      "pinInfoMap": {
-        "1": {
-          "net": "STDBY_N"
-        },
-        "2": {
-          "net": "D2_K"
-        }
-      },
       "props": {
         "Designator": "R8"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "FULL"
+        },
+        "2": {
+          "net": "GRN"
+        }
+      }
+    },
+    "R9": {
+      "props": {
+        "Designator": "R9"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "T1"
+        },
+        "2": {
+          "net": "T2"
+        }
       }
     },
     "U1": {
+      "props": {
+        "Designator": "U1"
+      },
       "pinInfoMap": {
         "1": {
-          "net": "GND"
+          "net": "TEMP"
         },
         "2": {
           "net": "PROG"
@@ -291,57 +476,85 @@
           "net": "GND"
         },
         "4": {
-          "net": "VBUS_5V"
+          "net": "USB"
         },
         "5": {
-          "net": "VBAT"
+          "net": "BAT"
         },
         "6": {
-          "net": "STDBY_N"
+          "net": "FULL"
         },
         "7": {
-          "net": "CHRG_N"
+          "net": "CHG"
         },
         "8": {
-          "net": "VBUS_5V"
+          "net": "USB"
         },
         "9": {
           "net": "GND"
         }
-      },
-      "props": {
-        "Designator": "U1"
       }
     },
     "U2": {
+      "props": {
+        "Designator": "U2"
+      },
       "pinInfoMap": {
         "1": {
           "net": "GND"
         },
         "2": {
-          "net": "THR_TRIG"
+          "net": "RAMP"
         },
         "3": {
-          "net": "OUT_555"
+          "net": ""
         },
         "4": {
-          "net": "VBAT"
+          "net": "BAT"
         },
         "5": {
-          "net": "CONT_555"
+          "net": "CTRL"
         },
         "6": {
-          "net": "THR_TRIG"
+          "net": "RAMP"
         },
         "7": {
-          "net": "DIS_555"
+          "net": "DIS"
         },
         "8": {
-          "net": "VBAT"
+          "net": "BAT"
         }
-      },
+      }
+    },
+    "U3": {
       "props": {
-        "Designator": "U2"
+        "Designator": "U3"
+      },
+      "pinInfoMap": {
+        "1": {
+          "net": "BUF"
+        },
+        "2": {
+          "net": "BUF"
+        },
+        "3": {
+          "net": "RAMP"
+        },
+        "4": {
+          "net": "GND"
+        },
+        "5": {
+          "net": "DIM"
+        },
+        "6": {
+          "net": "FB"
+        },
+        "7": {
+          "net": "DRIVE"
+        },
+        "8": {
+          "net": "BAT"
+        }
       }
     }
   }
