@@ -1,0 +1,14 @@
+{"type":"DOCHEAD"}||{"docType":"SYMBOL","uuid":"library"}|
+{"type":"LINE","id":"symbol-line"}||{"startX":0,"startY":0,"endX":0,"endY":0}|
+{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"demo-page"}|
+{"type":"COMPONENT","id":"u"}||{"x":0,"y":0}|
+{"type":"ATTR","id":"u-ref"}||{"parentId":"u","key":"Designator","value":"U2"}|
+{"type":"COMPONENT","id":"c"}||{"x":20,"y":20}|
+{"type":"ATTR","id":"c-ref"}||{"parentId":"c","key":"Designator","value":"C1"}|
+{"type":"WIRE","id":"supply"}||{}|
+{"type":"LINE","id":"s1"}||{"lineGroup":"supply","startX":0,"startY":0,"endX":20,"endY":0}|
+{"type":"LINE","id":"s2"}||{"lineGroup":"supply","startX":20,"startY":0,"endX":20,"endY":20}|
+{"type":"ATTR","id":"v-label"}||{"parentId":"supply","key":"NET","value":"VCC","x":0,"y":0,"valueVisible":true}|
+{"type":"WIRE","id":"return"}||{}|
+{"type":"LINE","id":"g1"}||{"lineGroup":"return","startX":20,"startY":30,"endX":0,"endY":30}|
+{"type":"ATTR","id":"g-label"}||{"parentId":"return","key":"NET","value":"GND","x":10,"y":30,"valueVisible":true}|

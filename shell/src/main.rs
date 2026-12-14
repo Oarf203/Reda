@@ -36,19 +36,23 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
 }
 
 #[tauri::command]
-async fn ask_stream(project: String, stage: String, artifact: String, updates: tauri::ipc::Channel<String>) -> Result<serde_json::Value,String> {
+async fn ask_stream(project: String, stage: String, artifact: String, updates: tauri::ipc::Channel<serde_json::Value>) -> Result<serde_json::Value,String> {
     use std::io::{BufRead, BufReader};
     use std::process::Stdio;
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd=Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
         let mut child=cmd.args(["-B","-u","-m","reda.engine.dashboard","ask",&project,&stage,&artifact])
-            .env("REDA_STREAM_SCOPE",&stage).current_dir(engine_root())
+            .env("REDA_STREAM_SCOPE",&stage).env("REDA_TOOL_PROGRESS","1").current_dir(engine_root())
             .stdout(Stdio::piped()).spawn().map_err(|e|e.to_string())?;
         let mut result=serde_json::Value::Null;
         for line in BufReader::new(child.stdout.take().unwrap()).lines() {
             let value:serde_json::Value=serde_json::from_str(&line.map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
-            if let Some(delta)=value.get("delta").and_then(|v|v.as_str()) {let _=updates.send(delta.to_string());} else {result=value;}
+            if value["delta"].is_string() || value["tool_progress"].is_object() {
+                let _ = updates.send(value);
+            } else {
+                result = value;
+            }
         }
         if child.wait().map_err(|e|e.to_string())?.success() && result.is_object(){Ok(result)}else{Err(result.to_string())}
     }).await.map_err(|e|e.to_string())?

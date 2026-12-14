@@ -9,7 +9,6 @@ BUILTIN = {
     'spec': ('需求澄清','先列出已知条件与未知项，逐项追问可测量的验收标准。'),
     'review': ('证据复核','区分检查结果、推断和待验证项；给出证据来源和复现步骤。'),
     'handoff': ('改版交接','按改动原因、影响工序、待复核证据、下一步整理回复。')}
-MASTER = ['delegate','delegate_background','memory_search','lookup_record']
 
 
 def preferences(project, stage):
@@ -33,7 +32,8 @@ def instructions(project,stage):
 def manage(project,stage,args=None):
     from reda.model.stage_tools import catalog
     if stage not in ('project',*ids(project)): raise ValueError('请选择有效代理')
-    tools = MASTER if stage=='project' else [*catalog(stage,project,unfiltered=True)['tools'],'memory_search']
+    from reda.model.tool_registry import MASTER
+    tools = list(MASTER) if stage=='project' else [*catalog(stage,project,unfiltered=True)['tools'],'memory_search']
     if args is not None:
         action=args['action']
         if action=='set':

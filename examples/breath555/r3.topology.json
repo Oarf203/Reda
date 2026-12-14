@@ -1,0 +1,5 @@
+{
+  "source": "BREATH-555-R3 README，J2 的 3.0–4.2 V 测试范围与 C1 标称值",
+  "rails_v": {"BAT": [3.0, 4.2]},
+  "values": {"C1": "10uF"}
+}

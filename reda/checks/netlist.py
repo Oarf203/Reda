@@ -3,11 +3,15 @@ from reda.core.jsonio import load_json, mapping
 
 
 def check(actual_file, intent_file):
-    expected = mapping(load_json(intent_file), 'intent')
+    return compare(load_json(actual_file), load_json(intent_file))
+
+
+def compare(document, intent):
+    expected = mapping(intent, 'intent')
     for pin, net in expected.items():
         if not all(pin.rpartition('.')[::2]) or not isinstance(net, str):
             raise ValueError(f'invalid intent for {pin!r}')
-    document = mapping(load_json(actual_file), 'enet')
+    document = mapping(document, 'enet')
     actual = {}
     designators = set()
     for component in mapping(document.get('components'), 'components').values():

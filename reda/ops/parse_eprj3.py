@@ -6,17 +6,47 @@ from pathlib import Path
 from reda.core.jsonio import load_json
 
 
-def read_pcb(path):
+def _deleted(stream):
+    # A later tombstone invalidates earlier versions only within its document.
+    removed = {}
+    document = 0
+    for number, line in enumerate(stream, 1):
+        if 'DOCHEAD' not in line and not line.rstrip().endswith('|||'):
+            continue
+        try:
+            header = json.loads(line.split('||', 1)[0])
+            kind = header['type']
+            if kind == 'DOCHEAD':
+                document = number
+            elif (kind in ('LINE','VIA','POLY','ATTR','PAD_NET','COMPONENT')
+                  and header.get('id') and line.rstrip().endswith('|||')):
+                removed[document, kind, header['id']] = number
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # The main parser reports malformed records with line numbers.
+    stream.seek(0)
+    return removed
+
+
+def read_pcb(path, *, collect=None):
     placements, refs, pads = {}, {}, []
     pcb = False
     boards = 0
     with path.open(encoding='utf-8-sig') as stream:
+        removed, document = _deleted(stream), 0
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
             try:
-                header, body = map(json.loads, line.strip().removesuffix('|').split('||', 1))
+                raw_header, raw_body = line.strip().removesuffix('|').split('||', 1)
+                header = json.loads(raw_header)
                 kind = header['type']
+                if kind == 'DOCHEAD':
+                    document = number
+                elif number <= removed.get((document, kind, header.get('id')), 0):
+                    continue
+                body = json.loads(raw_body)
+                if collect is not None:
+                    collect(header, body, number)
                 if kind == 'DOCHEAD':
                     pcb = body['docType'] == 'PCB'
                     boards += int(pcb)

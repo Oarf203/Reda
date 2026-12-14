@@ -21,6 +21,10 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    if name=='resume_checks':return 'check'
+    if name in ('doctor','timeline'):return 'read'
+    if name in ('board_query','project_index','evaluate','model_probe'):return 'analysis'
+    if name in ('import_board','move_candidate','ack_edit'):return 'copy'
     if name in READ or name=='find_lessons':return 'read'
     if name.startswith('verify_'):return 'analysis'
     if name.startswith('check_'):return 'check'
@@ -107,6 +111,31 @@ def verdict(db,project,agent,action):
     return 'deny' if 'deny' in effects else 'ask' if 'ask' in effects else 'allow'
 
 
+def denied_actions(project,agent,actions,*,include_approval=False):
+    # Preview policy only: listing tools must not issue or consume approvals.
+    if not actions:
+        return set()
+    active = ACTIVE.get()
+    agents = {agent}
+    if active:
+        agents.update((*active[4],active[1]))
+    path = key(project)
+    with database() as db:
+        epoch,stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+        if stopped or (active and active[2]!=epoch):
+            return set(actions)
+        blocked = ('deny','ask') if include_approval else ('deny',)
+        return {action for action in actions if any(verdict(db,path,a,action) in blocked for a in agents)}
+
+
+class ApprovalRequired(ValueError):
+    pass
+
+
+class AccessDenied(ValueError):
+    pass
+
+
 def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
     project=key(project)
     active=ACTIVE.get()
@@ -139,7 +168,8 @@ def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
         log(db,project,agent,action,resource,effect)
     if effect!='allow':
         reason='待审批，请在安全中心处理后重试' if effect=='ask' else '策略拒绝或已停止'
-        raise ValueError(f'{reason}：{action} · {resource}')
+        failure = ApprovalRequired if effect=='ask' else AccessDenied
+        raise failure(f'{reason}：{action} · {resource}')
     return current
 
 

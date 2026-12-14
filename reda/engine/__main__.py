@@ -14,9 +14,23 @@ def main():
     checks_by_name = {fn.__name__: key for key,fn in engineering.REGISTRY.items()}
     for name in checks_by_name:
         checks.add_parser(name).add_argument('--project',required=True)
+    sheet = checks.add_parser('schematic', help='read-only LCEDA schematic page structure check')
+    sheet.add_argument('--source', required=True, help='path to .esch2')
+    sheet.add_argument('--page', help='expected SCH_PAGE UUID; mandatory for multi-page sources')
     netlist = checks.add_parser('P4-netlist')
     netlist.add_argument('--netlist', required=True)
     netlist.add_argument('--intent', required=True)
+    manual = checks.add_parser('datasheet', help='extract local PDF evidence for review')
+    manual.add_argument('--pdf',required=True)
+    manual.add_argument('--query',default='')
+    manual.add_argument('--page',type=int,action='append')
+    manual.add_argument('--ocr',choices=['auto','off','tesseract','windows'],default='auto')
+    manual.add_argument('--review',help='explicit verification of supply and pins')
+    topology = checks.add_parser('topology', help='read-only ENET branch and connectivity analysis')
+    topology.add_argument('--netlist', required=True)
+    topology.add_argument('--query', default='', help='ref, pin, net or "U1.2 -> GND"')
+    topology.add_argument('--profile', help='JSON with sourced rail ranges, component values and IC limits')
+    topology.add_argument('--strict', action='store_true', help='exit by supply constraint status')
     pcb = checks.add_parser('P8-drc')
     pcb.add_argument('--report', required=True, help='saved pcb_Drc.checkDetailed() result')
     inspect = commands.add_parser('inspect')
@@ -28,6 +42,18 @@ def main():
         move.add_argument(axis, type=float, required=True, help='absolute PCB coordinate in mil')
     from pathlib import Path
     from reda.pipeline import stages
+    operations = {'doctor':'doctor', 'evaluate':'evaluate', 'timeline':'timeline',
+                  'project-index':'project_index', 'resume-checks':'resume_checks', 'import-board':'import_board'}
+    for name in operations:
+        command = commands.add_parser(name)
+        command.add_argument('--project', type=Path, required=name!='evaluate')
+        if name == 'timeline':
+            command.add_argument('--stage', default='project')
+        if name == 'project-index':
+            command.add_argument('--query', default='')
+            command.add_argument('--board-file', default='', help='索引返回的板文件相对路径')
+        if name == 'import-board':
+            command.add_argument('--source', required=True)
     for name in ('init', 'run', 'status', 'decision'):
         command = commands.add_parser(name)
         command.add_argument('--project', type=Path, required=True)
@@ -48,6 +74,21 @@ def main():
         parser.error('choose either --ping or check')
     try:
         from reda.core import security
+        if args.command in operations:
+            from reda.engine.operations import evaluate, perform
+            root = (args.project or Path.cwd()).resolve()
+            stage = getattr(args, 'stage', 'project')
+            action = operations[args.command]
+            arg = getattr(args, 'query', '') or getattr(args, 'source', '')
+            if action == 'project_index':
+                arg = dict(query=args.query, board_file=args.board_file)
+            resource = action + ': ' + Path(arg).name if action == 'import_board' else action
+            with security.guard(root, stage, security.classify(action), resource, [stage, arg]):
+                result = perform(root, stage, action, arg) if args.project else evaluate()
+            print(json.dumps(result))
+            if result.get('blocked'):
+                return 1 if result['results'][result['blocked']]['status'] == 'fail' else 2
+            return int(result.get('ok') is False)
         if args.command!='move-copy':
             root = Path(getattr(args,'project',None) or Path.cwd()).resolve()
             if root.is_file():root=root.parent
@@ -79,7 +120,16 @@ def execute(args, stages, engineering, checks_by_name):
             from reda.ops.parse_eprj3 import inspect_project
             print(json.dumps(inspect_project(args.project)))
             return 0
-        if args.checker in checks_by_name:
+        if args.checker == 'datasheet':
+            from reda.checks import datasheet
+            report = datasheet.check(args.pdf,args.query,args.ocr,args.page,args.review)
+        elif args.checker == 'topology':
+            from reda.checks import topology
+            report = topology.check(args.netlist, args.query, args.profile, args.strict)
+        elif args.checker == 'schematic':
+            from reda.checks import schematic
+            report = schematic.check(args.source, args.page)
+        elif args.checker in checks_by_name:
             report = engineering.check(args.project, checks_by_name[args.checker])
         elif args.checker == 'P8-drc':
             report = drc.check(args.report)

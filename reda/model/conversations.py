@@ -20,6 +20,7 @@ def connection(project):
         CREATE TABLE IF NOT EXISTS notes(stage TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL);''')
     db.execute('CREATE TABLE IF NOT EXISTS agents(scope TEXT PRIMARY KEY, profile TEXT NOT NULL, role TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS turn_usage(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS turn_tools(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
     db.row_factory = sqlite3.Row
     segments.install(db)
     from reda.model import jobs
@@ -29,28 +30,33 @@ def connection(project):
 
 def snapshot(db, stage):
     segment = segments.current(db, stage)
-    turns = [dict(row) for row in db.execute('''SELECT t.*,u.data AS usage_json FROM turns t LEFT JOIN turn_usage u
-             ON t.id=u.turn_id WHERE t.stage=? AND t.id>? ORDER BY t.id''', (stage,segment['start_id']))]
+    turns = [dict(row) for row in db.execute('''SELECT t.*,u.data AS usage_json,s.data AS steps_json
+             FROM turns t LEFT JOIN turn_usage u ON t.id=u.turn_id
+             LEFT JOIN turn_tools s ON t.id=s.turn_id WHERE t.stage=? AND t.id>? ORDER BY t.id''', (stage,segment['start_id']))]
     receipts = [dict(row) for row in db.execute('''SELECT id,origin,target,task,result FROM dispatches
         WHERE parent=? AND delivered=? AND (origin<>delivered OR id IN (SELECT id FROM jobs))
         ORDER BY rowid''',(stage,segment['number']))]
     for turn in turns:
         usage = turn.pop('usage_json')
         if usage: turn['usage'] = json.loads(usage)
+        steps = turn.pop('steps_json')
+        if steps: turn['steps'] = json.loads(steps)
     note = db.execute('SELECT body,version FROM notes WHERE stage=?', (stage,)).fetchone()
     return dict(turns=turns, segment=segment, receipts=receipts, memory=note['body'] if note else '', version=note['version'] if note else 0,
                 sections=SECTIONS)
 
 
-def handle(project, stage, action, payload, *, job_id=None):
+def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
     if action=='ask':
         from reda.core.security import session, ACTIVE
+        from reda.ops.workspace import EngineeringSnapshot
         with session(project,stage,'' if ACTIVE.get() else job_id or ''):
-            return _handle(project,stage,action,payload,job_id=job_id)
+            return _handle(project,stage,action,payload,job_id=job_id,
+                           snapshot_task=snapshot_task or EngineeringSnapshot(project))
     return _handle(project,stage,action,payload,job_id=job_id)
 
 
-def _handle(project, stage, action, payload, *, job_id=None):
+def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
     master = stage == 'project'
     if master:
         state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.catalog.ids(project)}}
@@ -111,6 +117,7 @@ def _handle(project, stage, action, payload, *, job_id=None):
         from reda.model import recall
         question = payload['question']
         view = shared.operate(project, stage)
+        snapshot_task.dependencies.setdefault(stage,shared.input_versions(view,stage))
         context['shared'] = recall.brief(view, question)
         through = max(seg['covered'], seg['start_id'])
         if through:
@@ -134,26 +141,38 @@ def _handle(project, stage, action, payload, *, job_id=None):
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
         def infer(current, guide):
+            import time
+            started=time.monotonic()
             if job_id:
                 row = db.execute('SELECT state FROM jobs WHERE id=?',(job_id,)).fetchone()
                 if not row or row[0]!='running':
                     raise ValueError('任务已停止')
-            return providers.ask(route, payload['question'], current, history, selected_memory,
-                                 instructions + '\n' + role + '\n' + guide)
+            from reda.engine.operations import record, record_request
+            try:
+                reply=providers.ask(route, payload['question'], current, history, selected_memory,
+                                    instructions + '\n' + role + '\n' + guide)
+            except (ValueError,OSError):
+                record(project,stage,'request_error',{'provider':route})
+                raise
+            rates = config.get('profiles', {}).get(reply['provider'], {})
+            record_request(project, stage, reply, rates, round((time.monotonic()-started)*1000))
+            return reply
 
         def wake(target, task):
             return segments.dispatch(db, stage, seg['number'], target, task,
-                                     lambda target, task: handle(project, target, 'ask', {'question': task}))
+                                     lambda target, task: handle(project, target, 'ask', {'question': task},
+                                                                snapshot_task=snapshot_task))
         from reda.core.security import checkpoint
         checkpoint()
 
         result = orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id),
-                                      profile=config.get('profiles',{}).get(route))
+                                      profile=config.get('profiles',{}).get(route),snapshot=snapshot_task)
         checkpoint()
         db.execute('BEGIN IMMEDIATE')
         if job_id:
             from reda.model import jobs
-            if not jobs.finish(db,job_id,'done',result):
+            state = 'failed' if result.get('status')=='unverified' else 'done'
+            if not jobs.finish(db,job_id,state,result):
                 return {'cancelled':True}
         latest = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
         rotated = segments.current(db,stage)['number'] != seg['number']
@@ -161,8 +180,13 @@ def _handle(project, stage, action, payload, *, job_id=None):
             result['answer'] = f"第 {seg['number']} 段发起的请求已完成。\n" + result['answer']
         if not rotated and (latest or 0) != (previous['turns'][-1]['id'] if previous['turns'] else seg['start_id']):
             raise ValueError('此工序已收到另一条回复，请刷新后继续')
+        answer = result['answer']
+        if result.get('steps'):
+            answer = answer.rsplit('\n\n执行回执\n',1)[0]
         turn = db.execute('INSERT INTO turns(stage,question,answer,provider,model,created) VALUES(?,?,?,?,?,?)',
-                   (stage,payload['question'],result['answer'],result['provider'],result['model'],datetime.now(timezone.utc).isoformat()))
+                   (stage,payload['question'],answer,result['provider'],result['model'],datetime.now(timezone.utc).isoformat()))
+        if result.get('steps'):
+            db.execute('INSERT INTO turn_tools VALUES(?,?)',(turn.lastrowid,json.dumps(result['steps'])))
         if result.get('usage'):
             db.execute('INSERT INTO turn_usage VALUES(?,?)',(turn.lastrowid,json.dumps(result['usage'])))
         return result

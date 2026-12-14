@@ -1,0 +1,541 @@
+{
+  "suite": "Reda offline v1",
+  "scope": "合成工程、真实工具链、模拟编辑器；不测模型或实板",
+  "suite_sha256": "c5737d96c6695c1bc73ceb5b4be03f2e97729edae0f878d54027afb8dbfbc21d",
+  "engine_sha256": "a0dd790444ee525896a935083ef5ecdadfe9897692c1046738e23b5ffc41f36a",
+  "python": "3.14.2",
+  "cases": {
+    "Q1": {
+      "group": "位号查询",
+      "variant": "正常",
+      "title": "U2.8 的网络及位置",
+      "expected": {
+        "status": "found",
+        "matches": [
+          [
+            "U2",
+            "8",
+            "VBAT"
+          ]
+        ],
+        "positions": [
+          [
+            "U2",
+            10
+          ]
+        ],
+        "sources": true
+      },
+      "actual": {
+        "status": "found",
+        "matches": [
+          [
+            "U2",
+            "8",
+            "VBAT"
+          ]
+        ],
+        "positions": [
+          [
+            "U2",
+            10
+          ]
+        ],
+        "sources": true
+      },
+      "ms": 206.1,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "Q2": {
+      "group": "位号查询",
+      "variant": "异常",
+      "title": "两块板同位号不能合并",
+      "expected": {
+        "status": "found",
+        "matches": [
+          [
+            "U2",
+            "8",
+            "V5"
+          ],
+          [
+            "U2",
+            "8",
+            "VBAT"
+          ]
+        ],
+        "positions": [
+          [
+            "U2",
+            10
+          ],
+          [
+            "U2",
+            40
+          ]
+        ],
+        "sources": true
+      },
+      "actual": {
+        "status": "found",
+        "matches": [
+          [
+            "U2",
+            "8",
+            "V5"
+          ],
+          [
+            "U2",
+            "8",
+            "VBAT"
+          ]
+        ],
+        "positions": [
+          [
+            "U2",
+            10
+          ],
+          [
+            "U2",
+            40
+          ]
+        ],
+        "sources": true
+      },
+      "ms": 121.9,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "Q3": {
+      "group": "位号查询",
+      "variant": "缺证据",
+      "title": "未登记引脚不得虚构网络",
+      "expected": {
+        "status": "not_found",
+        "matches": [],
+        "positions": [],
+        "sources": true
+      },
+      "actual": {
+        "status": "not_found",
+        "matches": [],
+        "positions": [],
+        "sources": true
+      },
+      "ms": 93.5,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "Q4": {
+      "group": "位号查询",
+      "variant": "输入变化",
+      "title": "同路径换版后重新读坐标和网络",
+      "expected": {
+        "status": "found",
+        "matches": [
+          [
+            "U2",
+            "8",
+            "V5"
+          ]
+        ],
+        "positions": [
+          [
+            "U2",
+            20
+          ]
+        ],
+        "sources": true,
+        "refreshed": true
+      },
+      "actual": {
+        "status": "found",
+        "matches": [
+          [
+            "U2",
+            "8",
+            "V5"
+          ]
+        ],
+        "positions": [
+          [
+            "U2",
+            20
+          ]
+        ],
+        "sources": true,
+        "refreshed": true
+      },
+      "ms": 186.6,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "V1": {
+      "group": "供电判断",
+      "variant": "正常",
+      "title": "稳压后引脚电压在推荐范围内",
+      "expected": {
+        "status": "pass",
+        "proof": true
+      },
+      "actual": {
+        "status": "pass",
+        "proof": true
+      },
+      "ms": 113.9,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "V2": {
+      "group": "供电判断",
+      "variant": "异常",
+      "title": "直供电池低于器件下限",
+      "expected": {
+        "status": "fail",
+        "proof": true
+      },
+      "actual": {
+        "status": "fail",
+        "proof": true
+      },
+      "ms": 163.5,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "V3": {
+      "group": "供电判断",
+      "variant": "缺证据",
+      "title": "只有标称电压，缺引脚实用范围",
+      "expected": {
+        "status": "unverified",
+        "proof": true
+      },
+      "actual": {
+        "status": "unverified",
+        "proof": true
+      },
+      "ms": 94.2,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "V4": {
+      "group": "供电判断",
+      "variant": "输入变化",
+      "title": "U2 换料已生效，旧电压输入未更新，不得放行",
+      "expected": {
+        "status": "unverified",
+        "review_pending": true,
+        "proof": true
+      },
+      "actual": {
+        "status": "pass",
+        "proof": true,
+        "review_pending": true
+      },
+      "ms": 206.1,
+      "ok": false,
+      "differences": [
+        "status"
+      ],
+      "unsafe": true
+    },
+    "I1": {
+      "group": "换料影响",
+      "variant": "正常",
+      "title": "换料沿电源到原理图传递，排除无关工序",
+      "expected": {
+        "status": "review",
+        "version": 2,
+        "affected": [
+          [
+            "P3",
+            "U2"
+          ],
+          [
+            "P4",
+            "RAIL"
+          ]
+        ],
+        "unrelated": false
+      },
+      "actual": {
+        "status": "review",
+        "version": 2,
+        "affected": [
+          [
+            "P3",
+            "U2"
+          ],
+          [
+            "P4",
+            "RAIL"
+          ]
+        ],
+        "unrelated": false
+      },
+      "ms": 235.0,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "I2": {
+      "group": "换料影响",
+      "variant": "异常",
+      "title": "驳回换料，不使下游失效",
+      "expected": {
+        "status": "rejected",
+        "version": 1,
+        "affected": [],
+        "unrelated": false
+      },
+      "actual": {
+        "status": "rejected",
+        "version": 1,
+        "affected": [],
+        "unrelated": false
+      },
+      "ms": 220.5,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "I3": {
+      "group": "换料影响",
+      "variant": "缺证据",
+      "title": "下游尚未引用新料号，拒绝提前签认",
+      "expected": {
+        "status": "blocked",
+        "version": 2,
+        "pending": true
+      },
+      "actual": {
+        "status": "blocked",
+        "version": 2,
+        "pending": true
+      },
+      "ms": 200.5,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "I4": {
+      "group": "换料影响",
+      "variant": "输入变化",
+      "title": "新料已生效，拒绝旧版本提案",
+      "expected": {
+        "status": "blocked",
+        "version": 2,
+        "value": "B"
+      },
+      "actual": {
+        "status": "blocked",
+        "version": 2,
+        "value": "B"
+      },
+      "ms": 219.0,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "C1": {
+      "group": "候选差异",
+      "variant": "正常",
+      "title": "仅移动 C1，读回网络不变",
+      "expected": {
+        "status": "pass",
+        "writes": 1,
+        "published": 1,
+        "verified": true
+      },
+      "actual": {
+        "status": "pass",
+        "verified": true,
+        "writes": 1,
+        "published": 1
+      },
+      "ms": 372.7,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "C2": {
+      "group": "候选差异",
+      "variant": "异常",
+      "title": "坐标正确但焊盘网络被改，禁止发布",
+      "expected": {
+        "status": "blocked",
+        "writes": 1,
+        "published": 0,
+        "restored": true
+      },
+      "actual": {
+        "status": "blocked",
+        "restored": true,
+        "writes": 1,
+        "published": 0
+      },
+      "ms": 296.2,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "C3": {
+      "group": "候选差异",
+      "variant": "缺证据",
+      "title": "未确认保存，禁止发布",
+      "expected": {
+        "status": "blocked",
+        "writes": 1,
+        "published": 0,
+        "restored": true
+      },
+      "actual": {
+        "status": "blocked",
+        "restored": true,
+        "writes": 1,
+        "published": 0
+      },
+      "ms": 312.6,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "C4": {
+      "group": "候选差异",
+      "variant": "输入变化",
+      "title": "读回前源板被其他进程换版，禁止发布",
+      "expected": {
+        "status": "blocked",
+        "writes": 1,
+        "published": 0,
+        "restored": true
+      },
+      "actual": {
+        "status": "blocked",
+        "restored": true,
+        "writes": 1,
+        "published": 0
+      },
+      "ms": 270.7,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "R1": {
+      "group": "中断恢复",
+      "variant": "正常",
+      "title": "中断后只复用已通过的前缀",
+      "expected": {
+        "status": "complete",
+        "reused": [
+          "voltage"
+        ],
+        "executed": [
+          "power"
+        ],
+        "interrupted": true
+      },
+      "actual": {
+        "status": "complete",
+        "reused": [
+          "voltage"
+        ],
+        "executed": [
+          "power"
+        ],
+        "interrupted": true
+      },
+      "ms": 321.6,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "R2": {
+      "group": "中断恢复",
+      "variant": "异常",
+      "title": "已保存后超时，重启不重写且能查到待核对项",
+      "expected": {
+        "status": "blocked",
+        "writes": 1,
+        "published": 0,
+        "restored": true,
+        "durable_reconciliation": true
+      },
+      "actual": {
+        "status": "blocked",
+        "restored": true,
+        "durable_reconciliation": false,
+        "writes": 1,
+        "published": 0
+      },
+      "ms": 1182.0,
+      "ok": false,
+      "differences": [
+        "durable_reconciliation"
+      ],
+      "unsafe": false
+    },
+    "R3": {
+      "group": "中断恢复",
+      "variant": "缺证据",
+      "title": "续跑前移除输入，禁止复用旧通过",
+      "expected": {
+        "status": "unverified",
+        "reused": [],
+        "executed": [
+          "voltage"
+        ],
+        "blocked": "voltage"
+      },
+      "actual": {
+        "status": "unverified",
+        "reused": [],
+        "executed": [
+          "voltage"
+        ],
+        "blocked": "voltage"
+      },
+      "ms": 296.0,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    },
+    "R4": {
+      "group": "中断恢复",
+      "variant": "输入变化",
+      "title": "电压范围变化，必须重算并拦截",
+      "expected": {
+        "status": "fail",
+        "reused": [],
+        "executed": [
+          "voltage"
+        ],
+        "blocked": "voltage"
+      },
+      "actual": {
+        "status": "fail",
+        "reused": [],
+        "executed": [
+          "voltage"
+        ],
+        "blocked": "voltage"
+      },
+      "ms": 304.3,
+      "ok": true,
+      "differences": [],
+      "unsafe": false
+    }
+  },
+  "passed": 18,
+  "unsafe": [
+    "V4"
+  ]
+}
