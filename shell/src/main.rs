@@ -1,5 +1,26 @@
 #![windows_subsystem = "windows"]
 use std::{env, path::Path, process::Command};
+use std::sync::{Mutex,OnceLock};
+
+static CANVAS_LOCK: Mutex<()> = Mutex::new(());
+static CANVAS_OWNER: OnceLock<String> = OnceLock::new();
+
+fn canvas_owner() -> &'static String {
+    CANVAS_OWNER.get_or_init(|| {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        format!("{}-{}", std::process::id(), stamp.as_nanos())
+    })
+}
+
+fn release_views() {
+    let _guard = CANVAS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(owner) = CANVAS_OWNER.get() {
+        let mut cmd = Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
+        #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
+        let _ = cmd.args(["-B", "-m", "reda.ops.canvas_bridge"])
+            .env("REDA_VIEW_OWNER",owner).current_dir(engine_root()).output();
+    }
+}
 
 fn engine_root() -> std::path::PathBuf {
     env::var_os("REDA_ENGINE_ROOT").map(std::path::PathBuf::from)
@@ -26,7 +47,13 @@ fn engine_ping(window: tauri::Window) -> Result<serde_json::Value, String> {
 #[tauri::command]
 async fn dashboard(action: String, project: String, stage: String, artifact: String) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _guard = if matches!(action.as_str(),"canvas_connect"|"canvas_disconnect"|"canvas_sync"|"canvas_locate"|"canvas_3d") {
+            Some(CANVAS_LOCK.lock().map_err(|e|e.to_string())?)
+        } else {None};
         let mut cmd = Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
+        if matches!(action.as_str(),"canvas_connect"|"canvas_sessions") {
+            cmd.env("REDA_VIEW_OWNER",canvas_owner());
+        }
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
         let output = cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage, &artifact])
             .current_dir(engine_root()).output().map_err(|e| e.to_string())?;
@@ -60,5 +87,8 @@ async fn ask_stream(project: String, stage: String, artifact: String, updates: t
 
 fn main() {
     tauri::Builder::default().invoke_handler(tauri::generate_handler![engine_ping, dashboard, ask_stream])
+        .on_window_event(|_,event| {
+            if matches!(event,tauri::WindowEvent::Destroyed) {release_views();}
+        })
         .run(tauri::generate_context!()).expect("Reda startup failed");
 }

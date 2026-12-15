@@ -1,6 +1,6 @@
 // Windows, Node 22+. Drive only the WebView2 instance created for this test.
 import {spawn, execFileSync} from 'node:child_process';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {join, resolve} from 'node:path';
@@ -30,6 +30,19 @@ const page = encode([['DOCHEAD','',{docType:'DEVICE',uuid:'d1'}],
   ['ATTR','net',{key:'NET',value:'VCC',parentId:'w',x:10,y:0}]]);
 writeFileSync(sheet,page);
 writeFileSync(pcb,original);
+const library = join(root,'reference-fixtures');
+for (let i=1;i<=4;i++) {
+  const folder = join(library,`timer-${i}`);
+  mkdirSync(folder,{recursive:true});
+  writeFileSync(join(folder,'reference.json'),JSON.stringify({
+    title:`RedaRank ${i}`,license:'MIT',input_v:[5,5],
+    safety:{status:'pass',source:'test',result:'fixture only',date:'2026-01-01'}
+  }));
+  writeFileSync(join(folder,'timer.enet.json'),JSON.stringify({components:{u:{
+    props:{Designator:'U1','Manufacturer Part':'TLC555QDRG4'},pinInfoMap:{1:{net:'GND'},8:{net:'VCC'}}
+  }}}));
+  writeFileSync(join(folder,'timer.topology.json'),JSON.stringify({source:'test',rails_v:{VCC:[5,5]}}));
+}
 const probes = [];
 let changeWhileAnswering = false;
 let holdReply;
@@ -87,7 +100,7 @@ const gateway = createServer(async (req,res)=>{
 await new Promise(resolve=>gateway.listen(0,'127.0.0.1',resolve));
 const base=`http://127.0.0.1:${gateway.address().port}/v1`;
 const env = {...process.env,REDA_E2_FIXTURE:'fixture-test-only',NO_PROXY:'127.0.0.1',
-  REDA_PROJECTS:join(root,'projects'),REDA_CONFIG_HOME:join(root,'settings'),
+  REDA_PROJECTS:join(root,'projects'),REDA_CONFIG_HOME:join(root,'settings'),REDA_REFERENCE_ROOTS:library,
   WEBVIEW2_USER_DATA_FOLDER:profile,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0'};
 const exe = resolve(process.argv[2] || 'shell/target/release/reda-shell.exe');
 const app = spawn(exe,[],{env});
@@ -115,7 +128,7 @@ async function run(expression) {
   return result.result.value;
 }
 async function expect(text) {
-  await wait(text,()=>run(`document.body.innerText.includes(${JSON.stringify(text)})`));
+  await wait(text,()=>run(`document.body?.innerText.includes(${JSON.stringify(text)})`));
   console.log('PASS',text);
 }
 const click = selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -146,6 +159,13 @@ try {
   await click('#workbench-tools');
   await wait('工程窗口已打开',()=>run(`!!document.querySelector('#manager[open] .operations')`));
   await expect('暂无执行记录');
+  await click('[data-id=workflow]');
+  await run(`document.querySelector('[aria-label=一句话硬件需求]').value='Type-C，闪烁，输入5V，成本10元，板尺寸30x20mm';document.querySelector('.workflow-form').requestSubmit()`);
+  await expect('任务与依赖');
+  await click('.operations section > button');
+  await wait('需求转入检索',()=>run(`!!document.querySelector('[aria-label=需求或型号]').value`));
+  await click('[data-id=timeline]');
+  await expect('工具 需求与验收规划 完成');
   await click('[data-id=project_index]');
   await expect('没有 PCB 文件');
   await run(`document.querySelector('[aria-label=工程清单路径]').value=${JSON.stringify(manifest)}`);
@@ -162,6 +182,114 @@ try {
   await expect('TLC555QDRG4 · C7707 · SOIC-8');
   assert.equal(await run(`document.querySelector('[aria-label=查询板文件]').value`),'engineering/fixture/pcb/sample.epcb2');
   if (process.argv[5]) writeFileSync(process.argv[5],Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  await run(`openProjectView()`);
+  await wait('PCB 视图',()=>run(`!!document.querySelector('#dv-list button:not(:disabled)')`));
+  const dockSize=()=>run(`(() => {
+    const [tree,chat,view]=['#tree','main','#browser'].map(s=>document.querySelector(s).getBoundingClientRect());
+    const field=document.querySelector('.chat-composer textarea');
+    return {right:tree.right<=chat.left && chat.right<=view.left, width:view.width,screen:[innerWidth,innerHeight],
+      edges:[tree.right,chat.left,chat.right,view.left],
+      interactive:!document.querySelector(':modal') && field.offsetHeight>0,
+      scroll:document.body.scrollWidth>window.innerWidth};
+  })()`);
+  const split=await dockSize();
+  console.log('Desktop split',split);
+  assert.ok(split.right && split.interactive && !split.scroll,JSON.stringify(split));
+  const grip=await run(`(() => {
+    const r=document.querySelector('#dv-divider').getBoundingClientRect();
+    return {x:r.left+r.width/2,y:r.top+r.height/2};
+  })()`);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',...grip,button:'left',buttons:1,clickCount:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',...grip,x:grip.x+28,button:'left',buttons:1});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',...grip,x:grip.x+28,button:'left',buttons:0,clickCount:1});
+  assert.ok((await dockSize()).width<split.width-20);
+  await run(`document.querySelector('#dv-divider').dispatchEvent(new MouseEvent('dblclick'))`);
+  await run(`document.querySelector('#dv-divider').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))`);
+  assert.ok((await dockSize()).width>split.width+15);
+  await run(`document.querySelector('#dv-divider').dispatchEvent(new MouseEvent('dblclick'))`);
+  assert.equal((await dockSize()).width,split.width);
+  await run(`const input=document.querySelector('#dv-query');input.value='VCC';input.dispatchEvent(new Event('input'))`);
+  await click('#dv-list button');
+  await expect('定位原理图');
+  assert.equal(await run(`(() => {
+    const list=document.querySelector('#dv-list').getBoundingClientRect();
+    const button=document.querySelector('#dv-list button').getBoundingClientRect();
+    return list.height>=button.height+15 && button.bottom<=list.bottom+1;
+  })()`),true);
+  assert.equal(await run(`document.querySelector('#dv-details h3').innerText`),'U2');
+  const analysis=action=>run(`(() => {const more=document.querySelector('#dv-more');more.value=${JSON.stringify(action)};more.dispatchEvent(new Event('change'));})()`);
+  await analysis('bom');
+  await wait('BOM',()=>run(`document.querySelector('.bom-line button')?.textContent==='U2'`));
+  await click('#manager-close');
+  await analysis('topology');
+  await wait('VCC 网络',()=>run(`document.querySelector('.inspector details summary')?.innerText.includes('VCC')`));
+  await click('#manager-close');
+  assert.equal(await run(`(() => {
+    const c=document.querySelector('#dv-surface');
+    const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    return c.width>200 && c.height>100 && data.some((v,i)=>i%4===0 && v>220);
+  })()`),true);
+  await click('#dv-in');
+  await expect('125%');
+  await click('#dv-expand');
+  assert.ok((await dockSize()).width>split.width);
+  await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
+  assert.equal((await dockSize()).width,split.width);
+  await click('#tabs [data-page=files]');
+  assert.equal(await run(`document.querySelector('#drawing').hidden && !!document.querySelector('#listing').offsetWidth`),true);
+  await click('#open-drawing');
+  assert.equal(await run(`document.querySelector('#dv-scale').value`),'125%');
+  assert.equal(await run(`document.querySelector('#dv-details h3').innerText`),'U2');
+  await click('.dv-cite');
+  assert.ok(await run(`document.querySelector('.citation').textContent.includes('U2')`));
+  await run(`document.querySelector('#create input').value='另一个项目';document.querySelector('#create').requestSubmit()`);
+  await wait('项目切换',()=>run(`selectedProject==='另一个项目' && !!document.querySelector('.chat-panel') && !document.querySelector('#drawing').open`));
+  assert.equal(await run(`addFolder('另一个项目');document.querySelectorAll('#tree > details').length`),2);
+  const second=join(env.REDA_PROJECTS,'另一个项目');
+  await run(`invoke('import_board','另一个项目','project',${JSON.stringify(manifest)}).then(()=>window.secondReady=true).catch(error);void 0`);
+  await wait('导入参考板',()=>run('window.secondReady'));
+  writeFileSync(join(second,'engineering','fixture','pcb','sample.epcb2'),original.replace('"x":12','"x":35'));
+  assert.equal(await run(`document.querySelector('.citation').textContent`),'');
+  await run(`workbench.go('临时验证')`);
+  await wait('还原图页',()=>run(`document.querySelector('#dv-details h3')?.innerText==='U2' && document.querySelector('#dv-scale').value==='125%'`));
+  assert.ok(await run(`document.querySelector('.citation').textContent.includes('U2')`));
+  await click('.citation button');
+  await analysis('compare');
+  await wait('参考工程选择',()=>run(`!!document.querySelector('.inspector select')`));
+  await run(`(()=>{const s=document.querySelector('.inspector select');s.value='另一个项目';s.dispatchEvent(new Event('change'));})()`);
+  await wait('跨项目位置差异',()=>run(`document.querySelector('.inspector')?.innerText.includes('器件 · U2 · 内容不同')`));
+  await run(`document.querySelectorAll('.board-pair input').forEach(i=>{i.value='U2';i.dispatchEvent(new Event('input',{bubbles:true}));})`);
+  await click('.board-pair ~ button');
+  await expect('BLOCKED');
+  await click('.inspector section button');
+  await expect('reuse/');
+  assert.equal(existsSync(join(second,'reuse')),false);
+  await click('#manager-close');
+  await run(`workbench.go('另一个项目');openProjectView();workbench.go('临时验证')`);
+  await wait('快速切换后还原本项目',()=>run(`selectedProject==='临时验证' && document.querySelector('#dv-details h3')?.innerText==='U2' && document.querySelector('#dv-details').innerText.includes('X 12')`));
+  await send('Page.reload',{ignoreCache:true});
+  await wait('重载项目与缩放',()=>run(`document.querySelector('#dv-details h3')?.innerText==='U2' && document.querySelector('#dv-scale').value==='125%' && document.querySelectorAll('#tree > details').length===2`));
+  await click('#all-projects');
+  await wait('项目中心',()=>run(`document.querySelectorAll('.hub section').length===2`));
+  await click('#manager-close');
+  await click('#all-jobs');
+  await wait('任务中心',()=>run(`document.querySelector('.hub')?.innerText.includes('暂无后台派工')`));
+  await click('#manager-close');
+  console.log('PASS: multi-project switch, model scope, citations, restored selection and zoom, BOM and topology');
+  await click('#dv-fit');
+  await click('.dv-peer');
+  await expect('定位 PCB');
+  await wait('图页就绪',()=>run(`!!document.querySelector('.dv-peer:not(:disabled)')`));
+  await click('.dv-peer');
+  await expect('定位原理图');
+  await click('#dv-log');
+  await wait('工程过程',()=>run(`!!document.querySelector('#dv-history article')`));
+  await click('#dv-close');
+  await wait('退出工程视图',()=>run(`!document.querySelector('#drawing').open`));
+  await click('#workbench-tools');
+  await click('[data-id=project_index]');
+  await wait('重新打开工程索引',()=>run(`!!document.querySelector('[aria-label=工程查询]') && !document.querySelector('.query button').disabled`));
+  console.log('PASS: indexed drawing pixels, search, zoom, bidirectional document selection and events');
   const imported = join(env.REDA_PROJECTS,'临时验证','engineering','fixture','sch','timer.esch2');
   writeFileSync(imported,page.replace('"i2"','"other"'));
   await run(`document.querySelector('[aria-label=工程查询]').value='U2'`);
@@ -169,6 +297,28 @@ try {
   await expect('属性冲突：实例');
   assert.equal(readFileSync(sheet,'utf8'),page);
   console.log('PASS: scoped index, library lookup, conflict after sheet edit, source unchanged');
+  await click('[data-id=reference_search]');
+  await run(`document.querySelector('[aria-label=需求或型号]').value='fixture';document.querySelector('.reference-form').requestSubmit()`);
+  await expect('仅供研究');
+  await click('.reference-item button:last-child');
+  await expect('来源与分析证据');
+  await click('.operations section > .reference-row button');
+  await expect('评分依据与待核实项');
+  await expect('暂停直接复用 · 许可仅限研究');
+  await expect('可进入复用复核的候选仅 0 项');
+  await run(`const reason=document.querySelector('[aria-label=拟选理由]'); reason.value='拓扑核对';reason.dispatchEvent(new Event('input'))`);
+  await click('.reference-item button:last-child');
+  await expect('已生成 refs/refs.md');
+  await run(`document.querySelector('[aria-label=需求或型号]').value='RedaRank';document.querySelector('.reference-form').requestSubmit()`);
+  await expect('RedaRank · 4 个候选');
+  for (let i=0;i<4;i++) {
+    await run(`document.querySelectorAll('.reference-item')[${i}].querySelector('button:last-child').click()`);
+    await wait(`analyze ${i+1}`,()=>run(`document.querySelectorAll('.operations section > details').length===${i+1}`));
+  }
+  await click('.operations section > .reference-row button');
+  await expect('复用候选前三 · 待复核');
+  assert.deepEqual(await run(`Array.from(document.querySelectorAll('.reference-item'),n=>n.innerText.includes('复用候选前三'))`),[true,true,true,false]);
+  await expect('供电符合');
   await click('[data-id=resume_checks]');
   await expect('checks/voltage.json');
   await click('[data-id=doctor]');
@@ -245,9 +395,25 @@ with writer(project):
   await click('.builtin-row[data-stage=P6]');
   await expect('工序代理');
   await wait('代理可用',()=>run(`!!document.querySelector('.chat-composer button:not(:disabled)')`));
+  await click('#open-drawing');
+  await wait('工序画布就绪',()=>run(`!!document.querySelector('#dv-list button:not(:disabled)')`));
+  await click('input[aria-label="跟随工程查询"]');
+  assert.equal(await run(`(() => {
+    const field=document.querySelector('.chat-composer textarea');
+    field.focus();return document.activeElement===field;
+  })()`),true);
   await run(`document.querySelector('.chat-composer textarea').value='核对 U2.3 和 U2.8 的网络'`);
   await click('.chat-composer button');
   await expect('工具调用 2 次');
+  await wait('查询跟随与回链',()=>run(`document.querySelector('#dv-details h3')?.innerText==='U2' && document.querySelector('.ref-link')?.textContent==='U2.3'`));
+  assert.ok((await dockSize()).interactive);
+  assert.equal(await run(`document.querySelector('#dv-surface').clientWidth>200`),true);
+  if (process.env.REDA_SPLIT_PREVIEW) {
+    await click('#dv-list button');
+    writeFileSync(process.env.REDA_SPLIT_PREVIEW,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  }
+  await click('#dv-close');
+  console.log('PASS: center chat, resizable right view, maximize, restore, retained zoom and chat submission');
   assert.equal(probes.length,3);
   assert.equal(probes[1].body.tool_choice.disable_parallel_tool_use,false);
   const available = new Map(probes[1].body.tools.map(t=>[t.name,t.input_schema]));
@@ -269,9 +435,16 @@ with writer(project):
   await run(`document.querySelector('.chat-composer textarea').value='再次核对 U2 的两个引脚'`);
   await click('.chat-composer button');
   await expect('快照已失效');
+  await wait('第二轮工具回执加载完成',()=>run(`document.querySelectorAll('.tool-trace').length===2 &&
+    !!document.querySelector('.chat-composer button:not(:disabled)')`));
   assert.equal(probes.length,5);
   assert.equal(await run(`document.body.innerText.split('U2.3 接 VCC').length-1`),1);
-  await run(`Array.from(document.querySelectorAll('.tool-trace > summary')).at(-1).click()`);
+  await wait('展开失效回执',()=>run(`(() => {
+    const trace = document.querySelectorAll('.tool-trace')[1];
+    if (!trace) return false;
+    if (!trace.open) trace.querySelector('summary').click();
+    return trace.open && trace.innerText.includes('工程查询 · U2.3 · 快照已失效');
+  })()`));
   await expect('工程查询 · U2.3 · 快照已失效');
   await run(`document.querySelector('.chat-messages').scrollTop=1e6`);
   if(process.argv[7])writeFileSync(process.argv[7],Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
@@ -346,8 +519,81 @@ with writer(project):
   if(process.argv[10])writeFileSync(process.argv[10],Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
   assert.equal(readFileSync(pcb,'utf8'),original);
   console.log('PASS: protocol switch, original unchanged, layout pages:',pages.length);
+  if (env.REDA_CANVAS_DESKTOP==='1') {
+    const real=resolve('hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
+    const stamp=readFileSync(real);
+    execFileSync(env.REDA_PYTHON,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',real],{env});
+    const inspectFrame=async label=>{
+      const stats=await run(`(() => {
+        const c=document.querySelector('#dv-surface'),ctx=c.getContext('2d');
+        const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+        const colors=new Set(new Uint32Array(pixels.buffer));
+        return {width:c.width,height:c.height,colors:colors.size,sample:[...colors].slice(0,8),
+          note:document.querySelector('#dv-note').innerText};
+      })()`);
+      console.log('LCEDA',label,stats);
+      if (process.env.REDA_VIEW_PREVIEW) writeFileSync(process.env.REDA_VIEW_PREVIEW.replace(/\.png$/,`-${label}.png`),
+        Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+      return stats;
+    };
+    const ready=async condition=>{
+      for (let i=0;i<360;i++) {
+        if (await run(condition)) return;
+        const problem=await run(`document.querySelector('#dv-note[data-error=true]')?.textContent`);
+        if (problem) throw Error(problem);
+        await pause(250);
+      }
+      throw Error('native step timeout: '+condition);
+    };
+    await click('#open-drawing');
+    await ready(`!document.querySelector('#dv-board').disabled`);
+    await run(`(() => {
+      const select=document.querySelector('#dv-board');
+      select.value=[...select.options].find(opt=>opt.value.includes('BREATH-555-R3')).value;
+      select.dispatchEvent(new Event('change'));
+    })()`);
+    await ready(`!document.querySelector('#dv-connect').disabled && document.querySelector('#dv-list').innerText.includes('C1')`);
+    try {
+      await click('#dv-connect');
+      await ready(`!!document.querySelector('#dv-source[data-live=true]') && !document.querySelector('#dv-pull').disabled`);
+      await click('#dv-follow');
+      const whole=await inspectFrame('board');
+      await run(`[...document.querySelectorAll('#dv-list button')].find(b=>b.firstChild.textContent==='C1').click()`);
+      await ready(`document.querySelector('#dv-details h3')?.innerText==='C1' && !!document.querySelector('.dv-peer:not(:disabled)')`);
+      const picked=await inspectFrame('selected');
+      await click('.dv-peer');
+      await ready(`document.querySelector('.dv-peer:not(:disabled)')?.innerText.includes('定位 PCB')`);
+      const page=await inspectFrame('page');
+      // Substitute a valid, uniformly blank PNG for the first refresh.
+      await run(`window.savedDrawingInvoke=invoke;window.refreshCount=0;
+        invoke=async function(action,...args){
+          const reply=await window.savedDrawingInvoke(action,...args);
+          if (action==='canvas_sync' && ++window.refreshCount===1) {
+            const c=document.createElement('canvas');
+            c.getContext('2d').fillRect(0,0,c.width,c.height);
+            reply.png=c.toDataURL().split(',')[1];
+          }
+          return reply;
+        }`);
+      await click('#dv-pull');
+      await ready(`!document.querySelector('#dv-pull').disabled && document.querySelector('#dv-details h3')?.innerText==='C1'`);
+      assert.equal(await run(`invoke=window.savedDrawingInvoke;window.refreshCount`),2);
+      const synced=await inspectFrame('synced');
+      for (const frame of [whole,picked,page,synced]) assert.ok(frame.colors>25,JSON.stringify(frame));
+      await click('#dv-connect');
+      await ready(`document.querySelector('#dv-source').dataset.live==='false' && !document.querySelector('#dv-board').disabled`);
+      assert.ok((await inspectFrame('offline')).colors>25);
+      assert.equal(await run(`document.querySelector('#dv-docs button[aria-pressed=true]').textContent`),'PCB');
+      assert.deepEqual(readFileSync(real),stamp);
+      console.log('PASS: native LCEDA pixels, C1 PCB to schematic, selection feedback, disconnected');
+    } finally {
+      await click('#dv-close');
+      await wait('关闭联动窗口',()=>run(`!document.querySelector('#drawing').open`));
+    }
+  }
 } catch (e) {
-  if(socket?.readyState===1) console.error(await run('document.body.innerText.slice(-600)'));
+  console.log('FAIL',e.stack||String(e));
+  if(socket?.readyState===1) console.log(await run('document.body.innerText.slice(-600)').catch(String));
   throw e;
 } finally {
   gateway.close();

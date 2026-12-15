@@ -1,0 +1,149 @@
+#browser {container:project / inline-size}
+#browser header {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px 6px}
+#browser header small {margin-right:auto}
+#browser #workbench-tools {margin:0;font-size:12px;padding:5px 9px}
+.project-pages {display:flex;align-items:stretch;margin:5px 10px 10px;gap:5px}
+#browser #tabs {flex:1;margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+#browser #open-drawing {margin:0;color:#0d625c;font-weight:650;font-size:13px;padding:5px 10px}
+#browser #open-drawing[aria-pressed=true] {background:#106d68;color:white;border-color:#106d68}
+@container project (width < 289px) {
+  .project-pages {flex-direction:column}
+  #browser #workbench-tools {width:100%}
+}
+#drawing {position:static;flex:1;width:100%;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;min-width:0;min-height:0;border:0;border-radius:0;box-shadow:none;background:transparent;backdrop-filter:none}
+#drawing[open]:not([hidden]) {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+#drawing[hidden],#panel-body[hidden],#dv-divider {display:none}
+body.docked {
+  --nav:clamp(162px,17vw,235px);
+  --right:clamp(302px,var(--view-width,42vw),calc(100vw - var(--nav) - 362px));
+  grid-template-columns:var(--nav) minmax(0,1fr) 12px var(--right);
+  column-gap:0;
+}
+body.docked>main {margin-left:10px;padding:14px}
+body.docked #dv-divider {display:grid;place-items:center;cursor:col-resize;touch-action:none;user-select:none}
+#dv-divider::before {content:"";width:4px;height:48px;border-radius:2px;background:#4d737b70}
+#dv-divider:is(:hover,:focus-visible,:active)::before {background:#0d756d;height:70px}
+body.resizing {user-select:none;cursor:col-resize}
+body.docked.maximized {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.project-pages) {display:none}
+@media (min-width:680px) and (max-width:960px) {
+  body.docked {
+    --nav:clamp(128px,18vw,164px);
+    --right:clamp(264px,var(--view-width,41vw),calc(100vw - var(--nav) - 270px));
+  }
+  body.docked>main {padding:8px;margin-left:6px}
+  body.docked .chat-toolbar {gap:3px}
+  body.docked .chat-toolbar button {padding:4px 6px;font-size:12px}
+  body.docked #browser header {padding:4px 8px}
+  body.docked #browser header strong {display:none}
+  body.docked .project-pages {margin:2px 5px 4px}
+  body.docked #browser #open-drawing {padding:3px 5px}
+  body.docked #browser #tabs button {padding:3px 0}
+  body.docked #browser #workbench-tools {width:auto}
+  body.docked .project-pages {flex-direction:row}
+  body.docked .chat-composer textarea {min-height:40px}
+}
+@media (max-width:679px) {
+  body.docked:not(.maximized) {grid-template-columns:clamp(130px,22vw,180px) minmax(0,1fr);grid-template-rows:minmax(250px,1fr) minmax(310px,1.35fr);gap:6px;overflow:auto}
+  body.docked>aside:first-of-type {grid-row:1/3}
+  body.docked>main {margin:0;padding:8px}
+  body.docked #dv-divider,body.docked #browser header strong {display:none}
+  body.docked #browser header {padding:3px 8px}
+  body.docked .project-pages {margin:2px 6px}
+  body.docked .chat-composer textarea {min-height:36px}
+}
+#drawing [hidden] {display:none!important}
+#drawing :is(button,input,select) {min-width:0;font-size:13px;line-height:1.45;border-radius:6px;margin:0}
+#drawing button {white-space:nowrap;padding:5px 10px}
+#drawing button:disabled {opacity:.5;cursor:default}
+#drawing button[aria-pressed=true] {color:white;background:#106d68;box-shadow:none;border-color:#106d68}
+.dv-head,.dv-bar,.dv-status,.dv-switch,.dv-zoom,#dv-docs {display:flex;align-items:center;gap:6px;min-width:0}
+.dv-head,.dv-bar,.dv-status {padding:8px 12px;border-bottom:1px solid var(--line)}
+.dv-head strong {white-space:nowrap;font-size:15px}
+#dv-board {flex:1;text-overflow:ellipsis}
+#dv-close,#dv-expand,#dv-refresh,.dv-zoom button {font:18px/1 'Segoe UI Symbol',sans-serif!important;width:30px;height:30px;padding:0!important;flex:none}
+#drawing #dv-connect {background:#155e57;color:white;box-shadow:none}
+#drawing #dv-connect[data-linked=true] {background:#84421e}
+.dv-bar {justify-content:space-between;padding-block:5px}
+#dv-docs {overflow:auto;scrollbar-width:thin}
+#dv-docs button {max-width:190px;overflow:hidden;text-overflow:ellipsis;flex:none}
+.dv-zoom {flex:none}
+.dv-zoom output {min-width:41px;text-align:center;font:12px Consolas,monospace}
+.dv-body {display:grid;grid-template-columns:minmax(0,1fr) clamp(206px,23vw,310px);min-height:0}
+.dv-viewport {position:relative;overflow:hidden;background:#12232e;min-width:0;min-height:0}
+#dv-surface {display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#dv-surface:active {cursor:grabbing}
+#dv-source {margin-left:auto;padding-inline:6px;color:var(--muted);font-size:12px;white-space:nowrap}
+#dv-source[data-live=true] {color:#0a6453}
+#dv-empty {position:absolute;inset:0;display:grid;place-content:center;gap:12px;color:#edfaff;text-align:center}
+#dv-empty button {color:#124541}
+.dv-side {min-height:0;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:#ffffff42}
+.dv-switch {padding:8px;border-bottom:1px solid var(--line)}
+.dv-switch button {flex:1}
+#dv-panel,#dv-history {padding:8px;overflow:auto;overflow-wrap:anywhere;min-height:0;font-size:13px}
+#dv-query {width:100%;margin-bottom:6px!important}
+#dv-list {display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}
+#dv-list button,#dv-details .dv-pin {display:flex;width:100%;gap:6px;justify-content:space-between;text-align:left;box-shadow:none;background:transparent;border:0;padding:5px}
+#dv-list button:hover,#dv-details .dv-pin:hover {background:#3aa2a425}
+#dv-list button span,.dv-pin span {overflow:hidden;text-overflow:ellipsis}
+#dv-details h3 {margin:6px 0;font-size:18px}
+#dv-details p,#dv-history p {margin:5px 0}
+#dv-details .dv-peer {width:100%;margin:5px 0;color:#0b5756}
+#dv-details:not(:empty),#dv-history article {padding:6px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#dv-details .dv-warn,#dv-note[data-error=true] {color:#a33921}
+.dv-status {border-top:1px solid var(--line);border-bottom:0;font-size:12px;min-height:34px;line-height:1.4}
+#dv-rev {font-family:Consolas,monospace;color:var(--muted)}
+#dv-note {flex:1;min-width:0;overflow-wrap:anywhere;max-height:4.2em;overflow:auto}
+#dv-auto {display:flex;align-items:center;gap:4px;width:auto;white-space:nowrap}
+#dv-auto input {width:auto}
+@container project (width < 750px){
+  .dv-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) min(34%,245px)}
+  .dv-side {border-left:0;border-top:1px solid var(--line)}
+  #dv-panel {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 10px;flex:1;overflow:hidden}
+  #dv-query {grid-column:1/-1}
+  #dv-details {grid-column:2;grid-row:2;overflow:auto;max-height:100%}
+  #dv-list {grid-column:1;grid-row:2;overflow:auto;align-content:start}
+  #dv-details:empty+#dv-list {grid-column:1/-1}
+  .dv-switch {padding:3px 8px}
+  #drawing .dv-switch button {padding:3px 6px}
+}
+@container project (width < 540px){
+  .dv-bar {flex-wrap:wrap}
+  #dv-docs {max-width:100%}
+  #dv-source {margin-left:0}
+  .dv-head,.dv-status,.dv-bar {padding:5px;gap:4px}
+  .dv-head {flex-wrap:wrap}
+  #drawing #dv-board {min-width:65px}
+  #dv-rev {display:none}
+}
+@container project (width < 440px){
+  #dv-source {order:3;width:100%;font-size:11px;line-height:1.2}
+  #dv-docs {flex:1}
+  #drawing #dv-connect {padding-inline:6px}
+  #drawing #dv-board {min-width:30px}
+  .dv-zoom {gap:2px}
+  #drawing #dv-docs button {padding-inline:6px}
+}
+@media(max-height:575px) {
+  #drawing .dv-head,#drawing .dv-bar,#drawing .dv-status {padding-block:2px}
+  #drawing .dv-status {min-height:24px}
+  #drawing .dv-switch {padding-block:2px}
+  #drawing .dv-switch button {padding-block:1px}
+  #drawing #dv-panel {padding:3px 6px;overflow:auto}
+  #drawing #dv-query {margin-bottom:2px!important;padding:2px 5px}
+  #drawing #dv-details {margin:0;padding:0}
+  #drawing #dv-details h3 {font-size:14px;margin:0}
+  #drawing #dv-details p {margin:1px 0}
+  #drawing #dv-list button {padding:2px 4px}
+  @container project (width < 750px) {
+    .dv-body {grid-template-rows:minmax(0,1fr) clamp(92px,38%,150px)}
+    .dv-side {position:relative}
+    #drawing .dv-switch {padding:4px 6px;gap:3px;align-self:flex-start}
+    #drawing .dv-switch button {padding:3px 7px;font-size:12px}
+    #drawing #dv-query {position:absolute;top:4px;right:6px;width:calc(100% - 106px);height:26px;font-size:12px}
+    #drawing #dv-panel {grid-template-rows:minmax(0,1fr);gap:6px;padding:2px 6px 4px}
+    #drawing #dv-details,#drawing #dv-list {grid-row:1;font-size:12px}
+    #drawing #dv-list button {font-size:12px}
+    #drawing #dv-details:empty+#dv-list {grid-column:1/-1}
+  }
+}

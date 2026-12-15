@@ -1,0 +1,40 @@
+{
+  "candidates": [
+    ["a01", "TLC555 breath LED", "timer ramp_led", [2, 15]],
+    ["a02", "NE555 blink LED", "timer switched_led", [5, 15]],
+    ["a03", "LM2596 buck", "dc power 12V", [7, 35]],
+    ["a04", "MT3608 boost", "dc 5V power", [2, 12]],
+    ["a05", "TP4056 charger", "single battery", [4.5, 5.5]],
+    ["a06", "USB-C PD battery", "charger 2S BQ25798", [5, 20]],
+    ["a07", "TLV9002 dual opamp", "buffer filter", [1.8, 5.5]],
+    ["a08", "STM32F103 minimal", "MCU USB", [3, 3.6]],
+    ["a09", "ESP32 WiFi", "MCU bluetooth", [3, 3.6]],
+    ["a10", "WS2812 RGB", "LED matrix", [4.5, 5.5]],
+    ["a11", "CAN transceiver", "interface isolated", [3, 5.5]],
+    ["a12", "RS485 isolated", "interface UART", [4.5, 5.5]],
+    ["a13", "INA219 current monitor", "I2C battery", [3, 5.5]],
+    ["a14", "BME280 pressure", "I2C sensor", [1.8, 3.6]],
+    ["a15", "OLED SSD1306", "I2C display", [3, 5]],
+    ["a16", "LM317 regulator", "linear adjustable power", [7, 30]],
+    ["a17", "CH340 UART", "USB serial", [4.5, 5.5]],
+    ["a18", "DRV8833 bridge", "motor controller", [3, 10]],
+    ["a19", "555 breath LED", "switched_led timer", [9, 12]],
+    ["a20", "buck boost power", "battery charger 555 LED USB-C", [24, 48]],
+    ["a21", "TLC555 blink", "timer switched_led", null],
+    ["a22", "TLV9002 dual buffer", "opamp", [4.8, 5.2]],
+    ["a23", "LED matrix", "USB 5V", null],
+    ["a24", "STM32 MCU", "F4 USB", [3, 3.6]]
+  ],
+  "queries": [
+    ["555 呼吸灯", "3-4.2", "a01"], ["555 闪烁", "9", "a02"],
+    ["12V 降压", "12", "a03"], ["5V 升压", "3", "a04"],
+    ["单节电池 TP4056 充电", "5", "a05"], ["USB-C 2S 充电", "12", "a06"],
+    ["双运放 TLV9002", "3.3", "a07"], ["STM32F103 USB", "3.3", "a08"],
+    ["WiFi MCU", "3.3", "a09"], ["RGB LED", "5", "a10"],
+    ["CAN isolated", "3.3", "a11"], ["RS485 UART", "5", "a12"],
+    ["I2C current", "3.3", "a13"], ["I2C pressure", "3.3", "a14"],
+    ["OLED display", "3.3", "a15"], ["linear 稳压", "12", "a16"],
+    ["USB UART", "5", "a17"], ["motor bridge", "6", "a18"],
+    ["battery monitor I2C", "3.3", "a13"], ["timer 渐变呼吸灯", "4", "a01"]
+  ]
+}

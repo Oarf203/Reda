@@ -19,7 +19,7 @@ $('#workbench-tools').onclick = () => {
   path.ariaLabel = '工程清单路径';
   const content = el('section','',body);
   content.setAttribute('aria-live','polite');
-  const actions = {timeline:'时间线',project_index:'工程索引',resume_checks:'断点检查',doctor:'环境体检',evaluate:'离线评测'};
+  const actions = {timeline:'时间线',workflow:'设计流程',project_index:'工程索引',reference_search:'参考检索',resume_checks:'断点检查',doctor:'环境体检',evaluate:'离线评测'};
   const states = {pass:'通过',fail:'未通过',unverified:'缺少有效证据',error:'失败',completed:'完成'};
   let sequence = 0;
   function line(text, detail) {
@@ -45,12 +45,14 @@ $('#workbench-tools').onclick = () => {
     for (const event of result.events) {
       const d = event.detail;
       if (event.kind==='edit' && d.status==='reconcile_pending') {
-        const row = details(`副本待核对 · ${d.ref} → (${d.target.x}, ${d.target.y}) mil`,d,'error');
+        const operation = d.ref && d.target ? `${d.ref} → (${d.target.x}, ${d.target.y}) mil`
+          : (Array.isArray(d.skills) && d.skills.length ? d.skills.join(' → ') : d.operation_id);
+        const row = details(`副本待核对 · ${operation}`,d,'error');
         el('p','请先确认编辑器已停止写入，核对候选文件和备份。解除拦截不会发布或重试。',row);
         const label = el('label','',row);
         const checked = el('input','',label);
         checked.type = 'checkbox';
-        label.append(`已核对 ${d.manifest} 的 ${d.ref} 操作`);
+        label.append(`已核对 ${d.manifest} 的 ${operation} 操作`);
         const ack = el('button','解除编辑拦截',row);
         ack.disabled = true;
         checked.onchange = () => { ack.disabled = !checked.checked; };
@@ -109,6 +111,7 @@ $('#workbench-tools').onclick = () => {
       for (const b of result.boards) {
         const origin = b.file.startsWith('candidates/') ? '候选副本' : b.file.startsWith('engineering/') ? '导入副本' : '项目文件';
         el('h3',`${origin} · ${b.file}`,content).className = 'board-title';
+        el('button','打开工程视图',content).onclick = () => openProjectView(b.file,b.snapshot,arg);
         const counts = Object.entries(b.link_counts).map(([k,n])=>`${links[k]} ${n}`).join('，');
         el('p',`${b.components} 器件 · ${b.nets} 网络 · ${b.pins} 焊盘　${counts}`,content).className = 'source';
         for (const warning of b.warnings) el('p',warning,content).className = 'scope-note';
@@ -186,6 +189,209 @@ $('#workbench-tools').onclick = () => {
       if (project===selectedProject) browse('engineering').catch(error);
     }
   }
+  const refs = el('form','',body);
+  refs.className = 'reference-form';
+  refs.hidden = true;
+  body.insertBefore(refs,content);
+  function refField(parent,label,limit) {
+    const input = el('input','',parent);
+    input.placeholder = input.ariaLabel = label;
+    input.maxLength = limit;
+    return input;
+  }
+  const queryRef = refField(refs,'需求或型号',160);
+  queryRef.required = true;
+  const voltage = refField(refs,'输入电压 V',24);
+  const source = el('select','',refs);
+  source.ariaLabel = '参考来源';
+  source.add(new Option('离线库与 TI 目录','offline'));
+  source.add(new Option('加搜 GitHub','github'));
+  source.add(new Option('TI 手册直链','link'));
+  const external = refField(refs,'GitHub 公开关键词',200);
+  external.hidden = true;
+  source.onchange = () => {
+    external.value = '';
+    external.hidden = source.value==='offline';
+    external.required = !external.hidden;
+    external.placeholder = external.ariaLabel = source.value==='github'?'GitHub 公开关键词':'TI 官方 PDF 链接';
+  };
+  el('button','搜索',refs).type = 'submit';
+  let results, comparison, notice = '', busy = false;
+  const reasons = new Map();
+  async function reference(action,args) {
+    if (busy) return;
+    busy = true;
+    const seq = ++sequence;
+    const status = el('p',`${toolNames[action]}中…`,content);
+    status.setAttribute('role','status');
+    for (const item of body.querySelectorAll('input,select,button')) item.disabled = true;
+    try {
+      const response = await invoke(action,project,stage,JSON.stringify(args));
+      if (!body.isConnected || seq!==sequence) return;
+      notice = '';
+      if (action==='reference_search') {
+        results = response;
+        comparison = null;
+      } else if (action==='reference_compare') {
+        comparison = response;
+      } else if (action==='reference_select') {
+        notice = '已生成 refs/refs.md，待人工复核';
+      } else {
+        const candidate = results.candidates.find(c=>c.id===args.id);
+        candidate.detail = response;
+        candidate.open = true;
+        if (action!=='reference_inspect') {
+          candidate.cached = true;
+          comparison = null;
+        }
+      }
+    } catch (e) {
+      notice = String(e);
+    } finally {
+      busy = false;
+      if (seq===sequence && body.isConnected) {
+        for (const item of body.querySelectorAll('input,select,button')) item.disabled = false;
+        renderRefs();
+      }
+    }
+  }
+  refs.onsubmit = event => {
+    event.preventDefault();
+    const args = {query:queryRef.value.trim()};
+    if (voltage.value.trim()) args.voltage = voltage.value.trim();
+    if (!external.hidden) args[source.value] = external.value.trim();
+    reference('reference_search',args);
+  };
+  function renderRefs() {
+    content.replaceChildren();
+    if (notice) el('p',notice,content).className = 'scope-note';
+    if (!results) return;
+    for (const warning of [...results.warnings,...(comparison?.gaps||[])])
+      el('p',warning,content).className = 'scope-note';
+    if (!results.candidates.length) return el('p','没有匹配的参考资料',content);
+    const head = el('div','',content);
+    head.className = 'reference-row';
+    el('strong',`${results.query} · ${results.candidates.length} 个候选`,head);
+    el('button','对比评分',head).onclick = () => reference('reference_compare',{search:results.search});
+    for (const lesson of comparison?.lessons||[]) details(`历史经验 · ${lesson.topic}`,lesson);
+    for (const row of comparison?.rows||results.candidates) {
+      const c = results.candidates.find(item=>item.id===row.id);
+      const state = {fail:'硬冲突，已排除',unverified:'待核实',pass:'供电符合'};
+      const score = row.score==null?'':` · ${row.score} 分`;
+      const group = el('div','',content);
+      group.className = 'reference-item';
+      const label = `${c.title}${score}${row.status?' · '+state[row.status]:''}`;
+      el('strong',label,group);
+      if (comparison?.shortlist?.includes(c.id)) el('p','复用候选前三 · 待复核',group).className='source';
+      if (row.gates?.length) el('p','暂停直接复用 · '+row.gates.join('，'),group).className='scope-note';
+      const policy = c.policy==='research_only'?'仅供研究':'许可待审';
+      el('p',`${c.source} · ${c.license} · ${policy}${c.cached?' · 已缓存':''}`,group).className='source';
+      for (const issue of row.conflicts||[]) el('p',issue,group).className='scope-note';
+      const bar = el('div','',group);
+      bar.className = 'reference-row';
+      const button = (title,action) => {
+        const btn = el('button',title,bar);
+        btn.onclick = () => reference(action,{id:c.id});
+        return btn;
+      };
+      button('查看来源','reference_inspect');
+      if (!c.cached) button(c.source==='local'?'缓存':'下载','reference_fetch');
+      if (c.cached || c.source==='local') button('分析','reference_analyze');
+      if (row.analyzed && row.status!=='fail') {
+        const reason = refField(bar,'拟选理由',600);
+        reason.value = reasons.get(c.id)||'';
+        const submit = el('button','生成交接材料',bar);
+        reason.oninput = () => {
+          reasons.set(c.id,reason.value);
+          submit.disabled = !reason.value.trim();
+        };
+        reason.oninput();
+        submit.onclick = () => reference('reference_select',{id:c.id,comparison:comparison.comparison,reason:reason.value.trim()});
+      }
+      if (row.breakdown) details('评分依据与待核实项',row,row.status);
+      if (c.detail) {
+        const info = details('来源与分析证据',c.detail);
+        info.open = c.open;
+        info.ontoggle = () => { c.open = info.open; };
+      }
+    }
+  }
+  const workflow = el('form','',body);
+  workflow.className = 'workflow-form';
+  workflow.hidden = true;
+  body.insertBefore(workflow,content);
+  const mode = el('select','',workflow);
+  mode.ariaLabel = '流程步骤';
+  const modes = {plan:['需求与验收规划','一句话硬件需求'],find:['项目经验','经验关键词'],
+    preview:['修改预览','审查材料目录'],verify:['候选复验','审查材料目录'],
+    check:['交付复核','交付目录'],capabilities:['能力目录','']};
+  for (const [key,[label]] of Object.entries(modes)) {
+    if (stage==='project' || ['plan','find','capabilities'].includes(key)) mode.add(new Option(label,key));
+  }
+  const entry = refField(workflow,'一句话硬件需求',8000);
+  const receipt = refField(workflow,'项目内回执 JSON 路径',256);
+  const start = el('button','生成计划',workflow);
+  start.type = 'submit';
+  const drafts = new Map();
+  entry.oninput = () => drafts.set(mode.value,entry.value);
+  function switchMode() {
+    const [label,hint] = modes[mode.value];
+    entry.hidden = !hint;
+    entry.required = !!hint && mode.value!=='find';
+    entry.placeholder = entry.ariaLabel = hint;
+    entry.value = drafts.get(mode.value)||'';
+    receipt.hidden = mode.value!=='verify';
+    receipt.required = !receipt.hidden;
+    start.textContent = mode.value==='plan'?'生成计划':label;
+  }
+  mode.onchange = () => { ++sequence; content.replaceChildren(); switchMode(); };
+  switchMode();
+  workflow.onsubmit = async event => {
+    event.preventDefault();
+    if (start.disabled) return;
+    const name = mode.value, value = entry.value.trim();
+    const params = {plan:{text:value},find:{query:value},preview:{folder:value},check:{folder:value},
+      verify:{folder:value,receipt:receipt.value.trim(),propose:true},capabilities:{}}[name];
+    drafts.set(name,value);
+    const seq = ++sequence;
+    start.disabled = mode.disabled = entry.disabled = receipt.disabled = true;
+    content.textContent = '分析中…';
+    try {
+      const result = await invoke('workflow',project,stage,JSON.stringify({name,params}));
+      if (seq!==sequence || !body.isConnected) return;
+      content.replaceChildren();
+      if (name==='plan') {
+        const {acceptance:a,execution_plan:p} = result;
+        line(`验收项 ${a.criteria.length} · 待确认 ${a.questions.length}`,`计划任务 ${p.tasks.length}`);
+        for (const q of a.questions) line(q.question,q.field);
+        for (const item of a.criteria) details(`${item.label} · ${item.priority}`,item);
+        details('结构化需求',result.requirements);
+        details('任务与依赖',p);
+        const lookup = result.requirements.reference_search;
+        if (lookup) el('button','转到参考检索',content).onclick = () => {
+          queryRef.value = lookup.query;
+          voltage.value = lookup.voltage||'';
+          source.value = 'offline';
+          source.onchange();
+          results = comparison = null;
+          notice = '';
+          run('reference_search');
+        };
+      } else if (name==='find') {
+        line(`项目经验 ${result.cards.length}`,`已排除过期记录 ${result.excluded}`);
+        for (const item of result.cards) details(item.topic,item);
+      } else if (name==='capabilities') {
+        for (const c of result.capabilities) details(`${c.family} · ${c.name} · ${c.action}`,c);
+      } else {
+        line(modes[name][0],result.status);
+        details('版本与证据',result,result.status==='FAIL'?'error':'').open = true;
+      }
+    } catch (e) {
+      if (seq===sequence) content.textContent = String(e);
+    } finally {
+      start.disabled = mode.disabled = entry.disabled = receipt.disabled = false;
+    }
+  };
   async function run(action,arg='') {
     const seq = ++sequence;
     const indexing = action==='project_index' || action==='import_board';
@@ -194,6 +400,20 @@ $('#workbench-tools').onclick = () => {
       btn.disabled = btn.dataset.id===action || action==='import_board';
     }
     search.hidden = form.hidden = !indexing;
+    refs.hidden = action!=='reference_search';
+    workflow.hidden = action!=='workflow';
+    if (!workflow.hidden) {
+      content.replaceChildren();
+      for (const btn of controls.children) btn.disabled = false;
+      if (!entry.hidden) entry.focus();
+      return;
+    }
+    if (!refs.hidden) {
+      for (const btn of controls.children) btn.disabled = false;
+      renderRefs();
+      queryRef.focus();
+      return;
+    }
     for (const input of body.querySelectorAll('.query > *')) input.disabled = action==='import_board';
     content.textContent = '读取中…';
     try {

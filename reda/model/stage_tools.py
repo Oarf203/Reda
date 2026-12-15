@@ -57,6 +57,17 @@ def _execute(project,stage,name,args,snapshot):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
+    if name in ('workflow_plan','workflow_find'):
+        from reda.application import run
+        data = run(project,name.removeprefix('workflow_'),args,actor=stage)
+        if name=='workflow_plan':
+            criteria = data['acceptance']
+            return dict(questions=criteria['questions'],criteria=[c['id'] for c in criteria['criteria']],
+                        ready=data['execution_plan']['ready'],authorized=False)
+        return dict(data,cards=data['cards'][:3],limited=data['limited'] or len(data['cards'])>3)
+    if name in registry.REFERENCE_FIELDS:
+        from reda.references.service import agent
+        return agent(project,stage,name,args)
     if name in ('board_query','move_candidate'):
         from reda.ops import workspace
         if name=='board_query':

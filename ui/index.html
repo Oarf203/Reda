@@ -8,22 +8,69 @@
 <div id="manager-body"></div><p role="alert" id="manager-error"></p></dialog>
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="pixel.css">
-<dialog id="model-dialog" aria-labelledby="model-title">
-<div class="model-head"><h2 id="model-title">模型供应商</h2><button id="dismiss" aria-label="关闭模型设置">关闭</button></div>
-<section id="provider-list"><button id="add-provider" class="primary">＋ 添加配置</button><button id="edit-scheme">项目模型方案</button><div id="provider-cards"></div></section><form id="scheme-form" hidden><label>新建项目首选方案<select name="mode"><option value="default">默认 · 工序跟随主代理</option><option value="custom">自定义 · 按工序分配</option></select></label><div id="scheme-routes"></div><div><button class="primary">保存方案</button> <button type="button" id="scheme-back">返回列表</button></div></form>
-<form id="model-form" hidden><label>配置名称<input name="name" maxlength="80" required></label><label>API 基址<input name="base_url" type="url" placeholder="https://api.example.com/v1" required></label><label>模型 ID<input name="model" required></label><label>API Key 环境变量名<input name="key_env" placeholder="REDA_API_KEY" required></label><label>上下文窗口（tokens，可选）<input name="window" type="number" min="1"></label><small>OpenAI Chat Completions</small><div><button class="primary">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div></form><p role="status" id="model-error"></p></dialog>
-<main><div id="crumb"></div><h1 id="title">项目工作区</h1><p role="status" id="message"></p><section id="content"></section></main>
+<link rel="stylesheet" href="canvas.css">
+<link rel="stylesheet" href="workbench.css">
+<main><div id="project-strip"><button id="all-projects">项目中心</button><div id="open-projects" aria-label="已打开项目"></div><button id="all-jobs">任务中心</button></div>
+<div id="crumb"></div><h1 id="title">项目工作区</h1><p role="status" id="message"></p><section id="content"></section></main>
+<div id="dv-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="browser" aria-label="工程视图宽度" title="拖动调整宽度，双击恢复"></div>
 <aside id="browser">
-  <header><strong>项目面板</strong><small id="progress"></small></header>
-  <button id="workbench-tools">工程与时间线</button>
-  <div id="tabs" role="group" aria-label="项目面板">
-    <button data-page="files">文件</button><button data-page="tasks">任务</button>
-    <button data-page="proof">证据</button><button data-page="changes">变更</button>
+  <header><strong>项目面板</strong><small id="progress"></small><button id="workbench-tools">工程与时间线</button></header>
+  <div class="project-pages">
+    <button id="open-drawing" aria-controls="drawing" aria-pressed="false">工程视图</button>
+    <div id="tabs" role="group" aria-label="项目面板">
+      <button data-page="files">文件</button><button data-page="tasks">任务</button>
+      <button data-page="proof">证据</button><button data-page="changes">变更</button>
+    </div>
   </div>
   <div id="panel-body">
     <section id="files"><details id="versions"><summary>版本管理</summary><section id="version-panel"></section></details>
     <button id="jump">当前工序文件夹</button><div id="listing"></div></section>
     <section id="tasks" hidden></section><section id="proof" hidden></section><section id="changes" hidden></section>
   </div>
+<dialog id="drawing" aria-labelledby="drawing-title">
+  <div class="dv-head">
+    <strong id="drawing-title" hidden>工程视图</strong>
+    <select id="dv-board" aria-label="工程视图板文件"></select>
+    <button id="dv-refresh" title="重新读取工程快照" aria-label="刷新工程快照">↻</button>
+    <select id="dv-more" aria-label="工程分析"><option value="">分析</option><option value="bom">BOM</option><option value="topology">电路拓扑</option><option value="compare">对比与复用</option><option value="3d">立创 3D</option><option value="sessions">查看会话</option></select>
+    <button id="dv-connect" title="在立创 EDA 打开临时查看副本">连接立创 EDA</button>
+    <button id="dv-expand" title="最大化工程视图" aria-label="最大化工程视图" aria-pressed="false">⤢</button>
+    <button id="dv-close" aria-label="关闭工程视图" title="关闭工程视图">×</button>
+  </div>
+  <div class="dv-bar">
+    <div id="dv-docs" role="group" aria-label="工程图页"></div>
+    <span id="dv-source"></span>
+    <div class="dv-zoom">
+      <button id="dv-out" title="缩小" aria-label="缩小">−</button>
+      <output id="dv-scale">100%</output>
+      <button id="dv-in" title="放大" aria-label="放大">+</button>
+      <button id="dv-fit" title="适配画布" aria-label="适配画布">⛶</button>
+    </div>
+  </div>
+  <div class="dv-body">
+    <div class="dv-viewport">
+      <canvas id="dv-surface" tabindex="0" aria-label="工程绘图区"></canvas>
+      <div id="dv-empty" hidden>项目中还没有 PCB<button id="dv-import">导入工程副本</button></div>
+    </div>
+    <div class="dv-side">
+      <div class="dv-switch"><button id="dv-inspect">器件</button><button id="dv-log">过程</button></div>
+      <div id="dv-panel">
+        <input type="search" id="dv-query" placeholder="位号、网络、料号" aria-label="查找图中器件">
+        <div id="dv-details"></div>
+        <div id="dv-list"></div>
+      </div>
+      <div id="dv-history" hidden></div>
+    </div>
+  </div>
+  <div class="dv-status">
+    <span id="dv-rev"></span><span role="status" id="dv-note"></span>
+    <label id="dv-auto" hidden><input id="dv-follow" type="checkbox" checked>跟随立创</label>
+    <button id="dv-pull" hidden>同步</button>
+  </div>
+</dialog>
 </aside>
-<script src="app.js"></script><script src="versions.js"></script><script src="library.js"></script><script src="security.js"></script><script src="operations.js"></script></html>
+<dialog id="model-dialog" aria-labelledby="model-title">
+<div class="model-head"><h2 id="model-title">模型供应商</h2><button id="dismiss" aria-label="关闭模型设置">关闭</button></div>
+<section id="provider-list"><button id="add-provider" class="primary">＋ 添加配置</button><button id="edit-scheme">项目模型方案</button><div id="provider-cards"></div></section><form id="scheme-form" hidden><label>新建项目首选方案<select name="mode"><option value="default">默认 · 工序跟随主代理</option><option value="custom">自定义 · 按工序分配</option></select></label><div id="scheme-routes"></div><div><button class="primary">保存方案</button> <button type="button" id="scheme-back">返回列表</button></div></form>
+<form id="model-form" hidden><label>配置名称<input name="name" maxlength="80" required></label><label>API 基址<input name="base_url" type="url" placeholder="https://api.example.com/v1" required></label><label>模型 ID<input name="model" required></label><label>API Key 环境变量名<input name="key_env" placeholder="REDA_API_KEY" required></label><label>上下文窗口（tokens，可选）<input name="window" type="number" min="1"></label><small>OpenAI Chat Completions</small><div><button class="primary">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div></form><p role="status" id="model-error"></p></dialog>
+<script src="app.js"></script><script src="versions.js"></script><script src="library.js"></script><script src="security.js"></script><script src="operations.js"></script><script src="canvas.js"></script><script src="workbench.js"></script><script src="inspector.js"></script></html>

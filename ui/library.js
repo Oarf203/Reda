@@ -1,5 +1,9 @@
 const manager = $('#manager');
 const toolNames = {
+  workflow_plan:'需求与验收规划',workflow_find:'项目经验',workflow_preview:'修改预览',
+  workflow_verify:'候选复验',workflow_check:'交付复核',workflow_capabilities:'能力目录',
+  reference_search:'检索参考',reference_inspect:'查看来源',reference_fetch:'缓存资料',
+  reference_analyze:'分析参考',reference_compare:'对比参考',reference_select:'生成参考交接材料',
   board_query:'查询位号、引脚与网络',move_candidate:'在候选副本移动器件',
   delegate:'同步派工',delegate_background:'后台分析',memory_search:'记忆检索',lookup_record:'查询共享记录',
   read_input:'读取检查输入',check_review:'签认核验',check_netlist:'网表核验',check_drc:'电气规则检查',
@@ -77,6 +81,7 @@ function confirmArchive(project,stage,name){
     btn.disabled=true;
     try{
       if([...pendingThreads].some(k=>JSON.parse(k)[0]===project))throw Error('请等待对话完成');
+      if ($('#drawing').open && $('#dv-connect').dataset.linked==='true') throw Error('请先在工程视图断开立创查看副本');
       await invoke('archive_item',project,stage);
       if(stage){select(project);await load(project);}
       else{folders.get(project).node.remove();folders.delete(project);const next=folders.keys().next().value||'';select(next);if(next)folders.get(next).node.open=true;}

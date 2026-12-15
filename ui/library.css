@@ -34,3 +34,12 @@
 .operations details[data-status=pass] {border-color:#127467}
 .operations details[data-status=error] {border-color:#a1372c}
 .operations [hidden] {display:none!important}
+.operations .reference-form,.operations .reference-row {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.operations .reference-form input,.operations .reference-row input {flex:1 1 145px;min-width:0}
+.operations .reference-form input:nth-child(2) {flex:0 1 112px}
+.operations .reference-form button,.operations .reference-row button,.operations .reference-form select {width:auto;flex:none}
+.operations .reference-item {border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.operations .reference-row strong {flex:1}
+.operations .workflow-form {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.operations .workflow-form input {flex:1 1 190px;min-width:0}
+.operations .workflow-form :is(select,button) {width:auto;max-width:100%}

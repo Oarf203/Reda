@@ -1,0 +1,51 @@
+#project-strip,#open-projects,#open-projects>div,.hub>div:first-child,.hub section>div,.citation {display:flex;align-items:center;gap:4px;min-width:0}
+#project-strip {border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}
+#project-strip button,.hub button,.inspector button {font-size:12px;padding:4px 7px;border-radius:6px}
+#project-strip button {flex:none}
+#open-projects {overflow:auto;scrollbar-width:thin;flex:1;position:relative}
+#open-projects>div {flex:none;max-width:100%;gap:0}
+#open-projects>div button:first-child {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#open-projects button[aria-current=true],.hub button[aria-pressed=true] {color:white;background:#0e695f}
+#open-projects>div button:last-child {background:transparent;border:0;box-shadow:none}
+#manager:has(.hub),#manager:has(.inspector) {width:min(880px,95vw);overflow:auto}
+.hub section,.inspector details {border-top:1px solid var(--line);padding:7px 0;overflow-wrap:anywhere}
+.hub section>div {flex-wrap:wrap}
+.hub section input {width:100px}
+.hub label {display:flex;align-items:center;justify-content:space-between;padding:4px 0}
+.hub label select {max-width:60%}
+.hub small,.inspector small {display:block;font-size:12px;color:var(--muted)}
+.hub p,.inspector p {font-size:13px;margin:6px 0}
+.hub strong {color:#95582a}
+.hub input,.inspector :is(input,select,textarea,button) {margin:3px 0}
+.inspector {overflow-wrap:anywhere}
+.inspector select {max-width:100%;font-size:13px}
+.inspector pre {white-space:pre-wrap}
+.inspector .bom-line {display:grid;grid-template-columns:64px 2fr 1fr 1fr;align-items:center;gap:9px;font-size:13px;border-top:1px solid var(--line)}
+.net-tree {margin-left:20px;border-left:2px solid #329c91;display:grid;justify-items:start}
+.net-tree button::before {content:'─ ';color:#329c91}
+.board-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.board-pair canvas {width:100%;display:block;cursor:crosshair}
+.board-pair textarea {font:12px Consolas,monospace}
+.chat-messages .ref-link {padding:0 2px;font:inherit;line-height:inherit;color:#00655c;text-decoration:underline;border:0;background:none;box-shadow:none}
+.chat-composer>select {font-size:12px;padding:4px;max-width:45%;margin-right:5px}
+.chat-composer>button {max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.chat-options input[type=checkbox] {width:auto}
+.citation {color:#11665d;font-size:12px}
+.citation button {padding:1px 6px}
+#drawing #dv-more {width:65px;flex:none;padding:4px}
+#drawing .dv-cite {color:#106d68;border:1px solid var(--line);padding:3px 5px;font-size:12px}
+@container project (width < 460px) {
+  #drawing .dv-head {display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto;gap:2px;padding:3px}
+  #drawing #dv-more {width:52px;padding:2px}
+  #drawing #dv-connect {font-size:12px;padding:4px}
+  #drawing :is(#dv-refresh,#dv-close,#dv-expand) {width:22px;height:26px}
+  #drawing #dv-board {padding:3px;min-width:0}
+}
+@media(max-height:600px) {
+  #project-strip {padding-bottom:3px;margin-bottom:2px}
+  #project-strip button {padding:3px 4px}
+  main #crumb {font-size:11px}
+  main #title {margin-block:1px;font-size:16px}
+  main .chat-toolbar {padding-block:3px}
+  .chat-composer>button {font-size:12px;padding:5px 9px}
+}

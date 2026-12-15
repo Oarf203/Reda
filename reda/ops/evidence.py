@@ -81,10 +81,20 @@ class Metadata:
         return parts
 
 
-def parse(path):
+def parse(path, *, geometry=None):
     meta = Metadata()
     if path.suffix.lower()=='.epcb2':
-        board = parse_eprj3.read_pcb(path,collect=meta)
+        active = False
+        def collect(head,body,line):
+            nonlocal active
+            meta(head,body,line)
+            if head['type']=='DOCHEAD':
+                active = body['docType']=='PCB'
+            elif active and head['type'] in ('LINE','VIA'):
+                if head['id'] in geometry:
+                    raise ValueError('PCB 走线或过孔 ID 重复')
+                geometry[head['id']] = body
+        board = parse_eprj3.read_pcb(path,collect=meta if geometry is None else collect)
         board['parts'] = meta.parts(meta.pcb)
         for (kind,uuid),body in meta.meta.items():
             if kind=='PCB':
@@ -97,6 +107,8 @@ def parse(path):
         raise ValueError('未找到 SCH_PAGE')
     sheets = []
     for uuid,records in pages.items():
+        if geometry is not None:
+            geometry.update({key:body for key,(tag,body,_) in records.items() if tag=='LINE'})
         head = meta.meta.get(('SCH_PAGE',uuid),{})
         try:
             audit = schematic.inspect(records)

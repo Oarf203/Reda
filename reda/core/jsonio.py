@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
-def _unique_object(pairs):
+def unique_object(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
@@ -14,9 +14,12 @@ def _unique_object(pairs):
     return result
 
 
+_unique_object = unique_object
+
+
 def load_json(path):
     with Path(path).open(encoding='utf-8-sig') as stream:
-        return json.load(stream, object_pairs_hook=_unique_object)
+        return json.load(stream, object_pairs_hook=unique_object)
 
 
 def mapping(value, label):
@@ -26,7 +29,15 @@ def mapping(value, label):
 
 
 def store(path, data):
-    with NamedTemporaryFile(dir=path.parent, mode='w', encoding='utf8', delete=False) as file:
-        json.dump(data, file, ensure_ascii=False, indent=2)
-        file.write('\n')
-    os.replace(file.name, path)
+    temp = NamedTemporaryFile(dir=path.parent, mode='w', encoding='utf8', delete=False)
+    try:
+        with temp as file:
+            json.dump(data, file, ensure_ascii=False, indent=2)
+            file.write('\n')
+        os.replace(temp.name, path)
+    except BaseException:
+        try:
+            os.unlink(temp.name)
+        except OSError:
+            pass
+        raise

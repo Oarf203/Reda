@@ -1,5 +1,5 @@
 """Local application policy. Approval records live outside imported project data."""
-import hashlib
+from reda.core.digest import policy_digest
 import json
 import os
 import sqlite3
@@ -21,6 +21,14 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    if name in ('canvas_connect','reuse_save'):return 'copy'
+    if name in ('canvas_view','canvas_sync','canvas_locate','canvas_disconnect','canvas_3d',
+                'canvas_sessions','design_model','reuse_plan','workbench_status'):return 'analysis'
+    if name in ('workflow','workflow_plan','workflow_find'):return 'analysis'
+    if name=='reference_inspect':return 'read'
+    if name in ('reference_search','reference_analyze','reference_compare'):return 'analysis'
+    if name=='reference_fetch':return 'copy'
+    if name=='reference_select':return 'project'
     if name=='resume_checks':return 'check'
     if name in ('doctor','timeline'):return 'read'
     if name in ('board_query','project_index','evaluate','model_probe'):return 'analysis'
@@ -136,12 +144,43 @@ class AccessDenied(ValueError):
     pass
 
 
+def approve_copy_once(project, actor, resource: str, digest: str, epoch: int) -> str:
+    """A general policy grant cannot replace review of a specific revision."""
+    path = key(project)
+    with database() as db:
+        now = int(time.time())
+        current, stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+        if stopped or current != epoch:
+            raise AccessDenied('权限已变化或停止')
+        row = db.execute('''SELECT id,state FROM approvals WHERE project=? AND agent=? AND action='copy'
+            AND resource=? AND digest=? AND epoch=? AND expires>? AND state IN ('pending','once','rejected')
+            ORDER BY rowid DESC LIMIT 1''',(path,actor,resource,digest,epoch,now)).fetchone()
+        if not row:
+            db.execute('INSERT INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)',
+                       (uuid4().hex,path,actor,'copy',resource,digest,'','pending',now+1800,epoch))
+        elif row['state']=='once':
+            db.execute("UPDATE approvals SET state='used' WHERE id=?",(row['id'],))
+            log(db,path,actor,'copy',resource,'allow')
+            return row['id']
+        elif row['state']=='rejected':
+            raise AccessDenied('本次技能执行已被拒绝')
+        log(db,path,actor,'copy',resource,'ask')
+    raise ApprovalRequired('请核对预览和许可，在安全中心仅批准一次：'+digest)
+
+
+def used_copy(project, actor, approval: str, digest: str) -> bool:
+    """Historical evidence only. Expired grants cannot authorize a new write."""
+    with database() as db:
+        return bool(db.execute("""SELECT 1 FROM approvals WHERE id=? AND project=? AND agent=?
+            AND action='copy' AND digest=? AND state='used'""",(approval,key(project),actor,digest)).fetchone())
+
+
 def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
     project=key(project)
     active=ACTIVE.get()
     if active:
         epoch=active[2];task=task or active[3]
-    digest=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    digest=policy_digest(payload)
     now=int(time.time())
     with database() as db:
         current, stopped=db.execute('SELECT epoch,stopped FROM control').fetchone()
@@ -212,6 +251,8 @@ def manage(project,agent,command,args):
             if not row or choice not in ('once','task','project','rejected','revoked'):raise ValueError('审批已过期或无效')
             if choice!='revoked' and (row['state']!='pending' or stopped):raise ValueError('审批已处理或已停止')
             if choice=='task' and not row['task']:raise ValueError('没有关联任务')
+            if choice in ('task','project') and row['action']=='copy' and row['resource'].startswith('H5 '):
+                raise ValueError('技能执行仅限单次授权')
             if choice in ('task','project') and row['action'] in ('archive','share','publish'):raise ValueError('此操作仅限单次授权')
             db.execute('UPDATE approvals SET state=?,expires=? WHERE id=?',(choice,now+(2592000 if choice=='project' else 1800),row['id']))
             if choice=='revoked':

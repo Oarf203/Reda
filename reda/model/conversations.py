@@ -140,6 +140,15 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
         instructions += '\n' + skills_for(project, stage)
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
+        if 'once' in payload:
+            target = payload['once']
+            if job_id or not isinstance(target,str) or target not in config['profiles']:
+                raise ValueError('单次模型配置无效')
+            route = target
+        if 'drawing' in payload:
+            from reda.ops.workbench import citation
+            context['drawing'] = citation(snapshot_task,payload['drawing'])
+            snapshot_task.validate()
         def infer(current, guide):
             import time
             started=time.monotonic()

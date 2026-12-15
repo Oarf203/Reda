@@ -86,7 +86,33 @@ def _dashboard(action, project='', stage='', artifact=''):
         return recycle.change(directory,stage,action=='archive_item')
     if recycle.hidden(directory):
         raise ValueError('项目已移入回收站')
-    if action in ('doctor','timeline','project_index','resume_checks','import_board','evaluate','ack_edit'):
+    if action in ('design_model','reuse_plan','reuse_save','workbench_status'):
+        from reda.core.jsonio import unique_object
+        from reda.ops import workbench
+        if stage and stage!='project' and stage not in stages.catalog.ids(directory):
+            raise ValueError('工序不存在')
+        return workbench.run(directory,stage or 'project',action,json.loads(artifact or '{}',object_pairs_hook=unique_object))
+    if action.startswith('canvas_'):
+        from reda.core.jsonio import unique_object
+        from reda.ops import canvas
+        if stage and stage!='project' and stage not in stages.catalog.ids(directory):
+            raise ValueError('工序不存在')
+        return canvas.handle(directory,stage or 'project',action,json.loads(artifact or '{}',object_pairs_hook=unique_object))
+    if action=='workflow':
+        from reda.application import ANALYSIS,run
+        from reda.core.jsonio import unique_object
+        from reda.engine.operations import record
+        data = json.loads(artifact,object_pairs_hook=unique_object)
+        if (not isinstance(data,dict) or set(data)!={'name','params'} or
+                not isinstance(data['name'],str) or data['name'] not in ANALYSIS or
+                (stage and stage!='project' and stage not in stages.catalog.ids(directory))):
+            raise ValueError('需要已登记的工作流分析操作')
+        result = run(directory,data['name'],data['params'],actor=stage or 'project')
+        record(directory,stage or 'project','tool',dict(name='workflow_'+data['name'],
+               status=result.get('status','completed'),operation_id=result.get('operation_id')))
+        return result
+    from reda.references.service import FIELDS
+    if action in FIELDS or action in ('doctor','timeline','project_index','resume_checks','import_board','evaluate','ack_edit'):
         from reda.engine.operations import perform
         return perform(directory,stage or 'project',action,artifact)
     if action in ('library','library_save'):

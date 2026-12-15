@@ -38,6 +38,31 @@ class BackgroundTests(unittest.TestCase):
         self.assertFalse(jobs.manage(self.root,'cancel_job',retry['id'])['cancelled'])
         self.assertEqual(len(conversations.handle(self.root,'project','thread',{})['receipts']),2)
 
+    def test_plan_job_rechecks_on_execution_and_retry(self):
+        from reda import requirements, acceptance, planning
+        from reda.core.jsonio import store
+        req = requirements.parse('Type-C，闪烁，输入5V，成本10元，板尺寸30x20mm')
+        criteria = acceptance.build(req)
+        plan = planning.build(req,criteria,project=self.root)
+        self.assertIn('research',plan['ready'])
+        folder = self.root/'proposal'
+        folder.mkdir()
+        for name,item in [('requirements',req),('acceptance',criteria),('execution_plan',plan)]:
+            store(folder/(name+'.json'),item)
+        with self.assertRaisesRegex(ValueError,'未就绪'):
+            jobs.enqueue_plan(self.root,'proposal','stage.P4')
+        job = jobs.enqueue_plan(self.root,'proposal','research')
+        self.assertEqual(job['target'],'P1')
+        self.assertEqual(jobs.manage(self.root,'jobs')[0]['plan_task'],'research')
+        store(folder/'execution_plan.json',dict(plan,ready=[]))
+        with patch('reda.model.providers.ask') as ask:
+            jobs.run(self.root,job['id'])
+            ask.assert_not_called()
+        self.assertEqual(jobs.manage(self.root,'jobs')[0]['state'],'failed')
+        with self.assertRaisesRegex(ValueError,'重新规划'):
+            jobs.manage(self.root,'retry_job',job['id'])
+        self.assertEqual(len(jobs.manage(self.root,'jobs')),1)
+
     def test_late_completion_after_cancel(self):
         task=jobs.enqueue(self.root,'P8','read')
         def infer(*args):

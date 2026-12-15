@@ -53,7 +53,7 @@ def evaluate(examples):
             cases.append(dict(case=title,expected=expected,actual=result['status'],ok=ok,
                               expected_codes=codes,issues=result.get('issues',[]),error=result.get('error')))
         # This ENET and its intent are a separate matched pair, not an export of the geometry fixture.
-        for title,ref,pin,new,old in [('引脚错接','U2','3','GND','OUT_555'),('空接脚被接入','J1','4','VBAT','')]:
+        for title,ref,pin,new,old in [('引脚错接','U2','8','GND','BAT'),('空接脚被接入','J1','4','VBAT','')]:
             changed = deepcopy(document)
             changed['components'][ref]['pinInfoMap'][pin]['net'] = new
             result = netlist.compare(changed,intent)

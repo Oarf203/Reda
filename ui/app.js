@@ -49,7 +49,10 @@ $('#jump').onclick=()=>browse('','stage_dir').catch(error);
 function error(e) { $('#message').textContent = String(e); }
 function select(project,stage='') {
   const changed=project!==selectedProject;
+  if (changed||selectedStage!==stage) workbench.leave();
   selectedProject=project; selectedStage=stage; error('');
+  workbench.enter(project,stage);
+  document.dispatchEvent(new Event('reda-selection'));
   $('#jump').disabled=!stage;
   browse('').catch(error);
   if(changed)showVersions().catch(error);
@@ -98,12 +101,18 @@ async function load(project) {
   if(project===selectedProject)render();
 }
 function addFolder(project) {
+  if(folders.has(project))return folders.get(project);
   const node=el('details','',$('#tree'));
   const summary=el('summary','',node);
   el('span',project,summary);
   const folder={node,children:el('div','',node),generation:0,data:null};
   folders.set(project,folder);
-  node.ontoggle=()=>{if(node.open){select(project,folder.resume||'');folder.resume='';load(project).catch(error);}};
+  node.ontoggle=()=>{if(node.open){
+    if(folder.activated){folder.activated=false;return;}
+    select(project,folder.resume??workbench.state(project).stage??'');
+    delete folder.resume;
+    load(project).catch(error);
+  }};
   return folder;
 }
 function displayStage(data,key) {
@@ -116,7 +125,7 @@ function switchPanel(page){
   activeTab=page;
   for(const button of document.querySelectorAll('#tabs button')){
     const current=button.dataset.page===page;
-    button.setAttribute('aria-pressed',String(current));
+    button.setAttribute('aria-pressed',String(current&&!document.body.classList.contains('docked')));
     const pane=document.getElementById(button.dataset.page);
     pane.hidden=!current;
     const detail=pane.querySelector(':scope > details.auto');
@@ -218,6 +227,9 @@ function render() {
           for(const v of ev.violations.slice(0,3)){
             el('p',v.errorType,entry).className='violation';
             el('small',[v.obj1Type,v.obj2Type].filter(Boolean).join(' / '),entry);
+            for(const ref of new Set([v.ref,v.obj1Ref,v.obj2Ref].filter(r=>typeof r==='string'&&r))){
+              el('button','定位 '+ref,entry).onclick=()=>drawingTools.locate(ref);
+            }
             if(Number.isFinite(v.minDistance)&&Number.isFinite(v.clearance))
               el('p',`实测 ${+v.minDistance.toFixed(4)} · 要求 ${+v.clearance.toFixed(4)}`,entry);
           }
@@ -250,6 +262,7 @@ function render() {
   }
   const index=data.stages.findIndex(item=>item.id===stage);
   const s=data.stages[index];
+  if(!s){select(project);return;}
   const sequence=el('div','',box);
   const previous=data.stages.slice(0,index).reverse().find(item=>item.status!=='skipped');
   const next=data.stages.slice(index+1).find(item=>item.status!=='skipped');
@@ -278,7 +291,7 @@ async function start(){
   syncScheme(scheme);
   await window.__TAURI__.core.invoke('engine_ping');
   projects.forEach(addFolder);
-  if(projects.length)folders.get(projects[0]).node.open=true;else render();
+  workbench.start(projects);
 }
 let config;
 const pendingThreads = new Map();
@@ -542,6 +555,10 @@ function renderAssistant(box,project,stage,options) {
   const messages=el('div','',panel);messages.className='chat-messages';
   const composer=el('div','',panel);composer.className='chat-composer';
   const settings=el('details','',options);el('summary','代理配置',settings);
+  const auto=el('label','跟随已核对的工程查询',settings);
+  const checked=el('input','',auto);checked.type='checkbox';checked.checked=!!workbench.state(project).follow;
+  checked.setAttribute('aria-label','跟随工程查询');
+  checked.onchange=()=>{workbench.state(project).follow=checked.checked;workbench.save();};
   const choice=el('select','',settings);choice.setAttribute('aria-label','代理模型');
   el('option',master?'使用全局默认模型':'继承项目模型',choice).value='';
   for(const name of Object.keys(config.profiles))el('option',name,choice).value=name;
@@ -570,6 +587,19 @@ function renderAssistant(box,project,stage,options) {
   const liveTools=el('section','',messages);
   liveTools.className='live-tools';liveTools.hidden=true;
   const send = el('button','发送给 '+provider,composer), status = el('pre','',messages);
+  const once=el('select','',composer);
+  once.setAttribute('aria-label','仅本次使用模型');
+  once.add(new Option('本次跟随代理',''));
+  for(const name of Object.keys(config.profiles))once.add(new Option(name,name));
+  composer.insertBefore(once,send);
+  function updateRoute(){
+    const route=once.value||provider;
+    send.textContent=route?'发送给 '+route:'请先选择模型';
+    once.disabled=!token||pendingThreads.has(key);
+    send.disabled=!route||once.disabled;
+  }
+  once.onchange=updateRoute;
+  const binding=workbench.bindComposer(key,question,composer);
   function attach(run){
     run.paint=(toolsChanged=true)=>{
       if(!panel.isConnected)return;
@@ -592,12 +622,13 @@ function renderAssistant(box,project,stage,options) {
       try {
         const thread=await invoke('agent',project,stage,JSON.stringify({inherit_only:true}));
         provider=thread.agent.effective; choice.value=''; send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置';
-        status.textContent='已跟随项目主代理模型：'+provider;
+        updateRoute();status.textContent='已跟随项目主代理模型：'+provider;
       } catch(e){status.textContent=String(e);} finally {follow.disabled=false;}
     };
   }
   async function refreshThread() {
     const thread=await invoke('thread',project,stage);
+    if(!panel.isConnected)return;
     provider=thread.agent.effective; choice.value=thread.agent.profile; role.value=thread.agent.role;
     send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置'; apply.disabled=false;
     if (follow) follow.disabled=false;
@@ -630,7 +661,7 @@ function renderAssistant(box,project,stage,options) {
     for(const turn of thread.turns){
       el('strong','你',transcript); el('pre',turn.question,transcript);
       el('strong',turn.provider+' · '+turn.model,transcript);
-      el('pre',turn.answer,transcript);
+      workbench.answer(el('pre','',transcript),turn);
       if(turn.steps?.length)renderToolTrace(transcript,turn.steps);
       const u=turn.usage||{}, p=u.prompt, c=u.cached;
       const size=p==null?'未上报':`${p} tokens${u.window?' / '+u.window+' ('+(100*p/u.window).toFixed(1)+'%)':''}`;
@@ -641,15 +672,15 @@ function renderAssistant(box,project,stage,options) {
     messages.scrollTop=messages.scrollHeight;
     notes.placeholder=thread.sections.map(s=>'## '+s).join('\n');
     notes.value=thread.memory; version=thread.version; save.disabled=false;
-    send.disabled=!provider || pendingThreads.has(key);
+    updateRoute();
   }
-  save.disabled=send.disabled=true;
+  save.disabled=send.disabled=once.disabled=true;
   refreshThread().catch(e=>status.textContent=String(e));
   apply.onclick=async()=>{
     apply.disabled=true;
     try {
       const thread=await invoke('agent',project,stage,JSON.stringify({profile:choice.value,role:role.value}));
-      provider=thread.agent.effective; send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置'; status.textContent='代理配置已保存';
+      provider=thread.agent.effective;updateRoute();status.textContent='代理配置已保存';
     } catch(e){status.textContent=String(e);} finally {apply.disabled=false;}
   };
   save.onclick=async()=>{
@@ -661,6 +692,9 @@ function renderAssistant(box,project,stage,options) {
     if(!question.value.trim()||pendingThreads.has(key))return;
     const sent=question.value, run={steps:new Map(),text:''};
     pendingThreads.set(key,run);
+    const request={provider,question:sent,...(once.value?{once:once.value}:{}),...binding.request()};
+    once.value='';once.disabled=true;
+    workbench.tabs();
     send.disabled=true;
     attach(run);
     messages.scrollTop=messages.scrollHeight;
@@ -677,7 +711,9 @@ function renderAssistant(box,project,stage,options) {
         } else if(typeof frame.delta==='string')run.text+=frame.delta;
         run.paint(Boolean(event));
       };
-      await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify({provider,question:sent}),updates});
+      const reply=await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify(request),updates});
+      binding.sent(request.drawing);
+      workbench.follow(key,reply.steps||[]);
       if(drafts.get(key)===sent)drafts.delete(key);
       if(question.value===sent)question.value='';
       status.textContent='';
@@ -687,15 +723,16 @@ function renderAssistant(box,project,stage,options) {
     } finally {
       clearInterval(timer);
       pendingThreads.delete(key);
-      if(panel.isConnected)await refreshThread().catch(e=>{status.textContent=String(e);send.disabled=!provider;});
+      workbench.complete(key,run.error);
+      if(panel.isConnected)await refreshThread().catch(e=>{status.textContent=String(e);updateRoute();});
       else if(selectedProject===project&&(selectedStage||'project')===stage)render();
     }
   };
 }
 document.addEventListener('keydown',event=>{
-  if(event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.code==='KeyM' && !event.repeat && !event.isComposing && !document.querySelector('dialog[open]')) {
+  if(event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.code==='KeyM' && !event.repeat && !event.isComposing && !document.querySelector('dialog:modal')) {
     const button=document.getElementById('follow-project-model');
     if(button && !button.disabled){event.preventDefault();button.click();}
   }
 });
-invoke('providers').then(value=>{config=value;return start();}).catch(error);
+window.addEventListener('DOMContentLoaded',()=>invoke('providers').then(value=>{config=value;return start();}).catch(error));

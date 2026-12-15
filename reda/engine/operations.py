@@ -58,14 +58,14 @@ def timeline(project, scope='project'):
             sql += ' WHERE stage=?'
             params = (scope,)
         with closing(sqlite3.connect(path)) as db:
-            for ts, stage, kind, body in db.execute(sql + ' ORDER BY id DESC', params):
-                if len(recent) >= 80 and kind not in ('model', 'probe'):
-                    continue
+            db.execute('BEGIN')
+            recent = [dict(time=ts,stage=stage,kind=kind,detail=json.loads(body))
+                      for ts,stage,kind,body in db.execute(sql+' ORDER BY id DESC LIMIT 80',params)]
+            usage_sql = "SELECT body FROM events WHERE kind IN ('model','probe')"
+            if params:
+                usage_sql += ' AND stage=?'
+            for (body,) in db.execute(usage_sql+' ORDER BY id DESC',params):
                 data = json.loads(body)
-                if len(recent) < 80:
-                    recent.append(dict(time=ts, stage=stage, kind=kind, detail=data))
-                if kind not in ('model', 'probe'):
-                    continue
                 usage = data.get('usage') or {}
                 group = totals.setdefault((data['provider'], data['model']), dict(requests=0,
                     prompt=0, completion=0, cached=0, reported=0, unknown=0, cost=0, priced=0))
@@ -110,7 +110,7 @@ def evaluate():
     root = stages.CARDS.parent / 'examples/breath555'
     results = []
     for name, expected, fn, files, counts in [
-            ('netlist', 'pass', netlist.check, SAMPLES[:2], {'actual_pins':68, 'expected_pins':68}),
+            ('netlist', 'pass', netlist.check, SAMPLES[:2], {'actual_pins':104, 'expected_pins':104}),
             ('drc-pass', 'pass', drc.check, SAMPLES[2:3], {'totalCount':0}),
             ('drc-fail', 'fail', drc.check, SAMPLES[3:], {'totalCount':1})]:
         try:
@@ -168,6 +168,11 @@ def perform(project, stage, action, arg=''):
         raise ValueError('请先初始化 Reda 项目')
     if stage != 'project' and stage not in stages.catalog.ids(project):
         raise ValueError('工序不存在')
+    if action.startswith('reference_'):
+        from reda.references.service import run
+        result = run(project,stage,action,arg)
+        record(project,stage,'tool',dict(name=action,status='completed'))
+        return result
     if action == 'doctor':
         return doctor(project)
     if action == 'timeline':

@@ -10,6 +10,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from reda.model import segments
+from reda import planning
+from reda.core import security
 from reda.core.locks import exclusive, Busy
 from reda.pipeline import stages
 
@@ -18,6 +20,8 @@ def install(db):
     db.execute('''CREATE TABLE IF NOT EXISTS jobs(
         id TEXT PRIMARY KEY, state TEXT NOT NULL, updated REAL NOT NULL,
         retry_of TEXT, provider TEXT NOT NULL)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS job_plans(
+        id TEXT PRIMARY KEY, folder TEXT, plan_task TEXT, plan_sha256 TEXT)''')
 
 
 def finish(db, task_id, status, result):
@@ -67,7 +71,24 @@ def stop_all(project):
             finish(db,row['id'],'cancelled',{'answer':'用户已全局停止'})
 
 
-def enqueue(project, target, task, retry_of=None):
+def enqueue_plan(project, folder, task_id):
+    active = security.ACTIVE.get()
+    if active and (security.key(active[0])!=security.key(project) or active[1]!='project'):
+        raise security.AccessDenied('只能由本项目主代理派工')
+    with security.guard(project,'project','dispatch','plan_task',[folder,task_id]):
+        item,digest = planning.ready_task(project,folder,task_id)
+        task = json.dumps(item,ensure_ascii=False)
+        return enqueue(project,item['owner']['stage_key'],task,binding=(folder,task_id,digest))
+
+
+def _check_binding(project,target,binding):
+    folder,task_id,digest = binding
+    item,current = planning.ready_task(project,folder,task_id)
+    if current!=digest or item['owner']['stage_key']!=target:
+        raise ValueError('派工计划已变化，需重新规划')
+
+
+def enqueue(project, target, task, retry_of=None, *, binding=None):
     from reda.model.conversations import connection, handle
     if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
         raise ValueError('任务描述无效')
@@ -85,6 +106,11 @@ def enqueue(project, target, task, retry_of=None):
         install(db)
         db.execute('BEGIN IMMEDIATE')
         reconcile(db,project)
+        if retry_of:
+            binding = db.execute('SELECT folder,plan_task,plan_sha256 FROM job_plans WHERE id=?',(retry_of,)).fetchone()
+        if binding:
+            _check_binding(project,target,binding)
+            db.execute('INSERT INTO job_plans VALUES(?,?,?,?)',(task_id,*binding))
         busy=db.execute('''SELECT target FROM dispatches JOIN jobs USING(id)
                            WHERE delivered IS NULL''').fetchall()
         if any(r['target']==target for r in busy) or len(busy)>=4:
@@ -141,6 +167,10 @@ def _run(project, task_id):
                 root_id=parent[0]
             with security.session(project,'project',root_id):
                 security.ensure(epoch[0])
+                install(db)
+                binding = db.execute('SELECT folder,plan_task,plan_sha256 FROM job_plans WHERE id=?',(task_id,)).fetchone()
+                if binding:
+                    _check_binding(project,row['target'],binding)
                 handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
         except Exception as exc:
             db.execute('BEGIN IMMEDIATE')
@@ -154,8 +184,9 @@ def manage(project, action, task_id=''):
         db.execute('BEGIN IMMEDIATE')
         reconcile(db,project)
         if action=='jobs':
-            return [dict(r) for r in db.execute('''SELECT id,state,origin,target,task,result,delivered,retry_of,provider
-                    FROM dispatches JOIN jobs USING(id) ORDER BY jobs.rowid DESC LIMIT 50''')]
+            return [dict(r) for r in db.execute('''SELECT id,state,origin,target,task,result,delivered,retry_of,provider,
+                    plan_task,plan_sha256 FROM dispatches JOIN jobs USING(id) LEFT JOIN job_plans USING(id)
+                    ORDER BY jobs.rowid DESC LIMIT 50''')]
         row=db.execute('SELECT * FROM jobs JOIN dispatches USING(id) WHERE id=?',(task_id,)).fetchone()
         if not row: raise ValueError('未知任务')
         if action=='cancel_job':

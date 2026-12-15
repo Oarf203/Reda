@@ -42,6 +42,13 @@ def main():
         move.add_argument(axis, type=float, required=True, help='absolute PCB coordinate in mil')
     from pathlib import Path
     from reda.pipeline import stages
+    from reda.references.service import FIELDS
+    refs = commands.add_parser('reference').add_subparsers(dest='operation',required=True)
+    for name,fields in FIELDS.items():
+        sub = refs.add_parser(name.removeprefix('reference_'))
+        sub.add_argument('--project',type=Path,required=True)
+        for field in fields.split():
+            sub.add_argument('--'+field.rstrip('?'),required=not field.endswith('?'),default=argparse.SUPPRESS)
     operations = {'doctor':'doctor', 'evaluate':'evaluate', 'timeline':'timeline',
                   'project-index':'project_index', 'resume-checks':'resume_checks', 'import-board':'import_board'}
     for name in operations:
@@ -74,6 +81,15 @@ def main():
         parser.error('choose either --ping or check')
     try:
         from reda.core import security
+        if args.command=='reference':
+            from reda.engine.operations import perform
+            root = args.project.resolve()
+            name = 'reference_'+args.operation
+            params = {k:v for k,v in vars(args).items() if k in {s.rstrip('?') for s in FIELDS[name].split()}}
+            with security.guard(root,'project',security.classify(name),name,params):
+                result = perform(root,'project',name,params)
+            print(json.dumps(result))
+            return 0
         if args.command in operations:
             from reda.engine.operations import evaluate, perform
             root = (args.project or Path.cwd()).resolve()

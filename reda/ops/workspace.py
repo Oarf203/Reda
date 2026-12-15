@@ -94,12 +94,17 @@ def _read_index(cache, file, digest):
     if cached.is_file():
         try:
             return load_json(cached), True
-        except ValueError:
+        except (ValueError, PermissionError, FileNotFoundError):
             pass
     data = evidence.parse(file)
     if driver.sha(file) != digest:
         raise SnapshotChanged()
-    store(cached, data)
+    try:
+        store(cached, data)
+    except PermissionError:
+        # Windows can deny replacement while another index reader has the file open.
+        # Only this derived cache is optional. Source reads and digest checks are mandatory.
+        pass
     return data, False
 
 
@@ -233,6 +238,18 @@ class EngineeringSnapshot:
                     nets=len(board['nets']),pins=len(board['pads']),warnings=warnings)
         self.boards[key] = (info,board,pages,correlate(board,pages))
 
+    def board_files(self):
+        if self.files is None:
+            self.files = _board_files(_root(self.project))
+        return list(self.files)
+
+    def drawing(self, key):
+        if key not in self.board_files():
+            raise UnknownBoard('指定的板文件不在项目索引中')
+        if key not in self.boards:
+            self._load(key)
+        return self.boards[key]
+
     def query(self, query='', board_file='', *, full=False):
         if not isinstance(query,str) or not isinstance(board_file,str):
             raise ValueError('请输入有效的查询文本与板文件')
@@ -244,9 +261,7 @@ class EngineeringSnapshot:
         results = []
         for key in ([board_file] if board_file else self.files):
             security.checkpoint()
-            if key not in self.boards:
-                self._load(key)
-            info,board,pages,links = self.boards[key]
+            info,board,pages,links = self.drawing(key)
             result = _lookup(board,pages,links,query.strip().casefold())
             if not full:
                 for field, limit in (('matches',50),('links',50),('placements',50),('related',60)):
@@ -300,6 +315,15 @@ def index(project, query='', board_file=''):
     result = snapshot.query(query,board_file)
     snapshot.validate()
     return result
+
+
+def copy_for_view(project, manifest, folder):
+    project = _root(project)
+    src = _checked(project,project/manifest)
+    if Path(manifest).parts[0] not in ('engineering','candidates') or src.suffix.lower()!='.eprj3':
+        raise ValueError('原生联动仅支持已导入的工程或候选副本')
+    _copy_documents(src,folder)
+    return folder/src.name
 
 
 def move(project, args, *, snapshot=None):
