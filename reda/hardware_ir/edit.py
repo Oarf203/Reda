@@ -84,6 +84,11 @@ class Document:
         require(not body.get('locked'),'对象已锁定')
         return body
 
+    def remove(self,tag,key):
+        self.get(tag,key)
+        index=self.records.pop((tag,key))[0]
+        self.lines[index]=''
+
     def append(self,tag,body):
         self.ticket += 1
         header = dict(type=tag,ticket=self.ticket,id=uuid4().hex[:16])
@@ -156,6 +161,7 @@ class Revision:
         self.docs,self.extra = {},{}
         self.board = self.doc(model['pcb'])
         self.touched = set()
+        self.route_layers = (1,2)
 
     def doc(self,name):
         if name not in self.docs:
@@ -194,7 +200,7 @@ class Revision:
                 count += 1
         require(count,'未发现可补齐的 PCB 显示配置')
 
-    def _change(self,ref,updates):
+    def _change(self,ref,updates,inherit=()):
         target = self.part(ref)
         self.once(('part',ref))
         link = next(l for l in self.model['links'] if l['ref']==ref)
@@ -204,8 +210,9 @@ class Revision:
         for k,v in updates.items():
             if target.get(k)==v:
                 continue
-            self.board.attribute(target,FIELDS[k],v)
-            sch.attribute(other,FIELDS[k],v)
+            if k not in inherit:
+                self.board.attribute(target,FIELDS[k],v)
+                sch.attribute(other,FIELDS[k],v)
             target[k] = v
         net = self.model['enet']
         if net:
@@ -235,7 +242,24 @@ class Revision:
         require(part.get('device') and part.get('mpn') and part['mpn']!=target.get('mpn')
                 and passive(part.get('value'),part['kind']) is not None,'替换器件缺少料号、器件库或有效参数')
         require(all(part.get(k) for k in FIELDS if target.get(k)),'替换会遗留旧料号字段')
-        self._change(ref,{k:part[k] for k in FIELDS if part.get(k)})
+        links={l['ref']:l for l in self.model['links']}
+        inherited=set()
+        if target.get('from_device') and links[donor]['status']=='matched':
+            a,b=(links[key]['schematic'] for key in (ref,donor))
+            require(a['file']==b['file'],'跨文件换料需要同步符号库')
+            sch=self.doc(a['file'])
+            board=self.board.get('COMPONENT',target['object'])
+            source=self.board.get('COMPONENT',part['object'])
+            if 'DeviceName' in board.get('attrs',{}):
+                board['attrs']['DeviceName']=source['attrs']['DeviceName']
+            if b.get('unit'):
+                symbol=next(v['value'] for _,v in sch.all('ATTR')
+                            if v.get('parentId')==b['object'] and v.get('key')=='Symbol')
+                sch.get('COMPONENT',a['object'])['partId']=b['unit']
+                sch.attribute(a,'Symbol',symbol)
+            inherited=set(target['from_device']).intersection(part.get('from_device',[]),
+                        a.get('from_device',[]),b.get('from_device',[]))
+        self._change(ref,{k:part[k] for k in FIELDS if part.get(k)},inherited)
 
     def edit_schematic(self,file,net,points):
         require(file in {p['file'] for p in self.model['pages']} and net in self.model['nets'],
@@ -274,18 +298,36 @@ class Revision:
             part['pins'][pin] = target
 
     def route_pcb(self,net,points,width,layer):
-        require(net in self.model['nets'] and type(layer) is int and layer in (1,2)
+        require(net in self.model['nets'] and type(layer) is int and layer in self.route_layers
                 and 0<number(width)<=1000,'需要已知网络、顶底层及正线宽')
         for segment in _path(points):
             line = dict(segment,netName=net,layerId=layer,width=width,
                         partitionId='',groupId=0,locked=False,zIndex=-1)
             self.geometry[self.model['pcb']][self.board.append('LINE',line)] = line
 
-    def generate(self,steps):
+    def add_via(self,net,x,y,diameter,drill):
+        require(net in self.model['nets'] and 0<number(drill)<number(diameter)<=1000,'网络或过孔尺寸无效')
+        via = dict(partitionId='',groupId=0,netName=net,ruleName='',centerX=number(x),centerY=number(y),
+                   holeDiameter=drill,viaDiameter=diameter,viaType='NORMAL',locked=False,
+                   topSolderExpansion=None,bottomSolderExpansion=None,unusedInnerLayers=[],propagationDelay=0)
+        self.geometry[self.model['pcb']][self.board.append('VIA',via)] = via
+
+    def generate(self,steps,*,sheet_plan=False,pcb_plan=False):
         require(isinstance(steps,list) and 1<=len(steps)<=64,'一次提交 1 至 64 项修改')
         allowed = ('place_components','replace_component','set_value','edit_schematic','sync_pcb','route_pcb',
-                   'normalize_display')
+                   'normalize_display','add_via')
         for step in steps:
+            if pcb_plan and step.get('op')=='remove_routes':
+                for tag in ('LINE','VIA'):
+                    for key,body in list(self.board.all(tag)):
+                        if body.get('netName')==step['net']:
+                            self.board.remove(tag,key)
+                            del self.geometry[self.model['pcb']][key]
+                continue
+            if sheet_plan and step.get('op')=='generate_sheets':
+                from .sheets import generate
+                generate(self,step['groups'])
+                continue
             require(isinstance(step,dict) and step.get('op') in allowed,'未知 EDA 操作')
             getattr(self,step['op'])(**{k:v for k,v in step.items() if k!='op'})
         files = {name:doc.render() for name,doc in self.docs.items()}
@@ -310,7 +352,7 @@ class Revision:
                 '修改引入新的基线错误')
 
 
-def _publish(project,root,manifest,model,updates,revision=None,*,intent):
+def _publish(project,root,manifest,model,updates,revision=None,*,intent,validate_copy=None):
     dest = security.safe_path(project,'candidates')
     require(dest==project/'candidates' and not dest.is_relative_to(root),'输出路径冲突')
     dest.mkdir(exist_ok=True)
@@ -330,6 +372,9 @@ def _publish(project,root,manifest,model,updates,revision=None,*,intent):
         require(after['files']==expected,'副本存在意外文件差异')
         if revision:
             revision.verify(after)
+        if validate_copy:
+            validate_copy(work,after)
+            require(inventory(work)==expected,'复验期间副本变化')
         require(inventory(root)==model['files'],'源工程已变化')
         security.checkpoint()
         published = dest/token
@@ -351,6 +396,10 @@ def _publish(project,root,manifest,model,updates,revision=None,*,intent):
 
 
 def apply(project,source,snapshot,steps):
+    return _apply(project,source,snapshot,steps,(1,2))
+
+
+def _apply(project,source,snapshot,steps,route_layers,validate_copy=None,*,sheet_plan=False):
     with writer(project):
         manifest = checked(project,source)
         require(manifest.suffix.lower()=='.eprj3' and Path(source).parts[0] in ('engineering','candidates'),
@@ -358,7 +407,8 @@ def apply(project,source,snapshot,steps):
         model = read(project,source)
         require(model['snapshot']==snapshot and model['pcb'],'工程版本不符或没有 PCB')
         rev = Revision(manifest.parent,model)
-        updates = rev.generate(steps)
+        rev.route_layers = route_layers
+        updates = rev.generate(steps,sheet_plan=sheet_plan,pcb_plan=bool(validate_copy) and not sheet_plan)
         require(updates,'没有有效改动')
         index = Index(project)
         for name,digest in model['files'].items():
@@ -371,9 +421,12 @@ def apply(project,source,snapshot,steps):
         if old:
             latest = read(project,old['source'])
             require(latest['snapshot']==old['snapshot'],'已发布副本变化，禁止重发')
+            if validate_copy:
+                validate_copy((project/old['source']).parent,latest)
             return dict(old,replayed=True)
         with edit_journal.publishing(project,source,snapshot,[step['op'] for step in steps],recovery) as intent:
-            after = _publish(project,manifest.parent,manifest,model,updates,rev,intent=intent)
+            after = _publish(project,manifest.parent,manifest,model,updates,rev,intent=intent,
+                             validate_copy=validate_copy)
             intent.update(candidate=after['source'],after=after['snapshot'])
             receipt = dict(status='PASS',scope='副本修改及磁盘回读',recovery=recovery,
                         source=after['source'],snapshot=after['snapshot'],before=snapshot,

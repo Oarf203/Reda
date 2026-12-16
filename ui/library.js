@@ -1,5 +1,6 @@
 const manager = $('#manager');
 const toolNames = {
+  pcb_quality:'PCB 几何与布线质量',
   workflow_plan:'需求与验收规划',workflow_find:'项目经验',workflow_preview:'修改预览',
   workflow_verify:'候选复验',workflow_check:'交付复核',workflow_capabilities:'能力目录',
   reference_search:'检索参考',reference_inspect:'查看来源',reference_fetch:'缓存资料',

@@ -62,6 +62,8 @@ class Metadata:
             device = explicit.get('Device') or text(local.get('Device'))
             library, origin = self.devices.get(device,({},None))
             part = dict(ref=explicit['Designator'],object=obj,line=line)
+            if text(body.get('partId')):
+                part['unit']=text(body['partId'])
             inherited = []
             for field, key in FIELDS.items():
                 value = explicit.get(field) or text(local.get(field))
@@ -135,6 +137,9 @@ def correlate(board, sheets):
         refs = by_ref[part['ref'].casefold()]
         hits = by_id.get(uid,[])
         row = dict(ref=part['ref'],status='missing',pcb=part)
+        if (uid and len(hits)==len(refs) and hits==refs and schematic.distinct_units(refs)):
+            row['units']=refs
+            refs=hits=refs[:1]
         if len(refs)>1 or len(hits)>1 or (uid and duplicates[uid]>1) or (refs and hits and refs[0] is not hits[0]):
             row.update(status='ambiguous',candidates=sorted({p['page'] for p in refs+hits}))
         elif hits or refs:

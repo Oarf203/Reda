@@ -88,7 +88,7 @@ def _manifest(project, file):
 
 def _read_index(cache, file, digest):
     from reda.ops import evidence
-    cached = cache / f'v4-{digest}{file.suffix.lower()}.json'
+    cached = cache / f'v5-{digest}{file.suffix.lower()}.json'
     if cached.resolve() != cached:
         raise ValueError('索引路径无效')
     if cached.is_file():

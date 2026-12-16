@@ -143,6 +143,32 @@ def run(project,actor,action,args):
             or not (project/'.pipeline/P0.json').is_file()):
         raise ValueError('请选择已初始化项目')
     with security.session(project,actor):
+        if action in ('engineering_check','engineering_native','schematic_plan','schematic_apply'):
+            from reda.hardware_ir import service
+            fields={'groups'} if action.startswith('schematic') else {'options','simulation'}
+            if action=='schematic_apply':fields.add('plan_id')
+            if set(args)!=fields|{'board'}:raise ValueError('工程验证参数不符')
+            ir,_=_model(project,args['board'])
+            return service.execute(project,action,dict(source=ir['source'],snapshot=ir['snapshot'],
+                                   **{k:args[k] for k in fields}),actor=actor)
+        if action=='pcb_drc' and set(args)=={'board'}:
+            from reda.pcb.native import check
+            ir,_=_model(project,args['board'])
+            return check(project,ir['source'],ir['snapshot'])
+        if action in ('pcb_plan','pcb_apply','pcb_compare','pcb_export'):
+            from reda.pcb import run as pcb_run
+            allowed={'board','options'} | {'pcb_compare':{'other'},'pcb_apply':{'plan_id'}}.get(action,set())
+            if set(args)!=allowed:
+                raise ValueError('PCB 操作参数无效')
+            def resolve(spec):
+                ir,_ = _model(project,spec)
+                return dict(source=ir['source'],snapshot=ir['snapshot'])
+            params=resolve(args['board'])
+            if action=='pcb_compare':
+                params['other']=resolve(args['other'])
+            if action=='pcb_apply':
+                params['plan_id']=args['plan_id']
+            return pcb_run(action,project,options=args['options'],**params)
         if action=='workbench_status' and not args:
             return _status(project)
         if action=='design_model':

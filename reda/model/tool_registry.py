@@ -17,6 +17,8 @@ class Tool:
 
 
 TOOLS = {
+    'pcb_quality': Tool('只读分析已导入 PCB 几何、断网、净距和自动布局布线候选。board_file 为工程查询返回路径。不能代替原生 DRC 或制造签认。',
+                        'board_file','pcb',batch=True),
     'delegate': Tool('按 stage_directory 显示编号派工，等待工序答复。','stage task','master',full_only=True),
     'delegate_background': Tool('将只读分析入队，任务编号不代表完成。','stage task','master',full_only=True),
     'memory_search': Tool('检索历史，不代表当前版本。kind 选 records、changes、notes 或 turns；仅 turns 支持消息 id。offset 从 0 开始。',
@@ -61,6 +63,8 @@ MAX_BATCH = 4
 
 def stage_names(stage,kind):
     names = [n for n,t in TOOLS.items() if t.group in ('stage','shared',stage)]
+    if stage in ('P6','P7','P8','P9'):
+        names.append('pcb_quality')
     check = 'check_'+kind
     if check not in TOOLS or TOOLS[check].group!='check':
         raise ValueError('工序检查未注册')

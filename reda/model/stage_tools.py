@@ -68,6 +68,20 @@ def _execute(project,stage,name,args,snapshot):
     if name in registry.REFERENCE_FIELDS:
         from reda.references.service import agent
         return agent(project,stage,name,args)
+    if name=='pcb_quality':
+        from reda.ops.workspace import EngineeringSnapshot
+        from reda.ops.workbench import run
+        index=snapshot or EngineeringSnapshot(project)
+        info,*_=index.drawing(args['board_file'])
+        index.validate()
+        spec={k:info[k] for k in ('file','snapshot')}
+        result=run(project,stage,'pcb_plan',dict(board=spec,options={'iterations':1,'budget':2000}))
+        index.validate()
+        base=result['baseline']
+        return dict(board=spec,scope=base['scope'],status=base['status'],score=base['score'],
+                    failures=base['failures'][:10],unknown=base['unknown'][:10],
+                    blockers=result['blockers'][:8],candidate=result['selected'],
+                    native_drc='UNVERIFIED',authorized=False)
     if name in ('board_query','move_candidate'):
         from reda.ops import workspace
         if name=='board_query':

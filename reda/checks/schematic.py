@@ -75,12 +75,28 @@ def read_page(raw, expected):
     return expected, pages[expected]
 
 
+def distinct_units(parts):
+    if len(parts)<2:return False
+    for field in ('ref','device','instance','footprint','mpn','value','package','supplier_part'):
+        values={p.get(field) for p in parts}
+        if len(values)!=1 or (field in ('device','instance','ref') and not all(values)):
+            return False
+    names=[p.get('unit','').rpartition('.') for p in parts]
+    return (len({name for name,_,_ in names})==1 and all(name and n.isdecimal() and 0<len(n)<=4
+            and int(n)>0 for name,_,n in names) and len({int(n) for _,_,n in names})==len(parts))
+
+
 def inspect(records):
     wires = {key for key,(kind,_,_) in records.items() if kind=='WIRE'}
     components = {key for key,(kind,_,_) in records.items() if kind=='COMPONENT'}
     segments = defaultdict(list)
     refs, owners, names, issues = set(), set(), {}, []
     labels = []
+    attrs=defaultdict(dict)
+    grouped=defaultdict(list)
+    for kind,body,_ in records.values():
+        if kind=='ATTR' and body.get('key') in ('Unique ID','Device','Value','Footprint'):
+            attrs[body['parentId']][body['key']]=body.get('value')
 
     def flag(code, key, **details):
         issues.append(dict(code=code, object=key, line=records[key][2], **details))
@@ -100,7 +116,12 @@ def inspect(records):
             ref = label(body['value'])
             if parent not in components:
                 flag('ORPHAN_DESIGNATOR', key, ref=ref)
-            if ref.casefold() in refs or parent in owners:
+            fields=attrs[parent]
+            group=grouped[ref.casefold()]
+            group.append(dict(ref=ref,unit=str(records.get(parent,('',{}))[1].get('partId','')),
+                              instance=fields.get('Unique ID'),device=fields.get('Device'),
+                              value=fields.get('Value'),footprint=fields.get('Footprint')))
+            if (len(group)>1 and not distinct_units(group)) or parent in owners:
                 flag('DUPLICATE_DESIGNATOR', key, ref=ref)
             refs.add(ref.casefold())
             owners.add(parent)

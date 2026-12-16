@@ -1,0 +1,96 @@
+"""Run in FreeCAD. Select Reda JSON to create a board, or export changes on the active Reda document."""
+import json
+import math
+from pathlib import Path
+import FreeCAD as App
+import FreeCADGui as Gui
+import Part
+from PySide import QtGui
+
+V=App.Vector
+
+
+def choose(save=False):
+    dialog=QtGui.QFileDialog
+    fn=dialog.getSaveFileName if save else dialog.getOpenFileName
+    result=fn(None,'Reda PCB','','JSON (*.json)')
+    return result[0] if isinstance(result,(list,tuple)) else result
+
+
+def create(model):
+    if model['schema']!='reda.mechanical.v1' or model['unit']!='mm':
+        raise ValueError('Expected Reda mechanical JSON (mm)')
+    doc=App.newDocument('RedaPCB')
+    t=model['thickness']
+    outline=[V(x,y,0) for x,y in model['outline']]
+    pcb=Part.Face(Part.makePolygon(outline)).extrude(V(0,0,t))
+    for x,y,d in model['mounts']:
+        pcb=pcb.cut(Part.makeCylinder(d/2,t+2,V(x,y,-1)))
+    base=doc.addObject('Part::Feature','RedaBoard')
+    base.Shape=pcb
+    base.ViewObject.ShapeColor=(0.12,0.45,0.32)
+    base.addProperty('App::PropertyString','RedaModel')
+    base.RedaModel=json.dumps(model)
+    for row in model['parts']:
+        l,b,r,u=row['box']
+        item=doc.addObject('Part::Box','Component')
+        item.Length,item.Width,item.Height=r-l,u-b,row['height'] or 1
+        item.Placement=App.Placement(V(l,b,t),App.Rotation())
+        item.Label=row['ref']
+        item.addProperty('App::PropertyString','RedaRef')
+        item.RedaRef=row['ref']
+        item.ViewObject.ShapeColor=(.22,.25,.29) if row['height'] else (.92,.57,.22)
+    m=model['margin']
+    bbox=pcb.BoundBox
+    height=t+max([p['height'] or 1 for p in model['parts']]+[1])+2*m
+    pos=V(bbox.XMin-m,bbox.YMin-m,-m)
+    length,width=bbox.XLength+2*m,bbox.YLength+2*m
+    outer=Part.makeBox(length+2*m,width+2*m,height+m,pos-V(m,m,m))
+    tray=doc.addObject('Part::Feature','CasePreview')
+    tray.Shape=outer.cut(Part.makeBox(length,width,height+1,pos))
+    tray.ViewObject.Transparency=75
+    doc.recompute()
+    Gui.activeDocument().activeView().viewAxonometric()
+    Gui.activeDocument().activeView().fitAll()
+
+
+def changes(doc):
+    base=doc.RedaBoard
+    model=json.loads(base.RedaModel)
+    origin={p['ref']:p for p in model['parts']}
+    moves={}
+    zones=[]
+    if base.Placement.Base.Length>1e-6 or abs(base.Placement.Rotation.Angle)>1e-6:
+        raise ValueError('Keep board coordinates unchanged')
+    for item in doc.Objects:
+        if hasattr(item,'RedaRef'):
+            p=origin.pop(item.RedaRef)
+            pos=item.Placement
+            l,b,r,u=p['box']
+            if (abs(pos.Rotation.Angle)>1e-6 or abs(pos.Base.z-model['thickness'])>1e-6 or
+                    abs(item.Length.Value-(r-l))>1e-6 or abs(item.Width.Value-(u-b))>1e-6 or
+                    abs(item.Height.Value-(p['height'] or 1))>1e-6):
+                raise ValueError('Only XY translation supported')
+            dx,dy=pos.Base.x-l,pos.Base.y-b
+            if math.hypot(dx,dy)>1e-6:
+                if p['fixed']:raise ValueError('Fixed part '+p['ref'])
+                x,y=p['origin']
+                moves[p['ref']]=[x+dx,y+dy]
+        elif item.Label.startswith('Keepout'):
+            bb=item.Shape.BoundBox
+            zones.append([bb.XMin,bb.YMin,bb.XMax,bb.YMax])
+    if origin:raise ValueError('Missing components')
+    return dict(schema='reda.mechanical.changes.v1',unit='mm',snapshot=model['snapshot'],
+                moves=moves,keepouts=zones)
+
+
+if App.ActiveDocument and App.ActiveDocument.getObject('RedaBoard'):
+    data=changes(App.ActiveDocument)
+    path=choose(True)
+    if path:
+        with Path(path).open('x',encoding='utf8') as stream:
+            json.dump(data,stream,indent=2,allow_nan=False)
+else:
+    path=choose()
+    if path:
+        create(json.loads(Path(path).read_text(encoding='utf-8-sig')))

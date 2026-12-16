@@ -18,6 +18,17 @@
 .hub strong {color:#95582a}
 .hub input,.inspector :is(input,select,textarea,button) {margin:3px 0}
 .inspector {overflow-wrap:anywhere}
+.pcb-lab .pcb-bar {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.pcb-lab .pcb-bar select {max-width:min(100%,290px)}
+.pcb-lab canvas {width:100%;display:block;margin:10px 0 3px;border-radius:6px}
+.pcb-lab {overflow-wrap:anywhere;min-width:0}
+.pcb-legend {display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px}
+.pcb-legend span::before {content:"";display:inline-block;width:10px;height:10px;margin-right:4px;background:var(--swatch)}
+.pcb-lab textarea {display:block;box-sizing:border-box;width:100%;font:13px/1.45 Consolas,monospace}
+.pcb-lab label {font-size:13px;margin-left:12px}
+.pcb-lab input[type=checkbox] {width:auto;vertical-align:middle}
+.pcb-lab .pcb-result {color:#0c675e;font-size:15px}
+.pcb-lab pre {max-height:320px;overflow:auto}
 .inspector select {max-width:100%;font-size:13px}
 .inspector pre {white-space:pre-wrap}
 .inspector .bom-line {display:grid;grid-template-columns:64px 2fr 1fr 1fr;align-items:center;gap:9px;font-size:13px;border-top:1px solid var(--line)}

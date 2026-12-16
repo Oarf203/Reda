@@ -21,7 +21,10 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
-    if name in ('canvas_connect','reuse_save'):return 'copy'
+    if name in ('engineering_native','schematic_apply'):return 'copy'
+    if name in ('engineering_check','schematic_plan'):return 'analysis'
+    if name in ('canvas_connect','reuse_save','pcb_apply','pcb_export','pcb_drc'):return 'copy'
+    if name in ('pcb_plan','pcb_compare','pcb_quality'):return 'analysis'
     if name in ('canvas_view','canvas_sync','canvas_locate','canvas_disconnect','canvas_3d',
                 'canvas_sessions','design_model','reuse_plan','workbench_status'):return 'analysis'
     if name in ('workflow','workflow_plan','workflow_find'):return 'analysis'

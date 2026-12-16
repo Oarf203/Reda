@@ -221,6 +221,14 @@ try {
   await analysis('bom');
   await wait('BOM',()=>run(`document.querySelector('.bom-line button')?.textContent==='U2'`));
   await click('#manager-close');
+  await analysis('pcb');
+  await wait('PCB 缺失几何保护',()=>run(`document.querySelector('.pcb-result')?.textContent.includes('受阻')`));
+  assert.equal(await run(`!!document.querySelector('.pcb-lab canvas')&&!document.querySelector('.pcb-lab .primary')`),true);
+  await run(`(()=>{const t=document.querySelector('.pcb-lab textarea');t.value='{"width":8}';t.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await expect('约束已变化');
+  await click('.pcb-bar button');
+  await wait('PCB 重算',()=>run(`!!document.querySelector('.pcb-result')`));
+  await click('#manager-close');
   await analysis('topology');
   await wait('VCC 网络',()=>run(`document.querySelector('.inspector details summary')?.innerText.includes('VCC')`));
   await click('#manager-close');
@@ -519,6 +527,41 @@ with writer(project):
   if(process.argv[10])writeFileSync(process.argv[10],Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
   assert.equal(readFileSync(pcb,'utf8'),original);
   console.log('PASS: protocol switch, original unchanged, layout pages:',pages.length);
+  const sample=join(root,'routing');
+  mkdirSync(join(sample,'pcb'),{recursive:true});
+  const routing=join(sample,'routing.eprj3');
+  writeFileSync(routing,JSON.stringify({format:'folder'}));
+  const source=encode([
+    ['DOCHEAD','fp',{docType:'FOOTPRINT',uuid:'foot'}],
+    ['PAD','a',{num:'1',layerId:1,centerX:0,centerY:0,defaultPad:{padType:'RECT',width:10,height:10}}],
+    ['DOCHEAD','b',{docType:'PCB',uuid:'board'}],['META','m',{board:'one'}],
+    ['POLY','edge',{layerId:11,path:[0,0,'L',400,0,400,220,0,220,0,0]}],
+    ...['J1','R1'].flatMap((ref,i)=>[
+      ['COMPONENT',ref,{x:i?350:40,y:100,layerId:1,angle:0}],
+      ['ATTR',ref+'d',{key:'Designator',value:ref,parentId:ref}],
+      ['ATTR',ref+'f',{key:'Footprint',value:'foot',parentId:ref}],
+      ['PAD_NET',JSON.stringify(['PAD_NET',ref,'1','a']),{padNet:'SIG'}]
+    ])
+  ])+'\n';
+  writeFileSync(join(sample,'pcb','route.epcb2'),source);
+  execFileSync(env.REDA_PYTHON,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',routing],{env});
+  await click('#open-drawing');
+  await wait('显示布线样板',()=>run(`!document.querySelector('#dv-board').disabled&&[...document.querySelector('#dv-board').options].some(o=>o.value.includes('routing'))`));
+  await run(`(()=>{const s=document.querySelector('#dv-board');s.value=[...s.options].find(o=>o.value.includes('routing')).value;s.dispatchEvent(new Event('change'));})()`);
+  await wait('样板已切换',()=>run(`!document.querySelector('#dv-board').disabled&&document.querySelector('#dv-list').innerText.includes('J1')`));
+  await analysis('pcb');
+  await wait('推荐布线',()=>run(`!!document.querySelector('.pcb-lab .primary')`));
+  await click('.pcb-lab .primary');
+  await expect('候选副本已回读');
+  assert.equal(readFileSync(join(env.REDA_PROJECTS,'临时验证','engineering','routing','pcb','route.epcb2'),'utf8'),source);
+  await click('.pcb-open');
+  await wait('打开候选板',()=>run(`!document.querySelector('#dv-board').disabled&&document.querySelector('#dv-board').value.startsWith('candidates/')`));
+  await analysis('pcb');
+  await expect('原板 · PASS');
+  await click('.pcb-check');
+  await expect('联合检查 · UNVERIFIED');
+  await click('#manager-close');
+  await click('#dv-close');
   if (env.REDA_CANVAS_DESKTOP==='1') {
     const real=resolve('hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
     const stamp=readFileSync(real);

@@ -86,7 +86,9 @@ def _dashboard(action, project='', stage='', artifact=''):
         return recycle.change(directory,stage,action=='archive_item')
     if recycle.hidden(directory):
         raise ValueError('项目已移入回收站')
-    if action in ('design_model','reuse_plan','reuse_save','workbench_status'):
+    if action in ('design_model','reuse_plan','reuse_save','workbench_status',
+                  'engineering_check','engineering_native','schematic_plan','schematic_apply',
+                  'pcb_plan','pcb_apply','pcb_compare','pcb_export','pcb_drc'):
         from reda.core.jsonio import unique_object
         from reda.ops import workbench
         if stage and stage!='project' and stage not in stages.catalog.ids(directory):

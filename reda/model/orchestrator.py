@@ -165,7 +165,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                     code = reason if reason in tool_errors.STOP else 'dispatch_failed'
                     return tool_errors.Failure(code,f'{number} {title} 未完成',stage=number)
                 return {'stage':number,'name':title,'stage_key':target,'provider':worker['provider'],'answer':worker['answer'][:2000]}
-            if name in ('board_query','read_input'):
+            if name in ('board_query','read_input','pcb_quality'):
                 return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
             if name=='move_candidate':
                 return stage_tools.execute(project,stage,name,args,snapshot=snapshot)
@@ -195,7 +195,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             return True
         except SnapshotChanged as error:
             for number,step in enumerate(receipts,1):
-                if step['tool'] in ('board_query','read_input','delegate') and step['status'] != 'error':
+                if step['tool'] in ('board_query','read_input','pcb_quality','delegate') and step['status'] != 'error':
                     step['status'] = 'stale'
                     updates.emit(number,'finished',status='stale')
             result.pop('assistant',None)

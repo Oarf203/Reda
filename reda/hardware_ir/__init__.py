@@ -215,7 +215,15 @@ def _assemble(root,source,files,standalone):
         missing.append('无已核验的芯片供电条件')
     if not circuit.nets:
         missing.append('无已连网络')
+    evidence_hashes={k:files.get(v) for k,v in dict(pcb=pcb,enet=net,bom=bom,profile=profile_file).items()}
+    evidence_hashes['sheets']={p['file']:files[p['file']] for p in pages}
+    evidence_hashes['manuals']={name:files[name] for name in find('.pdf')}
+    intent=dict(origin=net or pcb,pins={ref+'.'+str(pin):name
+                for ref,pins in (exported or circuit).pins.items() for pin,name in pins.items()},
+                independent=bool(net and pcb))
     return dict(schema='reda.hardware.v1',source=source,snapshot=fingerprint(files),files=files,
+                evidence=evidence_hashes,intent=intent,board_id=board.get('board_id','') if board else '',
+                pcb_id=board.get('pcb_id','') if board else '',
                 pcb=pcb,enet=net,bom_file=bom,profile=profile_file,pages=pages,links=links,
                 components=components,pads=board['pads'] if board else [],geometry=geometry,
                 nets={n:sorted(p) for n,p in circuit.nets.items()},rails=circuit.voltages,

@@ -437,6 +437,10 @@ const openProjectView=(()=>{
     if(action==='sessions')return inspector.sessions(project,actor);
     if(!model?.board)return notify('请先导入板文件',true);
     if(stale)return notify('请刷新当前快照',true);
+    if(action==='pcb')return pcbWorkbench(project,actor,model,connection?null:file=>perform(async()=>{
+      query.value='';
+      present(await load(file));
+    },'读取候选副本…'));
     if(action==='3d'){
       if(!connection)return notify('请先连接立创 EDA',true);
       follow.checked=false;

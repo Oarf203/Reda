@@ -67,7 +67,62 @@ def preview(project,source,snapshot,steps):
                 expected_components=rev.expected,authorized=False)
 
 
+def pcb_plan(project,source,snapshot,options=None):
+    from reda.pcb import run
+    return run('pcb_plan',project,source=source,snapshot=snapshot,options=options)
+
+
+def pcb_apply(project,source,snapshot,plan_id,options=None):
+    from reda.pcb import run
+    return run('pcb_apply',project,source=source,snapshot=snapshot,plan_id=plan_id,options=options)
+
+
+def pcb_compare(project,source,snapshot,other,options=None):
+    from reda.pcb import run
+    return run('pcb_compare',project,source=source,snapshot=snapshot,other=other,options=options)
+
+
+def pcb_export(project,source,snapshot,options=None):
+    from reda.pcb import run
+    return run('pcb_export',project,source=source,snapshot=snapshot,options=options)
+
+
+def pcb_drc(project,source,snapshot):
+    from reda.pcb.native import check
+    return check(project,source,snapshot)
+
+
+def schematic_plan(project,source,snapshot,groups):
+    from .sheets import run
+    return run(project,source,snapshot,groups)
+
+
+def schematic_apply(project,source,snapshot,groups,plan_id):
+    from .sheets import run
+    edit.require(isinstance(plan_id,str),'缺少原理图计划')
+    return run(project,source,snapshot,groups,plan_id)
+
+
+def engineering_check(project,source,snapshot,options=None,simulation=None):
+    from reda.pcb.joint import verify
+    return verify(project,source,snapshot,options,simulation,False)
+
+
+def engineering_native(project,source,snapshot,options=None,simulation=None):
+    from reda.pcb.joint import verify
+    return verify(project,source,snapshot,options,simulation,True)
+
+
 TOOLS = {
+    'engineering_check':('analysis',engineering_check),
+    'engineering_native':('copy',engineering_native),
+    'schematic_plan':('analysis',schematic_plan),
+    'schematic_apply':('copy',schematic_apply),
+    'pcb_plan':('analysis',pcb_plan),
+    'pcb_apply':('copy',pcb_apply),
+    'pcb_compare':('analysis',pcb_compare),
+    'pcb_export':('copy',pcb_export),
+    'pcb_drc':('copy',pcb_drc),
     'inspect_hardware':('analysis',inspect_hardware),
     'analyze_modules':('analysis',analyze_modules),
     'extract_module':('analysis',extract_module),
@@ -101,7 +156,7 @@ def execute(project,name,params,*,actor='project'):
     scope = 'hardware.'+name
     with security.guard(project,actor,action,scope,params),security.session(project,actor):
         # Model-invoked edits need explicit project authorization in addition to copy policy.
-        if active and name in ('apply','restore'):
+        if active and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native'):
             security.authorize(project,actor,'project',scope,params)
         try:
             return handler(project,**params)
