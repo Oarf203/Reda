@@ -1,0 +1,81 @@
+{
+  "schema": "reda.inverter.v1",
+  "example": true,
+  "description": "教学合成数据，不代表已选器件、实际项目参数或实测。",
+  "output_w": 48,
+  "efficiency_pct": 88,
+  "regulation_pct": 0.2,
+  "output_v": 12,
+  "voltage_tolerance_pct": 1,
+  "temperature_limit_c": 85,
+  "output_hz": 50,
+  "switch_hz": 20000,
+  "bus_v": [
+    22,
+    24
+  ],
+  "loads": [
+    0.25,
+    0.5,
+    1
+  ],
+  "dead_ns": 300,
+  "ticks": 4000,
+  "cycles": 24,
+  "limit": 0.9,
+  "kp": 0.012,
+  "ki": 1.2,
+  "l_uh": 470,
+  "c_uf": 10,
+  "series_ohm": 0.08,
+  "thd_pct": 3,
+  "overshoot_v": 6,
+  "driver_v": 10,
+  "ambient_c": 45,
+  "aux_w": 0.65,
+  "aux_efficiency_pct": 85,
+  "magnetic_w": 0.65,
+  "other_w": 0.32,
+  "drivers": [
+    {"mpn":"DRV-DEMO","source":"合成驱动模型","bus_max_v":60,"gate_v":10,"source_a":2,"sink_a":2,"propagation_skew_ns":35}
+  ],
+  "inductors": [
+    {"mpn":"L-DEMO","source":"合成磁件模型","l_uh":470,"isat_a":8,"rms_a":5,"dcr_mohm":22}
+  ],
+  "lc_tolerance_pct": 10,
+  "ripple_pp_a": 1,
+  "devices": [
+    {
+      "mpn": "DEMO-A",
+      "source": "合成模型 A",
+      "package": "DEMO",
+      "vds_v": 60,
+      "peak_a": 12,
+      "hot_mohm": 36,
+      "tr_ns": 35,
+      "tf_ns": 35,
+      "qg_nc": 35,
+      "vf_v": 0.85,
+      "rth_k_w": 35,
+      "tj_max_c": 125,
+      "drive_v": 10,
+      "extra_uj": 1.1
+    },
+    {
+      "mpn": "DEMO-B",
+      "source": "合成模型 B",
+      "package": "DEMO",
+      "vds_v": 25,
+      "peak_a": 12,
+      "hot_mohm": 15,
+      "tr_ns": 50,
+      "tf_ns": 50,
+      "qg_nc": 70,
+      "vf_v": 0.85,
+      "rth_k_w": 35,
+      "tj_max_c": 125,
+      "drive_v": 10,
+      "extra_uj": 1.5
+    }
+  ]
+}

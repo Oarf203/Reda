@@ -1,38 +1,43 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reda</title><link rel="stylesheet" href="style.css">
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reda</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="glass.css">
-<aside><header><strong>Reda</strong><span>工作区</span></header><form id="create"><input aria-label="新项目名称" placeholder="新项目名称" required><select id="create-scheme" aria-label="新项目模型方案"><option value="default">默认方案</option><option value="custom" disabled>自定义方案（待配置）</option></select><button title="创建项目文件夹" aria-label="创建项目文件夹">＋</button></form><nav id="tree" aria-label="项目与工序"></nav>
-<label class="wallpaper">壁纸<select id="wallpaper"><option value="glass">液态玻璃</option><option value="pixel">像素风格</option></select></label>
-<div class="workspace-actions"><button id="security">安全中心</button><button id="stop-all" class="danger" title="全局停止 Ctrl+Alt+Esc">停止</button><button id="models" type="button">模型设置</button><button id="trash">回收站</button></div></aside>
+<aside><header><strong>Reda</strong><button id="all-projects" title="全部项目、置顶与分组">全部项目</button></header><details id="create-box" class="create-box"><summary>＋ 新建项目</summary><form id="create"><input aria-label="新项目名称" placeholder="新项目名称" required><select id="create-scheme" aria-label="新项目模型方案"><option value="default">默认方案</option><option value="custom" disabled>自定义方案（待配置）</option></select><button title="创建项目文件夹" aria-label="创建项目文件夹">＋</button></form></details><nav id="tree" aria-label="项目与工序"></nav>
+<details id="workspace-settings" class="workspace-settings"><summary>工作区设置</summary>
+<div class="workspace-actions"><button id="security">安全中心</button><button id="models" type="button">模型设置</button><button id="trash">回收站</button><button id="diagnostics" title="断点检查、环境体检、离线评测">诊断</button><label class="wallpaper">壁纸<select id="wallpaper"><option value="glass">液态玻璃</option><option value="pixel">像素风格</option><option value="ark">方舟风格</option></select></label></div></details>
+<div class="workspace-stop"><button id="stop-all" class="danger" title="全局停止 Ctrl+Alt+Esc">停止</button></div></aside>
 <dialog id="manager" aria-labelledby="manager-title"><div class="model-head"><h2 id="manager-title"></h2><button id="manager-close">关闭</button></div>
 <div id="manager-body"></div><p role="alert" id="manager-error"></p></dialog>
 <link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="pixel.css">
 <link rel="stylesheet" href="canvas.css">
 <link rel="stylesheet" href="workbench.css">
-<main><div id="project-strip"><button id="all-projects">项目中心</button><div id="open-projects" aria-label="已打开项目"></div><button id="all-jobs">任务中心</button></div>
+<link rel="stylesheet" href="boardview.css">
+<link rel="stylesheet" href="layout.css">
+<link rel="stylesheet" href="ark.css">
+<main><div id="project-strip"><div id="open-projects" aria-label="已打开项目"></div><button id="all-jobs" title="所有项目的后台任务">全部任务</button><button id="palette-open" title="搜索并执行命令" aria-keyshortcuts="Control+K">命令 <kbd>Ctrl K</kbd></button></div>
 <div id="crumb"></div><h1 id="title">项目工作区</h1><p role="status" id="message"></p><section id="content"></section></main>
 <div id="dv-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="browser" aria-label="工程视图宽度" title="拖动调整宽度，双击恢复"></div>
 <aside id="browser">
-  <header><strong>项目面板</strong><small id="progress"></small><button id="workbench-tools">工程与时间线</button></header>
+  <header><strong>项目面板</strong><small id="progress"></small><button id="workbench-tools" title="设计流程、参考检索、工程索引">设计工具</button></header>
   <div class="project-pages">
     <button id="open-drawing" aria-controls="drawing" aria-pressed="false">工程视图</button>
     <div id="tabs" role="group" aria-label="项目面板">
-      <button data-page="files">文件</button><button data-page="tasks">任务</button>
-      <button data-page="proof">证据</button><button data-page="changes">变更</button>
+      <button data-page="files">文件</button><button data-page="proof">证据</button><button data-page="activity">动态</button>
     </div>
   </div>
   <div id="panel-body">
     <section id="files"><details id="versions"><summary>版本管理</summary><section id="version-panel"></section></details>
     <button id="jump">当前工序文件夹</button><div id="listing"></div></section>
-    <section id="tasks" hidden></section><section id="proof" hidden></section><section id="changes" hidden></section>
+    <section id="proof" hidden></section>
+    <section id="activity" hidden><div class="activity-filter" role="group" aria-label="动态筛选"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="tasks" aria-pressed="false">任务</button><button data-filter="changes" aria-pressed="false">变更</button><button data-filter="records" aria-pressed="false">记录</button></div>
+    <section id="tasks"></section><section id="changes"></section><section id="records"></section></section>
   </div>
 <dialog id="drawing" aria-labelledby="drawing-title">
   <div class="dv-head">
     <strong id="drawing-title" hidden>工程视图</strong>
     <select id="dv-board" aria-label="工程视图板文件"></select>
     <button id="dv-refresh" title="重新读取工程快照" aria-label="刷新工程快照">↻</button>
-    <select id="dv-more" aria-label="工程分析"><option value="">分析</option><option value="pcb">PCB 布局布线</option><option value="bom">BOM</option><option value="topology">电路拓扑</option><option value="compare">对比与复用</option><option value="3d">立创 3D</option><option value="sessions">查看会话</option></select>
+    <select id="dv-more" aria-label="工程分析"><option value="">分析</option><optgroup label="板级分析"><option value="pcb">PCB 布局布线</option><option value="bom">BOM</option><option value="topology">电路拓扑</option><option value="compare">对比与复用</option></optgroup><optgroup label="立创联动"><option value="3d">立创 3D</option><option value="sessions">查看会话</option></optgroup></select>
     <button id="dv-connect" title="在立创 EDA 打开临时查看副本">连接立创 EDA</button>
     <button id="dv-expand" title="最大化工程视图" aria-label="最大化工程视图" aria-pressed="false">⤢</button>
     <button id="dv-close" aria-label="关闭工程视图" title="关闭工程视图">×</button>
@@ -73,4 +78,20 @@
 <div class="model-head"><h2 id="model-title">模型供应商</h2><button id="dismiss" aria-label="关闭模型设置">关闭</button></div>
 <section id="provider-list"><button id="add-provider" class="primary">＋ 添加配置</button><button id="edit-scheme">项目模型方案</button><div id="provider-cards"></div></section><form id="scheme-form" hidden><label>新建项目首选方案<select name="mode"><option value="default">默认 · 工序跟随主代理</option><option value="custom">自定义 · 按工序分配</option></select></label><div id="scheme-routes"></div><div><button class="primary">保存方案</button> <button type="button" id="scheme-back">返回列表</button></div></form>
 <form id="model-form" hidden><label>配置名称<input name="name" maxlength="80" required></label><label>API 基址<input name="base_url" type="url" placeholder="https://api.example.com/v1" required></label><label>模型 ID<input name="model" required></label><label>API Key 环境变量名<input name="key_env" placeholder="REDA_API_KEY" required></label><label>上下文窗口（tokens，可选）<input name="window" type="number" min="1"></label><small>OpenAI Chat Completions</small><div><button class="primary">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div></form><p role="status" id="model-error"></p></dialog>
-<script src="app.js"></script><script src="versions.js"></script><script src="library.js"></script><script src="security.js"></script><script src="operations.js"></script><script src="canvas.js"></script><script src="workbench.js"></script><script src="inspector.js"></script><script src="pcb.js"></script></html>
+<script src="state.js"></script>
+<script src="app.js"></script>
+<script src="providers.js"></script>
+<script src="tool-progress.js"></script>
+<script src="chat.js"></script>
+<script src="versions.js"></script>
+<script src="library.js"></script>
+<script src="security.js"></script>
+<script src="timeline.js"></script>
+<script src="operations.js"></script>
+<script src="drawing-surface.js"></script>
+<script src="canvas.js"></script>
+<script src="workbench.js"></script>
+<script src="boardview.js"></script>
+<script src="inspector.js"></script>
+<script src="pcb.js"></script>
+<script src="palette.js"></script></html>

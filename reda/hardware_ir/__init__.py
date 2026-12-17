@@ -10,7 +10,8 @@ from copy import deepcopy
 from reda.core import security
 from reda.core.jsonio import load_json
 from reda.ops import evidence, driver
-from reda.references.catalog import fingerprint
+from reda.core.digest import fingerprint
+from .facts import diff, baseline, evidence_for
 
 
 def checked(project, source):
@@ -221,22 +222,13 @@ def _assemble(root,source,files,standalone):
     intent=dict(origin=net or pcb,pins={ref+'.'+str(pin):name
                 for ref,pins in (exported or circuit).pins.items() for pin,name in pins.items()},
                 independent=bool(net and pcb))
-    return dict(schema='reda.hardware.v1',source=source,snapshot=fingerprint(files),files=files,
+    return dict(schema='reda.hardware.v1',source=source,**evidence_for(files),
                 evidence=evidence_hashes,intent=intent,board_id=board.get('board_id','') if board else '',
                 pcb_id=board.get('pcb_id','') if board else '',
                 pcb=pcb,enet=net,bom_file=bom,profile=profile_file,pages=pages,links=links,
                 components=components,pads=board['pads'] if board else [],geometry=geometry,
                 nets={n:sorted(p) for n,p in circuit.nets.items()},rails=circuit.voltages,
+                datasheets={k.strip().upper():v for k,v in config.get('datasheets',{}).items()},
                 constraints=circuit.checks,branches=circuit.branches,bom=parts or {
                     r:{k:p.get(k,'') for k in ('mpn','value','package')} for r,p in components.items()},
-                baseline=dict(status='FAIL' if errors else 'UNVERIFIED' if missing else 'PASS',
-                              failures=errors,unknown=missing,scope='结构、实例、引脚、BOM 与已知供电条件'))
-
-
-def diff(before,after):
-    result = {}
-    for key in ('components','nets','rails','bom','files','geometry'):
-        a,b = before[key],after[key]
-        result[key] = [dict(key=k,before=a.get(k),after=b.get(k))
-                       for k in sorted(a.keys()|b.keys()) if a.get(k)!=b.get(k)]
-    return result
+                baseline=baseline(errors, missing))

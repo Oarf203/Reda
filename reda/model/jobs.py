@@ -5,32 +5,79 @@ import threading
 import subprocess
 import sys
 import time
-from contextlib import closing
+from contextlib import closing,contextmanager
+from .job_inputs import INPUTS, input_path
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
 
 from reda.model import segments
+from .thread_store import connection, install, finish
 from reda import planning
 from reda.core import security
 from reda.core.locks import exclusive, Busy
 from reda.pipeline import stages
 
 
-def install(db):
-    db.execute('''CREATE TABLE IF NOT EXISTS jobs(
-        id TEXT PRIMARY KEY, state TEXT NOT NULL, updated REAL NOT NULL,
-        retry_of TEXT, provider TEXT NOT NULL)''')
-    db.execute('''CREATE TABLE IF NOT EXISTS job_plans(
-        id TEXT PRIMARY KEY, folder TEXT, plan_task TEXT, plan_sha256 TEXT)''')
+@contextmanager
+def workspace(project,stage):
+    """Each worker gets a private input snapshot. The shared board index remains read-only."""
+    from reda.model.stage_tools import catalog
+    from reda.core.paths import linked
+    with TemporaryDirectory(prefix='reda-job-') as tmp:
+        files = {}
+        total = 0
+        for i,key in enumerate(catalog(stage,project)['inputs']):
+            src = security.safe_path(project,key)
+            if not src.exists():
+                continue
+            if (src!=project.resolve()/key or linked(src) or not src.is_file()
+                    or src.stat().st_nlink!=1 or src.stat().st_size>32*1024**2-total):
+                raise ValueError('工序输入不可隔离或超过 32 MiB')
+            with src.open('rb') as f:
+                raw = f.read(32*1024**2-total+1)
+            total += len(raw)
+            if total>32*1024**2:
+                raise ValueError('工序输入超过上限')
+            files[key] = Path(tmp)/str(i)
+            files[key].write_bytes(raw)
+        token = INPUTS.set((project.resolve(),stage,files))
+        try:
+            yield
+        finally:
+            INPUTS.reset(token)
 
 
-def finish(db, task_id, status, result):
-    destination = segments.current(db, 'project')['number']
-    changed = db.execute('UPDATE dispatches SET delivered=?,result=? WHERE id=? AND delivered IS NULL',
-                         (destination, json.dumps(result, ensure_ascii=False), task_id))
-    if changed.rowcount:
-        db.execute('UPDATE jobs SET state=?,updated=? WHERE id=?', (status,time.time(),task_id))
-    return bool(changed.rowcount)
+def parallel(project,tasks,directory):
+    from reda.core.preferences import preferences
+    from reda.core.arguments import InvalidArguments
+    if 'delegate_background' in preferences(project,'project')['disabled']:
+        raise security.AccessDenied('后台派工已停用')
+    if (not isinstance(tasks,dict) or not 2<=len(tasks)<=4 or stages.catalog.directory(project)!=directory
+            or any(k not in directory or not isinstance(t,str) or not 0<len(t.strip())<=8000
+                   for k,t in tasks.items())):
+        raise InvalidArguments('需要 2 到 4 个不同工序编号和任务')
+    for key,task in tasks.items():
+        target = directory[key][0]
+        security.authorize(project,target,'dispatch','delegate_background',dict(stage=key,task=task))
+    queued = []
+    for key,task in tasks.items():
+        try:
+            queued.append(enqueue(project,directory[key][0],task))
+        except (ValueError,OSError) as exc:
+            return dict(state='partial' if queued else 'blocked',jobs=queued,reason=str(exc)[:200])
+    return dict(state='queued',jobs=queued)
+
+
+def result_page(project,id,offset=0):
+    from reda.core.pagination import page
+    from reda.core.digest import sha
+    with closing(connection(project)) as db:
+        row = db.execute('SELECT target,state,result FROM jobs JOIN dispatches USING(id) WHERE id=?',(id,)).fetchone()
+    if not row:
+        raise ValueError('任务不存在')
+    raw = row['result'] or ''
+    return dict(target=row['target'],state=row['state'],**page(raw,sha(raw.encode()),offset))
 
 
 def worker_lock(project, task_id):
@@ -54,7 +101,6 @@ def reconcile(db, project):
 
 
 def recover(project):
-    from reda.model.conversations import connection
     if not (project/'.pipeline/conversations.sqlite3').is_file():
         return
     with closing(connection(project)) as db, db:
@@ -63,7 +109,6 @@ def recover(project):
 
 
 def stop_all(project):
-    from reda.model.conversations import connection
     with closing(connection(project)) as db,db:
         db.execute('BEGIN IMMEDIATE')
         pending=db.execute('SELECT id FROM jobs JOIN dispatches USING(id) WHERE delivered IS NULL').fetchall()
@@ -89,7 +134,7 @@ def _check_binding(project,target,binding):
 
 
 def enqueue(project, target, task, retry_of=None, *, binding=None):
-    from reda.model.conversations import connection, handle
+    from reda.model.conversations import handle
     if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
         raise ValueError('任务描述无效')
     from reda.core import security
@@ -146,7 +191,7 @@ def run(project, task_id):
 
 
 def _run(project, task_id):
-    from reda.model.conversations import connection, handle
+    from reda.model.conversations import handle
     with closing(connection(project)) as db, db:
         db.execute('BEGIN IMMEDIATE')
         if not db.execute("UPDATE jobs SET state='running',updated=? WHERE id=? AND state='queued'",
@@ -171,14 +216,14 @@ def _run(project, task_id):
                 binding = db.execute('SELECT folder,plan_task,plan_sha256 FROM job_plans WHERE id=?',(task_id,)).fetchone()
                 if binding:
                     _check_binding(project,row['target'],binding)
-                handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
+                with workspace(project,row['target']):
+                    handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
         except Exception as exc:
             db.execute('BEGIN IMMEDIATE')
             finish(db,task_id,'failed',{'answer':str(exc)[:500]})
 
 
 def manage(project, action, task_id=''):
-    from reda.model.conversations import connection
     with closing(connection(project)) as db, db:
         install(db)
         db.execute('BEGIN IMMEDIATE')

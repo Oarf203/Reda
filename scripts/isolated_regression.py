@@ -10,13 +10,13 @@ def main(args):
     root = Path(__file__).resolve().parents[1]
     with TemporaryDirectory() as folder:
         env = dict(os.environ, REDA_CONFIG_HOME=folder+'/config', REDA_PROJECTS=folder+'/projects',
-                   REDA_REFERENCE_ROOTS='', REDA_EDA_SMOKE='0', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1',
+                   REDA_REFERENCE_ROOTS='', REDA_EDA_SMOKE='0', REDA_CANVAS_SMOKE='0', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1',
                    GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='init.defaultBranch', GIT_CONFIG_VALUE_0='main',
                    HTTP_PROXY='http://127.0.0.1:1', HTTPS_PROXY='http://127.0.0.1:1', NO_PROXY='localhost,127.0.0.1')
         env['PYTHONPATH'] = os.pathsep.join([str(root/'tests'), str(root), env.get('PYTHONPATH','')])
         if args==['--desktop']:
             env['REDA_PYTHON'] = sys.executable
-            checks = [[sys.executable,'-B','-m','unittest','test_canvas','test_pcb','test_design','test_workspace','test_e3_index',
+            checks = [['node','scripts/test-ui-state.mjs'], [sys.executable,'-B','-m','unittest','test_canvas','test_pcb','test_design','test_synthesis','test_inverter','test_workspace','test_e3_index',
                        'test_application','test_operations','test_library',
                        'test_agent_routing','test_native','test_tool_progress'],
                       *[['node','--check',str(path)] for path in [*sorted((root/'ui').glob('*.js')),

@@ -33,7 +33,8 @@ def build(out):
                 if member.endswith('._pth'):
                     data += b'\n..\n'
                 archive.writestr('runtime/'+member,data)
-            for folder,pattern in [('reda','*.py'),('reda','*.js'),('steps','*.json')]:
+            for folder,pattern in [('reda','*.py'),('reda','*.js'),('steps','*.json'),
+                                   ('reda/skill_engine/hardware','*.md'),('reda/skill_engine/hardware','*.calc')]:
                 for file in sorted((ROOT/folder).rglob(pattern)):
                     archive.write(file,file.relative_to(ROOT))
             for sample in ('pins.enet.json','intent.json','pcb-drc-pass.json','pcb-drc-fail.json'):

@@ -9,7 +9,11 @@ class WorkspaceManager {
     this.citations=new Map();
     this.composers=new Map();
     this.checkedSessions=new Set();
-    this.scope=()=>JSON.stringify([selectedProject,selectedStage||'project']);
+    this.scope=()=>threadKey(selectedProject,selectedStage);
+    designEvents.addEventListener('progress',({detail})=>{
+      if(detail.phase==='started')this.tabs();
+      if(detail.phase==='finished')this.complete(detail.key,detail.failed);
+    });
     $('#all-projects').onclick=()=>this.center('projects');
     $('#all-jobs').onclick=()=>this.center('jobs');
     window.addEventListener('pagehide',()=>this.leave());
@@ -62,7 +66,7 @@ class WorkspaceManager {
       if(!this.open.includes(project))this.open.push(project);
       if(/^\d+(\.\d+)?vw$/.test(state.width))document.body.style.setProperty('--view-width',state.width);
       else document.body.style.removeProperty('--view-width');
-      activeTab=['files','tasks','changes','proof'].includes(state.panel)?state.panel:'files';
+      activeTab=['files','proof','activity'].includes(state.panel)?state.panel:['tasks','changes'].includes(state.panel)?'activity':'files';
       this.notices.delete(project);
       const key=this.scope();
       if(!this.checkedSessions.has(key)){
@@ -109,7 +113,7 @@ class WorkspaceManager {
     const selected=strip.querySelector('[aria-current=true]');
     if(selected)strip.scrollLeft=selected.parentElement.offsetLeft-strip.offsetLeft;
     const count=this.notices.size;
-    $('#all-jobs').textContent='任务中心'+(count?` · ${count}`:'');
+    $('#all-jobs').textContent='全部任务'+(count?` · ${count}`:'');
   }
   complete(key,problem){
     const [name,stage]=JSON.parse(key);
@@ -140,12 +144,13 @@ class WorkspaceManager {
     body.className='hub';
     this.centerBody=body;
     const bar=el('div','',body);
-    for(const [value,label] of [['projects','项目'],['jobs','后台任务'],['models','模型与费用']]){
+    for(const [value,label] of [['projects','项目'],['jobs','后台任务'],['models','模型分配与费用']]){
       const b=el('button',label,bar);
       b.setAttribute('aria-pressed',String(page===value));
       b.onclick=()=>this.center(value);
     }
     this.page=page;
+    if(page==='models')el('button','管理模型供应商…',bar).onclick=()=>{manager.close();$('#models').click();};
     this.filter=el('input','',body);this.filter.placeholder='项目或分组';
     this.filter.oninput=()=>this.paintCenter();
     this.rows=el('div','',body);
@@ -261,7 +266,7 @@ class WorkspaceManager {
     }
   }
   follow(key,steps){
-    if(this.scope()!==key||!this.state().follow||manager.open||!document.body.classList.contains('docked'))return;
+    if(this.scope()!==key||!this.state().follow||(manager.open&&!manager.classList.contains('sheet'))||!document.body.classList.contains('docked'))return;
     const step=steps.find(s=>s.tool==='board_query'&&s.status==='completed'&&s.query&&s.result?.boards?.length===1);
     if(step)drawingTools.locate(step.query,step.result.boards[0],true);
   }

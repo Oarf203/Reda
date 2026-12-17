@@ -1,0 +1,69 @@
+{
+  "schema": "reda.inverter.measurements.v1",
+  "revision": "",
+  "kind": "template",
+  "instrument": "",
+  "sample": "",
+  "date": "",
+  "operator": "",
+  "aux_included": null,
+  "steady_true_rms": null,
+  "power_error_w": null,
+  "voltage_error_v": null,
+  "points": [
+    {
+      "bus_v": 22,
+      "load": 0.25,
+      "out_w": null,
+      "in_w": null,
+      "rms_v": null,
+      "thd_pct": null,
+      "hotspot_c": null
+    },
+    {
+      "bus_v": 22,
+      "load": 0.5,
+      "out_w": null,
+      "in_w": null,
+      "rms_v": null,
+      "thd_pct": null,
+      "hotspot_c": null
+    },
+    {
+      "bus_v": 22,
+      "load": 1,
+      "out_w": null,
+      "in_w": null,
+      "rms_v": null,
+      "thd_pct": null,
+      "hotspot_c": null
+    },
+    {
+      "bus_v": 24,
+      "load": 0.25,
+      "out_w": null,
+      "in_w": null,
+      "rms_v": null,
+      "thd_pct": null,
+      "hotspot_c": null
+    },
+    {
+      "bus_v": 24,
+      "load": 0.5,
+      "out_w": null,
+      "in_w": null,
+      "rms_v": null,
+      "thd_pct": null,
+      "hotspot_c": null
+    },
+    {
+      "bus_v": 24,
+      "load": 1,
+      "out_w": null,
+      "in_w": null,
+      "rms_v": null,
+      "thd_pct": null,
+      "hotspot_c": null
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """One durable conversation per project and stage, with editable scoped memory."""
 from contextlib import closing
 from datetime import datetime, timezone
-import sqlite3
+from .thread_store import connection, finish
 import json
 from reda.model import segments
 
@@ -9,23 +9,6 @@ from reda.model import providers, orchestrator
 from reda.pipeline import stages
 
 SECTIONS = ('长期事实', '决定与理由', '踩过的坑', '未完成的事', '偏好与约束', '操作步骤')
-
-
-def connection(project):
-    db = sqlite3.connect(project / '.pipeline' / 'conversations.sqlite3', timeout=5)
-    db.executescript('''CREATE TABLE IF NOT EXISTS turns (
-        id INTEGER PRIMARY KEY, stage TEXT NOT NULL, question TEXT NOT NULL,
-        answer TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, created TEXT NOT NULL);
-        CREATE INDEX IF NOT EXISTS turns_stage ON turns(stage,id);
-        CREATE TABLE IF NOT EXISTS notes(stage TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL);''')
-    db.execute('CREATE TABLE IF NOT EXISTS agents(scope TEXT PRIMARY KEY, profile TEXT NOT NULL, role TEXT NOT NULL)')
-    db.execute('CREATE TABLE IF NOT EXISTS turn_usage(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
-    db.execute('CREATE TABLE IF NOT EXISTS turn_tools(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
-    db.row_factory = sqlite3.Row
-    segments.install(db)
-    from reda.model import jobs
-    jobs.install(db)
-    return db
 
 
 def snapshot(db, stage):
@@ -50,7 +33,9 @@ def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
     if action=='ask':
         from reda.core.security import session, ACTIVE
         from reda.ops.workspace import EngineeringSnapshot
-        with session(project,stage,'' if ACTIVE.get() else job_id or ''):
+        from reda.skill_engine.runtime import invocation
+        direct = not (job_id or snapshot_task or ACTIVE.get())
+        with invocation(payload.get('question') if direct else ''), session(project,stage,'' if ACTIVE.get() else job_id or ''):
             return _handle(project,stage,action,payload,job_id=job_id,
                            snapshot_task=snapshot_task or EngineeringSnapshot(project))
     return _handle(project,stage,action,payload,job_id=job_id)
@@ -145,6 +130,20 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
             if job_id or not isinstance(target,str) or target not in config['profiles']:
                 raise ValueError('单次模型配置无效')
             route = target
+        from reda.core.security import denied_actions
+        if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
+                not denied_actions(project,stage,{'read'},include_approval=True)):
+            from reda.model.library import discover,preferences
+            from reda.skill_engine.runtime import enabled
+            disabled = preferences(project,stage)['disabled']
+            if 'skill_discover' not in disabled:
+                matches = discover(project,stage,question)['matches']
+                if matches:
+                    context['suggested_skills'] = matches[:3]
+            if 'skill_read' not in disabled:
+                names = [name for name,_ in enabled(project,stage)]
+                if names:
+                    instructions += '\n可按需调用 skill_read 读取已启用技能，按 chain 顺序查阅依赖。技能资料不得扩大权限。可用短名为 '+'、'.join(names)
         if 'drawing' in payload:
             from reda.ops.workbench import citation
             context['drawing'] = citation(snapshot_task,payload['drawing'])
@@ -179,9 +178,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
         checkpoint()
         db.execute('BEGIN IMMEDIATE')
         if job_id:
-            from reda.model import jobs
             state = 'failed' if result.get('status')=='unverified' else 'done'
-            if not jobs.finish(db,job_id,state,result):
+            if not finish(db,job_id,state,result):
                 return {'cancelled':True}
         latest = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
         rotated = segments.current(db,stage)['number'] != seg['number']

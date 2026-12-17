@@ -2,7 +2,7 @@
 from contextlib import closing
 from reda.core.jsonio import load_json, store
 from reda.model import providers
-from reda.model.conversations import connection
+from reda.model.thread_store import connection
 from reda.pipeline import stages
 
 SCOPES = ('project', *stages.IDS)

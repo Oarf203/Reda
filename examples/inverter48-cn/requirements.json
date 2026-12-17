@@ -1,0 +1,165 @@
+{
+  "schema": "reda.requirements.v1",
+  "status": "draft",
+  "source": {
+    "text": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制，通过优化开关损耗、导通损耗和辅助电源效率，实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器。",
+    "sha256": "51fcf6ae11baf2c10dbed64b59a795bf2206445660a14a24f4ed69dd98022fe9"
+  },
+  "fields": {
+    "full_bridge": {
+      "value": true,
+      "unit": "",
+      "operator": "eq",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制",
+          "start": 0,
+          "end": 27
+        }
+      ]
+    },
+    "unipolar_spwm": {
+      "value": true,
+      "unit": "",
+      "operator": "eq",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制",
+          "start": 0,
+          "end": 27
+        }
+      ]
+    },
+    "digital_pi": {
+      "value": true,
+      "unit": "",
+      "operator": "eq",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制",
+          "start": 0,
+          "end": 27
+        }
+      ]
+    },
+    "loss_budget": {
+      "value": true,
+      "unit": "",
+      "operator": "eq",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "通过优化开关损耗、导通损耗和辅助电源效率",
+          "start": 28,
+          "end": 48
+        }
+      ]
+    },
+    "inverter": {
+      "value": true,
+      "unit": "",
+      "operator": "eq",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ]
+    },
+    "output_w": {
+      "value": 48,
+      "unit": "W",
+      "operator": "eq",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ]
+    },
+    "efficiency_pct": {
+      "value": 88,
+      "unit": "%",
+      "operator": "min",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ]
+    },
+    "regulation_pct": {
+      "value": 0.2,
+      "unit": "%",
+      "operator": "max",
+      "evidence": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ]
+    }
+  },
+  "conflicts": [],
+  "unparsed": [],
+  "reference_search": {
+    "query": "逆变器 全桥 单极性SPWM 数字PI 损耗优化"
+  },
+  "pending": [
+    {
+      "field": "output_v",
+      "question": "交流输出有效值是多少？"
+    },
+    {
+      "field": "output_hz",
+      "question": "输出频率是多少？"
+    },
+    {
+      "field": "switch_hz",
+      "question": "开关频率是多少？"
+    },
+    {
+      "field": "thd_pct",
+      "question": "THD 限值是多少？"
+    },
+    {
+      "field": "load_range",
+      "question": "确认负载类型、调整率测量范围和分母。"
+    },
+    {
+      "field": "power_boundary",
+      "question": "确认辅助电源计入方式及效率测试条件。"
+    },
+    {
+      "field": "isolation",
+      "question": "确认隔离、保护与耐压要求。"
+    },
+    {
+      "field": "controller",
+      "question": "确认 MCU、反馈量和控制周期。"
+    },
+    {
+      "field": "input_v",
+      "question": "外部输入的电压范围是多少？如无外部输入请说明。"
+    },
+    {
+      "field": "board_mm",
+      "question": "板尺寸或安装空间有限制吗？"
+    },
+    {
+      "field": "cost_cny",
+      "question": "单板成本上限和估算批量是多少？"
+    }
+  ]
+}

@@ -98,6 +98,18 @@ class Circuit:
         return self.branches[-1]
 
     def _recognize(self):
+        from reda.inverter.bridge import identify
+        if any(p.get('pin_names') for p in self.parts.values()):
+            detected = identify(self.parts,self.pins)
+            for stage in detected['converters'][:32]:
+                if 'refs' in stage:
+                    self._add(stage['kind'],'功率转换候选，需核实极性和负载',stage['refs'],[stage['node']])
+            for bridge in detected['bridges'][:32]:
+                self._add('full_bridge','两组 D/G/S 桥臂共用母线，需核对开关类型和驱动时序',
+                          bridge['refs'],bridge['rails']+bridge['outputs']+bridge['gates'])
+            for leg in detected['legs'][:32]:
+                self._add('half_bridge','共用开关节点的上下管候选',[leg['high'],leg['low']],
+                          [leg['positive'],leg['negative'],leg['mid'],*leg['gates']])
         timers, amps, lamps = [], [], []
         for ref, pins in self.pins.items():
             kind = self.kind[ref]

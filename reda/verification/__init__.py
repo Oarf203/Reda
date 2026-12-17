@@ -95,7 +95,39 @@ def _drc(project,path,model):
                 violations=result['violations'],scope='仅核对所附报告，未执行 DRC 或核验来源')
 
 
-def _criteria(criteria,model,selected):
+def _simulate(model,criterion,request):
+    """Run the fixed 555 template with values from this candidate. A measured period is model evidence only."""
+    from reda import simulation
+    keys = {'model','vcc','tolerance'}
+    require(isinstance(request,dict) and {'model','vcc'}<=set(request)<=keys,'仿真请求只接受 model、vcc、tolerance')
+    branches = [b for b in model['branches'] if b['kind']=='timer_rc' and 'period_s' in b.get('nominal',{})]
+    caps = [r for r in (branches[0]['refs'] if len(branches)==1 else [])
+            if model['components'].get(r,{}).get('kind')=='capacitor']
+    if len(branches)!=1 or len(caps)!=1:
+        return dict(status='UNVERIFIED',reason='需要且仅有一个已取得全部标称值的 555 定时分支')
+    nominal = branches[0]['nominal']
+    try:
+        run = simulation.sweep(request['model'],nominal['ra_ohm'],nominal['rb_ohm'],branches[0]['inputs_si'][caps[0]],
+                               request['vcc'],request.get('tolerance') or {})
+    except (simulation.SimulationError,OSError) as exc:
+        return dict(status='UNVERIFIED',reason=str(exc))
+    measured = run['nominal']
+    row = dict(status='UNVERIFIED',reason=run['reason'],model=measured['model'],netlist_sha256=measured['netlist_sha256'],
+               ideal_s=measured['ideal_s'],tolerance=run['tolerance'],assumption=run['assumption'],note=measured['note'],
+               period_s=measured.get('period_s'),swing_v=measured.get('swing_v'),range_s=run['range_s'],vcc=request['vcc'])
+    if run['status']=='MEASURED':
+        values = {'nominal':row['period_s'],**dict(zip(('low','high'),run['range_s'] or ()))}
+        row['comparison'] = {k:acceptance.compare(criterion,v,'s') for k,v in values.items()} if criterion else {}
+        if criterion and row['comparison']['nominal']=='outside' and criterion['priority']=='required':
+            row['status'] = 'FAIL'
+        elif row['comparison'] and all(v=='within' for v in row['comparison'].values()):
+            row['status'] = 'PASS'
+        else:
+            row['reason'] = '周期未与可比较的验收范围逐项相符，需人工判读'
+    return row
+
+
+def _criteria(criteria,model,selected,simulated=None):
     rows = []
     for c in criteria['criteria']:
         row = dict(id=c['id'],label=c['label'],target=c['target'],priority=c['priority'],
@@ -107,6 +139,11 @@ def _criteria(criteria,model,selected):
                 row.update(nominal_s=values[0],comparison=acceptance.compare(c,values[0],'s'))
                 if row['comparison']=='outside' and c['priority']=='required':
                     row['status']='FAIL'
+            if simulated and simulated.get('period_s') is not None:
+                row.update(simulated_s=simulated['period_s'],simulated_range_s=simulated['range_s'],
+                           simulated_status=simulated['status'])
+                if simulated['status']=='FAIL':
+                    row['status']='FAIL'
         if c['field']=='breathing' and c['target']['value'] is True:
             row['ramp_detected'] = any(b['kind']=='ramp_led' for b in model['branches'])
         rows.append(row)
@@ -114,7 +151,7 @@ def _criteria(criteria,model,selected):
 
 
 @read_scope()
-def verify(project,folder,result,*,drc_file=None,check_format=False,propose=False):
+def verify(project,folder,result,*,drc_file=None,check_format=False,propose=False,simulate=None):
     project = Path(project).resolve(strict=True)
     active = security.ACTIVE.get()
     if active and Path(active[0]).resolve()!=project:
@@ -150,7 +187,10 @@ def verify(project,folder,result,*,drc_file=None,check_format=False,propose=Fals
             checks['format'] = service.execute(project,'verify_format',target)
             require(checks['format']['snapshot']==model['snapshot'] and checks['format']['status'] in ('PASS','FAIL'),
                     '格式检查未返回本版有效结果')
-        criteria = _criteria(docs[1],model,result['verify'])
+        if simulate is not None:
+            period = next((c for c in docs[1]['criteria'] if c['field']=='period_s'),None)
+            checks['simulation'] = _simulate(model,period,simulate)
+        criteria = _criteria(docs[1],model,result['verify'],checks.get('simulation'))
         failures = [k for k,v in checks.items() if v['status']=='FAIL']
         failures.extend(c['id'] for c in criteria if c['status']=='FAIL')
         report = dict(schema='reda.verification.v1',status='FAIL' if failures else 'UNVERIFIED',

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- 16–24 px: thicker trace, solid pads, no drill holes, tighter tile. -->
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="#0f6f66"/>
+  <path d="M76 196V80L100 56H146L182 92V104L152 134H76M120 134L180 194" fill="none" stroke="#eef6f1" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#e9b949">
+    <circle cx="76" cy="196" r="26"/>
+    <circle cx="180" cy="196" r="26"/>
+  </g>
+</svg>

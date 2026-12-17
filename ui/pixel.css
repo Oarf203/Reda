@@ -18,7 +18,7 @@ html[data-wallpaper="pixel"] :is(body>aside,body>main,#browser,dialog,.chat-opti
 html[data-wallpaper="pixel"] body>main {background:var(--paper)}
 html[data-wallpaper="pixel"] header {background:var(--mint);border-bottom:2px solid var(--ink)}
 html[data-wallpaper="pixel"] body>aside:first-of-type header strong::before {
-  background:#224660;color:#fff3aa;border-radius:0;box-shadow:3px 3px #549288;
+  box-shadow:none;filter:drop-shadow(3px 3px 0 #549288);
 }
 html[data-wallpaper="pixel"] :is(button,select,#tabs, .chat-composer) {
   background:#e0ebf3; border:2px solid var(--ink); box-shadow:var(--bevel);
@@ -37,3 +37,4 @@ html[data-wallpaper="pixel"] button:enabled:active {box-shadow:inset 3px 3px #91
 html[data-wallpaper="pixel"] #tree i {box-shadow:1px 1px var(--ink)}
 html[data-wallpaper="pixel"] .chat-messages strong:nth-of-type(odd)+pre {background:#d5f3df;border-left:4px solid #387e72}
 html[data-wallpaper="pixel"] #panel-body pre {background:var(--paper)}
+html[data-wallpaper="pixel"] .toolbar-menu-list {background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px var(--shadow)}

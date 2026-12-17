@@ -2,7 +2,7 @@ const inspector=(()=>{
   const spec=board=>({file:board.file,snapshot:board.snapshot});
   const call=(name,project,stage,params)=>invoke(name,project,stage,JSON.stringify(params));
   function view(title){
-    const body=modal(title);
+    const body=sheet(title);
     body.className='inspector';
     return body;
   }
@@ -106,6 +106,82 @@ const inspector=(()=>{
     return ()=>({refs:[...marked],license:license.value,ports:JSON.parse(ports.value||'{}'),
       records:JSON.parse(records.value||'[]').map(r=>({...r,snapshot:ir.snapshot}))});
   }
+  function assembly(body,project,stage,board,a){
+    const panel=el('details','',body);panel.className='assembly';
+    el('summary','模块库与自动组合',panel);
+    const invokeTool=(name,params)=>call(name,project,stage,params);
+    const list=el('div','',panel),form=el('div','',panel);
+    const labels=[];
+    function add(){
+      const i=el('input','',form);
+      i.placeholder='模块名称关键词';
+      i.ariaLabel='位置 M'+(labels.length+1);
+      labels.push(i);
+    }
+    add();add();
+    el('button','增加模块',panel).onclick=e=>{add();e.target.disabled=labels.length>=12;};
+    const budget=el('input','',panel);
+    budget.type='number';budget.min=1;budget.max=100;budget.value=24;budget.ariaLabel='最多尝试次数';
+    el('small','最多尝试次数',panel);
+    const cost=el('input','',panel);
+    cost.type='number';cost.min=0;cost.placeholder='物料上限（分，可选）';
+    const preview=el('button','比较组合方案',panel);
+    const output=el('div','',panel);
+    panel.oninput=()=>output.replaceChildren();
+    async function refresh(){
+      try{
+        const rows=await invokeTool('module_list',{});
+        list.replaceChildren();
+        el('p',rows.length?rows.map(m=>m.name).join(' · '):'当前项目暂无模块',list);
+      }catch(e){list.textContent=String(e);}
+    }
+    panel.ontoggle=()=>{if(panel.open)refresh();};
+    preview.onclick=async()=>{
+      output.replaceChildren();
+      const target=el('div','',output);
+      const slots=Object.fromEntries(labels.map((i,k)=>['M'+(k+1),i.value.trim()]));
+      const args={slots,budget:budget.valueAsNumber};
+      if(cost.value)args.max_fen=cost.valueAsNumber;
+      preview.disabled=true;
+      try{
+        const r=await invokeTool('synthesis_plan',args);
+        if(!target.isConnected)return;
+        el('strong',r.status+' · '+r.scope,target);
+        if(r.missing.length)el('p','未找到模块 '+r.missing.join('、'),target);
+        for(const t of r.attempts){
+          const d=el('details','',target);
+          el('summary','方案 '+t.iteration+' · '+t.status+' · '+(t.score==null?
+            [...t.failures,...t.blocked,...t.unknown].join('，'):t.score+' 分 · '+(t.total_fen==null?'报价不全':t.total_fen+' 分钱')),d);
+          el('pre',JSON.stringify(t,null,2),d);
+        }
+        if(!r.candidate)return;
+        const best=r.candidate;
+        el('p','优选方案 '+best.choice.iteration+' · '+best.verification.pins+' 个引脚 · 采购 '+best.materials.status,target);
+        const save=el('button','保存候选网表',target);
+        save.onclick=async()=>{
+          save.disabled=true;
+          try{
+            const receipt=await invokeTool('synthesis_publish',{...args,plan_id:r.plan_id});
+            el('p',receipt.source+' · 工程基线 '+receipt.baseline.status,target);
+          }catch(e){el('p',String(e),target);save.disabled=false;}
+        };
+      }catch(e){target.textContent=String(e);}finally{preview.disabled=false;}
+    };
+    const reg=el('details','',panel);
+    el('summary','从当前板提取模块',reg);
+    const pair=el('div','',reg);pair.className='board-pair';
+    const selection=overview(pair,project,a,new Set());
+    const name=el('input','',reg);name.placeholder='模块名称';
+    const save=el('button','保存到模块库',reg),status=el('p','',reg);
+    save.onclick=async()=>{
+      save.disabled=true;
+      try{
+        const item=await invokeTool('module_register',{board:spec(board),version:a.snapshot,name:name.value,selection:selection()});
+        status.textContent=item.name+' · '+item.id+(item.undeclared.length?' · 未声明 '+item.undeclared.join('、'):'');
+        await refresh();
+      }catch(e){status.textContent=String(e);}finally{save.disabled=false;}
+    };
+  }
   function compare(body,project,stage,board,a){
     const choose=el('select','',body),file=el('select','',body),result=el('div','',body);
     choose.add(new Option('选择参考项目',''));
@@ -187,8 +263,38 @@ const inspector=(()=>{
       const model=await call('design_model',project,actor,spec(data.board));
       if(!body.isConnected)return;
       body.replaceChildren();
-      if(action==='compare')compare(body,project,actor,data.board,model);
-      else (action==='bom'?material:topology)(body,model,data.board);
+      if(action==='compare'){
+        compare(body,project,actor,data.board,model);
+        assembly(body,project,actor,data.board,model);
+      }else if(action==='bom'){
+        const audit=el('button','核对物料与替代料',body),output=el('div','',body);
+        const assemble=el('button','交互式装配图',body);assemble.className='bom-ibom';
+        body.insertBefore(assemble,output);
+        assemble.onclick=async()=>{
+          assemble.disabled=true;
+          try{
+            const r=await call('pcb_ibom',project,actor,{board:spec(data.board),options:{}});
+            if(!output.isConnected)return;
+            output.replaceChildren();
+            boardInsight.ibom(output,r,{project});
+          }catch(e){output.textContent=String(e);}finally{assemble.disabled=false;}
+        };
+        audit.onclick=async()=>{
+          audit.disabled=true;
+          try{
+            const r=await call('parts_review',project,actor,{board:spec(data.board),version:model.snapshot});
+            output.replaceChildren();
+            el('p',r.status+' · '+r.scope,output);
+            listing(output,Object.entries(r.lines),([ref,item],parent)=>{
+              const d=el('details','',parent);
+              el('summary',ref+' · '+item.mpn+' · '+item.status,d);
+              el('pre',JSON.stringify(item,null,2),d);
+            });
+          }catch(e){output.textContent=String(e);}finally{audit.disabled=false;}
+        };
+        material(body,model,data.board);
+      }
+      else topology(body,model,data.board);
     }catch(e){body.textContent=String(e);}
   }
   async function sessions(project,actor){

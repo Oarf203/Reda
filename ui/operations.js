@@ -1,9 +1,10 @@
 // Keep the project and permanent stage key fixed for the lifetime of the dialog.
-$('#workbench-tools').onclick = () => {
+// Tools are grouped by purpose: design work, records, and diagnostics.
+function openOperations(initial = 'workflow') {
   const project = selectedProject, stage = selectedStage || 'project';
   if (!project) return error('请先选择项目');
   const data = folders.get(project).data;
-  const body = modal(`工程与时间线 · ${project}`);
+  const body = modal(`工程工具 · ${project}`);
   body.className = 'operations';
   const controls = el('nav','',body);
   const search = el('div','',body), form = el('div','',body);
@@ -20,6 +21,7 @@ $('#workbench-tools').onclick = () => {
   const content = el('section','',body);
   content.setAttribute('aria-live','polite');
   const actions = {timeline:'时间线',workflow:'设计流程',project_index:'工程索引',reference_search:'参考检索',resume_checks:'断点检查',doctor:'环境体检',evaluate:'离线评测'};
+  const groups = [['设计',['workflow','reference_search','project_index']],['记录',['timeline']],['诊断',['resume_checks','doctor','evaluate']]];
   const states = {pass:'通过',fail:'未通过',unverified:'缺少有效证据',error:'失败',completed:'完成'};
   let sequence = 0;
   function line(text, detail) {
@@ -34,48 +36,10 @@ $('#workbench-tools').onclick = () => {
     el('pre',JSON.stringify(value,null,2),row);
     return row;
   }
-  function timeline(result) {
-    el('p',stage==='project'?'全部工序 · 最近 80 条事件，用量按全部记录汇总':displayStage(data,stage)+' · 当前工序',content);
-    for (const t of result.totals) {
-      const hit = t.reported ? `${(100*t.cached/t.reported).toFixed(1)}%` : '未上报';
-      const cost = t.priced ? `估算 ${t.cost.toFixed(6)}（${t.priced} 次）` : '未计价';
-      line(`${t.provider} · ${t.model} · ${t.requests} 次\n已报输入 ${t.prompt} / 输出 ${t.completion}，用量不全 ${t.unknown} 次`,
-           `缓存命中 ${hit}\n${cost}`);
-    }
-    for (const event of result.events) {
-      const d = event.detail;
-      if (event.kind==='edit' && d.status==='reconcile_pending') {
-        const operation = d.ref && d.target ? `${d.ref} → (${d.target.x}, ${d.target.y}) mil`
-          : (Array.isArray(d.skills) && d.skills.length ? d.skills.join(' → ') : d.operation_id);
-        const row = details(`副本待核对 · ${operation}`,d,'error');
-        el('p','请先确认编辑器已停止写入，核对候选文件和备份。解除拦截不会发布或重试。',row);
-        const label = el('label','',row);
-        const checked = el('input','',label);
-        checked.type = 'checkbox';
-        label.append(`已核对 ${d.manifest} 的 ${operation} 操作`);
-        const ack = el('button','解除编辑拦截',row);
-        ack.disabled = true;
-        checked.onchange = () => { ack.disabled = !checked.checked; };
-        ack.onclick = async () => {
-          if (!checked.checked) return;
-          ack.disabled = true;
-          try {
-            await invoke('ack_edit',project,event.stage,d.operation_id);
-            if (row.isConnected) await run('timeline');
-          } catch (e) { ack.disabled = false; el('p',String(e),row); }
-        };
-        continue;
-      }
-      const title = {model:'模型',request_error:'请求失败',check:'复核',tool:'工具',import_board:'导入',evaluate:'评测',probe:'模型检测',ack_edit:'已人工核对副本'}[event.kind] || event.kind;
-      const status = event.kind==='request_error' ? 'error' : d.status;
-      const label = toolNames[d.name] || d.name || d.model || d.provider || '';
-      const retry = d.attempts>1 ? ` · 已重试 ${d.attempts-1} 次` : '';
-      details(`${event.time} UTC · ${displayStage(data,event.stage)} · ${title} ${label} ${states[d.status]||d.status||''}${retry}`,d,status);
-    }
-    if (!result.events.length) el('p','暂无执行记录。可运行离线评测，再回到时间线查看结果。',content);
-  }
+
+
   function render(action, result, arg) {
-    if (action==='timeline') return timeline(result);
+    if (action==='timeline') return renderTimeline(result,{project,stage,data,content,line,details,run,states});
     if (action==='doctor') {
       for (const [k,v] of Object.entries(result)) line(k,Array.isArray(v)?v.join('、')||'暂无':String(v));
     } else if (action==='evaluate') {
@@ -282,6 +246,9 @@ $('#workbench-tools').onclick = () => {
       group.className = 'reference-item';
       const label = `${c.title}${score}${row.status?' · '+state[row.status]:''}`;
       el('strong',label,group);
+      const features=[c.content_hits?.length?'内容命中 '+c.content_hits.join('、'):'',
+        c.similarity?'拓扑相似度 '+Math.round(100*c.similarity)+'%':'',c.measured?'有实测通过声明':''].filter(Boolean);
+      if(features.length)el('small',features.join(' · '),group);
       if (comparison?.shortlist?.includes(c.id)) el('p','复用候选前三 · 待复核',group).className='source';
       if (row.gates?.length) el('p','暂停直接复用 · '+row.gates.join('，'),group).className='scope-note';
       const policy = c.policy==='research_only'?'仅供研究':'许可待审';
@@ -289,6 +256,9 @@ $('#workbench-tools').onclick = () => {
       for (const issue of row.conflicts||[]) el('p',issue,group).className='scope-note';
       const bar = el('div','',group);
       bar.className = 'reference-row';
+      if(c.source==='local'||c.detail?.boards?.length)
+        el('button','搜相似电路',bar).onclick=()=>reference('reference_search',{
+          query:results.query,similar:c.id,...(voltage.value.trim()?{voltage:voltage.value.trim()}:{})});
       const button = (title,action) => {
         const btn = el('button',title,bar);
         btn.onclick = () => reference(action,{id:c.id});
@@ -323,6 +293,7 @@ $('#workbench-tools').onclick = () => {
   const mode = el('select','',workflow);
   mode.ariaLabel = '流程步骤';
   const modes = {plan:['需求与验收规划','一句话硬件需求'],find:['项目经验','经验关键词'],
+    inverter:['逆变器分析','项目内配置 JSON 或 @demo'],
     preview:['修改预览','审查材料目录'],verify:['候选复验','审查材料目录'],
     check:['交付复核','交付目录'],capabilities:['能力目录','']};
   for (const [key,[label]] of Object.entries(modes)) {
@@ -330,6 +301,10 @@ $('#workbench-tools').onclick = () => {
   }
   const entry = refField(workflow,'一句话硬件需求',8000);
   const receipt = refField(workflow,'项目内回执 JSON 路径',256);
+  const spiceLabel=el('label','',workflow);
+  const spice=el('input','',spiceLabel);
+  spice.type='checkbox';
+  spiceLabel.append(' ngspice');
   const start = el('button','生成计划',workflow);
   start.type = 'submit';
   const drafts = new Map();
@@ -339,9 +314,14 @@ $('#workbench-tools').onclick = () => {
     entry.hidden = !hint;
     entry.required = !!hint && mode.value!=='find';
     entry.placeholder = entry.ariaLabel = hint;
-    entry.value = drafts.get(mode.value)||'';
-    receipt.hidden = mode.value!=='verify';
-    receipt.required = !receipt.hidden;
+    const power=mode.value==='inverter';
+    entry.value = drafts.get(mode.value)??(power?'@demo':'');
+    spiceLabel.hidden=!power;
+    receipt.hidden = mode.value!=='verify'&&!power;
+    receipt.required = mode.value==='verify';
+    receipt.placeholder=receipt.ariaLabel=power?'实测 JSON 路径（可选）':'项目内回执 JSON 路径';
+    receipt.value=drafts.get(mode.value+'-evidence')||'';
+    receipt.oninput=()=>drafts.set(mode.value+'-evidence',receipt.value);
     start.textContent = mode.value==='plan'?'生成计划':label;
   }
   mode.onchange = () => { ++sequence; content.replaceChildren(); switchMode(); };
@@ -351,6 +331,7 @@ $('#workbench-tools').onclick = () => {
     if (start.disabled) return;
     const name = mode.value, value = entry.value.trim();
     const params = {plan:{text:value},find:{query:value},preview:{folder:value},check:{folder:value},
+      inverter:{file:value,simulate:spice.checked,measurements:receipt.value.trim()||null},
       verify:{folder:value,receipt:receipt.value.trim(),propose:true},capabilities:{}}[name];
     drafts.set(name,value);
     const seq = ++sequence;
@@ -362,6 +343,11 @@ $('#workbench-tools').onclick = () => {
       content.replaceChildren();
       if (name==='plan') {
         const {acceptance:a,execution_plan:p} = result;
+        if(result.power_budget){
+          const b=result.power_budget;
+          line('额定点总输入上限',b.input_limit_w.toFixed(3)+' W');
+          line('整机损耗上限',b.loss_limit_w.toFixed(3)+' W');
+        }
         line(`验收项 ${a.criteria.length} · 待确认 ${a.questions.length}`,`计划任务 ${p.tasks.length}`);
         for (const q of a.questions) line(q.question,q.field);
         for (const item of a.criteria) details(`${item.label} · ${item.priority}`,item);
@@ -377,6 +363,43 @@ $('#workbench-tools').onclick = () => {
           notice = '';
           run('reference_search');
         };
+      } else if (name==='inverter') {
+        const c=result.checks,t=result.targets;
+        line((result.example?'合成示例 · ':'')+t.output_w+' W 全桥逆变器',result.status);
+        line('损耗上限',c.selection.loss_limit_w.toFixed(3)+' W');
+        for(const r of c.selection.rows)
+          line(r.mpn+' · '+r.status,r.total_w.toFixed(3)+' W · 估算 '+r.efficiency_pct.toFixed(2)+'%');
+        for(const row of c.sweep.summary||[])
+          line(row.bus_v+' V 母线 · 模型调整率',row.regulation_pct.toFixed(5)+'%');
+        line('实测记录',c.bench.status);
+        const points=c.sweep.points||[];
+        if(points.length){
+          const select=el('select','',content);
+          select.ariaLabel='波形工况';
+          points.forEach((p,i)=>select.add(new Option(p.bus_v+' V · '+(100*p.load)+'% 负载',i)));
+          const canvas=el('canvas','',content);
+          canvas.width=760;canvas.height=220;
+          canvas.style.cssText='width:100%;display:block;background:#11232c';
+          const caption=el('small','',content);
+          select.onchange=()=>{
+            const p=points[select.selectedIndex],ctx=canvas.getContext('2d');
+            ctx.clearRect(0,0,760,220);
+            ctx.lineWidth=1;ctx.strokeStyle='#39505c';
+            for(let j=0;j<5;j++){ctx.beginPath();ctx.moveTo(0,15+j*47);ctx.lineTo(760,15+j*47);ctx.stroke();}
+            ctx.beginPath();ctx.strokeStyle='#67dfba';ctx.lineWidth=2.5;
+            const peak=Math.max(...p.samples.map(Math.abs),t.output_v*Math.SQRT2);
+            p.samples.forEach((v,i)=>ctx.lineTo(760*i/(p.samples.length-1),109-v*94/peak));
+            ctx.stroke();
+            caption.textContent='输出电压 · 1 周期 · '+p.rms_v.toFixed(4)+' Vrms · 2 至 15 次谐波 '+p.thd_2_15_pct.toFixed(3)+'%';
+          };
+          select.onchange();
+        }
+        for(const [key,label] of Object.entries({topology:'拓扑',selection:'器件和损耗',control:'调制和 PI',
+          sweep:'负载扫描',spice:'ngspice 复算',layout:'PCB 复核',firmware:'控制核心',bench:'实测验收'})){
+          const d=details(label+' · '+c[key].status,c[key]);
+          if(key==='firmware'&&c[key].code)d.querySelector('pre').textContent=c[key].scope+'\n'+c[key].code;
+        }
+        details('版本与目标',{revision:result.revision,targets:t,measurements:result.measurement_digest});
       } else if (name==='find') {
         line(`项目经验 ${result.cards.length}`,`已排除过期记录 ${result.excluded}`);
         for (const item of result.cards) details(item.topic,item);
@@ -395,7 +418,7 @@ $('#workbench-tools').onclick = () => {
   async function run(action,arg='') {
     const seq = ++sequence;
     const indexing = action==='project_index' || action==='import_board';
-    for (const btn of controls.children) {
+    for (const btn of controls.querySelectorAll('button')) {
       btn.setAttribute('aria-pressed',String(btn.dataset.id===(indexing?'project_index':action)));
       btn.disabled = btn.dataset.id===action || action==='import_board';
     }
@@ -404,12 +427,12 @@ $('#workbench-tools').onclick = () => {
     workflow.hidden = action!=='workflow';
     if (!workflow.hidden) {
       content.replaceChildren();
-      for (const btn of controls.children) btn.disabled = false;
+      for (const btn of controls.querySelectorAll('button')) btn.disabled = false;
       if (!entry.hidden) entry.focus();
       return;
     }
     if (!refs.hidden) {
-      for (const btn of controls.children) btn.disabled = false;
+      for (const btn of controls.querySelectorAll('button')) btn.disabled = false;
       renderRefs();
       queryRef.focus();
       return;
@@ -428,14 +451,23 @@ $('#workbench-tools').onclick = () => {
       if (seq===sequence) for (const node of body.querySelectorAll('nav button,.query > *')) node.disabled = false;
     }
   }
-  for (const [id,title] of Object.entries(actions)) {
-    const btn = el('button',title,controls);
-    btn.dataset.id = id;
-    btn.onclick = () => run(id,id==='project_index'?field.value.trim():'');
+  for (const [label,ids] of groups) {
+    const group = el('div','',controls);
+    group.className = 'op-group';
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label',label);
+    el('span',label,group);
+    for (const id of ids) {
+      const btn = el('button',actions[id],group);
+      btn.dataset.id = id;
+      btn.onclick = () => run(id,id==='project_index'?field.value.trim():'');
+    }
   }
   const query = () => run('project_index',field.value.trim());
   el('button','查询',search).onclick = query;
   el('button','导入副本',form).onclick = () => run('import_board',path.value.trim());
   field.onkeydown = e => {if (e.key==='Enter' && !e.isComposing) query();};
-  run('timeline');
-};
+  run(initial);
+}
+$('#workbench-tools').onclick = () => openOperations('workflow');
+$('#diagnostics').onclick = () => openOperations('doctor');

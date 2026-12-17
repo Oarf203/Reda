@@ -14,7 +14,8 @@ from reda.skills.registry import require
 from . import verify
 
 
-LABELS = dict(design='工程基线',pins='PCB 与网表逐脚比对',drc='所附 DRC 报告',format='PCB 格式',erc='ERC')
+LABELS = dict(design='工程基线',pins='PCB 与网表逐脚比对',drc='所附 DRC 报告',format='PCB 格式',erc='ERC',
+              simulation='ngspice 周期仿真')
 
 
 def render(report):
@@ -31,12 +32,20 @@ def render(report):
             lines.append('  - '+_quote(f"{d['ref']} {d['field']}：PCB {d['pcb']}，网表 {d['enet']}"))
         if key=='drc' and 'count' in row:
             lines.append(f"  - 违规 {row['count']} 项")
+        if key=='simulation' and row.get('period_s') is not None:
+            lines.append(f"  - 模型 {_quote(row['model']['name'])}，供电 {row['vcc']} V，仿真周期 {row['period_s']:.4g} s，"
+                         f"公式值 {row['ideal_s']:.4g} s")
+            if row.get('range_s'):
+                lines.append(f"  - 容差范围 {row['range_s'][0]:.4g} 到 {row['range_s'][1]:.4g} s")
+            lines.append('  - '+_quote(row['assumption']+'。'+row['note']))
     lines += ['', '## 验收证据', '']
     for row in report['criteria']:
         tag = '本次复验' if row['affected'] else '其他验收项'
         lines.append(f"- {row['label']}（{tag}）：{row['status']}。需提供{_quote(row['required'])}。")
         if 'nominal_s' in row:
             lines.append(f"  - 估算 {row['nominal_s']:.3f} s，不是实测值。")
+        if 'simulated_s' in row:
+            lines.append(f"  - 仿真 {row['simulated_s']:.3f} s，是模型结果，不是实测值。")
     lines += ['', '需重新取得的证据：'+'、'.join(report['invalidated'])+'。']
     if report['repair']:
         repair = report['repair']
@@ -80,12 +89,20 @@ def main(argv=None):
     cli.add_argument('--drc',help='项目内 DRC JSON，须附 snapshot 和 pcb_sha256')
     cli.add_argument('--check-format',action='store_true',help='调用嘉立创 CLI 检查候选 PCB 文件格式')
     cli.add_argument('--propose',action='store_true',help='仅提出受限修复清单，需另行审批')
+    cli.add_argument('--sim-model',type=Path,help='555 的 SPICE 模型文件，须为单个普通子电路库；用 ngspice 仿真定时周期')
+    cli.add_argument('--vcc',type=float,help='仿真供电电压 V，使用 --sim-model 时必填')
+    cli.add_argument('--tol-r',type=float,default=0,help='电阻容差比例，如 0.01')
+    cli.add_argument('--tol-c',type=float,default=0,help='电容容差比例，如 0.2')
     cli.add_argument('--out',type=Path,help='项目内新建报告目录，若有修复清单则同时导出 repair 子目录')
     args = cli.parse_args(argv)
     try:
         project = args.project.resolve(strict=True)
         receipt = load_json(args.receipt)
-        report = verify(project,args.folder,receipt,drc_file=args.drc,check_format=args.check_format,propose=args.propose)
+        require((args.sim_model is None)==(args.vcc is None),'--sim-model 与 --vcc 须同时给出')
+        simulate = None if args.sim_model is None else dict(
+            model=str(args.sim_model),vcc=args.vcc,tolerance=dict(r=args.tol_r,c=args.tol_c))
+        report = verify(project,args.folder,receipt,drc_file=args.drc,check_format=args.check_format,
+                        propose=args.propose,simulate=simulate)
         require(fingerprint(load_json(args.receipt))==report['receipt_sha256'],'复验期间回执变化')
         if args.out:
             with security.guard(project,'project','project','H6 导出报告',str(args.out)),security.session(project,'project'):

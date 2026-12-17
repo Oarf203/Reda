@@ -91,7 +91,7 @@ def recover_checks(project):
 
 def run(project, stage, cards=None):
     from reda.core.locks import writer
-    from reda.model.library import preferences
+    from reda.core.preferences import preferences
     with writer(project):
         if stage not in catalog.ids(project):
             raise ValueError('未知工序')

@@ -1,12 +1,12 @@
 """S1 / S4. Per-project index and immutable evidence outside imported projects."""
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from reda.core.digest import encode, fingerprint, sha
 import json
 import os
 from pathlib import Path
 import re
-import sqlite3
+from reda.core.database import session as db_session
 from tempfile import NamedTemporaryFile
 
 from reda.core import security
@@ -62,7 +62,7 @@ class Index:
 
     @contextmanager
     def database(self):
-        with closing(sqlite3.connect(self.root/'index.sqlite3', timeout=5)) as db, db:
+        with db_session(self.root/'index.sqlite3', timeout=5) as db:
             db.execute('CREATE TABLE IF NOT EXISTS entries(kind TEXT, id TEXT, data TEXT, PRIMARY KEY(kind,id))')
             yield db
 

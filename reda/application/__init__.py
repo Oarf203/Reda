@@ -2,7 +2,8 @@
 from pathlib import Path
 
 from reda import acceptance, delivery, learning, planning, requirements, skills, verification
-from reda.core import capabilities, security
+from reda.core import security
+from . import capabilities
 from reda.core.arguments import REFERENCE_FIELDS
 from reda.core.jsonio import load_json
 from reda.hardware_ir import checked, service as hardware
@@ -14,8 +15,14 @@ def plan(project, text: str) -> dict:
         raise ValueError('需要 1 到 8000 字的需求')
     req = requirements.parse(text)
     criteria = acceptance.build(req)
-    return dict(requirements=req,acceptance=criteria,execution_plan=planning.build(req,criteria,project=project),
-                authorized=False)
+    result = dict(requirements=req,acceptance=criteria,execution_plan=planning.build(req,criteria,project=project),
+                  authorized=False)
+    fields = req['fields']
+    if (fields.get('inverter',{}).get('value') and fields.get('output_w',{}).get('operator')=='eq'
+            and fields.get('efficiency_pct',{}).get('operator') in ('min','eq')):
+        from reda.inverter.loss import budget
+        result['power_budget'] = budget(fields['output_w']['value'],fields['efficiency_pct']['value'])
+    return result
 
 
 def propose(project, text, execution=None):
@@ -61,13 +68,19 @@ def _catalog(project):
     return dict(capabilities=capabilities.catalog(),authorized=False)
 
 
+def _inverter(project,file,measurements=None,simulate=False):
+    from reda.inverter import run
+    return run(project,file,measurements,simulate)
+
+
 OPERATIONS = {
+    'inverter': _inverter,
     'plan': plan, 'propose': propose, 'dispatch': _dispatch,
     'preview': _preview, 'apply': _apply, 'verify': _verify,
     'delivery': delivery.build, 'export': _deliver, 'check': delivery.check,
     'capture': learning.capture, 'find': learning.find, 'capabilities': _catalog,
 }
-ANALYSIS = frozenset(('plan','propose','preview','verify','delivery','check','find','capabilities'))
+ANALYSIS = frozenset(('plan','propose','preview','verify','delivery','check','find','capabilities','inverter'))
 
 
 def run(project, name: str, params: dict, *, actor='project'):

@@ -6,6 +6,11 @@ from decimal import Decimal
 
 # Only explicit functional terms enter the reference query, never raw user text.
 FEATURES = {
+    'inverter': ('逆变器', r'逆变器|单相逆变|inverter\b'),
+    'full_bridge': ('全桥', r'全桥|H桥|full[- ]bridge'),
+    'unipolar_spwm': ('单极性SPWM', r'(?:单极性|unipolar)\s*SPWM'),
+    'digital_pi': ('数字PI', r'(?:数字|digital)\s*PI(?![a-z])'),
+    'loss_budget': ('损耗优化', r'优化(?:开关损耗|导通损耗|辅助电源效率)'),
     'breathing': ('呼吸灯', r'呼吸灯|渐变调光|breathing\s*led'),
     'blink': ('闪烁', r'闪烁|闪灯|blinking\s*led'),
     'usb_c': ('Type-C', r'(?:usb\s*[-‑]?\s*)?(?:type\s*[-‑]?\s*c|usb\s*[-‑]?\s*c)(?![a-z])'),
@@ -21,6 +26,8 @@ FEATURES = {
     'reuse': ('复用已有设计', r'复用|沿用|参考现有'),
 }
 LABELS = {k:v[0] for k,v in FEATURES.items()}
+LABELS.update(output_w='输出有功功率',efficiency_pct='整机效率',regulation_pct='负载调整率',
+              thd_pct='电压总谐波失真',output_hz='输出频率',switch_hz='开关频率')
 LABELS.update(cells='电池节数',color='LED 颜色',period_s='呼吸周期',input_v='输入电压',
               battery_v='电池电压',output_v='输出电压',charge_ma='充电电流',capacity_mah='电池容量',
               cost_cny='成本',board_mm='板尺寸',runtime_h='续航')
@@ -30,11 +37,13 @@ UNITS = {'v':('V',1),'伏':('V',1),'mv':('V','0.001'),'毫伏':('V','0.001'),
          'a':('mA',1000),'ma':('mA',1),'毫安':('mA',1),'安':('mA',1000),
          'mah':('mAh',1),'ah':('mAh',1000),'毫安时':('mAh',1),
          'h':('h',1),'小时':('h',1),'元':('元',1)}
+UNITS.update({'w':('W',1),'瓦':('W',1),'kw':('W',1000),'%':('%',1),'％':('%',1),
+              'hz':('Hz',1),'khz':('Hz',1000),'赫兹':('Hz',1)})
 UNIT = '(?:'+'|'.join(sorted(UNITS,key=len,reverse=True))+r')(?![a-z])'
 QUANTITY = re.compile(rf'(?<![0-9.+\-])(?P<a>{NUM})\s*(?:(?P<ua>{UNIT})?\s*[-~至～–—]\s*(?P<b>{NUM})\s*)?(?P<unit>{UNIT})',re.I)
 VOLTAGE = {'input_v':r'输入(?:电压)?|供电(?:电压)?|电源(?:电压)?|vin',
            'battery_v':r'(?:锂)?电池(?:电压)?|电芯(?:电压)?|vbat',
-           'output_v':r'输出(?:电压)?|vout'}
+           'output_v':r'输出(?:电压)?(?:有效值)?|vout'}
 QUALIFIER = r'(?:范围|大约|约为|约|为|是|在|:|：|=|不超过|不高于|至多|至少|不低于|≤|≥|<=|>=|小于|大于|<|>|\s)*'
 NEGATIVE = r'(?:不要|不需要|不支持|不允许|不用|不带|无需|禁止|取消|去掉|无|非)\s*(?:使用|采用|支持|带)?\s*$'
 
@@ -50,6 +59,14 @@ def _operator(prefix,suffix):
 
 
 def _field(unit,before,after):
+    for field,pattern in {
+        '%': [('regulation_pct','负载调整率'),('thd_pct','THD|总谐波失真(?:率)?'),
+              ('efficiency_pct','(?<!电源)(?<!辅助)(?<!驱动)效率|整机效率')],
+        'Hz': [('switch_hz','开关频率|载波频率'),('output_hz','输出频率|基波频率')],
+        'W': [('output_w','输出(?:有功)?功率|额定功率|输出')]
+    }.get(unit,[]):
+        if re.search(rf'(?:{pattern}){QUALIFIER}$',before,re.I): return field
+    if unit=='W' and re.match(r'\s*(?:输出|逆变器)',after): return 'output_w'
     if unit=='V':
         if re.search(rf'(?:电池|电芯)\s*供电(?:电压)?{QUALIFIER}$',before):
             return 'battery_v'
@@ -184,7 +201,8 @@ def parse(text):
             item = dict(value=value,unit=unit,operator=op,evidence=evidence)
             claims.setdefault(key,[]).append(item)
     for key,items in claims.items():
-        invalid = any(_invalid(x) for x in items)
+        invalid = any(_invalid(x) or (key=='efficiency_pct' and
+                      max(x['value'] if isinstance(x['value'],list) else [x['value']])>100) for x in items)
         resolved = None if invalid else _resolve(items)
         if resolved is None:
             reason = '数值或范围无效' if invalid else '多个条件无法合并'
@@ -194,7 +212,15 @@ def parse(text):
             fields[key] = dict(resolved,evidence=[x['evidence'] for x in items])
     def has(key):
         return key in fields and fields[key]['value'] is not False
-    if not any(has(k) for k in ('breathing','blink','temperature_humidity','led','charging','oled')):
+    if has('inverter'):
+        for field,label in [('output_v','交流输出有效值'),('output_hz','输出频率'),('output_w','额定有功功率'),
+                            ('switch_hz','开关频率'),('thd_pct','THD 限值')]:
+            if not has(field): ask(field,label+'是多少？')
+        ask('load_range','确认负载类型、调整率测量范围和分母。')
+        ask('power_boundary','确认辅助电源计入方式及效率测试条件。')
+        ask('isolation','确认隔离、保护与耐压要求。')
+        ask('controller','确认 MCU、反馈量和控制周期。')
+    if not any(has(k) for k in ('breathing','blink','temperature_humidity','led','charging','oled','inverter')):
         ask('function','产品的主要功能和工作模式是什么？')
     if has('breathing'):
         if not has('period_s'): ask('period_s','一次完整呼吸需要多少秒？')

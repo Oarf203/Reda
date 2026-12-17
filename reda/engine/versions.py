@@ -1,10 +1,8 @@
 """Local Git snapshots with a private index, scoped to a single Reda project."""
-import os
 from pathlib import Path
 import tempfile
-import sqlite3
-import subprocess
-from contextlib import closing
+from reda.core.database import session as db_session
+from reda.integrations import git as snapshots
 
 
 def checkpoint(folder, message):
@@ -35,20 +33,9 @@ def _manage(project, action, args):
     if repo.resolve().parent != state:
         raise ValueError('版本库路径无效')
 
-    def git(*argv, optional=False):
-        env = {k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
-        cmd = ['git','-c','core.hooksPath=NUL' if os.name=='nt' else 'core.hooksPath=/dev/null',
-               '-c','user.name=Reda','-c','user.email=reda@localhost','-c','commit.gpgSign=false',
-               '--git-dir='+str(repo),'--work-tree='+str(project), *argv]
-        try:
-            result = subprocess.run(cmd, cwd=project, env=env, capture_output=True, timeout=120)
-        except subprocess.TimeoutExpired as exc:
-            raise ValueError('Git 操作超时') from exc
-        if result.returncode and not optional:
-            raise ValueError(result.stderr.decode('utf8','replace')[:600])
-        return result.stdout if not result.returncode else b''
 
-    with closing(sqlite3.connect(state/'version-policy.sqlite3',timeout=30)) as db, db:
+    git = snapshots.bind(project, repo)
+    with db_session(state/'version-policy.sqlite3',timeout=30) as db:
         db.execute('CREATE TABLE IF NOT EXISTS policy(mode TEXT NOT NULL)')
         db.execute('BEGIN IMMEDIATE')
         row=db.execute('SELECT mode FROM policy').fetchone()
@@ -57,7 +44,7 @@ def _manage(project, action, args):
             mode=args.get('mode')
             if mode not in ('latest','full'):raise ValueError('未知保留方式')
             if mode=='full' and not (repo/'HEAD').exists():
-                subprocess.run(['git','init','--bare',str(repo)],cwd=project,check=True,capture_output=True)
+                snapshots.initialize(project, repo)
             db.execute('DELETE FROM policy');db.execute('INSERT INTO policy VALUES(?)',(mode,))
         if action=='version_save' or (action=='version_auto' and mode=='full'):
             if mode!='full':raise ValueError('请先启用全量记录')

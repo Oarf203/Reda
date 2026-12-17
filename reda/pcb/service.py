@@ -140,6 +140,13 @@ def save_exchange(project,ir,board,r):
 
 def run(action,project,source,snapshot,options=None,plan_id=None,other=None):
     options={} if options is None else options
+    if action in ('pcb_ibom','pcb_dfm'):
+        from . import dfm,ibom
+        ir,board,_,_=load(project,source,snapshot,{})
+        if action=='pcb_ibom':
+            return ibom.build(board,ir,source,snapshot)
+        report=dfm.check((project/source).parent/ir['pcb'],ir,board,options)
+        return dict(report,source=source,pcb=ir['pcb'],snapshot=snapshot)
     if action in ('pcb_plan','pcb_apply'):
         report=review(project,source,snapshot,options)
         if action=='pcb_plan':
@@ -172,5 +179,7 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None):
           and not ir['baseline']['failures'] and not other_ir['baseline']['failures'])
     valid=[(rank(check),name) for name,check in [(source,a),(other['source'],b)] if not check['failures']]
     preferred=min(valid)[1] if same and valid and rank(a)!=rank(b) else None
+    from .diff import changes
     return dict(before=summary(a),after=summary(b),comparable=same,preferred=preferred,
-                status='UNVERIFIED',authorized=False,delta=hardware_ir.diff(ir,other_ir))
+                status='UNVERIFIED',authorized=False,delta=hardware_ir.diff(ir,other_ir),
+                changes=changes(ir,board,other_ir,other_board))

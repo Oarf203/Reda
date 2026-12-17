@@ -1,0 +1,25 @@
+"""Policy for reading ordinary, non-private project text."""
+import os
+from pathlib import Path, PureWindowsPath
+import re
+
+
+EXT = {'.txt','.md','.csv','.json','.xml','.c','.cpp','.h','.py','.cir','.sp','.sch',
+       '.kicad_sch','.kicad_pcb','.esch2','.epcb2','.yaml','.toml','.v','.sv','.log'}
+PRIVATE = re.compile(r'password|passwd|secret|credential|token|provider|api[-_]?key|private|^id_rsa',re.I)
+
+
+def relative(path):
+    parts = path.replace('\\','/').split('/')
+    if len(path)>240 or len(parts)>16 or any(
+            not re.fullmatch(r'[\w()+-][\w .()+-]*',p) or p.endswith(('.', ' '))
+            or (os.path.isreserved(p) if hasattr(os.path,'isreserved') else PureWindowsPath(p).is_reserved())
+            or PRIVATE.search(p) for p in parts):
+        raise ValueError('需要相对路径，禁止隐私或特殊文件')
+    if Path(path).suffix.lower() not in EXT:
+        raise ValueError('不支持该文件类型')
+    return '/'.join(parts)
+
+
+def linked(path):
+    return path.is_symlink() or bool(getattr(path.lstat(),'st_file_attributes',0) & 0x400)

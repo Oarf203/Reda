@@ -1,9 +1,10 @@
 """Durable candidate write intents. Mutations run under the project writer lock."""
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from contextvars import ContextVar
 import json
 from pathlib import Path
 import sqlite3
+from reda.core.database import session as db_session
 from uuid import uuid4
 
 from reda.core.locks import writer
@@ -22,7 +23,7 @@ def journal(root, *, create=False):
         yield None
         return
     try:
-        with closing(sqlite3.connect(path)) as db, db:
+        with db_session(path) as db:
             if create:
                 db.execute('''CREATE TABLE IF NOT EXISTS edits(
                     id TEXT PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP,

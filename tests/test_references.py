@@ -68,6 +68,29 @@ class References(unittest.TestCase):
         self.assertGreaterEqual(total,20)
         self.assertLessEqual(len(misses),total*0.1,misses)
 
+    def test_content_similarity_and_revision(self):
+        found = self.call('search',query='TLC555QDRG4')['candidates']
+        sample = next(c for c in found if c['title']=='XSAMPLE timer')
+        self.assertIn('tlc555qdrg4',sample['content_hits'])
+        clone = self.project/'other'
+        clone.mkdir()
+        (clone/'other.enet.json').write_text(self.netlist.read_text().replace('U1','U9').replace('BAT','VCC'))
+        other = self.call('search',query='unrelated',similar=sample['id'])['candidates'][0]
+        self.assertEqual((other['title'],other['similarity']),('other',1))
+        self.netlist.write_text('{}')
+        self.assertNotIn('XSAMPLE timer',[r['title'] for r in self.call('search',query='TLC555QDRG4')['candidates']])
+
+    def test_previous_measurement_breaks_equal_matches(self):
+        self.call('search',query='XSAMPLE')
+        other = self.project/'zz'
+        other.mkdir()
+        (other/'a.enet.json').write_bytes(self.netlist.read_bytes())
+        (other/'reference.json').write_text(json.dumps(dict(title='ZZ XSAMPLE',license='MIT',
+            measurement=dict(source='test',result='ok',status='pass',date='2026-01-01'))))
+        found = self.call('search',query='XSAMPLE')['candidates']
+        self.assertEqual(found[0]['title'],'ZZ XSAMPLE')
+        self.assertTrue(found[0]['measured'])
+
     def test_workflow(self):
         with patch.object(sources,'request',side_effect=AssertionError):
             sid,cid = self.search()

@@ -1,7 +1,6 @@
 """Version-bound desktop evidence, cross-project comparison and reuse planning."""
-from contextlib import closing
 from pathlib import Path
-import sqlite3
+from reda.core.database import session as db_session
 
 from reda import hardware_ir
 from reda.core import security
@@ -58,7 +57,7 @@ def _status(project):
     path = project/'.pipeline'/'conversations.sqlite3'
     jobs,agents = [],{}
     if path.is_file() and path.resolve()==path:
-        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
+        with db_session(path, readonly=True) as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if 'agents' in tables:
                 agents = dict(db.execute('SELECT scope,profile FROM agents'))
@@ -143,6 +142,20 @@ def run(project,actor,action,args):
             or not (project/'.pipeline/P0.json').is_file()):
         raise ValueError('请选择已初始化项目')
     with security.session(project,actor):
+        if action in ('module_register','module_list','parts_review','synthesis_plan','synthesis_publish'):
+            from reda.hardware_ir import service
+            if action in ('module_register','parts_review'):
+                board = args.get('board')
+                ir,_ = _model(project,board)
+                if args.get('version')!=ir['snapshot']:
+                    raise SnapshotChanged()
+                params = dict(source=ir['source'],snapshot=ir['snapshot'])
+                if action=='parts_review':
+                    return service.execute(project,'inspect_parts',params,actor=actor)
+                _selection(ir,args['selection'],args['name'])
+                return service.execute(project,'save_module',dict(params,name=args['name'],**args['selection']),actor=actor)
+            name = 'search_modules' if action=='module_list' else action
+            return service.execute(project,name,args,actor=actor)
         if action in ('engineering_check','engineering_native','schematic_plan','schematic_apply'):
             from reda.hardware_ir import service
             fields={'groups'} if action.startswith('schematic') else {'options','simulation'}
@@ -155,7 +168,7 @@ def run(project,actor,action,args):
             from reda.pcb.native import check
             ir,_=_model(project,args['board'])
             return check(project,ir['source'],ir['snapshot'])
-        if action in ('pcb_plan','pcb_apply','pcb_compare','pcb_export'):
+        if action in ('pcb_plan','pcb_apply','pcb_compare','pcb_export','pcb_ibom','pcb_dfm'):
             from reda.pcb import run as pcb_run
             allowed={'board','options'} | {'pcb_compare':{'other'},'pcb_apply':{'plan_id'}}.get(action,set())
             if set(args)!=allowed:

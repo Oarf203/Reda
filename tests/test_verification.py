@@ -195,6 +195,47 @@ class Verification(unittest.TestCase):
         with patch.object(service,'execute',side_effect=ValueError('已有铜箔')):
             self.assertEqual(propose_sync(self.project,docs,report,self.ir,params)['status'],'manual')
 
+    def timer_model(self,cap=True):
+        parts = dict(C1=dict(kind='capacitor'),R1=dict(kind='resistor'),U2=dict(kind='555'))
+        branch = dict(kind='timer_rc',refs=['C1','R1','U2'],inputs_si=dict(C1=10e-6,R1=1e4),
+                      nominal=dict(ra_ohm=1e4,rb_ohm=3e5,period_s=4.2))
+        if not cap:
+            parts.pop('C1')
+        return dict(branches=[branch],components=parts)
+
+    def sim_row(self,period=4.23,lo=4.0,hi=4.5,status='MEASURED',target=(3,5)):
+        run = dict(status=status,reason=None if status=='MEASURED' else '不收敛',tolerance=dict(r=0.01,c=0.2),
+                   assumption='a',range_s=[lo,hi] if status=='MEASURED' else None,
+                   nominal=dict(status=status,reason=None,model=dict(name='m',sha256='0'*64),netlist_sha256='1'*64,
+                                ideal_s=4.2,note='n',**(dict(period_s=period,swing_v=[0,3.7]) if status=='MEASURED' else {})))
+        c = dict(id='H2.period_s',field='period_s',check='numeric',blocked_by=[],priority='required',
+                 target=dict(unit='s',operator='range',value=list(target)))
+        with patch('reda.simulation.sweep',return_value=run):
+            return verification._simulate(self.timer_model(),c,dict(model='m.lib',vcc=3.7,tolerance=dict(r=0.01,c=0.2)))
+
+    def test_simulation_needs_every_corner_inside_target(self):
+        self.assertEqual(self.sim_row()['status'],'PASS')
+        self.assertEqual(self.sim_row(lo=2.5)['status'],'UNVERIFIED')
+        self.assertEqual(self.sim_row(period=9,lo=8,hi=10)['status'],'FAIL')
+        self.assertEqual(self.sim_row(status='UNVERIFIED')['status'],'UNVERIFIED')
+
+    def test_simulation_refuses_unclear_inputs(self):
+        for request in (dict(model='m'),dict(model='m',vcc=3.7,extra=1),'x'):
+            with self.subTest(request=request),self.assertRaises(ValueError):
+                verification._simulate(self.timer_model(),None,request)
+        row = verification._simulate(self.timer_model(cap=False),None,dict(model='m',vcc=3.7))
+        self.assertEqual(row['status'],'UNVERIFIED')
+
+    def test_simulation_is_not_a_measurement(self):
+        c = dict(id='H2.period_s',field='period_s',label='周期',target=dict(unit='s',operator='eq',value=8),
+                 check='numeric',blocked_by=[],priority='required',evidence_required='波形')
+        row, = verification._criteria(dict(criteria=[c]),dict(branches=[]),[c['id']],
+                                      dict(status='PASS',period_s=8,range_s=[7,9]))
+        self.assertEqual((row['status'],row['simulated_s']),('UNVERIFIED',8))
+        row, = verification._criteria(dict(criteria=[c]),dict(branches=[]),[c['id']],
+                                      dict(status='FAIL',period_s=3,range_s=[2,4]))
+        self.assertEqual(row['status'],'FAIL')
+
     def test_nominal_period_cannot_replace_measurement(self):
         c = dict(id='H2.period_s',field='period_s',label='周期',target=dict(unit='s',operator='eq',value=8),
                  check='numeric',blocked_by=[],priority='required',evidence_required='波形')

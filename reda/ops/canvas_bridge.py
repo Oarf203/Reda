@@ -3,6 +3,7 @@ import base64
 from io import BytesIO
 import json
 import os
+from reda.integrations import lceda
 from pathlib import Path
 import re
 import tempfile
@@ -163,7 +164,7 @@ def _release(record):
 
 def _close_view(record):
     # CLI close alone leaves visible windows running. Only use our path-verified session.
-    driver.call('session','close','--session',record['sid'],'--destroy')
+    lceda.close(driver.call, record['sid'])
     return '' if _release(record) else record['path']
 
 
@@ -203,9 +204,7 @@ def _connect(project, actor, epoch, home, board_file, snapshot, document):
     except ValueError as exc:
         # A timed-out CLI may still own the copy.
         raise ValueError(f'{exc}。请核对立创窗口，已保留临时副本 {path}') from exc
-    if not isinstance(result,dict) or not result.get('sessionId') or not result.get('path') or Path(result['path']).resolve()!=path:
-        raise ValueError(f'编辑器未确认打开指定的临时副本，已保留 {path}')
-    record['sid'] = result['sessionId']
+    record['sid'] = lceda.verify_open(result, path)
     registration = home/(token+'.json')
     try:
         # A crash during the first render must not orphan a verified editor window.

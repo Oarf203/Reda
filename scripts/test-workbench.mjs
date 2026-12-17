@@ -152,12 +152,37 @@ try {
   };
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
   await wait('工作台加载完成',()=>run(`document.readyState==='complete' && !!document.body`));
-  await expect('工程与时间线');
+  await expect('设计工具');
   await run(`document.querySelector('#create input').value='临时验证';document.querySelector('#create').requestSubmit()`);
   await expect('架构选型');
   await wait('临时项目已选中',()=>run(`document.querySelector('.lead-row[aria-current=true]') && !!document.querySelector('.chat-composer') && typeof document.querySelector('#workbench-tools').onclick==='function'`));
+  assert.equal(await run(`!!document.querySelector('.stage-head meter') && document.querySelector('.chat-toolbar .agent-toggle')?.textContent`),'代理');
+  const skillsMenu = async()=>{
+    await click('.chat-toolbar .toolbar-menu > button');
+    await click('.chat-toolbar [role=menuitem]');
+    await expect('效率与损耗预算');
+  };
+  await skillsMenu();
+  const powerRow = `[...document.querySelectorAll('#manager article')].find(row=>row.textContent.includes('hw-power'))`;
+  await run(`${powerRow}.querySelector('button').click()`);
+  await expect('6.54545 W');
+  await run(`(()=>{const f=document.querySelector('.skill-preview select');f.value='scripts/loss.calc';f.onchange()})()`);
+  await expect('watts / eta - watts');
+  await run(`${powerRow}.querySelector('input').click()`);
+  await click('#manager footer .primary');
+  await wait('已启用技能',()=>run(`!document.querySelector('#manager').open`));
+  await skillsMenu();
+  assert.equal(await run(`${powerRow}.querySelector('input').checked`),true);
+  await click('#manager details summary');
+  await expect('当前代理暂无技能调用记录');
+  await run(`${powerRow}.querySelector('input').click()`);
+  await click('#manager footer .primary');
+  await wait('已停用技能',()=>run(`!document.querySelector('#manager').open`));
   await click('#workbench-tools');
   await wait('工程窗口已打开',()=>run(`!!document.querySelector('#manager[open] .operations')`));
+  assert.deepEqual(await run(`Array.from(document.querySelectorAll('.operations nav .op-group'),g=>g.getAttribute('aria-label'))`),['设计','记录','诊断']);
+  assert.equal(await run(`document.querySelector('[data-id=workflow]').getAttribute('aria-pressed')`),'true');
+  await click('[data-id=timeline]');
   await expect('暂无执行记录');
   await click('[data-id=workflow]');
   await run(`document.querySelector('[aria-label=一句话硬件需求]').value='Type-C，闪烁，输入5V，成本10元，板尺寸30x20mm';document.querySelector('.workflow-form').requestSubmit()`);
@@ -166,6 +191,12 @@ try {
   await wait('需求转入检索',()=>run(`!!document.querySelector('[aria-label=需求或型号]').value`));
   await click('[data-id=timeline]');
   await expect('工具 需求与验收规划 完成');
+  await click('[data-id=workflow]');
+  await run(`(()=>{const s=document.querySelector('[aria-label=流程步骤]');s.value='inverter';s.onchange();document.querySelector('.workflow-form').requestSubmit();})()`);
+  await expect('合成示例 · 48 W 全桥逆变器');
+  await expect('6.545 W');
+  await run(`(()=>{const s=document.querySelector('[aria-label=波形工况]');s.selectedIndex=5;s.onchange()})()`);
+  assert.ok(await run(`(()=>{const c=document.querySelector('.operations section canvas');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===1&&x>180)})()`));
   await click('[data-id=project_index]');
   await expect('没有 PCB 文件');
   await run(`document.querySelector('[aria-label=工程清单路径]').value=${JSON.stringify(manifest)}`);
@@ -220,6 +251,20 @@ try {
   const analysis=action=>run(`(() => {const more=document.querySelector('#dv-more');more.value=${JSON.stringify(action)};more.dispatchEvent(new Event('change'));})()`);
   await analysis('bom');
   await wait('BOM',()=>run(`document.querySelector('.bom-line button')?.textContent==='U2'`));
+  assert.equal(await run(`(() => {
+    const sheet=document.querySelector('#manager'),chat=document.querySelector('main').getBoundingClientRect(),box=sheet.getBoundingClientRect();
+    return sheet.classList.contains('sheet') && !document.querySelector(':modal') && Math.abs(box.left-chat.left)<2 && box.width>300;
+  })()`),true,'BOM 应在对话栏上以非模态面板打开');
+  await click('.bom-ibom');
+  await wait('交互式装配图',()=>run(`document.querySelectorAll('.ibom tr[data-key]').length>0 && !!document.querySelector('.ibom .board-view canvas')`));
+  await run(`document.querySelector('.ibom .refs button:not([disabled])').click()`);
+  await wait('装配图联动',()=>run(`!!document.querySelector('.ibom tr.active') && document.querySelector('.ibom-status').textContent.includes('mil')`));
+  await click('#manager-close');
+  await analysis('pcb');
+  await wait('PCB 缺失几何保护',()=>run(`document.querySelector('.pcb-result')?.textContent.includes('受阻')`));
+  await click('.pcb-dfm');
+  await wait('DFM 预检',()=>run(`/DFM 预检 · \\d+ 项不满足/.test(document.querySelector('.dfm')?.innerText||'') && document.querySelector('.dfm small a')?.href.includes('jlcpcb.com')`));
+  if (process.env.REDA_INSIGHT_PREVIEW) writeFileSync(process.env.REDA_INSIGHT_PREVIEW,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
   await click('#manager-close');
   await analysis('pcb');
   await wait('PCB 缺失几何保护',()=>run(`document.querySelector('.pcb-result')?.textContent.includes('受阻')`));
@@ -245,6 +290,12 @@ try {
   assert.equal((await dockSize()).width,split.width);
   await click('#tabs [data-page=files]');
   assert.equal(await run(`document.querySelector('#drawing').hidden && !!document.querySelector('#listing').offsetWidth`),true);
+  await click('#tabs [data-page=activity]');
+  await wait('动态页',()=>run(`!document.querySelector('#activity').hidden && document.querySelector('#tasks details.auto')?.open && document.querySelector('#records summary')?.textContent==='运行记录'`));
+  await click('.activity-filter [data-filter=records]');
+  assert.equal(await run(`document.querySelector('#tasks').hidden && !document.querySelector('#records').hidden`),true);
+  await click('.activity-filter [data-filter=all]');
+  await click('#tabs [data-page=files]');
   await click('#open-drawing');
   assert.equal(await run(`document.querySelector('#dv-scale').value`),'125%');
   assert.equal(await run(`document.querySelector('#dv-details h3').innerText`),'U2');
@@ -264,6 +315,12 @@ try {
   await click('.citation button');
   await analysis('compare');
   await wait('参考工程选择',()=>run(`!!document.querySelector('.inspector select')`));
+  await click('.assembly > summary');
+  await expect('当前项目暂无模块');
+  await run(`document.querySelectorAll('.assembly > div input').forEach(i=>i.value='fixture')`);
+  await click('.assembly > button:nth-of-type(2)');
+  await expect('未找到模块 M1、M2');
+  await click('.assembly > summary');
   await run(`(()=>{const s=document.querySelector('.inspector select');s.value='另一个项目';s.dispatchEvent(new Event('change'));})()`);
   await wait('跨项目位置差异',()=>run(`document.querySelector('.inspector')?.innerText.includes('器件 · U2 · 内容不同')`));
   await run(`document.querySelectorAll('.board-pair input').forEach(i=>{i.value='U2';i.dispatchEvent(new Event('input',{bubbles:true}));})`);
@@ -282,6 +339,11 @@ try {
   await click('#manager-close');
   await click('#all-jobs');
   await wait('任务中心',()=>run(`document.querySelector('.hub')?.innerText.includes('暂无后台派工')`));
+  await click('#manager-close');
+  await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))`);
+  await wait('命令面板',()=>run(`document.querySelector('#palette')?.open && document.activeElement===document.querySelector('#palette input')`));
+  await run(`(()=>{const i=document.querySelector('#palette input');i.value='全部 任务';i.dispatchEvent(new Event('input'));i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));})()`);
+  await wait('命令面板执行',()=>run(`!document.querySelector('#palette').open && document.querySelector('.hub')?.innerText.includes('暂无后台派工')`));
   await click('#manager-close');
   console.log('PASS: multi-project switch, model scope, citations, restored selection and zoom, BOM and topology');
   await click('#dv-fit');
@@ -402,6 +464,7 @@ with writer(project):
   await click('#dismiss');
   await click('.builtin-row[data-stage=P6]');
   await expect('工序代理');
+  assert.match(await run(`document.querySelector('.stage-head .stage-run')?.textContent||''`),/^运行 /);
   await wait('代理可用',()=>run(`!!document.querySelector('.chat-composer button:not(:disabled)')`));
   await click('#open-drawing');
   await wait('工序画布就绪',()=>run(`!!document.querySelector('#dv-list button:not(:disabled)')`));
@@ -420,6 +483,20 @@ with writer(project):
     await click('#dv-list button');
     writeFileSync(process.env.REDA_SPLIT_PREVIEW,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
   }
+  const theme=value=>run(`(()=>{const w=document.querySelector('#wallpaper');w.value='${value}';w.onchange();})()`);
+  await theme('ark');
+  await wait('方舟主题',()=>run(`(() => {
+    const run=getComputedStyle(document.querySelector('.stage-head .stage-run'));
+    return [document.documentElement.dataset.wallpaper,run.backgroundColor,run.borderRadius,getComputedStyle(document.querySelector('#message')).display,getComputedStyle(document.querySelector('#browser')).borderTopLeftRadius].join('|');
+  })()==='ark|rgb(242, 229, 0)|0px|none|0px'`));
+  if (process.env.REDA_THEME_PREVIEW) {
+    writeFileSync(process.env.REDA_THEME_PREVIEW,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+    await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))`);
+    await wait('主题命令面板',()=>run(`document.querySelector('#palette').open`));
+    writeFileSync(process.env.REDA_THEME_PREVIEW.replace(/\.png$/,'-palette.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+    await run(`document.querySelector('#palette').close()`);
+  }
+  await theme('glass');
   await click('#dv-close');
   console.log('PASS: center chat, resizable right view, maximize, restore, retained zoom and chat submission');
   assert.equal(probes.length,3);
@@ -643,6 +720,14 @@ with writer(project):
   socket?.close();
   if(app.exitCode===null) execFileSync('powershell.exe',['-NoProfile','-Command',
     `$p=Get-Process -Id ${app.pid}; if(!$p.MainWindowHandle.ToInt64()){$p=Get-CimInstance Win32_Process -Filter 'ParentProcessId=${app.pid}' | Where-Object Name -eq 'reda-shell.exe' | ForEach-Object {Get-Process -Id $_.ProcessId}}; if($p){$null=$p.CloseMainWindow();$null=$p.WaitForExit(5000)}`]);
+  for(let i=0;i<10 && app.exitCode===null && app.signalCode===null;i++)await pause(100);
+  // CloseMainWindow may dismiss only a dialog. Wait for the child we launched.
+  if(app.exitCode===null && app.signalCode===null){
+    if(env.REDA_CANVAS_DESKTOP==='1')throw Error('原生联动测试窗口未关闭，请核对会话');
+    app.kill();
+    for(let i=0;i<50 && app.exitCode===null && app.signalCode===null;i++)await pause(100);
+    assert.ok(app.exitCode!==null || app.signalCode!==null,'测试窗口未退出');
+  }
   for (let attempt=0; attempt<30; attempt++) {
     try {rmSync(root,{recursive:true,force:true});break;}
     catch(e) {

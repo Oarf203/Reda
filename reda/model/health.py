@@ -3,12 +3,12 @@ import hashlib
 import json
 import math
 import sqlite3
-from contextlib import closing
+from reda.core.database import session as db_session
 from contextvars import ContextVar
 from email.utils import parsedate_to_datetime
 from time import time
 
-from reda.model import providers
+from reda.core.config import settings_path
 
 
 THRESHOLD = 3
@@ -46,10 +46,10 @@ def _update(profile, action, retry_after=None):
     leases = dict(_leases.get())
     if action == 'release' and key not in leases:
         return
-    path = providers.settings_path().with_name('model-health.sqlite3')
+    path = settings_path().with_name('model-health.sqlite3')
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(path, timeout=1)) as db, db:
+        with db_session(path, timeout=1) as db:
             db.execute('''CREATE TABLE IF NOT EXISTS health(
                 fingerprint BLOB PRIMARY KEY, failures INTEGER, until REAL, lease REAL)''')
             # Read and reserve the half-open slot atomically across dashboard processes.

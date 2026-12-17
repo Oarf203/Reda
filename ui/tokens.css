@@ -1,0 +1,34 @@
+/* Shared colour and shape tokens. Themes override these instead of hard-coding colours. */
+:root {
+  --accent:#0f6f66; --accent-strong:#0a5751; --accent-soft:#d9efea;
+  --ok:#1d7a4c; --ok-soft:#dcf1e4;
+  --warn:#93600e; --warn-soft:#f6ead0;
+  --danger:#a1372c; --danger-soft:#f6ddd8;
+  --idle:#66777e; --idle-soft:#e6ecee;
+  --muted:#536b60; --line:#d1ddd5;
+  --radius-s:6px; --radius-m:10px;
+}
+html[data-wallpaper="pixel"] {
+  --accent:#1f5a7a; --accent-strong:#173f57; --accent-soft:#d3e9f5;
+  --ok:#23704a; --ok-soft:#d5f3df;
+  --warn:#8a5a00; --warn-soft:#ffe9a8;
+  --danger:#9b2f22; --danger-soft:#ffd9cf;
+  --idle:#4f5f70; --idle-soft:#e0e7ee;
+}
+
+/* Status = tone + words; the source names how the result was obtained. */
+.badge {display:inline-flex;align-items:center;gap:5px;flex:none;padding:1px 8px 1px 6px;border-radius:999px;
+  font-size:12px;font-weight:600;line-height:1.6;white-space:nowrap;color:var(--idle);background:var(--idle-soft)}
+.badge::before {content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge[data-tone=ok] {color:var(--ok);background:var(--ok-soft)}
+.badge[data-tone=warn] {color:var(--warn);background:var(--warn-soft)}
+.badge[data-tone=danger] {color:var(--danger);background:var(--danger-soft)}
+.badge[data-tone=active] {color:var(--accent);background:var(--accent-soft)}
+.badge[data-tone=active]::before {animation:badge-pulse 1.4s ease-in-out infinite}
+.badge small {font-weight:500;color:inherit;opacity:.8;font-size:11px}
+.badge small::before {content:"· "}
+summary .badge {margin-left:6px;vertical-align:1px}
+html[data-wallpaper="pixel"] .badge {border-radius:0;border:1px solid currentColor}
+html[data-wallpaper="pixel"] .badge::before {border-radius:0}
+@keyframes badge-pulse {50% {opacity:.35}}
+@media (prefers-reduced-motion:reduce) {.badge[data-tone=active]::before {animation:none}}

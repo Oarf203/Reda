@@ -2,15 +2,8 @@
 import json
 import re
 
+from reda.core.text import terms
 from reda.pipeline import shared
-
-
-def terms(text):
-    text = text.casefold()
-    words = set(re.findall(r'[a-z0-9][a-z0-9_.-]*', text))
-    for run in re.findall(r'[\u3400-\u9fff]+', text):
-        words.update(run[i:i+2] for i in range(max(1, len(run)-1)))
-    return words
 
 
 def ranked(rows, query):
@@ -96,7 +89,7 @@ def encode_context(context, limit=10000):
     budgets = {'id':32,'project':120,'status':36,'requires':150,'progress':350,
                'evidence':1050,'receipts':1350,'handoff':1100,'shared':1900,
                'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
-               'checkpoint':550,'history_hits':420}
+               'checkpoint':550,'history_hits':420,'suggested_skills':480}
     values = dict(context)
     receipts = values.get('receipts')
     if isinstance(receipts,list) and receipts and isinstance(receipts[0],dict):
@@ -137,7 +130,7 @@ def encode_context(context, limit=10000):
 
 
 def retrieve(project, stage, args):
-    from reda.model.conversations import connection
+    from reda.model.thread_store import connection
     from contextlib import closing
     query=args.get('query','');kind=args.get('kind','records');offset=args.get('offset',0)
     if not isinstance(query,str) or type(offset) is not int or offset<0:

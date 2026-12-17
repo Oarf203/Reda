@@ -1,6 +1,6 @@
 // Use only the version-bound indices returned by Reda. Explicit confirmation creates a copy.
 function pcbWorkbench(project,actor,data,openCandidate){
-  const body=modal('PCB 布局布线 · '+project);
+  const body=sheet('PCB 布局布线 · '+project);
   body.className='inspector pcb-lab';
   const spec=board=>({file:board.file,snapshot:board.snapshot});
   const current=spec(data.board);
@@ -9,6 +9,13 @@ function pcbWorkbench(project,actor,data,openCandidate){
   const call=(action,args)=>invoke(action,project,actor,JSON.stringify(args));
   el('small','当前板 · '+current.file+' · '+current.snapshot.slice(0,10),body);
   const bar=el('div','',body);bar.className='pcb-bar';
+  const group=label=>{
+    const g=el('div','',bar);g.className='pcb-group';
+    el('span',label,g).className='pcb-group-label';
+    const row=el('div','',g);row.className='pcb-group-row';
+    return row;
+  };
+  const analysis=group('分析'),inspect=group('联合检查'),output=group('输出与副本');
   const rules=el('details','',body);
   el('summary','布线约束和 FreeCAD 回传',rules);
   el('label','布线规则 · mil',rules);
@@ -18,21 +25,25 @@ function pcbWorkbench(project,actor,data,openCandidate){
   input.value=JSON.stringify({width:6,grid:10,iterations:3,signal_layers:[],movable:[],route:[],pairs:[],groups:[]},null,2);
   el('label','FreeCAD 回传 · mm',rules);
   const change=el('textarea','',rules);change.placeholder='可选 · reda.mechanical.changes.v1';
-  const calc=el('button','重新计算',bar);
-  const verify=el('button','离线联合检查',bar);verify.className='pcb-check';
-  const native=el('button','立创联合复验',bar);
-  const schematic=el('button','预览原理图重排',bar);
+  const calc=el('button','重新计算',analysis);
+  const verify=el('button','离线联合检查',inspect);verify.className='pcb-check';
+  const native=el('button','立创联合复验',inspect);
+  const schematic=el('button','预览原理图重排',output);
   const groups=el('textarea','',rules);groups.rows=2;groups.value='[]';
   groups.setAttribute('aria-label','原理图位号分组');
   groups.placeholder='[["U1","R1"],["U2","R2"]]';
   const sim=el('textarea','',rules);sim.rows=2;sim.setAttribute('aria-label','RC 仿真');
   sim.placeholder='{"r_ohm":1000,"c_f":0.000001,"voltage":5,"time_s":0.001,"min_v":3}';
-  const peer=el('select','',bar);peer.setAttribute('aria-label','比较另一版 PCB');
+  const peer=el('select','',analysis);peer.setAttribute('aria-label','比较另一版 PCB');
   peer.add(new Option('选择比较版本',''));
   for(const file of data.files)if(file!==current.file)peer.add(new Option(file,file));
-  const compare=el('button','比较',bar);
-  const drc=el('button','当前板原生 DRC',bar);
-  const cad=el('button','导出 FreeCAD 数据',bar);
+  const compare=el('button','比较',analysis);
+  const ibom=el('button','交互式装配图',analysis);ibom.className='pcb-ibom';
+  const drc=el('button','当前板原生 DRC',inspect);
+  const dfm=el('button','DFM 预检',inspect);dfm.className='pcb-dfm';
+  const copper=el('select','',inspect);copper.setAttribute('aria-label','DFM 铜厚');
+  copper.add(new Option('1 oz','1'));copper.add(new Option('2 oz','2'));
+  const cad=el('button','导出 FreeCAD 数据',output);
   const message=el('p','',body);message.setAttribute('role','status');
   const results=el('div','',body);
   let busy=false;
@@ -105,6 +116,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
     const headline=el('strong',p.selected?'推荐 V'+p.selected+' · '+metric(p.result):
       p.blockers.length?'自动修改受阻':'保留原板 · 暂无更优的完整候选',results);
     headline.className='pcb-result';
+    badge(results,p.result.status,p.result.status,'离线几何计算 · 未经原生 DRC');
     el('small','仅限离线几何分析。原生 DRC、阻抗、仿真及制造放行均待复核。',results);
     paint(p);
     for(const issue of [...new Set([...p.blockers,...p.result.failures,...p.result.unknown])].slice(0,6))el('p',issue,results);
@@ -128,8 +140,9 @@ function pcbWorkbench(project,actor,data,openCandidate){
     if(busy||!alive())return;
     busy=true;controls();message.textContent='正在核对工程快照…';
     try{
-      const options=action==='pcb_drc'?undefined:JSON.parse(input.value);
-      if(options&&change.value.trim())options.mechanical=JSON.parse(change.value);
+      const own={pcb_drc:undefined,pcb_ibom:{},pcb_dfm:{copper_oz:Number(copper.value)}};
+      const options=action in own?own[action]:JSON.parse(input.value);
+      if(options&&!(action in own)&&change.value.trim())options.mechanical=JSON.parse(change.value);
       const args={board:current,options,plan_id};
       if(action.startsWith('schematic')){
         delete args.options;
@@ -146,6 +159,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
       if(action.startsWith('engineering')){
         results.replaceChildren();
         el('strong','联合检查 · '+result.status+' · '+result.snapshot.slice(0,10),results);
+        badge(results,result.status,result.status,action==='engineering_native'?'立创原生复验':'离线联合检查');
         const names={design:'工程基线',geometry:'几何与回流',pins:'原理图引脚',netlist:'网表',erc:'ERC',drc:'DRC',simulation:'RC 仿真',parameters:'器件参数'};
         for(const [k,v] of Object.entries(result.checks))details(results,names[k]+' · '+v.status+(v.count!=null?' · '+v.count+' 项':''),v);
       }else if(action==='schematic_plan'){
@@ -154,11 +168,13 @@ function pcbWorkbench(project,actor,data,openCandidate){
         el('button','确认在副本重排并重新连线',results).onclick=()=>run('schematic_apply',result.id);
       }else if(action==='pcb_drc'){
         message.textContent='当前板 DRC · '+result.status+' · '+result.count+' 项 · '+result.file;
+        badge(results,result.status,result.status,'立创原生 DRC');
         details(results,'原生 DRC 报告 · '+result.snapshot.slice(0,10),result);
       }else if(action==='pcb_export')message.textContent=result.file+' · '+result.note;
       else if(action==='pcb_apply'||action==='schematic_apply'){
         results.replaceChildren();
         el('strong','候选副本已回读 · '+result.source,results);
+        badge(results,'待原生复验','unverified','副本回读');
         el('p',result.quality?metric(result.quality)+' · 仍需原生 DRC':'原理图引脚已回读 · 等待原生复验',results);
         details(results,'恢复记录和变更',result);
         if(openCandidate){
@@ -171,8 +187,11 @@ function pcbWorkbench(project,actor,data,openCandidate){
         el('p','当前 · '+metric(result.before),results);
         el('p','对比 · '+metric(result.after),results);
         el('strong',result.preferred?'优先复核 '+result.preferred:result.comparable?'无明确优胜版本':'两版约束或基线不同，无法直接排名',results);
+        if(result.changes)boardInsight.diff(results,result.changes);
         details(results,'差异明细',result.delta);
-      }else{results.replaceChildren();report(result);}
+      }else if(action==='pcb_ibom'){results.replaceChildren();boardInsight.ibom(results,result,{project});}
+      else if(action==='pcb_dfm'){results.replaceChildren();boardInsight.dfm(results,result);}
+      else{results.replaceChildren();report(result);}
     }catch(e){message.textContent=String(e);}
     finally{busy=false;controls();}
   }
@@ -185,5 +204,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
   schematic.onclick=()=>run('schematic_plan');
   cad.onclick=()=>run('pcb_export');
   drc.onclick=()=>run('pcb_drc');
+  ibom.onclick=()=>run('pcb_ibom');
+  dfm.onclick=()=>run('pcb_dfm');
   run('pcb_plan');
 }

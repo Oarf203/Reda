@@ -1,5 +1,6 @@
 """Run native DRC in a dedicated headless session and persist H6-compatible evidence."""
 import json
+from reda.integrations import lceda
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -28,11 +29,7 @@ def check(project,source,snapshot,*,joint=False):
         uuid=evidence.parse(folder/ir['pcb']).get('pcb_id')
         require(uuid,'PCB 文档缺少标识')
         security.checkpoint()
-        opened=driver.call('open','--headless','--path',path)
-        require(isinstance(opened,dict) and opened.get('sessionId') and opened.get('path')
-                and Path(opened['path']).resolve()==path,'无法核实原生会话归属')
-        sid=opened['sessionId']
-        try:
+        with lceda.headless(driver.call, path) as sid:
             security.checkpoint()
             args=dict(uuid=uuid,count=len(ir['components']))
             if joint:args['pages']=[p['page'] for p in ir['pages']]
@@ -41,8 +38,6 @@ def check(project,source,snapshot,*,joint=False):
                               '--args',json.dumps(args),'--timeout',str(timeout*1000),timeout=timeout+10)
             require(isinstance(reply,dict) and reply.get('uuid')==uuid and isinstance(reply.get('report'),dict),
                     '立创未返回指定 PCB 的 DRC 结果')
-        finally:
-            driver.call('session','close','--session',sid,'--destroy')
         require(inventory(folder)==files,'原生检查期间临时工程发生修改')
         data=dict(reply['report'],snapshot=snapshot,pcb_sha256=files[ir['pcb']],document=uuid)
         if joint and args['pages']:

@@ -26,6 +26,7 @@ WORK = {
 }
 # Physical observations belong to first-article verification, not schematic review.
 OWNERS = {
+    'inverter':'P2', 'full_bridge':'P4', 'loss_budget':'P3', 'digital_pi':'P2', 'unipolar_spwm':'P2',
     'reuse':'P1', 'battery_v':'P3', 'lithium':'P3', 'cells':'P3', 'input_v':'P3',
     'usb_c':'P5', 'board_mm':'P6', 'cost_cny':'P9',
 }

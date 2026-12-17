@@ -3,8 +3,8 @@ import json
 import os
 import shutil
 import sqlite3
+from reda.core.database import session as db_session
 import sys
-from contextlib import closing
 
 from reda.checks import drc, engineering, netlist
 from reda.core import security
@@ -24,7 +24,7 @@ def record(project, stage, kind, detail):
     if not path.parent.is_dir():
         return
     try:
-        with closing(sqlite3.connect(path)) as db, db:
+        with db_session(path) as db:
             db.execute('''CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,
                        ts TEXT DEFAULT CURRENT_TIMESTAMP,stage TEXT,kind TEXT,body TEXT)''')
             db.execute('INSERT INTO events(stage,kind,body) VALUES(?,?,?)',
@@ -57,7 +57,7 @@ def timeline(project, scope='project'):
         if scope != 'project':
             sql += ' WHERE stage=?'
             params = (scope,)
-        with closing(sqlite3.connect(path)) as db:
+        with db_session(path, readonly=True) as db:
             db.execute('BEGIN')
             recent = [dict(time=ts,stage=stage,kind=kind,detail=json.loads(body))
                       for ts,stage,kind,body in db.execute(sql+' ORDER BY id DESC LIMIT 80',params)]

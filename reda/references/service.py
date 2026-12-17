@@ -8,7 +8,7 @@ from reda.core import security
 from reda.core.jsonio import unique_object
 from reda.core.arguments import REFERENCE_FIELDS as FIELDS, reference_schema, validate_fields
 from reda.pipeline import lessons
-from . import analysis, handoff, sources
+from . import analysis, content, handoff, sources
 from .catalog import Index, fingerprint, local
 
 def parse_voltage(text):
@@ -20,12 +20,15 @@ def parse_voltage(text):
     return electrical._interval([float(match[1]),float(match[2] or match[1])])
 
 
-def search(project, actor, index, query, voltage='', github='', link=''):
+def search(project, actor, index, query, voltage='', github='', link='', similar=''):
     query = query.strip()
     if not query or len(query)>160:
         raise ValueError('需要 1 至 160 字的检索词')
     voltage = parse_voltage(voltage)
     warnings = []
+    anchor = index.get('retrieval-v1',similar,{}) if similar else {}
+    if similar and not anchor.get('boards'):
+        raise ValueError('相似检索需要本项目已索引的电路候选编号')
     pool = list(sources.ti(link))
     online = set()
     if not link:
@@ -44,29 +47,42 @@ def search(project, actor, index, query, voltage='', github='', link=''):
                     security.checkpoint()
                     warnings.append('GitHub · '+str(exc)[:180])
         pool.extend(c for c in index.candidates() if c['source']!='local')
-    unique, seen = {}, set()
+    unique, seen, hits = {}, set(), {}
     for candidate in pool:
         if candidate['origin'] in seen:
             continue
         seen.add(candidate['origin'])
-        matched, _ = analysis.matches(query,candidate)
-        if not matched and not link and candidate['id'] not in online:
+        cid = candidate['id']
+        if cid==similar:
             continue
+        info = content.summary(project,index,candidate)
+        score = content.similarity(anchor,info) if similar else 0
+        matched, _ = analysis.matches(query,candidate,' '.join(b['text'] for b in info.get('boards',[])))
+        if not matched and not link and cid not in online and score<0.5:
+            continue
+        hits[cid] = dict(matched=matched,similarity=score,measured=info.get('measured',False),
+                         content_hits=sorted(set(matched)-set(analysis.matches(query,candidate)[0])))
         identity = (candidate['source'],candidate['revision'] if candidate['source']!='ti' else candidate['origin'])
         unique.setdefault(identity,candidate)
-    ordered = sorted(unique.values(),key=lambda c:(-len(analysis.matches(query,c)[0]),c['title'],c['id']))
+    def priority(c):
+        hit = hits[c['id']]
+        return -hit['similarity'],-len(hit['matched']),not hit['measured'],c['title'],c['id']
+    ordered = sorted(unique.values(),key=priority)
     candidates = ordered[:20]
     if len(ordered)>20:
         warnings.append('仅显示前 20 个候选')
     for c in candidates:
         index.save('candidate',c['id'],c)
     record = dict(query=query,voltage=voltage,ids=[c['id'] for c in candidates],warnings=warnings)
+    if similar:
+        record['similar'] = similar
     sid = fingerprint(record)[:20]
     index.save('search',sid,record)
     files = index.get_many(('files',),record['ids'])
     return dict(search=sid,query=query,voltage=voltage,warnings=warnings,
                 candidates=[dict(id=c['id'],title=c['title'],source=c['source'],license=c['license'],
-                                 policy=c['policy'],cached=bool(files.get(('files',c['id'])))) for c in candidates])
+                                 policy=c['policy'],cached=bool(files.get(('files',c['id']))),
+                                 **hits[c['id']]) for c in candidates])
 
 
 def history(project,actor,query):

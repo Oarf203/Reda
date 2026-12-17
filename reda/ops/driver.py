@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+from reda.integrations import lceda
 from pathlib import Path
 import shutil
 import subprocess
@@ -128,11 +129,7 @@ def _edit(project, ref, x, y, dest, source, baseline, original_hash, intent, bac
     changed = dest / 'pcb' / source.name
     if sha(changed) != original_hash:
         raise ValueError('source changed during copy')
-    session = call('open', '--headless', '--path', dest / project.name)
-    sid = session['sessionId']
-    try:
-        if Path(session['path']).resolve() != dest / project.name:
-            raise ValueError('editor opened unexpected project')
+    with lceda.headless(call, dest / project.name) as sid:
         from reda.core.security import checkpoint as check_permission
         check_permission()
         if intent:
@@ -151,8 +148,6 @@ def _edit(project, ref, x, y, dest, source, baseline, original_hash, intent, bac
             time.sleep(0.2)
         else:
             raise ValueError(f'disk readback did not match at {changed}')
-    finally:
-        call('session', 'close', '--session', sid)
     from reda.ops.board_diff import compare
     updated = read_pcb(changed)
     after = updated['components']

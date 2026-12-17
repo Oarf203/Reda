@@ -3,7 +3,7 @@ import sys
 
 
 REFERENCE_FIELDS = {
-    'reference_search':'query voltage? github? link?',
+    'reference_search':'query voltage? github? link? similar?',
     'reference_inspect':'id',
     'reference_fetch':'id',
     'reference_analyze':'id',

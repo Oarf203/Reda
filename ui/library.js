@@ -1,9 +1,10 @@
 const manager = $('#manager');
 const toolNames = {
+  skill_discover:'推荐匹配技能',skill_read:'读取技能与附件',skill_run:'运行技能数值公式',
   pcb_quality:'PCB 几何与布线质量',
   workflow_plan:'需求与验收规划',workflow_find:'项目经验',workflow_preview:'修改预览',
   workflow_verify:'候选复验',workflow_check:'交付复核',workflow_capabilities:'能力目录',
-  reference_search:'检索参考',reference_inspect:'查看来源',reference_fetch:'缓存资料',
+  module_preview:'预览模块组合',reference_search:'检索参考',reference_inspect:'查看来源',reference_fetch:'缓存资料',
   reference_analyze:'分析参考',reference_compare:'对比参考',reference_select:'生成参考交接材料',
   board_query:'查询位号、引脚与网络',move_candidate:'在候选副本移动器件',
   delegate:'同步派工',delegate_background:'后台分析',memory_search:'记忆检索',lookup_record:'查询共享记录',
@@ -13,22 +14,116 @@ const toolNames = {
   cite_record:'引用记录',request_change:'提出变更',review_output:'提交复核',resume_change:'恢复工序',shared_status:'共享状态'
 };
 $('#manager-close').onclick=()=>manager.close();
+function resetSheet(){manager.classList.remove('sheet');manager.removeAttribute('style');}
+manager.addEventListener('close',()=>{if(!manager.open)resetSheet();});
 function modal(title){
+  if(manager.open&&manager.classList.contains('sheet'))manager.close();
+  resetSheet();
   $('#manager-title').textContent=title;
   $('#manager-error').textContent='';
   const body=$('#manager-body');body.replaceChildren();
   if(!manager.open)manager.showModal();
   return el('section','',body);
 }
+// While the drawing is docked, analysis opens as a non-modal sheet over the chat column,
+// so the drawing stays visible and clickable. Otherwise it falls back to the modal.
+function placeSheet(){
+  if(!manager.classList.contains('sheet')||!manager.open)return;
+  const area=document.querySelector('body > main').getBoundingClientRect(),style=manager.style;
+  if(area.width>=360&&area.height>0){
+    Object.assign(style,{left:area.left+'px',top:area.top+'px',width:area.width+'px',height:area.height+'px'});
+  }else{
+    const width=Math.min(560,Math.round(innerWidth*.46));
+    Object.assign(style,{left:(innerWidth-width-12)+'px',top:'12px',width:width+'px',height:(innerHeight-24)+'px'});
+  }
+}
+function sheet(title){
+  if(!(document.body.classList.contains('docked')&&$('#drawing').open))return modal(title);
+  if(manager.open&&!manager.classList.contains('sheet'))manager.close();
+  manager.classList.add('sheet');
+  $('#manager-title').textContent=title;
+  $('#manager-error').textContent='';
+  const body=$('#manager-body');body.replaceChildren();
+  if(!manager.open)manager.show();
+  placeSheet();
+  return el('section','',body);
+}
+window.addEventListener('resize',placeSheet);
+new ResizeObserver(placeSheet).observe(document.querySelector('body > main'));
+window.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!event.isComposing&&manager.open&&manager.classList.contains('sheet')&&!document.querySelector(':modal')){
+    event.preventDefault();event.stopPropagation();manager.close();
+  }
+},true);
 function reportError(e){$('#manager-error').textContent=String(e);}
+function skillPreview(row,id,read){
+  const button=el('button','查看',row);
+  button.onclick=async()=>{
+    const panel=row.querySelector('.skill-preview');
+    if(panel){panel.remove();button.textContent='查看';return;}
+    button.disabled=true;
+    try{
+      const data=await read({action:'preview',id});
+      const body=el('div','',row);body.className='skill-preview';
+      button.textContent='收起';
+      el('small',[data.chain.join(' → '),data.origin||data.source,'SHA-256 '+data.digest].join('\n'),body);
+      if(data.blocked.length)el('p','已隔离 '+data.blocked.join('、'),body);
+      const files=el('select','',body);files.setAttribute('aria-label','技能文件');
+      for(const file of data.files)el('option',file,files).value=file;
+      files.value='SKILL.md';
+      const text=el('pre',data.text,body);
+      files.onchange=async()=>{
+        files.disabled=true;
+        try{text.textContent=(await read({action:'preview',id,file:files.value})).text;}
+        catch(e){text.textContent='读取失败';reportError(e);}
+        finally{files.disabled=false;}
+      };
+    }catch(e){reportError(e);}finally{button.disabled=false;}
+  };
+}
+function skillFeedback(box,read,save){
+  const section=el('details','',box);el('summary','技能调用记录与反馈',section);
+  const body=el('div','',section);
+  section.ontoggle=async()=>{
+    if(!section.open)return;
+    body.textContent='正在读取…';
+    try{
+      const data=await read({action:'report'});
+      body.replaceChildren();
+      if(!data.runs.length){el('p','当前代理暂无技能调用记录。',body);return;}
+      el('small','显示最近 100 次调用。读取或计算成功只代表工具运行完成。',body);
+      for(const item of data.runs){
+        const row=el('details','',body);
+        el('summary',item.name+' · '+item.status+' · '+new Date(item.at*1000).toLocaleString(),row);
+        el('small',item.action+' · '+item.digest.slice(0,12),row);
+        const form=el('form','',row),rating=el('select','',form);
+        rating.setAttribute('aria-label','技能效果');
+        for(const [key,label] of [['','请选择评价'],['useful','有帮助'],['needs_work','需改进'],['incorrect','有错误']])
+          el('option',label,rating).value=key;
+        rating.required=true;rating.value=item.feedback||'';
+        const note=el('textarea','',form);note.required=true;note.maxLength=1000;note.value=item.note||'';
+        note.placeholder='说明适用条件、问题或待补充的反例';
+        const submit=el('button','保存反馈',form);
+        form.onsubmit=async e=>{
+          e.preventDefault();submit.disabled=true;
+          try{await save({action:'feedback',run:item.id,outcome:rating.value,note:note.value});submit.textContent='已保存';}
+          catch(err){reportError(err);}finally{submit.disabled=false;}
+        };
+        form.oninput=()=>{submit.textContent='保存反馈';};
+      }
+    }catch(e){body.textContent='读取失败';reportError(e);}
+  };
+}
 async function openLibrary(project,stage,tab){
   const scope=stage||'project';
   const box=modal((tab==='skills'?'技能库':'插件库')+' · '+displayStage(folders.get(project).data,scope));
   const request=args=>invoke('library_save',project,scope,JSON.stringify(args));
+  const read=args=>invoke('library',project,scope,JSON.stringify(args));
   try {
     const view=await invoke('library',project,scope);
     if(!box.isConnected)return;
     const search=el('input','',box);search.placeholder='搜索名称或内容';search.type='search';
+    if(tab==='skills')skillFeedback(box,read,request);
     const rows=el('div','',box);
     search.oninput=()=>{for(const row of rows.children)row.style.display=row.textContent.toLowerCase().includes(search.value.trim().toLowerCase())?'':'none';};
     const checks=new Map();
@@ -39,8 +134,12 @@ async function openLibrary(project,stage,tab){
       return row;
     }
     if(tab==='skills'){
+      el('small','每个代理最多启用 4 项。技能包按版本绑定，更新后需重新勾选。仅手动技能以 /技能名 开始提问。',box);
+      if(view.prefs.skills.some(id=>id.startsWith('pack:')&&!Object.hasOwn(view.skills,id)))
+        el('p','部分技能包或依赖版本已变化，原选择已失效。请核对后重新勾选。',box);
       for(const [id,[name,body]] of Object.entries(view.skills)){
         const row=option(id,name,body,view.prefs.skills.includes(id));
+        if(id.startsWith('pack:'))skillPreview(row,id,read);
         if(view.builtin.includes(id))continue;
         const del=el('button','删除',row);del.className='danger';
         del.onclick=async()=>{

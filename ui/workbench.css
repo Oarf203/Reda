@@ -5,7 +5,7 @@
 #open-projects {overflow:auto;scrollbar-width:thin;flex:1;position:relative}
 #open-projects>div {flex:none;max-width:100%;gap:0}
 #open-projects>div button:first-child {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#open-projects button[aria-current=true],.hub button[aria-pressed=true] {color:white;background:#0e695f}
+#open-projects button[aria-current=true],.hub button[aria-pressed=true] {color:white;background:var(--accent)}
 #open-projects>div button:last-child {background:transparent;border:0;box-shadow:none}
 #manager:has(.hub),#manager:has(.inspector) {width:min(880px,95vw);overflow:auto}
 .hub section,.inspector details {border-top:1px solid var(--line);padding:7px 0;overflow-wrap:anywhere}
@@ -18,8 +18,12 @@
 .hub strong {color:#95582a}
 .hub input,.inspector :is(input,select,textarea,button) {margin:3px 0}
 .inspector {overflow-wrap:anywhere}
-.pcb-lab .pcb-bar {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.pcb-lab .pcb-bar select {max-width:min(100%,290px)}
+.pcb-lab .pcb-bar {display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 12px}
+.pcb-group {display:flex;flex-direction:column;gap:3px;min-width:0}
+.pcb-group+.pcb-group {padding-left:10px;border-left:1px solid var(--line)}
+.pcb-group-label {font-size:11px;color:var(--muted);padding-left:2px;line-height:1.2}
+.pcb-group-row {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.pcb-lab .pcb-bar select {max-width:min(100%,180px)}
 .pcb-lab canvas {width:100%;display:block;margin:10px 0 3px;border-radius:6px}
 .pcb-lab {overflow-wrap:anywhere;min-width:0}
 .pcb-legend {display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12px}
@@ -27,7 +31,7 @@
 .pcb-lab textarea {display:block;box-sizing:border-box;width:100%;font:13px/1.45 Consolas,monospace}
 .pcb-lab label {font-size:13px;margin-left:12px}
 .pcb-lab input[type=checkbox] {width:auto;vertical-align:middle}
-.pcb-lab .pcb-result {color:#0c675e;font-size:15px}
+.pcb-lab .pcb-result {color:var(--accent);font-size:15px}
 .pcb-lab pre {max-height:320px;overflow:auto}
 .inspector select {max-width:100%;font-size:13px}
 .inspector pre {white-space:pre-wrap}
@@ -37,14 +41,14 @@
 .board-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .board-pair canvas {width:100%;display:block;cursor:crosshair}
 .board-pair textarea {font:12px Consolas,monospace}
-.chat-messages .ref-link {padding:0 2px;font:inherit;line-height:inherit;color:#00655c;text-decoration:underline;border:0;background:none;box-shadow:none}
+.chat-messages .ref-link {padding:0 2px;font:inherit;line-height:inherit;color:var(--accent);text-decoration:underline;border:0;background:none;box-shadow:none}
 .chat-composer>select {font-size:12px;padding:4px;max-width:45%;margin-right:5px}
 .chat-composer>button {max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .chat-options input[type=checkbox] {width:auto}
-.citation {color:#11665d;font-size:12px}
+.citation {color:var(--accent);font-size:12px}
 .citation button {padding:1px 6px}
 #drawing #dv-more {width:65px;flex:none;padding:4px}
-#drawing .dv-cite {color:#106d68;border:1px solid var(--line);padding:3px 5px;font-size:12px}
+#drawing .dv-cite {color:var(--accent);border:1px solid var(--line);padding:3px 5px;font-size:12px}
 @container project (width < 460px) {
   #drawing .dv-head {display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto;gap:2px;padding:3px}
   #drawing #dv-more {width:52px;padding:2px}

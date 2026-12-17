@@ -4,8 +4,8 @@
 #browser #workbench-tools {margin:0;font-size:12px;padding:5px 9px}
 .project-pages {display:flex;align-items:stretch;margin:5px 10px 10px;gap:5px}
 #browser #tabs {flex:1;margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
-#browser #open-drawing {margin:0;color:#0d625c;font-weight:650;font-size:13px;padding:5px 10px}
-#browser #open-drawing[aria-pressed=true] {background:#106d68;color:white;border-color:#106d68}
+#browser #open-drawing {margin:0;color:var(--accent);font-weight:650;font-size:13px;padding:5px 10px}
+#browser #open-drawing[aria-pressed=true] {background:var(--accent);color:white;border-color:var(--accent)}
 @container project (width < 289px) {
   .project-pages {flex-direction:column}
   #browser #workbench-tools {width:100%}
@@ -22,7 +22,7 @@ body.docked {
 body.docked>main {margin-left:10px;padding:14px}
 body.docked #dv-divider {display:grid;place-items:center;cursor:col-resize;touch-action:none;user-select:none}
 #dv-divider::before {content:"";width:4px;height:48px;border-radius:2px;background:#4d737b70}
-#dv-divider:is(:hover,:focus-visible,:active)::before {background:#0d756d;height:70px}
+#dv-divider:is(:hover,:focus-visible,:active)::before {background:var(--accent);height:70px}
 body.resizing {user-select:none;cursor:col-resize}
 body.docked.maximized {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.project-pages) {display:none}
@@ -56,7 +56,7 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
 #drawing :is(button,input,select) {min-width:0;font-size:13px;line-height:1.45;border-radius:6px;margin:0}
 #drawing button {white-space:nowrap;padding:5px 10px}
 #drawing button:disabled {opacity:.5;cursor:default}
-#drawing button[aria-pressed=true] {color:white;background:#106d68;box-shadow:none;border-color:#106d68}
+#drawing button[aria-pressed=true] {color:white;background:var(--accent);box-shadow:none;border-color:var(--accent)}
 .dv-head,.dv-bar,.dv-status,.dv-switch,.dv-zoom,#dv-docs {display:flex;align-items:center;gap:6px;min-width:0}
 .dv-head,.dv-bar,.dv-status {padding:8px 12px;border-bottom:1px solid var(--line)}
 .dv-head strong {white-space:nowrap;font-size:15px}
@@ -88,7 +88,7 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
 #dv-list button span,.dv-pin span {overflow:hidden;text-overflow:ellipsis}
 #dv-details h3 {margin:6px 0;font-size:18px}
 #dv-details p,#dv-history p {margin:5px 0}
-#dv-details .dv-peer {width:100%;margin:5px 0;color:#0b5756}
+#dv-details .dv-peer {width:100%;margin:5px 0;color:var(--accent)}
 #dv-details:not(:empty),#dv-history article {padding:6px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 #dv-details .dv-warn,#dv-note[data-error=true] {color:#a33921}
 .dv-status {border-top:1px solid var(--line);border-bottom:0;font-size:12px;min-height:34px;line-height:1.4}

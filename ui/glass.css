@@ -22,9 +22,9 @@ body>main {height:auto;min-height:0;background:linear-gradient(145deg,#ffffffdf,
 header {padding:14px 16px;border-color:var(--line);min-height:56px;flex-wrap:wrap}
 header strong {font-weight:700;font-size:20px}
 body>aside:first-of-type header strong::before {
-  content:'R';display:inline-grid;place-items:center;margin-right:9px;width:31px;height:31px;
-  background:linear-gradient(145deg,#41b8aa,#08635f 65%,#06433e);color:white;border-radius:10px;
-  box-shadow:inset 1px 2px 3px #ffffff9c,inset -1px -2px 3px #063e36a1,0 3px 5px #134c4830;
+  content:'';display:inline-block;vertical-align:-8px;margin-right:9px;width:31px;height:31px;
+  background:url(icon.svg) center/contain no-repeat;border-radius:7px;
+  box-shadow:0 3px 5px #134c4830;
 }
 header span,small,#crumb {color:var(--muted);font-size:12px}
 button,select,input,textarea,dialog select {font:inherit;color:inherit;min-width:0;max-width:100%;border-radius:10px}

@@ -1,8 +1,8 @@
 """Project-local observations. Recompute cards from their evidence before reuse."""
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 import os
 from pathlib import Path
-import sqlite3
+from reda.core.database import session as db_session
 from zipfile import BadZipFile
 
 from reda import delivery
@@ -17,7 +17,7 @@ def _db(write):
     if not write and not path.exists():
         yield None
         return
-    with closing(sqlite3.connect(path,timeout=5)) as db, db:
+    with db_session(path,timeout=5) as db:
         if write:
             db.execute('''CREATE TABLE IF NOT EXISTS sources(
                 project TEXT, digest TEXT, folder TEXT, prior TEXT, PRIMARY KEY(project,digest))''')

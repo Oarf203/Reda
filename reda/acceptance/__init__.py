@@ -8,6 +8,17 @@ from reda.requirements import LABELS, parse
 
 # Review procedure, required record, unresolved H1 conditions that affect this check.
 RULES = {
+    'inverter': ('核对直流输入、交流输出和保护条件','隔离方案与原理图',('input_v','output_v','isolation')),
+    'full_bridge': ('核查两个桥臂的上下开关及不同中点','逐脚连接及驱动网表',()),
+    'unipolar_spwm': ('核对反相参考及同臂互锁','四路驱动与桥输出波形',('switch_hz',)),
+    'digital_pi': ('核对反馈量、采样周期、限幅和负载阶跃','控制参数及阶跃记录',('controller',)),
+    'loss_budget': ('分项核对开关、导通、磁件和辅助供电损耗','最坏工况及损耗表',('power_boundary',)),
+    'output_w': ('核对额定稳态有功功率','功率分析仪记录',('load_range',)),
+    'efficiency_pct': ('按额定输出和全部输入有功功率计算','同步功率测量记录',('power_boundary','output_w')),
+    'regulation_pct': ('对照约定负载范围内稳态有效值','负载扫描及测量不确定度',('load_range','output_v')),
+    'output_hz': ('复核基波频率','输出波形及频率记录',()),
+    'switch_hz': ('检查载波频率','定时器配置与开关波形',('controller',)),
+    'thd_pct': ('按约定带宽及谐波次数计算电压失真','频谱与仪器记录',('load_range',)),
     'breathing': ('核对调光支路并记录完整明暗变化，区分连续渐变与开关闪烁', '支路引脚记录、光强随时间变化的实测曲线', ('brightness',)),
     'blink': ('核对开关驱动并观察亮灭交替', '驱动连接与亮灭时序记录', ()),
     'usb_c': ('核对接口型号、封装、引脚与正反插连接', 'BOM、封装图与接口网表', ()),

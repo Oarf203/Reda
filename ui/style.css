@@ -20,7 +20,7 @@ nav .custom-row em {font-size:.72em;font-style:normal}
 nav small { min-width: 27px; } nav i { margin-left: auto; border-radius: 50%; width: 7px; height: 7px; background: #8d9a94; } i.passed { background: #228754; } i.failed { background: #bf4835; } i.blocked { background: #c68a17; }
 nav button:hover, nav summary:hover { background: #e4ece6; } nav button[aria-current=true] { background: #cde5d7; font-weight: 600; }
 main { overflow: auto; padding: clamp(12px, 3vw, 32px); overflow-wrap: anywhere; } h1 { font-size: 25px; } h2 { font-size: 17px; }
-pre { white-space: pre-wrap; background: #f3f6f3; padding: 10px; } .primary { background: #21543d; color: white; } :focus-visible { outline: 2px solid #916810; } pre:empty, p:empty { display: none; }
+pre { white-space: pre-wrap; background: #f3f6f3; padding: 10px; } .primary { background: var(--accent-strong); color: white; } :focus-visible { outline: 2px solid #916810; } pre:empty, p:empty { display: none; }
 main { display:flex; flex-direction:column; height:100vh; min-height:0; overflow:hidden; }
 #content, .chat-panel { display:flex; flex-direction:column; flex:1; min-height:0; }
 #content { position:relative; }

@@ -102,6 +102,7 @@ def _assemble(project,inputs,check_format):
     receipt = _json(project,inputs['receipt'])
     saved = _json(project,inputs['verification'])
     require(check_format or saved['checks']['format']['status']=='UNVERIFIED','复验原先使用了格式校验，需显式指定 --check-format')
+    require('simulation' not in saved['checks'],'H6 报告含仿真检查，H7 尚不能重算仿真，请使用不含仿真的复验报告')
     report = verification.verify(project,inputs['folder'],receipt,drc_file=inputs['drc'],
                                  check_format=check_format,propose=saved.get('repair') is not None)
     require(fingerprint(report)==fingerprint(saved),'H6 报告与当前复验不一致')

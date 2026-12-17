@@ -41,3 +41,12 @@ def store(path, data):
         except OSError:
             pass
         raise
+
+
+def parse_json(raw):
+    try:
+        value = json.loads(raw,object_pairs_hook=unique_object)
+        json.dumps(value,allow_nan=False)
+        return value
+    except RecursionError as exc:
+        raise ValueError('JSON 嵌套过深') from exc

@@ -2,7 +2,7 @@
 import json
 import re
 import sqlite3
-from contextlib import closing
+from reda.core.database import session as db_session
 from uuid import uuid4
 
 from reda.pipeline.catalog import ids
@@ -38,7 +38,7 @@ def operate(project, stage, action='shared_status', args=None):
     if stage not in (*ids(project), 'project'):
         raise ValueError('未知工序')
     args = args or {}
-    with closing(sqlite3.connect(project/'.pipeline/shared.sqlite3', timeout=10)) as db, db:
+    with db_session(project/'.pipeline/shared.sqlite3', timeout=10) as db:
         db.row_factory = sqlite3.Row
         db.executescript('''CREATE TABLE IF NOT EXISTS records(key TEXT,version INTEGER,owner TEXT,value TEXT,evidence TEXT,PRIMARY KEY(key,version));
         CREATE TABLE IF NOT EXISTS refs(stage TEXT,key TEXT,version INTEGER,evidence TEXT,PRIMARY KEY(stage,key));

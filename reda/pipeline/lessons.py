@@ -1,8 +1,7 @@
 """Reusable, stage-scoped engineering lessons sourced from closed changes."""
 import json
 import os
-import sqlite3
-from contextlib import closing
+from reda.core.database import session as db_session
 from pathlib import Path
 
 from reda.pipeline import shared
@@ -11,7 +10,7 @@ from reda.pipeline import shared
 def access(project, stage, action, args):
     root = Path(os.environ.get('REDA_CONFIG_HOME', Path.home()/'.reda'))
     root.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(root/'lessons.sqlite3')) as db, db:
+    with db_session(root/'lessons.sqlite3') as db:
         db.execute('CREATE TABLE IF NOT EXISTS cards(stage TEXT, source TEXT, topic TEXT, body TEXT, PRIMARY KEY(stage,source,topic))')
         if action == 'find_lessons':
             query = str(args.get('query','')).casefold()

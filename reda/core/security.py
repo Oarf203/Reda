@@ -1,10 +1,12 @@
 """Local application policy. Approval records live outside imported project data."""
+from reda.core.contracts.operations import action_for
 from reda.core.digest import policy_digest
 import json
 import os
 import sqlite3
+from reda.core.database import session as db_session
 import time
-from contextlib import contextmanager, closing
+from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from uuid import uuid4
@@ -21,10 +23,16 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    action = action_for(name)
+    if action is not None:
+        return action
     if name in ('engineering_native','schematic_apply'):return 'copy'
-    if name in ('engineering_check','schematic_plan'):return 'analysis'
+    if name=='module_register':return 'project'
+    if name=='module_list':return 'read'
+    if name=='synthesis_publish':return 'copy'
+    if name in ('engineering_check','schematic_plan','parts_review','synthesis_plan','module_preview'):return 'analysis'
     if name in ('canvas_connect','reuse_save','pcb_apply','pcb_export','pcb_drc'):return 'copy'
-    if name in ('pcb_plan','pcb_compare','pcb_quality'):return 'analysis'
+    if name in ('pcb_plan','pcb_compare','pcb_quality','pcb_ibom','pcb_dfm'):return 'analysis'
     if name in ('canvas_view','canvas_sync','canvas_locate','canvas_disconnect','canvas_3d',
                 'canvas_sessions','design_model','reuse_plan','workbench_status'):return 'analysis'
     if name in ('workflow','workflow_plan','workflow_find'):return 'analysis'
@@ -67,7 +75,7 @@ def key(project):
 def database():
     root=Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda')
     root.mkdir(parents=True,exist_ok=True)
-    with closing(sqlite3.connect(root/'security.sqlite3',timeout=5)) as db, db:
+    with db_session(root/'security.sqlite3',timeout=5) as db:
         db.row_factory=sqlite3.Row
         db.executescript('''CREATE TABLE IF NOT EXISTS control(id INTEGER PRIMARY KEY,epoch INTEGER,stopped INTEGER);
         INSERT OR IGNORE INTO control VALUES(1,0,0);

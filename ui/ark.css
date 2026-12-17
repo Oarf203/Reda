@@ -1,0 +1,127 @@
+/* Ark theme: signal yellow as a fill behind black text, black rules, square corners,
+   bracket index tags and caption bars. Only colours, type and shapes; no game artwork or fonts. */
+html[data-wallpaper="ark"] {
+  --signal:#f2e500; --signal-soft:#fff9a8; --black:#000; --paper:#f7f8f7; --ground:#e3e6e4;
+  --ink:#1b1d1c; --muted:#59605d; --line:#c5cac7; --edge:#c5cac7;
+  --accent:#000; --accent-strong:#000; --accent-soft:var(--signal-soft);
+  --ok:#1d6e42; --ok-soft:#dcefe3; --warn:#6b5100; --warn-soft:var(--signal-soft);
+  --danger:#b52a17; --danger-soft:#f9ddd7; --idle:#59605d; --idle-soft:#e7e9e8;
+  --rim:none; --lift:none; --ice:#fff; --radius-s:0; --radius-m:0;
+}
+html[data-wallpaper="ark"] body {
+  font-family:Bahnschrift,'Microsoft YaHei UI','Microsoft YaHei',sans-serif;
+  background:radial-gradient(circle,#00000026 1px,transparent 1.4px) 0 0/16px 16px,var(--ground);
+}
+html[data-wallpaper="ark"] body * {border-radius:0;backdrop-filter:none;text-shadow:none}
+/* Other sheets set some radii through ID selectors, which outrank the rule above. */
+html[data-wallpaper="ark"] :is(#browser,#tabs,#panel-body pre,#drawing button,#drawing input,#drawing select,#project-strip button,
+  .hub button,.inspector button,#palette-open kbd,#palette li) {border-radius:0}
+html[data-wallpaper="ark"] #dv-divider::before {border-radius:0}
+
+/* Panels: flat paper, hairline frame, black top rule. */
+html[data-wallpaper="ark"] :is(body>aside,body>main,#browser,dialog,.chat-options,.toolbar-menu-list) {
+  background:var(--paper);border:1px solid var(--line);border-top:3px solid var(--black);box-shadow:0 2px 0 #00000014;
+}
+html[data-wallpaper="ark"] dialog::backdrop {background:#1b1d1c80}
+html[data-wallpaper="ark"] header {border-bottom:1px solid var(--black)}
+html[data-wallpaper="ark"] header strong {font-weight:700;letter-spacing:.5px}
+html[data-wallpaper="ark"] body>aside:first-of-type header strong::before {
+  background:url(icon-ark.svg) center/contain no-repeat;border-radius:0;box-shadow:3px 3px 0 var(--black);
+}
+
+/* Controls */
+html[data-wallpaper="ark"] :is(button,select) {background:#fff;border:1px solid var(--ink);box-shadow:none;color:var(--ink)}
+html[data-wallpaper="ark"] :is(input,textarea) {background:#fff;border:1px solid var(--line);box-shadow:none}
+html[data-wallpaper="ark"] :is(input,textarea):focus {border-color:var(--black)}
+html[data-wallpaper="ark"] button:not(:disabled):hover {background:var(--signal);filter:none;color:var(--black)}
+html[data-wallpaper="ark"] button:not(:disabled):active {transform:translateY(1px);box-shadow:none}
+html[data-wallpaper="ark"] button:disabled {background:#eef0ef;border-color:var(--line);color:#8a908d}
+html[data-wallpaper="ark"] :focus-visible {outline:2px solid var(--black);outline-offset:2px}
+html[data-wallpaper="ark"] :is(button.primary,.chat-composer button:enabled,#create button,#drawing #dv-connect) {
+  background:var(--signal);color:var(--black);border:1px solid var(--black);box-shadow:3px 3px 0 var(--black);font-weight:700;
+}
+html[data-wallpaper="ark"] :is(button.primary,.chat-composer button:enabled,#create button,#drawing #dv-connect):not(:disabled):hover {
+  background:var(--black);color:var(--signal);
+}
+html[data-wallpaper="ark"] #drawing #dv-connect[data-linked=true] {background:var(--black);color:var(--signal)}
+html[data-wallpaper="ark"] .danger {color:var(--danger)}
+html[data-wallpaper="ark"] #stop-all:not(:disabled) {border-color:var(--danger)}
+html[data-wallpaper="ark"] #stop-all:not(:disabled):hover {background:var(--danger);color:#fff}
+
+/* Pressed and current: black block, signal text. */
+html[data-wallpaper="ark"] :is(#tabs button[aria-pressed=true],#browser #open-drawing[aria-pressed=true],#drawing button[aria-pressed=true],
+  .activity-filter button[aria-pressed=true],.operations nav button[aria-pressed=true],#open-projects button[aria-current=true],.hub button[aria-pressed=true]) {
+  background:var(--black);color:var(--signal);border-color:var(--black);box-shadow:none;font-weight:700;
+}
+html[data-wallpaper="ark"] #tabs {background:transparent;box-shadow:none;border:1px solid var(--ink);padding:0;gap:0}
+html[data-wallpaper="ark"] #tabs button {border:0;border-left:1px solid var(--line)}
+html[data-wallpaper="ark"] #tabs button:first-child {border-left:0}
+
+/* Project tree: bracket index tags, square state markers, black current row. */
+html[data-wallpaper="ark"] #tree button {background:transparent;border:1px solid transparent}
+html[data-wallpaper="ark"] #tree button:not(:disabled):hover {background:var(--signal-soft)}
+html[data-wallpaper="ark"] #tree button small::before {content:'['}
+html[data-wallpaper="ark"] #tree button small::after {content:']'}
+html[data-wallpaper="ark"] #tree button small {font-variant-numeric:tabular-nums;color:var(--muted)!important;font-weight:600}
+html[data-wallpaper="ark"] #tree button[aria-current=true] {background:var(--black);color:#fff;border-color:var(--black);box-shadow:none}
+html[data-wallpaper="ark"] #tree button[aria-current=true] small {color:var(--signal)!important}
+html[data-wallpaper="ark"] #tree .lead-row {color:var(--ink);border-left:3px solid var(--signal)}
+html[data-wallpaper="ark"] #tree i {border-radius:0;width:7px;height:7px;box-shadow:none}
+html[data-wallpaper="ark"] .create-box>summary {border:1px dashed var(--ink);color:var(--ink)}
+html[data-wallpaper="ark"] .create-box>summary:hover {background:var(--signal)}
+
+/* Dot-grid marks before section titles. */
+html[data-wallpaper="ark"] :is(.chat-toolbar strong,.model-head h2,.workspace-settings>summary,#panel-body details.auto>summary)::before {
+  content:'';display:inline-block;width:9px;height:9px;margin-right:7px;vertical-align:1px;
+  background:radial-gradient(circle,var(--black) 1px,transparent 1.3px) 0 0/4.5px 4.5px;
+}
+html[data-wallpaper="ark"] #title {font-weight:700;font-size:22px;letter-spacing:.5px}
+html[data-wallpaper="ark"] .chat-toolbar strong {color:var(--ink);font-weight:700}
+
+/* Caption bar: [!] in a signal block, like a subtitle strip. */
+html[data-wallpaper="ark"] #message {display:flex;align-items:center;gap:10px;margin:4px 0;padding:0 10px 0 0;
+  background:#d9dcda;color:var(--ink);font-weight:600;font-size:13px;max-height:none}
+html[data-wallpaper="ark"] #message::before {content:'[!]';flex:none;align-self:stretch;display:grid;place-items:center;
+  padding:0 9px;background:var(--signal);color:var(--black);font:700 13px Bahnschrift,sans-serif}
+html[data-wallpaper="ark"] #message:empty {display:none}
+
+/* Stage head and status labels */
+html[data-wallpaper="ark"] .stage-head {border-bottom:1px solid var(--black)}
+html[data-wallpaper="ark"] .stage-nav button {border:1px solid var(--line);background:transparent}
+html[data-wallpaper="ark"] .stage-row meter {accent-color:var(--black)}
+html[data-wallpaper="ark"] .badge {border:1px solid currentColor;font-family:Bahnschrift,'Microsoft YaHei UI',sans-serif}
+html[data-wallpaper="ark"] .badge::before {border-radius:0}
+html[data-wallpaper="ark"] .badge[data-tone=active] {background:var(--signal);color:var(--black);border-color:var(--black)}
+html[data-wallpaper="ark"] .badge[data-tone=active]::after {content:'[RUNNING]';margin-left:4px;font-size:10px;letter-spacing:.5px}
+
+/* Chat */
+html[data-wallpaper="ark"] .chat-composer {background:#fff;border:1px solid var(--ink);box-shadow:4px 4px 0 #0000001f}
+html[data-wallpaper="ark"] .chat-composer textarea {border:0}
+html[data-wallpaper="ark"] .chat-messages strong {color:var(--ink)}
+html[data-wallpaper="ark"] .chat-messages strong:nth-of-type(odd)+pre {background:var(--signal-soft);border-left:4px solid var(--signal);border-radius:0}
+html[data-wallpaper="ark"] .chat-messages .ref-link {color:var(--black);text-decoration-color:var(--signal);text-decoration-thickness:3px}
+html[data-wallpaper="ark"] :is(.chat-messages .tool-trace,.chat-messages .live-tools,.operations details) {border-color:var(--black)}
+
+/* Right panel, tools, timecodes */
+html[data-wallpaper="ark"] #panel-body pre {background:#fff;border:1px solid var(--line)}
+html[data-wallpaper="ark"] #listing button:not(:disabled):hover {background:var(--signal-soft)}
+html[data-wallpaper="ark"] #records small,html[data-wallpaper="ark"] #dv-history small {font-family:Bahnschrift,Consolas,monospace;font-variant-numeric:tabular-nums}
+html[data-wallpaper="ark"] .operations nav {background:var(--paper)}
+html[data-wallpaper="ark"] .operations nav .op-group>span::before {content:'[';color:var(--muted)}
+html[data-wallpaper="ark"] .operations nav .op-group>span::after {content:']';color:var(--muted)}
+html[data-wallpaper="ark"] .operations nav .op-group+.op-group {border-color:var(--black)}
+html[data-wallpaper="ark"] #palette li[aria-selected=true] {background:var(--signal);color:var(--black)}
+html[data-wallpaper="ark"] #palette-open kbd {background:var(--signal);border-color:var(--black);color:var(--black)}
+html[data-wallpaper="ark"] .provider-card {border:1px solid var(--ink);background:#fff}
+html[data-wallpaper="ark"] .provider-card:has(.active-provider) {border-left:6px solid var(--signal);background:#fff}
+html[data-wallpaper="ark"] .active-provider {background:var(--black);color:var(--signal);border-radius:0}
+
+/* Drawing view: keep the dark board, frame it in black. */
+html[data-wallpaper="ark"] .dv-viewport {background:#14191b}
+html[data-wallpaper="ark"] #dv-divider::before {background:var(--black)}
+html[data-wallpaper="ark"] #dv-divider:is(:hover,:focus-visible,:active)::before {background:var(--signal);outline:1px solid var(--black)}
+html[data-wallpaper="ark"] .dv-side {background:var(--paper)}
+html[data-wallpaper="ark"] #dv-list button:hover {background:var(--signal-soft)}
+html[data-wallpaper="ark"] .pcb-group+.pcb-group {border-color:var(--black)}
+html[data-wallpaper="ark"] * {scrollbar-color:#00000059 transparent}
+@media (prefers-reduced-motion:no-preference) {html[data-wallpaper="ark"] button {transition:background-color .12s,color .12s}}

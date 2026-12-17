@@ -87,8 +87,9 @@ def _dashboard(action, project='', stage='', artifact=''):
     if recycle.hidden(directory):
         raise ValueError('项目已移入回收站')
     if action in ('design_model','reuse_plan','reuse_save','workbench_status',
+                  'module_register','module_list','parts_review','synthesis_plan','synthesis_publish',
                   'engineering_check','engineering_native','schematic_plan','schematic_apply',
-                  'pcb_plan','pcb_apply','pcb_compare','pcb_export','pcb_drc'):
+                  'pcb_plan','pcb_apply','pcb_compare','pcb_export','pcb_drc','pcb_ibom','pcb_dfm'):
         from reda.core.jsonio import unique_object
         from reda.ops import workbench
         if stage and stage!='project' and stage not in stages.catalog.ids(directory):
@@ -118,7 +119,10 @@ def _dashboard(action, project='', stage='', artifact=''):
         from reda.engine.operations import perform
         return perform(directory,stage or 'project',action,artifact)
     if action in ('library','library_save'):
-        from reda.model.library import manage
+        from reda.core.jsonio import unique_object
+        from reda.model.library import manage,inspect_library
+        if action=='library' and artifact:
+            return inspect_library(directory,stage,json.loads(artifact,object_pairs_hook=unique_object))
         return manage(directory,stage,json.loads(artifact) if action=='library_save' else None)
     if action in ('jobs','cancel_job','retry_job'):
         from reda.model.jobs import manage

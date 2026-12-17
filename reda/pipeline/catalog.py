@@ -1,8 +1,7 @@
 """Stable storage keys and project-specific stage definitions."""
 import json
-import sqlite3
+from reda.core.database import session as db_session
 from pathlib import Path
-from contextlib import closing
 
 BUILTINS = tuple(f'P{i}' for i in range(13))
 NAMES = ('需求规格','参考与对标','架构选型','电源树','原理图','器件封装','布局','布线','电气检查','可制造性','制造包','首件验证','复盘')
@@ -33,7 +32,7 @@ def ordered(cards):
 def custom(project):
     path = project / '.pipeline/catalog.sqlite3'
     if not path.exists(): return {}
-    with closing(sqlite3.connect(path)) as db:
+    with db_session(path, readonly=True) as db:
         return {f'P{n}':json.loads(card) for n,card in db.execute('SELECT number,card FROM stages ORDER BY number')}
 
 
@@ -45,7 +44,7 @@ def add(project, name, anchor=None, side="after"):
     if not isinstance(name,str) or not 1 <= len(name.strip()) <= 80:
         raise ValueError('工序名称须为 1–80 字符')
     name=name.strip()
-    with closing(sqlite3.connect(project/'.pipeline/catalog.sqlite3',timeout=10)) as db, db:
+    with db_session(project/'.pipeline/catalog.sqlite3',timeout=10) as db:
         db.execute('CREATE TABLE IF NOT EXISTS stages(number INTEGER PRIMARY KEY,card TEXT NOT NULL)')
         db.execute('BEGIN IMMEDIATE')
         rows=db.execute('SELECT number,card FROM stages ORDER BY number').fetchall()

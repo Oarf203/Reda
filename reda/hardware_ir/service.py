@@ -2,9 +2,11 @@
 from pathlib import Path
 
 from reda.core import security
+from reda.core.contracts.operations import HARDWARE_ACTIONS
 from reda.core.locks import writer
 from reda.ops import driver
-from . import diff, edit, modules, read
+from .facts import changes, verify
+from . import diff, edit, matching, modules, parts, read, synthesis
 
 
 def inspect_hardware(project,source):
@@ -31,10 +33,7 @@ def save_module(project,**params):
 
 def verify_design(project,source,snapshot):
     model = read(project,source)
-    if snapshot!=model['snapshot']:
-        return dict(status='BLOCKED',reason='工程版本变化',snapshot=model['snapshot'])
-    return dict(model['baseline'],snapshot=snapshot,files=model['files'],constraints=model['constraints'],
-                branches=model['branches'],authorized=False)
+    return verify(model, snapshot)
 
 
 def verify_format(project,source,snapshot):
@@ -52,7 +51,7 @@ def verify_format(project,source,snapshot):
 
 def compare_design(project,source,candidate):
     a,b = read(project,source),read(project,candidate)
-    return dict(before=a['snapshot'],after=b['snapshot'],delta=diff(a,b),
+    return dict(**changes(a,b),
                 baseline=a['baseline'],candidate=b['baseline'])
 
 
@@ -92,6 +91,16 @@ def pcb_drc(project,source,snapshot):
     return check(project,source,snapshot)
 
 
+def pcb_ibom(project,source,snapshot,options=None):
+    from reda.pcb import run
+    return run('pcb_ibom',project,source=source,snapshot=snapshot,options=options)
+
+
+def pcb_dfm(project,source,snapshot,options=None):
+    from reda.pcb import run
+    return run('pcb_dfm',project,source=source,snapshot=snapshot,options=options)
+
+
 def schematic_plan(project,source,snapshot,groups):
     from .sheets import run
     return run(project,source,snapshot,groups)
@@ -113,30 +122,40 @@ def engineering_native(project,source,snapshot,options=None,simulation=None):
     return verify(project,source,snapshot,options,simulation,True)
 
 
-TOOLS = {
-    'engineering_check':('analysis',engineering_check),
-    'engineering_native':('copy',engineering_native),
-    'schematic_plan':('analysis',schematic_plan),
-    'schematic_apply':('copy',schematic_apply),
-    'pcb_plan':('analysis',pcb_plan),
-    'pcb_apply':('copy',pcb_apply),
-    'pcb_compare':('analysis',pcb_compare),
-    'pcb_export':('copy',pcb_export),
-    'pcb_drc':('copy',pcb_drc),
-    'inspect_hardware':('analysis',inspect_hardware),
-    'analyze_modules':('analysis',analyze_modules),
-    'extract_module':('analysis',extract_module),
-    'save_module':('project',save_module),
-    'search_modules':('read',modules.search),
-    'get_module':('read',modules.load),
-    'compose_modules':('analysis',modules.compose),
-    'compare_design':('analysis',compare_design),
-    'verify_design':('analysis',verify_design),
-    'verify_format':('analysis',verify_format),
-    'preview':('analysis',preview),
-    'apply':('copy',edit.apply),
-    'restore':('restore',edit.restore),
+_HANDLERS = {
+    'synthesis_plan': synthesis.plan,
+    'synthesis_publish': synthesis.publish,
+    'inspect_parts': parts.inspect,
+    'match_modules': matching.match,
+    'engineering_check': engineering_check,
+    'engineering_native': engineering_native,
+    'schematic_plan': schematic_plan,
+    'schematic_apply': schematic_apply,
+    'pcb_plan': pcb_plan,
+    'pcb_apply': pcb_apply,
+    'pcb_compare': pcb_compare,
+    'pcb_export': pcb_export,
+    'pcb_drc': pcb_drc,
+    'pcb_ibom': pcb_ibom,
+    'pcb_dfm': pcb_dfm,
+    'inspect_hardware': inspect_hardware,
+    'analyze_modules': analyze_modules,
+    'extract_module': extract_module,
+    'save_module': save_module,
+    'search_modules': modules.search,
+    'get_module': modules.load,
+    'compose_modules': modules.compose,
+    'compare_design': compare_design,
+    'verify_design': verify_design,
+    'verify_format': verify_format,
+    'preview': preview,
+    'apply': edit.apply,
+    'restore': edit.restore,
 }
+if _HANDLERS.keys() != HARDWARE_ACTIONS.keys():
+    raise RuntimeError('Hardware IR handler and permission sets differ')
+TOOLS = {name: (HARDWARE_ACTIONS[name], handler) for name, handler in _HANDLERS.items()}
+
 
 
 def execute(project,name,params,*,actor='project'):
@@ -156,7 +175,7 @@ def execute(project,name,params,*,actor='project'):
     scope = 'hardware.'+name
     with security.guard(project,actor,action,scope,params),security.session(project,actor):
         # Model-invoked edits need explicit project authorization in addition to copy policy.
-        if active and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native'):
+        if active and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native','synthesis_publish'):
             security.authorize(project,actor,'project',scope,params)
         try:
             return handler(project,**params)

@@ -17,7 +17,7 @@ def catalog(stage, project=None, *, unfiltered=False):
     if stage in engineering.REGISTRY:
         inputs.append(f'checks/{engineering.REGISTRY[stage].__name__}.json')
     if project is not None and not unfiltered:
-        from reda.model.library import preferences
+        from reda.core.preferences import preferences
         disabled = preferences(project,stage)['disabled']
         names = [n for n in names if n not in disabled]
     return dict(plugin=rule['kind'],inputs=inputs,tools=names)
@@ -57,6 +57,9 @@ def _execute(project,stage,name,args,snapshot):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
+    if registry.TOOLS[name].handler == 'skill':
+        from reda.skill_engine.runtime import execute as skill
+        return skill(project,stage,name,args)
     if name in ('workflow_plan','workflow_find'):
         from reda.application import run
         data = run(project,name.removeprefix('workflow_'),args,actor=stage)
@@ -68,6 +71,15 @@ def _execute(project,stage,name,args,snapshot):
     if name in registry.REFERENCE_FIELDS:
         from reda.references.service import agent
         return agent(project,stage,name,args)
+    if name=='module_preview':
+        from reda.hardware_ir.service import execute as hardware
+        terms = args['query'].replace('，',',').split(',')
+        slots = {'M'+str(i):term.strip() for i,term in enumerate(terms,1)}
+        plan = hardware(project,'synthesis_plan',dict(slots=slots,budget=12),actor=stage)
+        best = plan['candidate'] or {}
+        return dict(status=plan['status'],scope=plan['scope'],missing=plan['missing'],
+                    attempts=len(plan['attempts']),choice=best.get('choice'),authorized=False,
+                    issues=[(r['failures']+r['unknown']+r['blocked'])[:3] for r in plan['attempts'][:3]])
     if name=='pcb_quality':
         from reda.ops.workspace import EngineeringSnapshot
         from reda.ops.workbench import run
@@ -102,7 +114,8 @@ def _execute(project,stage,name,args,snapshot):
         path = (project / file).resolve()
         if not path.is_relative_to(project.resolve()):
             raise ValueError('文件超出项目目录')
-        return input_page(path,file,*args.get('_position',()))
+        from reda.model.job_inputs import input_path
+        return input_page(input_path(project,stage,file,path),file,*args.get('_position',()))
     if registry.TOOLS[name].group!='check':
         raise ValueError('缺少工序工具执行入口')
     state = stages.run(project, stage)

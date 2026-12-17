@@ -1,6 +1,6 @@
 """Reversible removal; keep project paths and historical stage keys intact."""
 import json
-import sqlite3
+from reda.core.database import session as db_session
 from contextlib import closing
 from reda.core.jsonio import store
 from reda.core.locks import writer
@@ -30,7 +30,7 @@ def change(project, stage, archive):
         raise ValueError('项目不存在')
     with writer(project):
         if archive and (project/'.pipeline/conversations.sqlite3').exists():
-            from reda.model.conversations import connection
+            from reda.model.thread_store import connection
             with closing(connection(project)) as db:
                 if db.execute('SELECT 1 FROM dispatches WHERE delivered IS NULL LIMIT 1').fetchone():
                     raise ValueError('请先处理未完成的派单')
@@ -43,7 +43,7 @@ def change(project, stage, archive):
         else:
             if hidden(project) or stage not in catalog.custom(project):
                 raise ValueError('只能操作当前项目的自定义工序')
-            with closing(sqlite3.connect(project/'.pipeline/catalog.sqlite3')) as db, db:
+            with db_session(project/'.pipeline/catalog.sqlite3') as db:
                 db.execute('BEGIN IMMEDIATE')
                 number = int(stage[1:])
                 card = json.loads(db.execute('SELECT card FROM stages WHERE number=?',(number,)).fetchone()[0])

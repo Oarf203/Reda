@@ -10,6 +10,7 @@ from reda.core.jsonio import _unique_object
 from reda.hardware_ir import _circuit, netlist_conflicts
 from reda.ops import evidence
 from .catalog import fingerprint
+from .content import features, metadata
 
 WEIGHTS = dict(function=25, electrical=20, measured=15, completeness=10,
                availability=10, adaptation=10, manufacturing=5, provenance=5)
@@ -17,6 +18,10 @@ ALIASES = (('呼吸灯','呼吸','breathing','breath','ramp_led'), ('运放','op
            ('降压','buck'), ('升压','boost'), ('充电','charger','charging'),
            ('定时器','timer'), ('稳压','regulator'), ('电池','battery'),
            ('闪烁','blink','switched_led'), ('分压','divider'), ('usb-c','type-c','typec'))
+
+
+ALIASES += (('逆变器','inverter'),('全桥','full_bridge','full bridge','h-bridge'),
+            ('单极性spwm','unipolar spwm','spwm'),('数字pi','digital pi'))
 
 
 def terms(text):
@@ -41,27 +46,13 @@ def matches(query, candidate, extra=''):
     return matched, len(groups)
 
 
-def metadata(data):
-    raw = json.loads(data,object_pairs_hook=_unique_object)
-    result = {}
-    if 'input_v' in raw:
-        result['input_v'] = electrical._interval(raw['input_v'])
-    for key in ('measurement','availability','manufacturing','safety'):
-        item = raw.get(key)
-        if isinstance(item,dict) and all(isinstance(item.get(k),str) and item[k].strip()
-                                         for k in ('source','result','date')):
-            result[key] = {k:item[k][:200] for k in ('source','result','date')}
-            result[key]['status'] = item.get('status') if item.get('status') in ('pass','fail') else 'unverified'
-    return result
-
-
 def analyze(index, candidate, files):
     result = dict(boards=[], manuals=[], facts={}, warnings=list(candidate['warnings']),
                   version=fingerprint(files))
     profiles = {f['path']:f for f in files if f['kind']=='profile'}
     # A single folder project may include an independent ENET for its only PCB.
     paired = all(sum(f['kind']==kind for f in files)==1 for kind in ('project','pcb','netlist'))
-    circuits = {}
+    circuits, signatures = {}, []
     with TemporaryDirectory(dir=index.root) as tmp:
         for f in files:
             security.checkpoint()
@@ -94,6 +85,9 @@ def analyze(index, candidate, files):
                     board = evidence.parse(path)
                     circuit = _circuit(board,profile)
                 graph = circuit.describe()
+                signature = features(circuit)
+                signatures.append(signature)
+                graph['content'] = signature['text']
                 graph.pop('connections',None)
                 entry = dict(file=name,sha256=f['sha256'],**graph)
                 result['boards'].append(entry)
@@ -112,6 +106,8 @@ def analyze(index, candidate, files):
             result['boards'] = [pcb]
         if any(c['status']=='fail' for c in net['constraints']):
             result['warnings'].append('独立网表包含未通过的供电条件')
+    index.save('retrieval-v1',candidate['id'],dict(boards=signatures,
+               measured=result['facts'].get('measurement',{}).get('status')=='pass'))
     index.save('analysis',candidate['id'],result)
     return result
 
@@ -121,7 +117,7 @@ def evaluate(candidate, report, query, voltage):
     facts = report.get('facts',{})
     kinds = {f['kind'] for f in candidate['files']}
     branches = sorted({b['kind'] for board in boards for b in board['branches']})
-    matched, count = matches(query,candidate,' '.join(branches))
+    matched, count = matches(query,candidate,' '.join(branches+[b.get('content','') for b in boards]))
     checks = [c for b in boards for c in b['constraints']]
     conflicts = [f"{c['ref']} {c['model']} · {c['reason']}，实际 {c.get('actual_v','未知')} V，推荐 "
                  f"{c.get('recommended_v','未知')} V" for c in checks if c['status']=='fail']
