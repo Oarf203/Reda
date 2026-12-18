@@ -1,0 +1,420 @@
+{
+  "manifest": "engineering/P5-897598257f5544d5/P5-897598257f5544d5.eprj3",
+  "page": "engineering/P5-897598257f5544d5/sch/Schematic1/P5.esch2",
+  "export": "engineering/P5-897598257f5544d5/export.net",
+  "counts": {
+    "designators": 34,
+    "wires": 117,
+    "segments": 117,
+    "labels": 117,
+    "nets": 35
+  },
+  "pin_count": 128,
+  "native_drc": [
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "a3d8e2e1606e4974",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "J1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "404a58faeff341eb",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "F1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "23387844948048ac",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U14"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "b66f2d1e508f44ed",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "C1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "9727bdd579144bdd",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "b5d45deb8bd94247",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "C2"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "d980e0a68869474f",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "c3ed539240f948c9",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U13"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "5c0c61922b544949",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U12"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "84e33675edc54685",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U11"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "6509b7e339d94c17",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U7"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "bc388687dc864a92",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U8"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "9ea030edfebe4207",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U9"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "a4ed8ba00e334b88",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U10"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "2fcb68168ec44392",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "RT1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "e8f988a850e344d9",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U3"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "ae2d88304f03428c",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U4"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "e49ee72c8c384947",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U5"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "3947d304f7224c1f",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "U6"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "0ea4c74cacf64af3",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R2"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "491a9359023742fb",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R3"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "a840fef5b7444527",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R4"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "330f868d453a46b4",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R5"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "e495c4f0cbc741fd",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "Q1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "4723fffc1a9b4c3d",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "Q2"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "327a83f9770e44ec",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "Q3"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "b169e91d12284c90",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "Q4"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "8b4bec8860de4e08",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R6"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "00981839aeed4d8b",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R7"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "e2695ceb0faf4f80",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R8"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "4a2a06e9b7824ae1",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "R9"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "01bf4670105e43f5",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "L1"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "2cc85d807d56443e",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "C3"
+        }
+      ]
+    },
+    {
+      "type": "fatalError",
+      "rule": "MISSFOOTPRINT",
+      "primitives": [
+        {
+          "primitiveId": "86f101a4ebac4653",
+          "sheet": "a7815a0f8cbf46d9",
+          "name": "J2"
+        }
+      ]
+    }
+  ],
+  "scope": "logical_draft",
+  "release": "BLOCKED",
+  "verification": {
+    "check": "P4-netlist",
+    "status": "fail",
+    "expected_pins": 128,
+    "actual_pins": 128,
+    "differences": [
+      {
+        "pin": "R7.2",
+        "expected": "HVRET",
+        "actual": "SWA"
+      },
+      {
+        "pin": "R9.2",
+        "expected": "HVRET",
+        "actual": "SWB"
+      },
+      {
+        "pin": "U4.6",
+        "expected": "HVRET",
+        "actual": "SWA"
+      },
+      {
+        "pin": "U6.6",
+        "expected": "HVRET",
+        "actual": "SWB"
+      }
+    ]
+  },
+  "wiring": "J1 VIN RTN\nF1 VIN FUSED\nU14 FUSED RTN LV RTN\nC1 LV RTN\nU1 LV RTN ENABLE BUS HVRET READY\nC2 BUS HVRET\nR1 BUS HVRET\nU13 LV RTN VDD RTN\nU12 VDD RTN VAC IAC VBUS TEMP READY AH AL BH BL RUN WD FAULT\nU11 VDD RTN IAC VBUS TEMP WD RUN ENABLE KILL FAULT\nU7 FILTER ACOUT VDD RTN IAC\nU8 ACOUT SWB VDD RTN VAC\nU9 BUS HVRET VDD RTN VBUS\nU10 NTCP NTCN VDD RTN TEMP\nRT1 NTCP NTCN\nU3 VDD RTN AH KILL DAH SWA\nU4 VDD RTN AL KILL DAL SWA\nU5 VDD RTN BH KILL DBH SWB\nU6 VDD RTN BL KILL DBL SWB\nR2 DAH GAH\nR3 DAL GAL\nR4 DBH GBH\nR5 DBL GBL\nQ1 GAH BUS SWA\nQ2 GAL SWA HVRET\nQ3 GBH BUS SWB\nQ4 GBL SWB HVRET\nR6 GAH SWA\nR7 GAL SWA\nR8 GBH SWB\nR9 GBL SWB\nL1 SWA FILTER\nC3 ACOUT SWB\nJ2 ACOUT SWB"
+}

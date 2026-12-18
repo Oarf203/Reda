@@ -1,0 +1,10 @@
+{
+  "phase": "failed",
+  "updated": 1797563220,
+  "attempts": [
+    {
+      "name": "G-51fe7c10f8fc4a4d",
+      "reason": "原理图 DRC 未通过 [{'type': 'warn', 'rule': 'ATTRMATCHCODE', 'primitives': [{'primitiveId': 'eb574c42abc04094', 'sheet': 'cd618ff733184b0b', 'name': 'C22($3I13)'}, {'primitiveId': '1790f9839d4cfeb8', 'sheet': 'cd618ff733184b0b', 'name': 'J7($3I14)'}, {'primitiveId': '13824c0a908d596e', 'sheet': 'd"
+    }
+  ]
+}

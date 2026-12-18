@@ -1,0 +1,129 @@
+﻿位号,逻辑功能或模型值,逻辑引脚号,符号引脚名,原生网络,封装状态
+J1,DC INPUT 20-30 V,1,VIN,VIN,未选型 / 未验证
+J1,DC INPUT 20-30 V,2,RTN,RTN,未选型 / 未验证
+F1,TBD,1,1,VIN,未选型 / 未验证
+F1,TBD,2,2,FUSED,未选型 / 未验证
+U14,INPUT PROTECT,1,FUSED,FUSED,未选型 / 未验证
+U14,INPUT PROTECT,2,RTN,RTN,未选型 / 未验证
+U14,INPUT PROTECT,3,VOUT,LV,未选型 / 未验证
+U14,INPUT PROTECT,4,RTN,RTN,未选型 / 未验证
+C1,TBD,1,POS,LV,未选型 / 未验证
+C1,TBD,2,NEG,RTN,未选型 / 未验证
+U1,ISOLATED DC-DC,1,VIN,LV,未选型 / 未验证
+U1,ISOLATED DC-DC,2,RTN,RTN,未选型 / 未验证
+U1,ISOLATED DC-DC,3,ENABLE,ENABLE,未选型 / 未验证
+U1,ISOLATED DC-DC,4,BUS,BUS,未选型 / 未验证
+U1,ISOLATED DC-DC,5,HVRET,HVRET,未选型 / 未验证
+U1,ISOLATED DC-DC,6,OK,READY,未选型 / 未验证
+C2,DC LINK TBD,1,POS,BUS,未选型 / 未验证
+C2,DC LINK TBD,2,NEG,HVRET,未选型 / 未验证
+R1,BLEED TBD,1,1,BUS,未选型 / 未验证
+R1,BLEED TBD,2,2,HVRET,未选型 / 未验证
+U13,LV AUX,1,VIN,LV,未选型 / 未验证
+U13,LV AUX,2,RTN,RTN,未选型 / 未验证
+U13,LV AUX,3,VDD,VDD,未选型 / 未验证
+U13,LV AUX,4,GND,RTN,未选型 / 未验证
+U12,SPWM AND PI,1,VDD,VDD,未选型 / 未验证
+U12,SPWM AND PI,2,GND,RTN,未选型 / 未验证
+U12,SPWM AND PI,3,VAC,VAC,未选型 / 未验证
+U12,SPWM AND PI,4,IAC,IAC,未选型 / 未验证
+U12,SPWM AND PI,5,VBUS,VBUS,未选型 / 未验证
+U12,SPWM AND PI,6,TEMP,TEMP,未选型 / 未验证
+U12,SPWM AND PI,7,READY,READY,未选型 / 未验证
+U12,SPWM AND PI,8,AH,AH,未选型 / 未验证
+U12,SPWM AND PI,9,AL,AL,未选型 / 未验证
+U12,SPWM AND PI,10,BH,BH,未选型 / 未验证
+U12,SPWM AND PI,11,BL,BL,未选型 / 未验证
+U12,SPWM AND PI,12,RUN,RUN,未选型 / 未验证
+U12,SPWM AND PI,13,WD,WD,未选型 / 未验证
+U12,SPWM AND PI,14,FAULT,FAULT,未选型 / 未验证
+U11,HW INTERLOCK,1,VDD,VDD,未选型 / 未验证
+U11,HW INTERLOCK,2,GND,RTN,未选型 / 未验证
+U11,HW INTERLOCK,3,IAC,IAC,未选型 / 未验证
+U11,HW INTERLOCK,4,VBUS,VBUS,未选型 / 未验证
+U11,HW INTERLOCK,5,TEMP,TEMP,未选型 / 未验证
+U11,HW INTERLOCK,6,WD,WD,未选型 / 未验证
+U11,HW INTERLOCK,7,RUN,RUN,未选型 / 未验证
+U11,HW INTERLOCK,8,ENABLE,ENABLE,未选型 / 未验证
+U11,HW INTERLOCK,9,KILL,KILL,未选型 / 未验证
+U11,HW INTERLOCK,10,FAULT,FAULT,未选型 / 未验证
+U7,ISO CURRENT,1,IP,FILTER,未选型 / 未验证
+U7,ISO CURRENT,2,IN,ACOUT,未选型 / 未验证
+U7,ISO CURRENT,3,VDD,VDD,未选型 / 未验证
+U7,ISO CURRENT,4,GND,RTN,未选型 / 未验证
+U7,ISO CURRENT,5,IAC,IAC,未选型 / 未验证
+U8,ISO AC SENSE,1,VP,ACOUT,未选型 / 未验证
+U8,ISO AC SENSE,2,VN,SWB,未选型 / 未验证
+U8,ISO AC SENSE,3,VDD,VDD,未选型 / 未验证
+U8,ISO AC SENSE,4,GND,RTN,未选型 / 未验证
+U8,ISO AC SENSE,5,VAC,VAC,未选型 / 未验证
+U9,ISO BUS SENSE,1,VP,BUS,未选型 / 未验证
+U9,ISO BUS SENSE,2,VN,HVRET,未选型 / 未验证
+U9,ISO BUS SENSE,3,VDD,VDD,未选型 / 未验证
+U9,ISO BUS SENSE,4,GND,RTN,未选型 / 未验证
+U9,ISO BUS SENSE,5,VBUS,VBUS,未选型 / 未验证
+U10,ISO THERMAL,1,TPLUS,NTCP,未选型 / 未验证
+U10,ISO THERMAL,2,TMINUS,NTCN,未选型 / 未验证
+U10,ISO THERMAL,3,VDD,VDD,未选型 / 未验证
+U10,ISO THERMAL,4,GND,RTN,未选型 / 未验证
+U10,ISO THERMAL,5,TEMP,TEMP,未选型 / 未验证
+RT1,NTC TBD,1,1,NTCP,未选型 / 未验证
+RT1,NTC TBD,2,2,NTCN,未选型 / 未验证
+U3,ISO DRV AH,1,VDD,VDD,未选型 / 未验证
+U3,ISO DRV AH,2,GND,RTN,未选型 / 未验证
+U3,ISO DRV AH,3,AH,AH,未选型 / 未验证
+U3,ISO DRV AH,4,KILL,KILL,未选型 / 未验证
+U3,ISO DRV AH,5,OUT,DAH,未选型 / 未验证
+U3,ISO DRV AH,6,RET,SWA,未选型 / 未验证
+U4,ISO DRV AL,1,VDD,VDD,未选型 / 未验证
+U4,ISO DRV AL,2,GND,RTN,未选型 / 未验证
+U4,ISO DRV AL,3,AL,AL,未选型 / 未验证
+U4,ISO DRV AL,4,KILL,KILL,未选型 / 未验证
+U4,ISO DRV AL,5,OUT,DAL,未选型 / 未验证
+U4,ISO DRV AL,6,RET,HVRET,未选型 / 未验证
+U5,ISO DRV BH,1,VDD,VDD,未选型 / 未验证
+U5,ISO DRV BH,2,GND,RTN,未选型 / 未验证
+U5,ISO DRV BH,3,BH,BH,未选型 / 未验证
+U5,ISO DRV BH,4,KILL,KILL,未选型 / 未验证
+U5,ISO DRV BH,5,OUT,DBH,未选型 / 未验证
+U5,ISO DRV BH,6,RET,SWB,未选型 / 未验证
+U6,ISO DRV BL,1,VDD,VDD,未选型 / 未验证
+U6,ISO DRV BL,2,GND,RTN,未选型 / 未验证
+U6,ISO DRV BL,3,BL,BL,未选型 / 未验证
+U6,ISO DRV BL,4,KILL,KILL,未选型 / 未验证
+U6,ISO DRV BL,5,OUT,DBL,未选型 / 未验证
+U6,ISO DRV BL,6,RET,HVRET,未选型 / 未验证
+R2,TBD,1,1,DAH,未选型 / 未验证
+R2,TBD,2,2,GAH,未选型 / 未验证
+R3,TBD,1,1,DAL,未选型 / 未验证
+R3,TBD,2,2,GAL,未选型 / 未验证
+R4,TBD,1,1,DBH,未选型 / 未验证
+R4,TBD,2,2,GBH,未选型 / 未验证
+R5,TBD,1,1,DBL,未选型 / 未验证
+R5,TBD,2,2,GBL,未选型 / 未验证
+Q1,NMOS AH,1,G,GAH,未选型 / 未验证
+Q1,NMOS AH,2,D,BUS,未选型 / 未验证
+Q1,NMOS AH,3,S,SWA,未选型 / 未验证
+Q2,NMOS AL,1,G,GAL,未选型 / 未验证
+Q2,NMOS AL,2,D,SWA,未选型 / 未验证
+Q2,NMOS AL,3,S,HVRET,未选型 / 未验证
+Q3,NMOS BH,1,G,GBH,未选型 / 未验证
+Q3,NMOS BH,2,D,BUS,未选型 / 未验证
+Q3,NMOS BH,3,S,SWB,未选型 / 未验证
+Q4,NMOS BL,1,G,GBL,未选型 / 未验证
+Q4,NMOS BL,2,D,SWB,未选型 / 未验证
+Q4,NMOS BL,3,S,HVRET,未选型 / 未验证
+R6,TBD,1,1,GAH,未选型 / 未验证
+R6,TBD,2,2,SWA,未选型 / 未验证
+R7,TBD,1,1,GAL,未选型 / 未验证
+R7,TBD,2,2,HVRET,未选型 / 未验证
+R8,TBD,1,1,GBH,未选型 / 未验证
+R8,TBD,2,2,SWB,未选型 / 未验证
+R9,TBD,1,1,GBL,未选型 / 未验证
+R9,TBD,2,2,HVRET,未选型 / 未验证
+L1,6 mH SIM,1,1,SWA,未选型 / 未验证
+L1,6 mH SIM,2,2,FILTER,未选型 / 未验证
+C3,0.68 uF SIM,1,1,ACOUT,未选型 / 未验证
+C3,0.68 uF SIM,2,2,SWB,未选型 / 未验证
+J2,AC OUT 220 V,1,OUTA,ACOUT,未选型 / 未验证
+J2,AC OUT 220 V,2,OUTB,SWB,未选型 / 未验证

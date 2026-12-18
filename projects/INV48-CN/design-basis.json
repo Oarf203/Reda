@@ -1,0 +1,83 @@
+{
+  "document": "INV48-CN",
+  "revision": "0.2",
+  "status": "draft",
+  "verification": "UNVERIFIED",
+  "release": "BLOCKED",
+  "user_requirements_file": "requirements.json",
+  "user_acceptance_file": "acceptance.json",
+  "user_targets": {
+    "topology": "full_bridge",
+    "modulation": "unipolar_spwm",
+    "feedback": "digital_pi",
+    "optimize": ["switching_loss", "conduction_loss", "auxiliary_efficiency"],
+    "output_w": 48,
+    "efficiency_min_pct": 88,
+    "load_regulation_max_pct": 0.2,
+    "input_dc_nominal_v": 24,
+    "input_dc_range_v": [20, 30],
+    "load_type": "rectifier_chargers_adapters"
+  },
+  "confirmation": {
+    "date": "2026-12-18",
+    "input": "确认 24 V 标称、20–30 V 范围",
+    "load": "充电器、适配器等整流负载",
+    "priority": "本次确认覆盖初版阻性负载假设，原始 H1/H2 为历史记录。"
+  },
+  "cn_reference": {
+    "source": "国家发展改革委令第14号《供电营业规则》第六条、第七条",
+    "url": "https://zfxxgk.ndrc.gov.cn/web/iteminfo.jsp?id=20347",
+    "scope": "仅采用单相额定电压与额定频率",
+    "output_rms_v": 220,
+    "output_hz": 50
+  },
+  "proposed": {
+    "mode": "standalone_only",
+    "grid_connection_allowed": false,
+    "front_end": "isolated_step_up_dc_dc",
+    "bridge_bus_v": null,
+    "output_filter": "LC",
+    "output_waveform": "sine",
+    "voltage_tolerance_pct": 1,
+    "frequency_tolerance_hz": 0.1,
+    "voltage_thd_max_pct": 3,
+    "harmonic_orders_inclusive": [2, 40],
+    "controller_candidate": "STM32G431CBT6",
+    "controller_source": "https://www.st.com/en/microcontrollers-microprocessors/stm32g431cb.html",
+    "bridge_carrier_hz": 20000,
+    "pi_feedback": "output_true_rms",
+    "pi_updates_per_output_cycle": 1,
+    "isolation": "低压输入与危险高压域电气隔离，跨域供电、控制及反馈均须审查",
+    "efficiency_input": "all_external_power_ports",
+    "aux_included": true,
+    "power_reference": "AC active power at inverter terminals, not adapter DC output",
+    "input_test_v": [20, 24, 30],
+    "load_fractions": [0.1, 0.25, 0.5, 0.75, 1],
+    "target_power_tolerance_pct": 0.1,
+    "regulation_group_by": "input_dc_v",
+    "regulation_denominator_v": 220,
+    "ambient_c": 25,
+    "ambient_tolerance_c": 5,
+    "steady_record_s": 10,
+    "rms_window_cycles": 10,
+    "full_load_hold_min": 60
+  },
+  "derived_nominal": {
+    "sine_peak_v": 311.126984,
+    "resistive_current_rms_a": 0.218182,
+    "resistive_load_ohm": 1008.333333,
+    "total_input_max_w": 54.545455,
+    "total_loss_max_w": 6.545455,
+    "load_regulation_span_max_v": 0.44
+  },
+  "open_items": {
+    "input_v": "实际电源类型、持续供电能力、瞬态范围及保护阈值",
+    "load_range": "适配器型号、PFC、冷启动与热重启冲击、功率因数、负载扫描范围及分母",
+    "power_boundary": "确认全部输入端功率口径与三个额定测试点",
+    "isolation": "用途、环境、接地、绝缘等级、耐压、间距、泄放及故障判据",
+    "controller": "主控封装与引脚资源、调制及控制时序、保护链路",
+    "thermal": "连续运行条件、散热方式、温升与器件降额限值",
+    "board_mm": null,
+    "cost_cny": null
+  }
+}

@@ -1,0 +1,294 @@
+{
+  "revision": "929dcaca5ebad430fe135e7c6fbf33b9db9ddd2a77fc2e15d6bf47ee3393d010",
+  "actual_sha256": "27278cef70f85ca55a6363945e69d69e971867c8c9489e39d135d9a263a306bf",
+  "hardware": "UNVERIFIED",
+  "release": "BLOCKED",
+  "source": "https://www.st.com/resource/en/datasheet/stm32g431cb.pdf",
+  "reference": "DS12589 Rev 6, section 4, LQFP48. Static mapping only.",
+  "mux": [
+    {
+      "pin": 8,
+      "name": "PA0",
+      "net": "VAC",
+      "option": "ADC1_IN1"
+    },
+    {
+      "pin": 9,
+      "name": "PA1",
+      "net": "IAC",
+      "option": "ADC1_IN2"
+    },
+    {
+      "pin": 10,
+      "name": "PA2",
+      "net": "VBUS",
+      "option": "ADC1_IN3"
+    },
+    {
+      "pin": 11,
+      "name": "PA3",
+      "net": "TEMP",
+      "option": "ADC1_IN4"
+    },
+    {
+      "pin": 15,
+      "name": "PA7",
+      "net": "RUN",
+      "option": "GPIO output"
+    },
+    {
+      "pin": 16,
+      "name": "PB0",
+      "net": "WD",
+      "option": "GPIO output"
+    },
+    {
+      "pin": 17,
+      "name": "PB1",
+      "net": "READY",
+      "option": "GPIO input"
+    },
+    {
+      "pin": 26,
+      "name": "PB12",
+      "net": "KILL",
+      "option": "AF6 TIM1_BKIN input"
+    },
+    {
+      "pin": 27,
+      "name": "PB13",
+      "net": "AL",
+      "option": "AF6 TIM1_CH1N"
+    },
+    {
+      "pin": 28,
+      "name": "PB14",
+      "net": "BL",
+      "option": "AF6 TIM1_CH2N"
+    },
+    {
+      "pin": 30,
+      "name": "PA8",
+      "net": "AH",
+      "option": "AF6 TIM1_CH1"
+    },
+    {
+      "pin": 31,
+      "name": "PA9",
+      "net": "BH",
+      "option": "AF6 TIM1_CH2"
+    },
+    {
+      "pin": 37,
+      "name": "PA13",
+      "net": "SWDIO",
+      "option": "AF0 SWDIO"
+    },
+    {
+      "pin": 38,
+      "name": "PA14",
+      "net": "SWCLK",
+      "option": "AF0 SWCLK"
+    }
+  ],
+  "rejected_mutations": [
+    {
+      "pin": "U1.27",
+      "injected": "BL"
+    },
+    {
+      "pin": "J14.4",
+      "injected": "FEN"
+    },
+    {
+      "pin": "U2.9",
+      "injected": "RTN"
+    },
+    {
+      "pin": "R16.2",
+      "injected": "V33"
+    },
+    {
+      "pin": "U1.8",
+      "injected": "IAC"
+    }
+  ],
+  "aux_max_w": 0.9890964538408511,
+  "aux_reserve_w": 0.2560964538408511,
+  "min_effective_primary_v": 19.383838383838384,
+  "ccm_assumptions": {
+    "ratio": 22,
+    "diodes_v": 3.8,
+    "limit_per_leg": 0.45
+  },
+  "ccm_sweep": [
+    {
+      "vin": 20,
+      "requested_v": 380,
+      "loss_v": 0,
+      "duty": 0.43613636363636366,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 20,
+      "requested_v": 380,
+      "loss_v": 0.25,
+      "duty": 0.4416570771001151,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 20,
+      "requested_v": 380,
+      "loss_v": 0.5,
+      "duty": 0.44731934731934736,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 20,
+      "requested_v": 380,
+      "loss_v": 1,
+      "duty": 0.4590909090909091,
+      "within_trial_limit": false
+    },
+    {
+      "vin": 20,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0,
+      "duty": 0.44285593918541966,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 20,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0.25,
+      "duty": 0.4484617105675136,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 20,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0.5,
+      "duty": 0.4542112196773535,
+      "within_trial_limit": false
+    },
+    {
+      "vin": 20,
+      "requested_v": 385.9132264831693,
+      "loss_v": 1,
+      "duty": 0.46616414651096805,
+      "within_trial_limit": false
+    },
+    {
+      "vin": 24,
+      "requested_v": 380,
+      "loss_v": 0,
+      "duty": 0.3634469696969697,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 380,
+      "loss_v": 0.25,
+      "duty": 0.3672727272727273,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 380,
+      "loss_v": 0.5,
+      "duty": 0.3711798839458414,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 380,
+      "loss_v": 1,
+      "duty": 0.37924901185770754,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0,
+      "duty": 0.3690466159878497,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0.25,
+      "duty": 0.3729313172087745,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0.5,
+      "duty": 0.3768986716471657,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 24,
+      "requested_v": 385.9132264831693,
+      "loss_v": 1,
+      "duty": 0.3850921210307997,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 380,
+      "loss_v": 0,
+      "duty": 0.29075757575757577,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 380,
+      "loss_v": 0.25,
+      "duty": 0.2932009167303285,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 380,
+      "loss_v": 0.5,
+      "duty": 0.2956856702619415,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 380,
+      "loss_v": 1,
+      "duty": 0.30078369905956115,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0,
+      "duty": 0.29523729279027977,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0.25,
+      "duty": 0.29771827844397963,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 385.9132264831693,
+      "loss_v": 0.5,
+      "duty": 0.30024131470197946,
+      "within_trial_limit": true
+    },
+    {
+      "vin": 30,
+      "requested_v": 385.9132264831693,
+      "loss_v": 1,
+      "duty": 0.30541788909339285,
+      "within_trial_limit": true
+    }
+  ]
+}

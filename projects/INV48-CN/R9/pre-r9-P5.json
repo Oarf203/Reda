@@ -1,0 +1,27 @@
+{
+  "id": "P4",
+  "status": "passed",
+  "template_sha256": "aa3cc8501db507ee7238b07134c62ed0a9e0393e27f7aeaf0b4876598ed753c5",
+  "generated_schematic": true,
+  "artifacts": {
+    "schematic.net": "5c447e25e8afd8c89cb3d00041b823bc8c64ec2ece63409c4fa89814f7e3c1f9",
+    "intent.json": "abffef574c49b879f2dd200970e01ea8a30c56f340fe9b41865c4dd530555223",
+    "schematic-parts.json": "bf64d7fa4a3c7b3bdcf150e55d3aba08d37969ef2b8a77901cf58a020631de9c",
+    "engineering/P5-d16755e914c1482f/P5-d16755e914c1482f.eprj3": "e1aa447df5abf53d8fd9a8613e0424270f9abb5358f73f313c28d80cc97cbda6",
+    "engineering/P5-d16755e914c1482f/sch/Schematic1/P5.esch2": "3e380f075555225301dda0b2f0fbdba7b195df4a1db184d51d80249182bd7364",
+    "engineering/P5-d16755e914c1482f/export.net": "5c447e25e8afd8c89cb3d00041b823bc8c64ec2ece63409c4fa89814f7e3c1f9",
+    "schematic-source.json": "a626e932ca7016c9a4e1289aadd2f2303d9ea180532fb91c56bbb45a7bc291fb"
+  },
+  "evidence": {
+    "check": "P4-netlist",
+    "status": "pass",
+    "expected_pins": 128,
+    "actual_pins": 128,
+    "differences": []
+  },
+  "input_versions": {
+    "INV48.P1": 2,
+    "INV48.P3": 2,
+    "INV48.P4": 2
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "check": "placement",
+  "source": "checks/placement.json",
+  "status": "pass",
+  "sha256": "d2b62df9e0486aba9fceffa3720b484be00924483161a8c48a766adb775f0a31",
+  "details": [
+    {
+      "ref": "U1.24 C1.1",
+      "distance_mm": 2.75,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U1.36 C2.1",
+      "distance_mm": 2.2502000000000066,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U1.48 C3.1",
+      "distance_mm": 2.450100000000006,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U1.21 C4.1",
+      "distance_mm": 2.9261749776799064,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U1.20 C4.1",
+      "distance_mm": 2.795102862150157,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U2.3 C8.1",
+      "distance_mm": 2.2519047515381323,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U2.8 C5.1",
+      "distance_mm": 2.484884916852291,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U2.16 C12.1",
+      "distance_mm": 2.5502974591211918,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U2.11 C16.1",
+      "distance_mm": 2.54970510059497,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U3.3 C9.1",
+      "distance_mm": 2.2519047515381323,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U3.8 C6.1",
+      "distance_mm": 2.4850547378277295,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U3.16 C14.1",
+      "distance_mm": 2.550288832661902,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U3.11 C18.1",
+      "distance_mm": 2.5497045181746074,
+      "limit_mm": 3,
+      "ok": true
+    },
+    {
+      "ref": "U4.6 C10.1",
+      "distance_mm": 2.4000468745422436,
+      "limit_mm": 3,
+      "ok": true
+    }
+  ],
+  "input_versions": {}
+}

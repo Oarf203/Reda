@@ -1,0 +1,16 @@
+{
+  "injected_fault_masks": 16380,
+  "pi_cycles": 500,
+  "carriers": 200000,
+  "max_pi_error": 5.551115123125783e-17,
+  "dead_ticks": 48,
+  "hardware": "UNVERIFIED",
+  "release": "BLOCKED",
+  "scope": "Host C fixture. Fault flags supplied externally. No ADC, TIM, GPIO or hardware response.",
+  "sha256": {
+    "control.c": "549ded86027ec82e460a8af15c4d01eaa52bf5c89c05e81dc66d2540a07deda9",
+    "control.h": "c2a5a22693a7fbc8b6c086bd6c5a3459d897df67948d2c0b1ddec1cff6c19407",
+    "test_control.c": "a710a27c2b162194a3736074373a6cf530864786810548c378b567a1a1256971",
+    "verify_control.py": "90a685a277126dc634597554f1e8ac873bfc91ce7c42b8e422c82a5397ab1ff6"
+  }
+}

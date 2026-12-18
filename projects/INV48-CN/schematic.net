@@ -1,0 +1,2414 @@
+{
+    "version": "2.0.0",
+    "projectId": "e521ea278c4af27cfdd5960d8e266bba1929ab99cb021b0ba06e9cdb469e968f",
+    "components": {
+        "gge1": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "96b7b2b5b2a847a9",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "d0910d88832d4b91",
+                "Designator": "J1",
+                "Unique ID": "gge1",
+                "Value": "DC INPUT 20-30 V",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I1",
+                "Reuse Block": "",
+                "DeviceName": "REDA_J1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VIN",
+                    "number": "1",
+                    "net": "VIN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "RTN",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge2": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "076f5a5977104238",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "944bb11161db4f98",
+                "Designator": "F1",
+                "Unique ID": "gge2",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I2",
+                "Reuse Block": "",
+                "DeviceName": "REDA_F1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "VIN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "FUSED",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge3": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "87e42829a2654d1c",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "d498ec199a3045d4",
+                "Designator": "U14",
+                "Unique ID": "gge3",
+                "Value": "INPUT PROTECT",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I3",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U14",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "FUSED",
+                    "number": "1",
+                    "net": "FUSED",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "RTN",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VOUT",
+                    "number": "3",
+                    "net": "LV",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "RTN",
+                    "number": "4",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                }
+            }
+        },
+        "gge4": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "1f7d73757ef441b9",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "f7dc2bdabd9a4f6f",
+                "Designator": "C1",
+                "Unique ID": "gge4",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I4",
+                "Reuse Block": "",
+                "DeviceName": "REDA_C1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "POS",
+                    "number": "1",
+                    "net": "LV",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "NEG",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge5": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "10d693abaf6f45ee",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "a9df238f850d440b",
+                "Designator": "U1",
+                "Unique ID": "gge5",
+                "Value": "ISOLATED DC-DC",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I5",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VIN",
+                    "number": "1",
+                    "net": "LV",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "RTN",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "ENABLE",
+                    "number": "3",
+                    "net": "ENABLE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "BUS",
+                    "number": "4",
+                    "net": "BUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "HVRET",
+                    "number": "5",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "OK",
+                    "number": "6",
+                    "net": "READY",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                }
+            }
+        },
+        "gge6": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "2380a4d12da84009",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "c4971e4333cc4dbb",
+                "Designator": "C2",
+                "Unique ID": "gge6",
+                "Value": "DC LINK TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I6",
+                "Reuse Block": "",
+                "DeviceName": "REDA_C2",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "POS",
+                    "number": "1",
+                    "net": "BUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "NEG",
+                    "number": "2",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge7": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "f92e9fd18a2a4ee1",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "3f8f6af5be084dda",
+                "Designator": "R1",
+                "Unique ID": "gge7",
+                "Value": "BLEED TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I7",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "BUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge8": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "096d008126c5407c",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "2f70a28165fe4be8",
+                "Designator": "U13",
+                "Unique ID": "gge8",
+                "Value": "LV AUX",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I8",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U13",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VIN",
+                    "number": "1",
+                    "net": "LV",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "RTN",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VDD",
+                    "number": "3",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "GND",
+                    "number": "4",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                }
+            }
+        },
+        "gge9": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "c2c84bbd40bc4ad6",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "64f689ef2d5a48e7",
+                "Designator": "U12",
+                "Unique ID": "gge9",
+                "Value": "SPWM AND PI",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I9",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U12",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GND",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VAC",
+                    "number": "3",
+                    "net": "VAC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "IAC",
+                    "number": "4",
+                    "net": "IAC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "VBUS",
+                    "number": "5",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "TEMP",
+                    "number": "6",
+                    "net": "TEMP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "READY",
+                    "number": "7",
+                    "net": "READY",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "AH",
+                    "number": "8",
+                    "net": "AH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "AL",
+                    "number": "9",
+                    "net": "AL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "BH",
+                    "number": "10",
+                    "net": "BH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                },
+                "11": {
+                    "name": "BL",
+                    "number": "11",
+                    "net": "BL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "11"
+                    }
+                },
+                "12": {
+                    "name": "RUN",
+                    "number": "12",
+                    "net": "RUN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "12"
+                    }
+                },
+                "13": {
+                    "name": "WD",
+                    "number": "13",
+                    "net": "WD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "13"
+                    }
+                },
+                "14": {
+                    "name": "FAULT",
+                    "number": "14",
+                    "net": "FAULT",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "14"
+                    }
+                }
+            }
+        },
+        "gge10": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "74211dad9f014e8a",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "5742a5fd885e4c7f",
+                "Designator": "U11",
+                "Unique ID": "gge10",
+                "Value": "HW INTERLOCK",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I10",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U11",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GND",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "IAC",
+                    "number": "3",
+                    "net": "IAC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "VBUS",
+                    "number": "4",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "TEMP",
+                    "number": "5",
+                    "net": "TEMP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "WD",
+                    "number": "6",
+                    "net": "WD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                },
+                "7": {
+                    "name": "RUN",
+                    "number": "7",
+                    "net": "RUN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "7"
+                    }
+                },
+                "8": {
+                    "name": "ENABLE",
+                    "number": "8",
+                    "net": "ENABLE",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "8"
+                    }
+                },
+                "9": {
+                    "name": "KILL",
+                    "number": "9",
+                    "net": "KILL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "9"
+                    }
+                },
+                "10": {
+                    "name": "FAULT",
+                    "number": "10",
+                    "net": "FAULT",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "10"
+                    }
+                }
+            }
+        },
+        "gge11": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "52a9a99c1e3945f4",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "b218d7b311184fab",
+                "Designator": "U7",
+                "Unique ID": "gge11",
+                "Value": "ISO CURRENT",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I11",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U7",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "IP",
+                    "number": "1",
+                    "net": "FILTER",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "IN",
+                    "number": "2",
+                    "net": "ACOUT",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VDD",
+                    "number": "3",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "GND",
+                    "number": "4",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "IAC",
+                    "number": "5",
+                    "net": "IAC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                }
+            }
+        },
+        "gge12": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "49e477d71d194ec7",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "94e901f3f0cb4df1",
+                "Designator": "U8",
+                "Unique ID": "gge12",
+                "Value": "ISO AC SENSE",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I12",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U8",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VP",
+                    "number": "1",
+                    "net": "ACOUT",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "VN",
+                    "number": "2",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VDD",
+                    "number": "3",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "GND",
+                    "number": "4",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "VAC",
+                    "number": "5",
+                    "net": "VAC",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                }
+            }
+        },
+        "gge13": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "87aab00fe1f947b9",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "f1a708f4846c4023",
+                "Designator": "U9",
+                "Unique ID": "gge13",
+                "Value": "ISO BUS SENSE",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I13",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U9",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VP",
+                    "number": "1",
+                    "net": "BUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "VN",
+                    "number": "2",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VDD",
+                    "number": "3",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "GND",
+                    "number": "4",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "VBUS",
+                    "number": "5",
+                    "net": "VBUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                }
+            }
+        },
+        "gge14": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "36be8bcafd6e41c8",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "a07063be29ed4256",
+                "Designator": "U10",
+                "Unique ID": "gge14",
+                "Value": "ISO THERMAL",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I14",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U10",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "TPLUS",
+                    "number": "1",
+                    "net": "NTCP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "TMINUS",
+                    "number": "2",
+                    "net": "NTCN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "VDD",
+                    "number": "3",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "GND",
+                    "number": "4",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "TEMP",
+                    "number": "5",
+                    "net": "TEMP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                }
+            }
+        },
+        "gge15": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "2f5f8f9b270f4b1c",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "69b234965856455b",
+                "Designator": "RT1",
+                "Unique ID": "gge15",
+                "Value": "NTC TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I15",
+                "Reuse Block": "",
+                "DeviceName": "REDA_RT1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "NTCP",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "NTCN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge16": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "09382591504e42ba",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "6ca996074c684d09",
+                "Designator": "U3",
+                "Unique ID": "gge16",
+                "Value": "ISO DRV AH",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I16",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U3",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GND",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "AH",
+                    "number": "3",
+                    "net": "AH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "KILL",
+                    "number": "4",
+                    "net": "KILL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "OUT",
+                    "number": "5",
+                    "net": "DAH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "RET",
+                    "number": "6",
+                    "net": "SWA",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                }
+            }
+        },
+        "gge17": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "9a743b02a59d4e77",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "54a1d471fa1745ab",
+                "Designator": "U4",
+                "Unique ID": "gge17",
+                "Value": "ISO DRV AL",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I17",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U4",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GND",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "AL",
+                    "number": "3",
+                    "net": "AL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "KILL",
+                    "number": "4",
+                    "net": "KILL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "OUT",
+                    "number": "5",
+                    "net": "DAL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "RET",
+                    "number": "6",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                }
+            }
+        },
+        "gge18": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "ceed2640c77244e2",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "39ca335aad3d4f3a",
+                "Designator": "U5",
+                "Unique ID": "gge18",
+                "Value": "ISO DRV BH",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I18",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U5",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GND",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "BH",
+                    "number": "3",
+                    "net": "BH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "KILL",
+                    "number": "4",
+                    "net": "KILL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "OUT",
+                    "number": "5",
+                    "net": "DBH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "RET",
+                    "number": "6",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                }
+            }
+        },
+        "gge19": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "8514cce7b79640c3",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "ede5b3891f1d4943",
+                "Designator": "U6",
+                "Unique ID": "gge19",
+                "Value": "ISO DRV BL",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I19",
+                "Reuse Block": "",
+                "DeviceName": "REDA_U6",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "VDD",
+                    "number": "1",
+                    "net": "VDD",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "GND",
+                    "number": "2",
+                    "net": "RTN",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "BL",
+                    "number": "3",
+                    "net": "BL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                },
+                "4": {
+                    "name": "KILL",
+                    "number": "4",
+                    "net": "KILL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "4"
+                    }
+                },
+                "5": {
+                    "name": "OUT",
+                    "number": "5",
+                    "net": "DBL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "5"
+                    }
+                },
+                "6": {
+                    "name": "RET",
+                    "number": "6",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "6"
+                    }
+                }
+            }
+        },
+        "gge20": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "10538399d1da44be",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "4bc5d77690144bc9",
+                "Designator": "R2",
+                "Unique ID": "gge20",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I20",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R2",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "DAH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GAH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge21": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "5f118a0bb36a4ee9",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "bea9719e06a047d1",
+                "Designator": "R3",
+                "Unique ID": "gge21",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I21",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R3",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "DAL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GAL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge22": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "bb9b2b1ca2024bab",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "2c0f141c591a403c",
+                "Designator": "R4",
+                "Unique ID": "gge22",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I22",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R4",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "DBH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GBH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge23": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "149d3366bbe74925",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "932d46c0f1f04119",
+                "Designator": "R5",
+                "Unique ID": "gge23",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I23",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R5",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "DBL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "GBL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge24": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "ea15baeb692c4e55",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "973a0bbfdab14364",
+                "Designator": "Q1",
+                "Unique ID": "gge24",
+                "Value": "NMOS AH",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I24",
+                "Reuse Block": "",
+                "DeviceName": "REDA_Q1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "G",
+                    "number": "1",
+                    "net": "GAH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "D",
+                    "number": "2",
+                    "net": "BUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "S",
+                    "number": "3",
+                    "net": "SWA",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                }
+            }
+        },
+        "gge25": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "3ee494cfca7842c3",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "8744af8efa724e01",
+                "Designator": "Q2",
+                "Unique ID": "gge25",
+                "Value": "NMOS AL",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I25",
+                "Reuse Block": "",
+                "DeviceName": "REDA_Q2",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "G",
+                    "number": "1",
+                    "net": "GAL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "D",
+                    "number": "2",
+                    "net": "SWA",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "S",
+                    "number": "3",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                }
+            }
+        },
+        "gge26": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "b466bb8ef7c14cd6",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "2e67ed63421d4ced",
+                "Designator": "Q3",
+                "Unique ID": "gge26",
+                "Value": "NMOS BH",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I26",
+                "Reuse Block": "",
+                "DeviceName": "REDA_Q3",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "G",
+                    "number": "1",
+                    "net": "GBH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "D",
+                    "number": "2",
+                    "net": "BUS",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "S",
+                    "number": "3",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                }
+            }
+        },
+        "gge27": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "88312af4fa164351",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "66dd236f60364df3",
+                "Designator": "Q4",
+                "Unique ID": "gge27",
+                "Value": "NMOS BL",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I27",
+                "Reuse Block": "",
+                "DeviceName": "REDA_Q4",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "G",
+                    "number": "1",
+                    "net": "GBL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "D",
+                    "number": "2",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                },
+                "3": {
+                    "name": "S",
+                    "number": "3",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "3"
+                    }
+                }
+            }
+        },
+        "gge28": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "0e410614f50b434d",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "a0d235ec7b3146f0",
+                "Designator": "R6",
+                "Unique ID": "gge28",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I28",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R6",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GAH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "SWA",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge29": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "507a2773f8494b3b",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "04ecc496ed524c4d",
+                "Designator": "R7",
+                "Unique ID": "gge29",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I29",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R7",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GAL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge30": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "4732f8c6a18c437c",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "780a5ffe4daa46d1",
+                "Designator": "R8",
+                "Unique ID": "gge30",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I30",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R8",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GBH",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge31": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "481acb9f968a46f8",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "ead359f27d6f430c",
+                "Designator": "R9",
+                "Unique ID": "gge31",
+                "Value": "TBD",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I31",
+                "Reuse Block": "",
+                "DeviceName": "REDA_R9",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "GBL",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "HVRET",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge32": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "79abe0495a2d4bcd",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "fb35ce2e1d714a59",
+                "Designator": "L1",
+                "Unique ID": "gge32",
+                "Value": "6 mH SIM",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I32",
+                "Reuse Block": "",
+                "DeviceName": "REDA_L1",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "SWA",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "FILTER",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge33": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "f7d7c753257a4d4a",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "d2281f54ec7346c7",
+                "Designator": "C3",
+                "Unique ID": "gge33",
+                "Value": "0.68 uF SIM",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I33",
+                "Reuse Block": "",
+                "DeviceName": "REDA_C3",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "1",
+                    "number": "1",
+                    "net": "ACOUT",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "2",
+                    "number": "2",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        },
+        "gge34": {
+            "props": {
+                "Add into BOM": "yes",
+                "Convert to PCB": "yes",
+                "Device": "250e6d61f64f447e",
+                "Footprint": "",
+                "PCB Layer": "Default",
+                "Symbol": "a4600ed129304875",
+                "Designator": "J2",
+                "Unique ID": "gge34",
+                "Value": "AC OUT 220 V",
+                "Name": "={Value}",
+                "Description": "Logical draft. Package unassigned.",
+                "Group ID": "",
+                "Channel ID": "$1I34",
+                "Reuse Block": "",
+                "DeviceName": "REDA_J2",
+                "FootprintName": ""
+            },
+            "altLibs": {
+                "devices": [],
+                "footprints": []
+            },
+            "pinInfoMap": {
+                "1": {
+                    "name": "OUTA",
+                    "number": "1",
+                    "net": "ACOUT",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "1"
+                    }
+                },
+                "2": {
+                    "name": "OUTB",
+                    "number": "2",
+                    "net": "SWB",
+                    "pinClass": "",
+                    "pinDifferentialPairClass": "",
+                    "props": {
+                        "Pin Number": "2"
+                    }
+                }
+            }
+        }
+    },
+    "designRule": {
+        "trackPhysics": {
+            "copperThickness1oz": {
+                "name": "copperThickness1oz",
+                "isDefault": true,
+                "unit": "mm",
+                "strokeValue": {
+                    "common": {
+                        "min": 0.127,
+                        "max": 2.54,
+                        "default": 0.254
+                    }
+                }
+            },
+            "copperThickness2oz": {
+                "name": "copperThickness2oz",
+                "isDefault": false,
+                "unit": "mm",
+                "strokeValue": {
+                    "common": {
+                        "min": 0.203,
+                        "max": 2.54,
+                        "default": 0.254
+                    }
+                }
+            }
+        },
+        "netRule": {
+            "VIN": {
+                "net": "VIN",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "RTN": {
+                "net": "RTN",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "FUSED": {
+                "net": "FUSED",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "LV": {
+                "net": "LV",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "ENABLE": {
+                "net": "ENABLE",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "BUS": {
+                "net": "BUS",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "HVRET": {
+                "net": "HVRET",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "READY": {
+                "net": "READY",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "VDD": {
+                "net": "VDD",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "VAC": {
+                "net": "VAC",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "IAC": {
+                "net": "IAC",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "VBUS": {
+                "net": "VBUS",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "TEMP": {
+                "net": "TEMP",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "AH": {
+                "net": "AH",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "AL": {
+                "net": "AL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "BH": {
+                "net": "BH",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "BL": {
+                "net": "BL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "RUN": {
+                "net": "RUN",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "WD": {
+                "net": "WD",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "FAULT": {
+                "net": "FAULT",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "KILL": {
+                "net": "KILL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "FILTER": {
+                "net": "FILTER",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "ACOUT": {
+                "net": "ACOUT",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "SWB": {
+                "net": "SWB",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "NTCP": {
+                "net": "NTCP",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "NTCN": {
+                "net": "NTCN",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "DAH": {
+                "net": "DAH",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "SWA": {
+                "net": "SWA",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "DAL": {
+                "net": "DAL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "DBH": {
+                "net": "DBH",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "DBL": {
+                "net": "DBL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "GAH": {
+                "net": "GAH",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "GAL": {
+                "net": "GAL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "GBH": {
+                "net": "GBH",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            },
+            "GBL": {
+                "net": "GBL",
+                "ruleMap": {
+                    "TrackPhysics": ""
+                }
+            }
+        }
+    },
+    "differentialPair": {},
+    "netClass": {},
+    "equalLengthNetGroup": {},
+    "differentialPairGroups": {}
+}

@@ -1,0 +1,685 @@
+{
+  "P2": {
+    "check": "voltage",
+    "source": "checks/voltage.json",
+    "status": "pass",
+    "sha256": "562accaea6f92f90a3187e6bf6b1f6759a05af67f2bb180c1f531b3b46dba1e2",
+    "details": [
+      {
+        "ref": "U2",
+        "operating_v": [
+          9.2,
+          25
+        ],
+        "supply_v": [
+          10.8,
+          13.2
+        ],
+        "ok": true
+      },
+      {
+        "ref": "U3",
+        "operating_v": [
+          9.2,
+          25
+        ],
+        "supply_v": [
+          10.8,
+          13.2
+        ],
+        "ok": true
+      },
+      {
+        "ref": "U4",
+        "operating_v": [
+          4.5,
+          18
+        ],
+        "supply_v": [
+          10.8,
+          13.2
+        ],
+        "ok": true
+      }
+    ],
+    "input_versions": {
+      "INV48.P1": 2,
+      "INV48.P2": 2
+    }
+  },
+  "P3": {
+    "check": "power",
+    "source": "checks/power.json",
+    "status": "pass",
+    "sha256": "2d1c3065fd8478a397f9f00b86a9549c36d01a2980c236ed749eeff528c8f25c",
+    "details": [
+      {
+        "rail": "BUS @368V lower-valley budget",
+        "total_ma": 136.79237483530963,
+        "watts": 50.33959393939394,
+        "limit_ma": 144.0,
+        "ok": true
+      },
+      {
+        "rail": "BUS @380V, 180mA candidate budget only",
+        "total_ma": 132.49051036682616,
+        "watts": 50.346393939393934,
+        "limit_ma": 144.0,
+        "ok": true
+      }
+    ],
+    "input_versions": {
+      "INV48.P1": 2,
+      "INV48.P3": 2
+    }
+  },
+  "P5": {
+    "check": "footprint",
+    "source": "checks/footprint.json",
+    "status": "pass",
+    "sha256": "4a19422266e73bfe1d1b16221b567329d560d2c5421c17cb74b5383f34ec5e2a",
+    "details": [
+      {
+        "ref": "U1",
+        "expected": "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL",
+        "actual": "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J13",
+        "expected": "HDR-TH_PZ2.54-1X8PZZ-L11.5",
+        "actual": "HDR-TH_PZ2.54-1X8PZZ-L11.5",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J14",
+        "expected": "HDR-TH_PZ2.54-1X8PZZ-L11.5",
+        "actual": "HDR-TH_PZ2.54-1X8PZZ-L11.5",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "U3",
+        "expected": "SOIC-16_L10.3-W7.5-P1.27-LS10.3-BL",
+        "actual": "SOIC-16_L10.3-W7.5-P1.27-LS10.3-BL",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "U2",
+        "expected": "SOIC-16_L10.3-W7.5-P1.27-LS10.3-BL",
+        "actual": "SOIC-16_L10.3-W7.5-P1.27-LS10.3-BL",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J15",
+        "expected": "HDR-TH_PZ2.54-1X8PZZ-L11.5",
+        "actual": "HDR-TH_PZ2.54-1X8PZZ-L11.5",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "U4",
+        "expected": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+        "actual": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R15",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R16",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R18",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R19",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C7",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R13",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R14",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R17",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C1",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C2",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C3",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C4",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C5",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "Q4",
+        "expected": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "actual": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R10",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R4",
+        "expected": "R0805_NEW",
+        "actual": "R0805_NEW",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "Q2",
+        "expected": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "actual": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R8",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R2",
+        "expected": "R0805_NEW",
+        "actual": "R0805_NEW",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C16",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C17",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C18",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C19",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J10",
+        "expected": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "actual": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C21",
+        "expected": "CAP-TH_BD18.0-P7.5-D0.8-FD",
+        "actual": "CAP-TH_BD18.0-P7.5-D0.8-FD",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C22",
+        "expected": "CAP-TH_L31.5-W10.8-P27.50-D0.8",
+        "actual": "CAP-TH_L31.5-W10.8-P27.50-D0.8",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J7",
+        "expected": "CONN-TH_KF205-15.0-2P",
+        "actual": "CONN-TH_KF205-15.0-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "D3",
+        "expected": "SMB_L4.3-W3.6-LS5.3-RD",
+        "actual": "SMB_L4.3-W3.6-LS5.3-RD",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "D4",
+        "expected": "SMB_L4.3-W3.6-LS5.3-RD",
+        "actual": "SMB_L4.3-W3.6-LS5.3-RD",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R23",
+        "expected": "R1206",
+        "actual": "R1206",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J3",
+        "expected": "CONN-TH_KF205-15.0-2P",
+        "actual": "CONN-TH_KF205-15.0-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "D1",
+        "expected": "SMB_L4.3-W3.6-LS5.3-RD",
+        "actual": "SMB_L4.3-W3.6-LS5.3-RD",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "D2",
+        "expected": "SMB_L4.3-W3.6-LS5.3-RD",
+        "actual": "SMB_L4.3-W3.6-LS5.3-RD",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "Q3",
+        "expected": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "actual": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R9",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R3",
+        "expected": "R0805_NEW",
+        "actual": "R0805_NEW",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C14",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C15",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J9",
+        "expected": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "actual": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C23",
+        "expected": "CAP-TH_L18.0-W8.5-P15.00-D0.8",
+        "actual": "CAP-TH_L18.0-W8.5-P15.00-D0.8",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J6",
+        "expected": "CONN-TH_KF205-15.0-2P",
+        "actual": "CONN-TH_KF205-15.0-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J5",
+        "expected": "CONN-TH_KF205-15.0-2P",
+        "actual": "CONN-TH_KF205-15.0-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "Q1",
+        "expected": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "actual": "TO-252-2_L6.6-W6.1-P4.58-LS9.9-BR",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R7",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R1",
+        "expected": "R0805_NEW",
+        "actual": "R0805_NEW",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C12",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C13",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J8",
+        "expected": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "actual": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J4",
+        "expected": "CONN-TH_KF205-15.0-2P",
+        "actual": "CONN-TH_KF205-15.0-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R20",
+        "expected": "R1206",
+        "actual": "R1206",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R21",
+        "expected": "R1206",
+        "actual": "R1206",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R22",
+        "expected": "R1206",
+        "actual": "R1206",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "Q5",
+        "expected": "TO-220-3_L10.0-W4.5-P2.54-L",
+        "actual": "TO-220-3_L10.0-W4.5-P2.54-L",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "Q6",
+        "expected": "TO-220-3_L10.0-W4.5-P2.54-L",
+        "actual": "TO-220-3_L10.0-W4.5-P2.54-L",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J2",
+        "expected": "CONN-TH_3P-P5.00_WJ500V-5.08-3P",
+        "actual": "CONN-TH_3P-P5.00_WJ500V-5.08-3P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C20",
+        "expected": "CAP-TH_BD10.0-P5.00-D0.6-FD",
+        "actual": "CAP-TH_BD10.0-P5.00-D0.6-FD",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J1",
+        "expected": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "actual": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R12",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R6",
+        "expected": "R0805_NEW",
+        "actual": "R0805_NEW",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C6",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C8",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C9",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J12",
+        "expected": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "actual": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C10",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "C11",
+        "expected": "C0805",
+        "actual": "C0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "J11",
+        "expected": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "actual": "CONN-TH_2P-P5.00_WJ500V-5.08-2P",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R11",
+        "expected": "R0805",
+        "actual": "R0805",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      },
+      {
+        "ref": "R5",
+        "expected": "R0805_NEW",
+        "actual": "R0805_NEW",
+        "missing": [],
+        "extra": [],
+        "ok": true
+      }
+    ],
+    "input_versions": {}
+  }
+}

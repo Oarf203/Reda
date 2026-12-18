@@ -1,0 +1,133 @@
+{
+  "hardware": "UNVERIFIED",
+  "release": "BLOCKED",
+  "scope": "Boolean, no reaction time or fault coverage proof. Faults treated as detectable.",
+  "faults": [
+    "primary_current",
+    "ac_current",
+    "bus_overvoltage",
+    "overtemperature",
+    "invalid_sensor",
+    "primary_overlap",
+    "leg_a_overlap",
+    "leg_b_overlap",
+    "watchdog",
+    "lost_bias",
+    "isolation_monitor"
+  ],
+  "cases": 65536,
+  "trace": [
+    {
+      "event": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "state": "PRECHARGE",
+      "FEN": 1,
+      "KILL": 1,
+      "READY": 0
+    },
+    {
+      "event": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "state": "RUN",
+      "FEN": 1,
+      "KILL": 0,
+      "READY": 1
+    },
+    {
+      "event": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "state": "TRIP",
+      "FEN": 0,
+      "KILL": 1,
+      "READY": 0
+    },
+    {
+      "event": [
+        1,
+        1,
+        0,
+        1
+      ],
+      "state": "TRIP",
+      "FEN": 0,
+      "KILL": 1,
+      "READY": 0
+    },
+    {
+      "event": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "state": "OFF",
+      "FEN": 0,
+      "KILL": 1,
+      "READY": 0
+    },
+    {
+      "event": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "state": "PRECHARGE",
+      "FEN": 1,
+      "KILL": 1,
+      "READY": 0
+    }
+  ],
+  "aux_max_w": 0.9890964538408511,
+  "aux_reserve_w": 0.2560964538408511,
+  "push_pull": [
+    {
+      "vin": 20,
+      "d": 0.43613636363636366,
+      "primary_volt_us": 174.4545454545455,
+      "ideal_vds": 40,
+      "rectified_peak": 440,
+      "output_choke_ripple_pp": 0.02451086363636364,
+      "ccm_min_current": 0.01225543181818182,
+      "rated_ccm": true,
+      "light_ccm": true
+    },
+    {
+      "vin": 24,
+      "d": 0.3634469696969697,
+      "primary_volt_us": 174.4545454545455,
+      "ideal_vds": 48,
+      "rectified_peak": 528,
+      "output_choke_ripple_pp": 0.052409053030303035,
+      "ccm_min_current": 0.026204526515151517,
+      "rated_ccm": true,
+      "light_ccm": false
+    },
+    {
+      "vin": 30,
+      "d": 0.29075757575757577,
+      "primary_volt_us": 174.4545454545455,
+      "ideal_vds": 60,
+      "rectified_peak": 660,
+      "output_choke_ripple_pp": 0.08030724242424243,
+      "ccm_min_current": 0.04015362121212122,
+      "rated_ccm": true,
+      "light_ccm": false
+    }
+  ],
+  "link_energy_j": 4.958696,
+  "ideal_decay_tau_s": 90.6576,
+  "ideal_decay_to_60_s": 167.33821777652147
+}

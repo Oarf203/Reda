@@ -1,0 +1,444 @@
+{
+  "status": "PASS",
+  "scope": "Copper topology, native rule geometry, projected domain separation. No insulation or current rating.",
+  "failures": [],
+  "unknown": [],
+  "open": [],
+  "nets": {
+    "ACOUT": {
+      "kind": "signal",
+      "length_mil": 3911.04926,
+      "vias": 0,
+      "pins": 9,
+      "islands": 1
+    },
+    "AH": {
+      "kind": "signal",
+      "length_mil": 1725.9508,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "AL": {
+      "kind": "signal",
+      "length_mil": 1846.93078,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "BH": {
+      "kind": "signal",
+      "length_mil": 2023.63493,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "BL": {
+      "kind": "signal",
+      "length_mil": 1998.25252,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "BLEED1": {
+      "kind": "signal",
+      "length_mil": 390.10206,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "BLEED2": {
+      "kind": "signal",
+      "length_mil": 363.19103,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "BLEED3": {
+      "kind": "signal",
+      "length_mil": 417.01309,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "BOOT": {
+      "kind": "signal",
+      "length_mil": 327.61621,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "BUS": {
+      "kind": "signal",
+      "length_mil": 8802.6767,
+      "vias": 2,
+      "pins": 13,
+      "islands": 1
+    },
+    "DAH": {
+      "kind": "signal",
+      "length_mil": 547.36599,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "DAL": {
+      "kind": "signal",
+      "length_mil": 503.88945,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "DBH": {
+      "kind": "signal",
+      "length_mil": 549.84972,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "DBL": {
+      "kind": "signal",
+      "length_mil": 500.33372,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "DPA": {
+      "kind": "signal",
+      "length_mil": 491.76292,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "DPB": {
+      "kind": "signal",
+      "length_mil": 258.32903,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "DTA": {
+      "kind": "signal",
+      "length_mil": 323.34243,
+      "vias": 2,
+      "pins": 2,
+      "islands": 1
+    },
+    "DTB": {
+      "kind": "signal",
+      "length_mil": 260.37737,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "FEN": {
+      "kind": "signal",
+      "length_mil": 1113.40716,
+      "vias": 0,
+      "pins": 4,
+      "islands": 1
+    },
+    "GAH": {
+      "kind": "signal",
+      "length_mil": 592.02658,
+      "vias": 2,
+      "pins": 3,
+      "islands": 1
+    },
+    "GAL": {
+      "kind": "signal",
+      "length_mil": 630.77942,
+      "vias": 0,
+      "pins": 3,
+      "islands": 1
+    },
+    "GBH": {
+      "kind": "signal",
+      "length_mil": 539.06426,
+      "vias": 2,
+      "pins": 3,
+      "islands": 1
+    },
+    "GBL": {
+      "kind": "signal",
+      "length_mil": 697.06555,
+      "vias": 2,
+      "pins": 3,
+      "islands": 1
+    },
+    "GPA": {
+      "kind": "signal",
+      "length_mil": 590.94105,
+      "vias": 1,
+      "pins": 3,
+      "islands": 1
+    },
+    "GPB": {
+      "kind": "signal",
+      "length_mil": 581.92068,
+      "vias": 1,
+      "pins": 3,
+      "islands": 1
+    },
+    "HVRET": {
+      "kind": "signal",
+      "length_mil": 12799.08562,
+      "vias": 4,
+      "pins": 20,
+      "islands": 1
+    },
+    "IAC": {
+      "kind": "signal",
+      "length_mil": 1107.39965,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "KILL": {
+      "kind": "signal",
+      "length_mil": 6374.14337,
+      "vias": 1,
+      "pins": 5,
+      "islands": 1
+    },
+    "LV": {
+      "kind": "signal",
+      "length_mil": 1955.87504,
+      "vias": 0,
+      "pins": 3,
+      "islands": 1
+    },
+    "NRST": {
+      "kind": "signal",
+      "length_mil": 613.09221,
+      "vias": 1,
+      "pins": 4,
+      "islands": 1
+    },
+    "PPA": {
+      "kind": "signal",
+      "length_mil": 684.65962,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "PPB": {
+      "kind": "signal",
+      "length_mil": 684.65962,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "PRI1": {
+      "kind": "signal",
+      "length_mil": 503.5504,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "PRI2": {
+      "kind": "signal",
+      "length_mil": 552.47317,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    },
+    "RAW": {
+      "kind": "signal",
+      "length_mil": 2797.98694,
+      "vias": 1,
+      "pins": 6,
+      "islands": 1
+    },
+    "READY": {
+      "kind": "signal",
+      "length_mil": 2434.68078,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "RTN": {
+      "kind": "signal",
+      "length_mil": 15314.65473,
+      "vias": 4,
+      "pins": 35,
+      "islands": 1
+    },
+    "RUN": {
+      "kind": "signal",
+      "length_mil": 2739.74561,
+      "vias": 0,
+      "pins": 3,
+      "islands": 1
+    },
+    "SEC1": {
+      "kind": "signal",
+      "length_mil": 2785.36695,
+      "vias": 1,
+      "pins": 6,
+      "islands": 1
+    },
+    "SEC2": {
+      "kind": "signal",
+      "length_mil": 2676.95702,
+      "vias": 1,
+      "pins": 6,
+      "islands": 1
+    },
+    "SWA": {
+      "kind": "signal",
+      "length_mil": 5859.15601,
+      "vias": 1,
+      "pins": 11,
+      "islands": 1
+    },
+    "SWB": {
+      "kind": "signal",
+      "length_mil": 5984.68348,
+      "vias": 1,
+      "pins": 12,
+      "islands": 1
+    },
+    "SWCLK": {
+      "kind": "signal",
+      "length_mil": 741.62058,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "SWDIO": {
+      "kind": "signal",
+      "length_mil": 838.16931,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "TEMP": {
+      "kind": "signal",
+      "length_mil": 1260.99631,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "V12": {
+      "kind": "signal",
+      "length_mil": 1804.82814,
+      "vias": 2,
+      "pins": 4,
+      "islands": 1
+    },
+    "V33": {
+      "kind": "signal",
+      "length_mil": 8109.90914,
+      "vias": 10,
+      "pins": 23,
+      "islands": 1
+    },
+    "VAC": {
+      "kind": "signal",
+      "length_mil": 1058.38351,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "VBUS": {
+      "kind": "signal",
+      "length_mil": 1182.31417,
+      "vias": 1,
+      "pins": 2,
+      "islands": 1
+    },
+    "VHA": {
+      "kind": "signal",
+      "length_mil": 1224.19596,
+      "vias": 0,
+      "pins": 4,
+      "islands": 1
+    },
+    "VHB": {
+      "kind": "signal",
+      "length_mil": 1184.83182,
+      "vias": 1,
+      "pins": 4,
+      "islands": 1
+    },
+    "VLO": {
+      "kind": "signal",
+      "length_mil": 4053.00875,
+      "vias": 2,
+      "pins": 7,
+      "islands": 1
+    },
+    "WD": {
+      "kind": "signal",
+      "length_mil": 3118.46817,
+      "vias": 0,
+      "pins": 2,
+      "islands": 1
+    }
+  },
+  "groups": [],
+  "length_mil": 120431.7688,
+  "vias": 71,
+  "hpwl": 103883.425,
+  "score": 90,
+  "authorized": false,
+  "sha256": "76db0438b0a0d7714432d2ee29ef881c0d7389f44c13002b28af3730d971a796",
+  "counts": {
+    "trace": 701,
+    "via": 71,
+    "pad": 285
+  },
+  "release": "BLOCKED",
+  "hardware": "UNVERIFIED",
+  "min_projected_domain_gap_mm": 6.416649600000006,
+  "nearest_mm": [
+    [
+      104.445054,
+      61.450118399999994
+    ],
+    [
+      104.445054,
+      67.866768
+    ]
+  ],
+  "power_widths_mil": {
+    "ACOUT": [
+      20.0
+    ],
+    "BUS": [
+      20.0
+    ],
+    "HVRET": [
+      20.0
+    ],
+    "LV": [
+      36.0
+    ],
+    "PRI1": [
+      36.0
+    ],
+    "PRI2": [
+      36.0
+    ],
+    "RAW": [
+      20.0
+    ],
+    "RTN": [
+      8.0,
+      56.0
+    ],
+    "SEC1": [
+      20.0
+    ],
+    "SEC2": [
+      20.0
+    ],
+    "SWA": [
+      20.0
+    ],
+    "SWB": [
+      20.0
+    ]
+  }
+}

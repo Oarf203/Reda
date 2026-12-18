@@ -1,0 +1,268 @@
+{
+  "schema": "reda.acceptance.v1",
+  "requirements_sha256": "ec34ec9c70e16ec721d7c9a9e6f92893a5a8fdc42448aeda4b035e0e7dca83bd",
+  "source": {
+    "text": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制，通过优化开关损耗、导通损耗和辅助电源效率，实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器。",
+    "sha256": "51fcf6ae11baf2c10dbed64b59a795bf2206445660a14a24f4ed69dd98022fe9"
+  },
+  "status": "blocked",
+  "criteria": [
+    {
+      "id": "H2.full_bridge",
+      "field": "full_bridge",
+      "label": "全桥",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制",
+          "start": 0,
+          "end": 27
+        }
+      ],
+      "priority": "required",
+      "check": "review",
+      "method": "核查两个桥臂的上下开关及不同中点",
+      "evidence_required": "逐脚连接及驱动网表",
+      "blocked_by": [],
+      "status": "unverified"
+    },
+    {
+      "id": "H2.unipolar_spwm",
+      "field": "unipolar_spwm",
+      "label": "单极性SPWM",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制",
+          "start": 0,
+          "end": 27
+        }
+      ],
+      "priority": "required",
+      "check": "review",
+      "method": "核对反相参考及同臂互锁",
+      "evidence_required": "四路驱动与桥输出波形",
+      "blocked_by": [
+        "switch_hz"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "H2.digital_pi",
+      "field": "digital_pi",
+      "label": "数字PI",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制",
+          "start": 0,
+          "end": 27
+        }
+      ],
+      "priority": "required",
+      "check": "review",
+      "method": "核对反馈量、采样周期、限幅和负载阶跃",
+      "evidence_required": "控制参数及阶跃记录",
+      "blocked_by": [
+        "controller"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "H2.loss_budget",
+      "field": "loss_budget",
+      "label": "损耗优化",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "通过优化开关损耗、导通损耗和辅助电源效率",
+          "start": 28,
+          "end": 48
+        }
+      ],
+      "priority": "required",
+      "check": "review",
+      "method": "分项核对开关、导通、磁件和辅助供电损耗",
+      "evidence_required": "最坏工况及损耗表",
+      "blocked_by": [
+        "power_boundary"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "H2.inverter",
+      "field": "inverter",
+      "label": "逆变器",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ],
+      "priority": "required",
+      "check": "review",
+      "method": "核对直流输入、交流输出和保护条件",
+      "evidence_required": "隔离方案与原理图",
+      "blocked_by": [
+        "input_v",
+        "isolation",
+        "output_v"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "H2.output_w",
+      "field": "output_w",
+      "label": "输出有功功率",
+      "target": {
+        "value": 48,
+        "unit": "W",
+        "operator": "eq"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ],
+      "priority": "required",
+      "check": "numeric",
+      "method": "核对额定稳态有功功率",
+      "evidence_required": "功率分析仪记录",
+      "blocked_by": [
+        "load_range"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "H2.efficiency_pct",
+      "field": "efficiency_pct",
+      "label": "整机效率",
+      "target": {
+        "value": 88,
+        "unit": "%",
+        "operator": "min"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ],
+      "priority": "required",
+      "check": "numeric",
+      "method": "按额定输出和全部输入有功功率计算",
+      "evidence_required": "同步功率测量记录",
+      "blocked_by": [
+        "power_boundary"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "H2.regulation_pct",
+      "field": "regulation_pct",
+      "label": "负载调整率",
+      "target": {
+        "value": 0.2,
+        "unit": "%",
+        "operator": "max"
+      },
+      "source": [
+        {
+          "source": "user",
+          "quote": "实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器",
+          "start": 49,
+          "end": 78
+        }
+      ],
+      "priority": "required",
+      "check": "numeric",
+      "method": "对照约定负载范围内稳态有效值",
+      "evidence_required": "负载扫描及测量不确定度",
+      "blocked_by": [
+        "load_range",
+        "output_v"
+      ],
+      "status": "blocked"
+    }
+  ],
+  "questions": [
+    {
+      "field": "output_v",
+      "question": "交流输出有效值是多少？"
+    },
+    {
+      "field": "output_hz",
+      "question": "输出频率是多少？"
+    },
+    {
+      "field": "switch_hz",
+      "question": "开关频率是多少？"
+    },
+    {
+      "field": "thd_pct",
+      "question": "THD 限值是多少？"
+    },
+    {
+      "field": "load_range",
+      "question": "确认负载类型、调整率测量范围和分母。"
+    },
+    {
+      "field": "power_boundary",
+      "question": "确认辅助电源计入方式及效率测试条件。"
+    },
+    {
+      "field": "isolation",
+      "question": "确认隔离、保护与耐压要求。"
+    },
+    {
+      "field": "controller",
+      "question": "确认 MCU、反馈量和控制周期。"
+    },
+    {
+      "field": "input_v",
+      "question": "外部输入的电压范围是多少？如无外部输入请说明。"
+    },
+    {
+      "field": "board_mm",
+      "question": "板尺寸或安装空间有限制吗？"
+    },
+    {
+      "field": "cost_cny",
+      "question": "单板成本上限和估算批量是多少？"
+    }
+  ],
+  "conflicts": [],
+  "unparsed": []
+}

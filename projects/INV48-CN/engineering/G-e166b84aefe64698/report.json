@@ -1,0 +1,650 @@
+{
+  "drc": [],
+  "devices": {
+    "C15850": {
+      "code": "C15850",
+      "mpn": "CL21A106KAYNNNE",
+      "manufacturer": "SAMSUNG(三星)",
+      "package": "0805",
+      "device": "8c1f4a9e9d204b148b36ce719c891bd1",
+      "symbol": "5f9529790e034d94aefbb6c46308260a",
+      "footprint": "ccb32feceadc4298b406326a506ce8e7",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/CL21A106KAYNNNE/16532.html",
+      "description": "容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;",
+      "box": {
+        "minX": -20,
+        "minY": -8.5,
+        "maxX": 20,
+        "maxY": 8.5
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C1712": {
+      "code": "C1712",
+      "mpn": "CL21B105KAFNFNE",
+      "manufacturer": "SAMSUNG(三星)",
+      "package": "0805",
+      "device": "08252fd4b572411e95c24166d27d3f17",
+      "symbol": "18b4799bf235480b8c45182e0539d875",
+      "footprint": "ccb32feceadc4298b406326a506ce8e7",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+      "description": "容值:1uF;精度:±10%;额定电压:25V;温度系数:X7R;",
+      "box": {
+        "minX": -15,
+        "minY": -8.5,
+        "maxX": 15,
+        "maxY": 8.5
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C17414": {
+      "code": "C17414",
+      "mpn": "0805W8F1002T5E",
+      "manufacturer": "UNI-ROYAL(厚声)",
+      "package": "0805",
+      "device": "e9c34dedae26495c91dced1a655b8614",
+      "symbol": "77ef2a0f689c42309b6f2c668fcf3542",
+      "footprint": "6cfdf2d0c1ca4752bd1a0125f55b71e9",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:125mW;工作电压:150V;温度系数:±100ppm/℃;",
+      "box": {
+        "minX": -20,
+        "minY": -4,
+        "maxX": 20,
+        "maxY": 4
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C17415": {
+      "code": "C17415",
+      "mpn": "0805W8F100JT5E",
+      "manufacturer": "UNI-ROYAL(厚声)",
+      "package": "0805",
+      "device": "4f27b59402db4e48a430cb9c010cd963",
+      "symbol": "120696384891480d97b08e790f36d1c8",
+      "footprint": "f48676ddccc34ea583400ee06908eccf",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+      "description": "电阻类型:厚膜电阻;阻值:10Ω;精度:±1%;功率:125mW;工作电压:150V;温度系数:±200ppm/℃;",
+      "box": {
+        "minX": -20,
+        "minY": -4,
+        "maxX": 20,
+        "maxY": 4
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C17513": {
+      "code": "C17513",
+      "mpn": "0805W8F1001T5E",
+      "manufacturer": "UNI-ROYAL(厚声)",
+      "package": "0805",
+      "device": "bb42a40a4c514c729b3c2928e464ad80",
+      "symbol": "e53e6dc510d04c78ab30b973136c05f9",
+      "footprint": "6cfdf2d0c1ca4752bd1a0125f55b71e9",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf",
+      "description": "电阻类型:厚膜电阻;阻值:1kΩ;精度:±1%;功率:125mW;最大工作电压:150V;温度系数:±100ppm/℃;",
+      "box": {
+        "minX": -20,
+        "minY": -4,
+        "maxX": 20,
+        "maxY": 4
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C17621": {
+      "code": "C17621",
+      "mpn": "0805W8F3002T5E",
+      "manufacturer": "UNI-ROYAL(厚声)",
+      "package": "0805",
+      "device": "f1ef22e21e0e4feaa8c7b84354276dd6",
+      "symbol": "3204b25c8ff54d0f8dd4690b321d4672",
+      "footprint": "6cfdf2d0c1ca4752bd1a0125f55b71e9",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/0805W8F3002T5E/18309.html",
+      "description": "电阻类型:厚膜电阻;阻值:30kΩ;精度:±1%;功率:125mW;工作电压:150V;温度系数:±100ppm/℃;",
+      "box": {
+        "minX": -20,
+        "minY": -4,
+        "maxX": 20,
+        "maxY": 4
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C17929": {
+      "code": "C17929",
+      "mpn": "1206W4F3303T5E",
+      "manufacturer": "UNI-ROYAL(厚声)",
+      "package": "1206",
+      "device": "6a10163a50a345a89f3cbd1771766358",
+      "symbol": "470351192b7447b58ee3fa38e22a020b",
+      "footprint": "5a1c051c2d374964995f659053b54f02",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/1206W4F3303T5E/18617.html",
+      "description": "电阻类型:厚膜电阻;阻值:330kΩ;精度:±1%;功率:250mW;工作电压:200V;温度系数:±100ppm/℃;",
+      "box": {
+        "minX": -20,
+        "minY": -4,
+        "maxX": 20,
+        "maxY": 4
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C185857": {
+      "code": "C185857",
+      "mpn": "UCC27524ADR",
+      "manufacturer": "TI(德州仪器)",
+      "package": "SOIC-8",
+      "device": "2719d7de33f340219dedde1425ca36fc",
+      "symbol": "242cfd1933434089a118e2e4076abe2f",
+      "footprint": "2e6932429ae745aea190762fe65ff34b",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://www.ti.com/cn/lit/ds/symlink/ucc27524a.pdf",
+      "description": "驱动配置:低边;负载类型:IGBT；MOSFET;驱动通道数:2;灌电流(IOL):5A;拉电流(IOH):5A;工作电压:4.5V~18V;上升时间(tr):7ns;下降时间(tf):9ns;",
+      "box": {
+        "minX": -40,
+        "minY": -25,
+        "maxX": 40,
+        "maxY": 25
+      },
+      "pins": {
+        "1": "ENA",
+        "2": "INA",
+        "3": "GND",
+        "4": "INB",
+        "5": "OUTB",
+        "6": "VDD",
+        "7": "OUTA",
+        "8": "ENB"
+      }
+    },
+    "C2566": {
+      "code": "C2566",
+      "mpn": "IRF540NPBF",
+      "manufacturer": "Infineon(英飞凌)",
+      "package": "TO-220AB",
+      "device": "8b0eb897cbd64fb4894e542f1ecb3baa",
+      "symbol": "2b2f4eeb806d417b92cf717b02bfdbfd",
+      "footprint": "98be2a8fee534be798c907763165fb1d",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/IRF540NPBF/2943.html",
+      "description": "数量:1个N沟道;漏源电压(Vdss):100V;连续漏极电流(Id):33A;导通电阻(RDS(on)):44mΩ@10V;耗散功率(Pd):130W;阈值电压(Vgs(th)):4V;",
+      "box": {
+        "minX": -20,
+        "minY": -20,
+        "maxX": 24.5,
+        "maxY": 20
+      },
+      "pins": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      }
+    },
+    "C2686079": {
+      "code": "C2686079",
+      "mpn": "Z684K310VD4L15",
+      "manufacturer": "JIERONG(捷容)",
+      "package": "插件,P=15mm",
+      "device": "e5aedb95610941d0b1dbe5ddf219f7a5",
+      "symbol": "26b63e362cb04865b65115f0dcf9e819",
+      "footprint": "04b20bbaaedc47d9a48a6cdcc91c49f3",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/Z684K310VD4L15/2788692.html",
+      "description": "容值:680nF;精度:±10%;精度:±10%;工作电压(AC):310V;防护等级:X2;",
+      "box": {
+        "minX": -20,
+        "minY": -8.5,
+        "maxX": 20,
+        "maxY": 8.5
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C270268": {
+      "code": "C270268",
+      "mpn": "MPP684K0630D312011B2815",
+      "manufacturer": "CHAMPION(全鹏)",
+      "package": "插件,P=27.5mm",
+      "device": "5b021bc3c5e542938f33397484484983",
+      "symbol": "de946a7f56cc4364866e6f014a9b8a0f",
+      "footprint": "52b6eadddd9c4eb5bbb1100c89ac9b0d",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/MPP684K0630D312011B2815/259679.html",
+      "description": "容值:680nF;精度:±10%;额定电压:630V;工作温度:-40℃~+105℃;",
+      "box": {
+        "minX": -8.5,
+        "minY": -20,
+        "maxX": 8.5,
+        "maxY": 20
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C2960279": {
+      "code": "C2960279",
+      "mpn": "50V470uF CD288",
+      "manufacturer": "HRK(鸿瑞凯电子)",
+      "package": "插件,D10xL20mm",
+      "device": "8d27cb7686e74e82886ba7fbeb9695fb",
+      "symbol": "dc7eceba0b7c479fb0f9818d254414d1",
+      "footprint": "00bc12d88a7845c5aba380d79ac495f1",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "C2960279",
+      "description": "容值:470uF;精度:±20%;精度:±20%;额定电压:50V;",
+      "box": {
+        "minX": -20,
+        "minY": -7.529999999999993,
+        "maxX": 20,
+        "maxY": 7.5
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C3279021": {
+      "code": "C3279021",
+      "mpn": "IPD65R380C6ATMA1",
+      "manufacturer": "Infineon(英飞凌)",
+      "package": "TO-252-3",
+      "device": "ea739b1c4bfd4950b37379e6ebd1e241",
+      "symbol": "1683245bf2d142b093e5e0223508609e",
+      "footprint": "03a17edf15254a61a31bcb134a589481",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://atta.szlcsc.com/upload/public/pdf/source/20240403/AB4FA357467C7AA051069C0D9E561956.pdf",
+      "description": "类型:1个N沟道;漏源电压(Vdss):650V;连续漏极电流(Id):10.6A;功率(Pd):83W;导通电阻(RDS(on)@Vgs,Id):380mΩ@3.2A,10V;阈值电压(Vgs(th)@Id):3.5V@320uA;",
+      "box": {
+        "minX": -20,
+        "minY": -20,
+        "maxX": 24.5,
+        "maxY": 20
+      },
+      "pins": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      }
+    },
+    "C49332853": {
+      "code": "C49332853",
+      "mpn": "68uF450V18x25KM",
+      "manufacturer": "Econd(米朗电子)",
+      "package": "插件,D18xL25mm",
+      "device": "18f1bc20134248a38bc5edf1488cdb4a",
+      "symbol": "52824a68894d44e5ab03c93f37709b5d",
+      "footprint": "e2f3dbd9c8054b7dab840d5e538e724f",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/68uF450V18x25KM/51816569.html",
+      "description": "容值:68uF;精度:±20%;精度:±20%;额定电压:450V;纹波电流:420mA@120Hz;",
+      "box": {
+        "minX": -20,
+        "minY": -7.529999999999993,
+        "maxX": 20,
+        "maxY": 7.5
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C49678": {
+      "code": "C49678",
+      "mpn": "CC0805KRX7R9BB104",
+      "manufacturer": "YAGEO(国巨)",
+      "package": "0805",
+      "device": "e0a15c1cd8cb4f37aa658da9c5c7bfb4",
+      "symbol": "12372a748084472dab8404f54c9bc6f5",
+      "footprint": "ccb32feceadc4298b406326a506ce8e7",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "box": {
+        "minX": -20,
+        "minY": -8.5,
+        "maxX": 20,
+        "maxY": 8.5
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C529355": {
+      "code": "C529355",
+      "mpn": "STM32G431CBT6",
+      "manufacturer": "ST(意法半导体)",
+      "package": "LQFP-48(7x7)",
+      "device": "aa409d79190e40af95dbd65ddfb845ac",
+      "symbol": "54b51539400545b28961ac52d4e5194c",
+      "footprint": "db7d248fbf3949e6aaa163768e52acf8",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/STM32G431CBT6/549633.html",
+      "description": "CPU内核:ARM Cortex-M4F;CPU最大主频:170MHz;CPU位数:32 Bit;",
+      "box": {
+        "minX": -95,
+        "minY": -205,
+        "maxX": 95,
+        "maxY": 205
+      },
+      "pins": {
+        "1": "VBAT",
+        "2": "PC13",
+        "3": "PC14-OSC32_IN",
+        "4": "PC15-OSC32_OUT",
+        "5": "PF0-OSC_IN",
+        "6": "PF1-OSC_OUT",
+        "7": "PG10-NRST",
+        "8": "PA0",
+        "9": "PA1",
+        "10": "PA2",
+        "11": "PA3",
+        "12": "PA4",
+        "13": "PA5",
+        "14": "PA6",
+        "15": "PA7",
+        "16": "PB0",
+        "17": "PB1",
+        "18": "PB2",
+        "19": "VSSA",
+        "20": "VREF+",
+        "21": "VDDA",
+        "22": "PB10",
+        "23": "VSS",
+        "24": "VDD",
+        "25": "PB11",
+        "26": "PB12",
+        "27": "PB13",
+        "28": "PB14",
+        "29": "PB15",
+        "30": "PA8",
+        "31": "PA9",
+        "32": "PA10",
+        "33": "PA11",
+        "34": "PA12",
+        "35": "VSS",
+        "36": "VDD",
+        "37": "PA13",
+        "38": "PA14",
+        "39": "PA15",
+        "40": "PB3",
+        "41": "PB4",
+        "42": "PB5",
+        "43": "PB6",
+        "44": "PB7",
+        "45": "PB8-BOOT0",
+        "46": "PB9",
+        "47": "VSS",
+        "48": "VDD"
+      }
+    },
+    "C540888": {
+      "code": "C540888",
+      "mpn": "UCC21520QDWQ1",
+      "manufacturer": "TI(德州仪器)",
+      "package": "SOIC-16-300mil",
+      "device": "17ab6defbe2d4ca78153dc6945ee82eb",
+      "symbol": "ac6f63a4ef5c459d89c525e6b5ea5023",
+      "footprint": "ea37b9227ce544de86397151aabe4a4c",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://www.ti.com/cn/lit/gpn/ucc21520-q1",
+      "description": "UCC21520-Q1 汽车类 4A/6A、5.7kVrms 隔离式双通道栅极驱动器",
+      "box": {
+        "minX": -55,
+        "minY": -45,
+        "maxX": 55,
+        "maxY": 45
+      },
+      "pins": {
+        "1": "INA",
+        "2": "INB",
+        "3": "VCCI",
+        "4": "GND",
+        "5": "DISABLE",
+        "6": "DT",
+        "7": "NC",
+        "8": "VCCI",
+        "9": "VSSB",
+        "10": "OUTB",
+        "11": "VDDB",
+        "12": "NC",
+        "13": "NC",
+        "14": "VSSA",
+        "15": "OUTA",
+        "16": "VDDA"
+      }
+    },
+    "C54876673": {
+      "code": "C54876673",
+      "mpn": "PZ2.54-1x8PZZ-L11.5",
+      "manufacturer": "SHOU HAN(首韩)",
+      "package": "插件,P=2.54mm",
+      "device": "fb87522d70fd4eed9b40abe1c718c7c2",
+      "symbol": "27c85d78dedb49f79852270732194e1f",
+      "footprint": "57307b4483434b1abc581444609bb0c1",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/PZ2.54-1x8PZZ-L11.5/58389788.html",
+      "description": "插针结构:1x8P;间距:2.54mm;行距:-;圆针/方针:方针;安装方式:直插;排数:单排;总PIN位数:8P;额定电流:3A;额定电压:250V;配合针长度:6mm;塑高:2.5mm;端接针长度:3mm;触头材质:黄铜;触头镀层:金;工作温度:-40℃~+105℃;颜色:黑色;",
+      "box": {
+        "minX": -20,
+        "minY": -45,
+        "maxX": 10,
+        "maxY": 45
+      },
+      "pins": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8"
+      }
+    },
+    "C672350": {
+      "code": "C672350",
+      "mpn": "STTH112UFY",
+      "manufacturer": "ST(意法半导体)",
+      "package": "SMBflat",
+      "device": "099e618f4cfa41678984239daa509814",
+      "symbol": "4f946a960f254be4bf5ba223d2863166",
+      "footprint": "20c545182d6c4dd9a35345b6f4852a02",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/STTH112UFY/703395.html",
+      "description": "二极管配置:1个独立式;正向压降(Vf):1.9V@1A;直流反向耐压(Vr):1.2kV;整流电流:1A;反向恢复时间(Trr):75ns;",
+      "box": {
+        "minX": -20,
+        "minY": -7.5,
+        "maxX": 20,
+        "maxY": 7.5
+      },
+      "pins": {
+        "1": "K",
+        "2": "A"
+      }
+    },
+    "C72334": {
+      "code": "C72334",
+      "mpn": "WJ500V-5.08-03P-14-00A",
+      "manufacturer": "KANGNEX(康奈克斯电气)",
+      "package": "插件,P=5.08mm",
+      "device": "2f7bc2c4e6554a7a94f35dcc6981ce45",
+      "symbol": "8cea52191b87446ba4d15f4112b7dfa2",
+      "footprint": "326948606d9c452a91fe9f943ded4e0f",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-03P-14-00A/73443.html",
+      "description": "结构:1x3P;间距:5.08mm;颜色:绿色;安装类型:直插;排数:1;每排PIN数:3;额定电流:18A;额定电压:250V;线规 - AWG:14~30;线规 - 平方毫米:2.5;工作温度:-40℃~+105℃;",
+      "box": {
+        "minX": -20.5,
+        "minY": -25.5,
+        "maxX": 20.5,
+        "maxY": 0
+      },
+      "pins": {
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      }
+    },
+    "C7435784": {
+      "code": "C7435784",
+      "mpn": "KF205-15.0-2P",
+      "manufacturer": "KEFA(科发)",
+      "package": "插件,P=15mm",
+      "device": "a14fb82992964ea28a12b834d35e09ba",
+      "symbol": "1de210703fb54845aab283af65bf88fe",
+      "footprint": "7f30c5584f334bda98e80f0e12bec8b9",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/KF205-15.0-2P/8452504.html",
+      "description": "结构:1x2P;间距:15mm;安装方式:直插;总PIN数:2P;每排PIN数:2;排数:1;额定电流:125A;额定电压:1kV;线规 - AWG:2~14;线规 - 平方毫米:35;工作温度:-40℃~+105℃;工作温度:-40℃~+105℃;",
+      "box": {
+        "minX": -20,
+        "minY": -15,
+        "maxX": 10,
+        "maxY": 15
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    "C8465": {
+      "code": "C8465",
+      "mpn": "WJ500V-5.08-2P",
+      "manufacturer": "KANGNEX(康奈克斯电气)",
+      "package": "插件,P=5.08mm",
+      "device": "ed83dade445541fd9e7b4ebd59966e33",
+      "symbol": "63e5f2245aff4a4b8673710e165cc5c3",
+      "footprint": "8968bbc397b14e199797e74eee3df70d",
+      "library": "0819f05c4eef4c71ace90d822a990e87",
+      "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+      "description": "结构:1x2P;间距:5.08mm;颜色:绿色;安装类型:直插;排数:1;每排PIN数:2;额定电流:18A;额定电压:250V;线规 - AWG:14~30;线规 - 平方毫米:2.5;工作温度:-40℃~+105℃;",
+      "box": {
+        "minX": -15,
+        "minY": -20,
+        "maxX": 15,
+        "maxY": 0
+      },
+      "pins": {
+        "1": "1",
+        "2": "2"
+      }
+    }
+  },
+  "pages": [
+    [
+      "U1",
+      "J13",
+      "J14",
+      "U3",
+      "U2",
+      "J15",
+      "U4",
+      "R15",
+      "R16",
+      "R18",
+      "R19",
+      "C7",
+      "R13",
+      "R14",
+      "R17",
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5"
+    ],
+    [
+      "Q4",
+      "R10",
+      "R4",
+      "Q2",
+      "R8",
+      "R2",
+      "C16",
+      "C17",
+      "C18",
+      "C19",
+      "J10",
+      "C21",
+      "C22",
+      "J7",
+      "D3",
+      "D4",
+      "R23",
+      "J3",
+      "D1",
+      "D2"
+    ],
+    [
+      "Q3",
+      "R9",
+      "R3",
+      "C14",
+      "C15",
+      "J9",
+      "C23",
+      "J6",
+      "J5",
+      "Q1",
+      "R7",
+      "R1",
+      "C12",
+      "C13",
+      "J8",
+      "J4",
+      "R20",
+      "R21",
+      "R22",
+      "Q5"
+    ],
+    [
+      "Q6",
+      "J2",
+      "C20",
+      "J1",
+      "R12",
+      "R6",
+      "C6",
+      "C8",
+      "C9",
+      "J12",
+      "C10",
+      "C11",
+      "J11",
+      "R11",
+      "R5"
+    ]
+  ],
+  "live": false
+}

@@ -1,0 +1,33 @@
+{
+  "supply_v": [
+    10.8,
+    13.2
+  ],
+  "scope": "12 V gate bias only, scenario +/-10%, not all rails",
+  "parts": [
+    {
+      "ref": "U2",
+      "operating_v": [
+        9.2,
+        25
+      ],
+      "source": "TI SLUSCQ2E 5.3 VDDA/B"
+    },
+    {
+      "ref": "U3",
+      "operating_v": [
+        9.2,
+        25
+      ],
+      "source": "TI SLUSCQ2E 5.3 VDDA/B"
+    },
+    {
+      "ref": "U4",
+      "operating_v": [
+        4.5,
+        18
+      ],
+      "source": "TI SLUSBP4C recommended operating conditions"
+    }
+  ]
+}

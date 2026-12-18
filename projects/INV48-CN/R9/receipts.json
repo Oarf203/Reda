@@ -1,0 +1,426 @@
+{
+  "summary": {
+    "manifest": "engineering/G-e166b84aefe64698/G-e166b84aefe64698.eprj3",
+    "revision": "929dcaca5ebad430fe135e7c6fbf33b9db9ddd2a77fc2e15d6bf47ee3393d010",
+    "pcb": "UNROUTED",
+    "release": "BLOCKED",
+    "hardware": "UNVERIFIED",
+    "first_article": "skipped",
+    "dispatches": 15,
+    "records": 13,
+    "status": "R9 evidence replay only"
+  },
+  "dispatches": [
+    {
+      "turn": 33,
+      "stage": "P2",
+      "id": "3f00fc804c1343f59e500eead8c0f534",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "find_device",
+          "status": "completed",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9REF"
+        }
+      ]
+    },
+    {
+      "turn": 34,
+      "stage": "P3",
+      "id": "71fbcca085c14ed0b5b91975d089f380",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.P3"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9ARCH"
+        }
+      ]
+    },
+    {
+      "turn": 35,
+      "stage": "P4",
+      "id": "c62343c2138542fa8420c33414f82f37",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.R9ARCH"
+        },
+        {
+          "name": "verify_power",
+          "status": "unverified",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9POWER"
+        }
+      ]
+    },
+    {
+      "turn": 37,
+      "stage": "P3",
+      "id": "feb6c8dbef524207b9d75d3bbbd295a7",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.P3"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.SCH2"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.R9ARCH"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9PIN"
+        }
+      ]
+    },
+    {
+      "turn": 38,
+      "stage": "P4",
+      "id": "a990b1d5310f434faf08bbe66ec4cdf7",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": null
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.R9ARCH"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.R9PIN"
+        },
+        {
+          "name": "verify_power",
+          "status": "unverified",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9FIX"
+        }
+      ]
+    },
+    {
+      "turn": 40,
+      "stage": "P3",
+      "id": "09257780e1c3419aad4e68bb85adf82b",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.R9PIN"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9IO"
+        }
+      ]
+    },
+    {
+      "turn": 42,
+      "stage": "P5",
+      "id": "560c1f28e8774cf8b274510fe580a512",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "draw_native",
+          "status": "BLOCKED",
+          "key": null
+        }
+      ]
+    },
+    {
+      "turn": 44,
+      "stage": "P5",
+      "id": "f08e306c428741a48f69ce67c1c7f0e4",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "draw_native",
+          "status": "pass",
+          "key": null
+        },
+        {
+          "name": "check_netlist",
+          "status": "passed",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9RETRY"
+        }
+      ]
+    },
+    {
+      "turn": 47,
+      "stage": "P5",
+      "id": "e5832bd4d69b4e54b8e7fe019cf45f70",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "audit_native",
+          "status": "pass",
+          "key": null
+        }
+      ]
+    },
+    {
+      "turn": 49,
+      "stage": "P5",
+      "id": "1a02055964f6489e8cb50b150de72e73",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "check_netlist",
+          "status": "passed",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9BOARD"
+        }
+      ]
+    },
+    {
+      "turn": 51,
+      "stage": "P6",
+      "id": "3ba897a99252423fab6c36ae2db47356",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "verify_footprint",
+          "status": "pass",
+          "key": null
+        },
+        {
+          "name": "audit_native",
+          "status": "pass",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9PART"
+        }
+      ]
+    },
+    {
+      "turn": 53,
+      "stage": "P4",
+      "id": "5d2f1345914648db816d3142b25bbde0",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "verify_power",
+          "status": "pass",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9LIMIT"
+        }
+      ]
+    },
+    {
+      "turn": 55,
+      "stage": "P4",
+      "id": "b00bacef1ee34ec193898b751977301d",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed",
+          "key": "INV48.R9LIMIT"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9AUX"
+        }
+      ]
+    },
+    {
+      "turn": 59,
+      "stage": "P7",
+      "id": "8349a341a7d8494cb90c59b80b2602db",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "audit_native",
+          "status": "pass",
+          "key": null
+        },
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9LAY"
+        }
+      ]
+    },
+    {
+      "turn": 61,
+      "stage": "P3",
+      "id": "4ba6409a83054a1685c4effba9ac4e23",
+      "model": "deepseek-flash",
+      "tools": [
+        {
+          "name": "publish_record",
+          "status": "completed",
+          "key": "INV48.R9SAFE"
+        }
+      ]
+    }
+  ],
+  "records": [
+    {
+      "key": "INV48.R9REF",
+      "version": 1,
+      "owner": "P1",
+      "value": "# INV48-CN R9 参考与对标（P2，增量研究，无实测）\n\n**工具回执原文**：find_device(\"STM32G431CBT6\") 返回两条库记录。\n① C529355：mpn=STM32G431CBT6，厂商 ST(意法半导体)，package=LQFP-48(7x7)，描述\"CPU内核:ARM Cortex-M4F;CPU最大主频:170MHz;CPU位数:32 Bit\"，pins 共 48 项（1 VBAT、5 PF0-OSC_IN、6 PF1-OSC_OUT、7 PG10-NRST、19 VSSA、20 VREF+、21 VDDA、24/36/48 VDD、23/35/47 VSS，及 PA0–PA15、PB0–PB15、PC13–PC15、PB8-BOOT0 等）。\n② C9900046398：同 mpn，package 名 LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL，符号框 190×250 与 ① 的 190×410 尺度不同（库图差异，非实物差异）。\n③ 回执被截断（truncated），未读全字段，故引脚表其余项与属性字段未核实。\n④ 回执中**未出现**订购/工业级后缀变体；后缀、级性与温度等级记为「未核实」，不自行补全。\n\n**引脚复用待核清单**（状态全部为「待查数据手册」，回执只给引脚名、未给复用功能）：互补 PWM/TIM 通道与输出使能、ADC 通道（母线/交流端/电感电流/NTC）、比较器与 BKIN 硬件独立关断、USART/SWD、内部运放、GPIO 联锁 READY/RUN/WD/FAULT/ENABLE/KILL、时钟 PF0/PF1 与调试口 PA13/PA14 的复用冲突、引脚耐压与结温等级。\n\n**选型边界（待定）**：控制域归属低压输入侧或母线侧未冻结，引脚分配须待架构结论；本机为整流型负载、目标效率 ≥88% 属项目条件，非本工序结论。\n\n**未验证范围**：无原理图与网表验证、无 DRC、无实测、无温度与 EMC 数据、无器件签认。",
+      "evidence": "依据：本轮真实调用 find_device(\"STM32G431CBT6\") 的回执（含 C529355 与 C9900046398 两条记录，该回执 truncated=true，仅读到部分字段）；项目条件引自 INV48-CN R9 任务说明与 INV48.P1/P2 现行记录（P1 验收矩阵为无实测状态，P2 复用边界为「整机未验证、禁制造上电」）。未验证/未核实范围：回执未读全且不含任何复用功能表、温度等级、耐压与订购后缀信息，引脚复用与级性均未核实；无原理图/网表、无 DRC、无实测、无温度与 EMC 数据；未调用任何 review/check 校验接口（可用函数中无 check_review），未签认器件或工序，未作通过判定。",
+      "display": "P2"
+    },
+    {
+      "key": "INV48.R9ARCH",
+      "version": 1,
+      "owner": "P2",
+      "value": "# INV48-CN R9 架构选型（P3；建议非结论）\n\n约束：20–30 V(标称24 V)→隔离母线380 V→离网220 V/50 Hz/48 W 整流负载；效率≥88%；地域A/B 隔离禁共地；控制域待定；数值皆仿真/假设，无实测。R9 将 0.733 W 辅助移输入侧(A)：理由=低压域取电、免高压域辅源；代价=增隔离辅源及固定损耗、轻载占比升【推断，量值待定】。\n\n## 1 前级比较（推挽 / 低侧全桥）\n|项|推挽|全桥|\n|导通器件/压降|1管、1×【计算】|2管串联、2×【计算】|\n|变压器|中心抽头，铜利用半周期【推断】|全原边，利用率高【推断】|\n|占空比@380 V|n≈22:1【计算】|同量级【推断】|\n|磁通/偏磁|中心抽头易偏，需均衡【推断】|对称，风险低【推断】|\n|漏感/耐压|≈2Vin+尖峰≥60 V，需>2Vin余量【计算】|≈Vin+尖峰，需>1Vin【计算】|\n|驱动/死区|2管，较简【推断】|4管，复杂【推断】|\n|0.733 W 轻载|低侧损耗小【推断】|低侧损耗大【推断】|\n器件耐压、磁芯、漏感、整数匝比【待定】。\n\n## 2 建议：推挽——低侧电流大，通态器件减半【计算】；全桥因双管压降+4驱动淘汰，耐压或偏磁实测不利可重评【建议】。\n\n## 3 变比与占空比【计算】\n假设：总压降1.3 V、忽略漏感压降、每管 D≤0.45（含300 ns 仿真死区与钳位）。n=(380+1)/(2×0.45×19.7)≈21.5→取 22:1。D=381/(2×22·Vin)：20 V→0.44，24 V→0.365，30 V→0.29。调制边界 220√2÷0.9≈345.7 V（源 INV48.P3 v2【计算】），非保护阈值【待定】。\n\n## 4 联锁（均硬件比较器+独立关断，不经数字 PI / 20 ms 软件）\n启动/预充：条件待定→限流并闭锁全桥→达门限放行；稳压运行：正常 PI，连续监控；轻载：辅源保持、禁打嗝【待定】；过流/短路：逐周期限流→独立关断→锁存，人工复位【阈值待定】；母线过压/欠压：比较器关断，回差恢复【阈值待定】；过温：独立关断+降温回差；驱动无响应/看门狗超时：关断锁存，复位后重软启；故障锁存：仅受控复位，不自动重投。\n\n## 5 未验证：无实测波形；无真实前级/冷启动数据；无器件参数；无环路实测；无安规与绝缘尺寸；无磁性件设计。",
+      "evidence": "来源：实际调用 lookup_record(\"INV48.P3\") 得到 version=2（P2 修订 v2 提案，含 arch.md 与 R8.md 引用，并记录 verify_voltage 回执 {\"status\":\"unverified\",\"error\":\"missing project file: checks/voltage.json\"}）；R8 仿真条件与项目约束取自本轮任务书。局限：本轮工具调用上限 1 次，未调用 verify_voltage、未读 INV48.R9REF/INV48.SCH2（未读取内容不作任何推断）；本工序无 check_review 类校验接口，未进行也未代签任何复核；无整机实测、无前级与冷启动数据、无器件参数、无磁性件与安规数据，故变比/占空比/耐压均为计算或假设，全部保护阈值标待定；345.7 V 为理想调制边界非保护阈值，300 ns 死区与 1.512 A 峰值仅为 R8 仿真量。本文档属文档层架构建议，不构成硬件结论或签认，禁投板/上电/接线/制造。",
+      "display": "P3"
+    },
+    {
+      "key": "INV48.R9POWER",
+      "version": 1,
+      "owner": "P3",
+      "value": "# INV48-CN R9 P4 增量：电源树与效率损耗预算（全部为计算/假设，非实测）\n\n约定：交流端有功 48 W；后级＝全桥 SPWM＋滤波，R8 最坏损耗 L＝2.97 W（含 0.733 W 低压辅助），最好 L＝2.76 W【R8 仿真】。\n\n① 两种辅助归属\nA（0.733 W 计入后级）：P_bus＝48＋L＝50.97 W；η整＝η前·48/50.97＝0.9417·η前。\nB（0.733 W 移输入侧低压域）：后级 L′＝2.237 W，P_bus＝50.237 W；η整＝48/(50.237/η前＋0.733/ηaux)，ηaux 为新增隔离辅源效率【未定】。代价：须增设跨隔离辅源带来固定损耗，轻载时 0.733 W 占比升高；收益是免高压域辅源（对齐 INV48.R9ARCH）。ηaux＝1 时 B 与 A 等效；ηaux＝0.85、η前＝0.92 时 B 为 86.5%，略低于 A 的 86.64%。\n\n② 输入功率/电流（归属 A，L＝2.97 W；【计算】）\nη前＝0.92 → P_in＝50.97/0.92＝55.40 W；I@24 V＝2.31 A、@20 V＝2.77 A、@30 V＝1.85 A；η整＝86.64%（L＝2.76 W 时 87.00%）\nη前＝0.94 → 54.22 W；2.26/2.71/1.81 A；η整＝88.52%\nη前＝0.95 → 53.65 W；2.24/2.68/1.79 A；η整＝89.46%\n最低前级效率解析式：η前,min＝0.88·(48＋L)/48 → L＝2.97 得 93.44%，L＝2.76 得 93.06%；若 0.733 W 在输入侧且 ηaux＜η前，需 50.237/η前＋0.733/ηaux ≤ 48/0.88＝54.545 W，ηaux＝0.85 时 η前,min≈93.6%。\n92% 反例：η前＝0.92 且要求 η整 ≥ 88% 时，允许后级损耗上限 L ≤ 0.92×54.545−48＝2.18 W；R8 最坏 2.97 W 超出 0.79 W，即使扣去 0.733 W（2.237 W）仍超出 0.06 W，故 92% 前级不足以支撑 ≥88%。\n\n③ 前级损耗框架（仅算式，未取值）\n导通：P＝ΣI_rms²·Rds(on)＋ΣI_rms²·R_w；开关：P≈½·Vin·I_pk·(tr＋tf)·f＋Qoss·Vin·f＋Qg·Vg·f＋死区体二极损耗；磁件：P＝ΣI_rms²·R_ac（趋肤/邻近需 Δ、Bn）＋k·f^α·B^β·Ve。待定参数：Rds(on)@Tj、Qg/Qoss/Coss、tr/tf、匝比与漏感、f_sw、磁芯材质/Ae/Ve 与损耗曲线、绕组电阻与层数、钳位损耗、ηaux。缺实料参数则无法取值，框架不构成预算结论。\n\n④ 层次区分：R8 输入量＝2.76–2.97 W 后级损耗（含 0.733 W）、6 mH/0.68 µF/6 Ω、360/380/400 V、20 kHz、300 ns 死区、调制度 0.9；本工序新增＝上述 P_in、电流表、η前,min 与 92% 反例；待实测/选型＝前级实测效率、器件与磁件参数、热与轻载/冷启动。\n\n⑤ 未验证范围：无整机实测效率、无热数据、无器件与磁件实料参数、无轻载与冷启动能耗、无 EMC 与安规数据、无网表与 DRC；checks/power.json 缺失，verify_power 回执 unverified。禁投板、上电、接线、制造与任何签认。",
+      "evidence": "依据：实际调用 lookup_record(\"INV48.R9ARCH\") 得 version=1（P2 建议稿：0.733 W 辅助移输入侧/低压域取电、代价为增设隔离辅源与轻载占比升高、22:1 匝比均为计算）；实际调用 verify_power 得回执 {\"check\":\"power\",\"source\":\"checks/power.json\",\"status\":\"unverified\",\"error\":\"missing project file: checks/power.json\"}（历史 unverified 状态沿用，未代签）；R8 数值（后级最坏损耗 2.97 W 含 0.733 W 低压辅助、6 mH/0.68 µF/6 Ω、理想 360/380/400 V 母线、20 kHz、8000 计数、300 ns 死区、调制度上限 0.9）及 20–30 V/标称 24 V、220 V 50 Hz 离网、交流端 48 W 有功、效率 ≥88%、整流型负载约束取自本轮任务书与 INV48.R9ARCH 记录。本文所有功率、电流、效率均为算术推导（P_bus＝48＋L；η整＝η前·48/50.97 或 48/(50.237/η前＋0.733/ηaux)；η前,min＝0.88·(48＋L)/48；92% 反例上限 L≤0.92×48/0.88−48＝2.18 W），非实测、非器件规格。本轮未读 power.md、reviews/P3.json、design.json、native-schematic.json（checks/power.json 文件缺失无法读取），未重查 INV48.P4；未读内容不作推断。未验证：无整机与后级实测效率、无热与温升数据、无 MOSFET/磁芯/绕组实料参数、无轻载与冷启动能耗、无 EMC 与安规数据、无网表与 DRC 佐证；ηaux 未定。本文仅为文档层增量研究，不跨工序代写拓扑择优（P3）或引脚/分区（P2），不修改任何原始文档/基线，不签认任何工序或器件，不声称通过或达标。",
+      "display": "P4"
+    },
+    {
+      "key": "INV48.R9PIN",
+      "version": 1,
+      "owner": "P2",
+      "value": "U1 V33 NC NC NC NC NC NRST VAC IAC VBUS TEMP NC NC NC RUN WD READY NC RTN V33 V33 NC RTN V33 NC KILL AL BL NC AH BH NC NC NC RTN V33 SWDIO SWCLK NC NC NC NC NC NC BOOT NC RTN V33\nU2 AH AL V33 RTN KILL DTA NC V33 HVRET DAL VLO NC NC SWA DAH VHA\nU3 BH BL V33 RTN KILL DTB NC V33 HVRET DBL VLO NC NC SWB DBH VHB\nU4 FEN PPA RTN PPB DPB V12 DPA FEN\nQ1 GAH BUS SWA\nQ2 GAL SWA HVRET\nQ3 GBH BUS SWB\nQ4 GBL SWB HVRET\nQ5 GPA PRI1 RTN\nQ6 GPB PRI2 RTN\nR1 DAH GAH\nR2 DAL GAL\nR3 DBH GBH\nR4 DBL GBL\nR5 DPA GPA\nR6 DPB GPB\nR7 GAH SWA\nR8 GAL HVRET\nR9 GBH SWB\nR10 GBL HVRET\nR11 GPA RTN\nR12 GPB RTN\nD1 RAW SEC1\nD2 RAW SEC2\nD3 SEC1 HVRET\nD4 SEC2 HVRET",
+      "evidence": "依据：实际调用 lookup_record(\"INV48.P3\") 回执 version=2（P2 修订 v2 提案：地域A=20–30 V 输入侧与地域B=母线+全桥必须隔离、绝不允许共地；控制器/数字PI归属待定；A↔B 唯一功率跨界为隔离前级；跨域接口含反馈采样、辅助电源、调试/编程、保护与故障信号均须隔离；异常联锁须硬件比较器+独立关断；全部阈值/爬电/器件定额待定；1.512 A、300 ns、345.7 V 不得作阈值或规格；verify_voltage 回执 status=unverified 缺 checks/voltage.json）；lookup_record(\"INV48.SCH2\") 回执 version=1（P4 原理图逻辑草案：低侧源极回流全部落 HVRET、高侧随 SWA/SWB、RTN 与 HVRET 未共地；check_netlist pass 128/128；drc_counts MISSFOOTPRINT=34 归 P6）；lookup_record(\"INV48.R9ARCH\",version=1) 回执 v1（前级推挽建议、n≈22:1、硬件比较器+独立关断联锁、阈值全部待定、无实测）；并依本轮任务书给定的逐脚网络意图与命名规则（D+通道名=DAH/DAL/DBH/DBL/DPA/DPB，G+通道名=GAH/GAL/GBH/GBL/GPA/GPB，不得改名）逐行按物理脚号落字。未验证范围：本记录仅为器件逐脚网络归属意图，不代表电气正确、DRC 通过或可制造，无任何实测；逻辑复用未验（本次 4 器件+6 管+12 电阻+4 二极管清单未与 SCH2 的 34 位号/128 脚草案逐脚核对或复校，MISSFOOTPRINT=34 未关闭）；保护阈值未验（R8 的 1.512 A、300 ns 与理想调制边界 345.7 V 均为仿真或计算量，不得升级为阈值或器件规格）；器件实料与封装未验（无器件签认、无封装库、无耐压/CTI/爬电数据）；控制器与数字PI地域归属待定，RTN 与 HVRET 及 A/B 地域不得共地仅为约束未做绝缘验证；checks/voltage.json 本轮未复验。禁投板、上电、接线、制造、签认，未代签任何其他工序。",
+      "display": "P3"
+    },
+    {
+      "key": "INV48.R9FIX",
+      "version": 1,
+      "owner": "P3",
+      "value": "INV48-CN R9 P4 电源树纠错【全部为计算/假设，非实测】\n\n① 0.733 W 已含辅助变换自身损耗，故 B 方案 Pin=(50.237+P泄)/η前+0.733，不再除 ηaux；A 方案 Pin=50.97/η前、η整=0.9417·η前。两式仅当 η前=1 时相等（50.97/η前=50.237/η前+0.733），不可混用。旧稿 0.733/ηaux 把同一损耗折算两次，其\"B 劣于 A（86.5% vs 86.64%）\"结论作废。\n\n② 泄放 4×330 kΩ 串联=1.32 MΩ：380 V 时 P泄=380²/1.32 MΩ=0.109 W（360–400 V 为 0.098–0.121 W，每只≈0.027 W）。B 母线需求 50.237+0.109=50.346 W。\n\n③ η整=48/(50.346/η前+0.733)：92%→86.56%、94%→88.41%、95%→89.34%；Pin=55.46/54.29/53.73 W，I@24 V=2.31/2.26/2.24 A（20–30 V 全范围 1.79–2.77 A）。求解 50.346/η前≤48/0.88−0.733=53.812 W 得 η前,min=93.56%，故 92% 假设不成立。\n\n④ 推挽 22:1，D=(380+3.8)/(44·Vin)：20/24/30 V→0.436/0.363/0.291。该式仅适用于理想连续电流+输出扼流圈+全桥整流，禁用于直容输入或断续模式。\n\n⑤ 轻载 4.8 W 时扼流圈或进断续，D 式失效致母线高于预测；0.109 W 泄放不足钳位。须独立硬件过压比较器+独立关断通道（不依赖 20 ms 更新的数字 PI）或最小占空/跳周期，均为待定建议、阈值未定；2.97 W 与 345.7 V 不得作器件规格或阈值。\n\n⑥ 预算框架：导通 ΣIrms²(Rds(on)+Rw)；开关 ½Vin·Ipk(tr+tf)f+Qoss·Vin·f+Qg·Vg·f；磁件 ΣIrms²Rac+k·f^α·B^β·Ve。参数均未验证，预算≠达标。\n\n未验证：无效率与调整率实测，器件/封装未定，checks/power.json 与 checks/voltage.json 缺失。",
+      "evidence": "实际调用：lookup_record(\"INV48.R9POWER\")→version=1 owner=P3（旧稿；回执 truncated，value 正文完整，未提供 next 续读游标）；lookup_record(\"INV48.R9ARCH\")→version=1 owner=P2（22:1、D=381/(2·22·Vin)、0.733 W 移输入侧建议）；lookup_record(\"INV48.R9PIN\")→version=1 owner=P2（仅读到当前版本，未见其他版本）；verify_power→{\"check\":\"power\",\"status\":\"unverified\",\"error\":\"missing project file: checks/power.json\"}。本轮未调用 verify_voltage，checks/voltage.json 缺失信息引自 INV48.R9ARCH/P3 的 evidence 字符串，未复验。上述 0.109 W、50.346 W、η整 三点、η前,min=93.56%、D 三点均为按题设条件（48 W、2.97/2.76 W 含 0.733 W、22:1、3.8 V 共压降、380 V）手算的【计算】，非实测；92/94/95% 前级效率为【假设】。未验证范围：无整机效率与五档调整率实测、无热与轻载/冷启动数据、无器件与磁件实料参数及封装、无 EMC/安规、无网表 DRC；泄放电阻功率与耐压未做降额核对。禁投板、上电、接线、制造、并网，未签认任何工序或器件。",
+      "display": "P4"
+    },
+    {
+      "key": "INV48.R9IO",
+      "version": 1,
+      "owner": "P2",
+      "value": "R13 DTA RTN\nR14 DTB RTN\nR15 KILL V33\nR16 FEN RTN\nR17 BOOT RTN\nR18 RUN RTN\nR19 NRST V33\nR20 BUS BLEED1\nR21 BLEED1 BLEED2\nR22 BLEED2 BLEED3\nR23 BLEED3 HVRET\nC1 V33 RTN\nC2 V33 RTN\nC3 V33 RTN\nC4 V33 RTN\nC5 V33 RTN\nC6 V33 RTN\nC7 NRST RTN\nC8 V33 RTN\nC9 V33 RTN\nC10 V12 RTN\nC11 V12 RTN\nC12 VHA SWA\nC13 VHA SWA\nC14 VHB SWB\nC15 VHB SWB\nC16 VLO HVRET\nC17 VLO HVRET\nC18 VLO HVRET\nC19 VLO HVRET\nC20 LV RTN\nC21 BUS HVRET\nC22 BUS HVRET\nC23 ACOUT SWB\nJ1 LV RTN\nJ2 PRI1 LV PRI2\nJ3 SEC1 SEC2\nJ4 RAW BUS\nJ5 SWA ACOUT\nJ6 ACOUT SWB\nJ7 BUS HVRET\nJ8 VHA SWA\nJ9 VHB SWB\nJ10 VLO HVRET\nJ11 V12 RTN\nJ12 V33 RTN\nJ13 VAC IAC VBUS TEMP RTN V33 RTN NC\nJ14 PPA PPB FEN KILL RUN WD READY RTN\nJ15 V33 SWDIO SWCLK NRST RTN NC NC NC",
+      "evidence": "依据：本轮任务书（INV48-CN 整机研发 R9，P3 工序增量任务：为 R9 主板剩余外围编写独立验收意图，仅限设计验证）+ 本轮实际调用 lookup_record(\"INV48.R9PIN\") 回执：key=INV48.R9PIN、version=1、owner=P2，value 为逐行引脚清单，含 U1（含 V33/NRST/VAC/IAC/VBUS/TEMP/RUN/WD/READY/RTN/KILL/AL/BL/AH/BH/SWDIO/SWCLK/BOOT 等）、U2、U3、U4（FEN/PPA/RTN/PPB/DPB/V12/DPA/FEN）、Q1–Q6、R1–R12、D1–D4；其 evidence 引用 INV48.P3 version=2、INV48.SCH2 version=1、INV48.R9ARCH version=1 与 verify_voltage status=unverified。本记录关系：相对 R9PIN 的增量补充——只新增 R13–R23、C1–C23、J1–J15 共 49 行外围端口/位号意图，不覆盖、不改写 U/Q/D 与 R1–R12，也不改写 INV48.R9PIN / INV48.R9ARCH / INV48.R9POWER / INV48.SCH 任何既有内容（本轮未对这些键执行任何写入）。语义定位：R13/R14 为 DTA/DTB 到 RTN；R15 为 KILL 上拉至 V33；R16 为 FEN 下拉至 RTN；R17 为 BOOT 下拉至 RTN；R18 为 RUN 下拉至 RTN；R19 为 NRST 上拉至 V33；R20–R23 为 BUS 侧逐级串联经 BLEED1/BLEED2/BLEED3 至 HVRET 的泄放串；C12/C13 为 VHA–SWA 自举位、C14/C15 为 VHB–SWB 自举位（器件编号未冻结，仅意图）；J13/J14/J15 行尾 NC 为未占用脚位占位，不代表已确认无连接定义；系统背景（20–30 V 标称 24 V 隔离升压、离网 220 V 50 Hz、交流 48 W 整流负载、全桥单极性 SPWM、数字 PI、效率≥88%、五档负载调整率≤0.2%）仅用于意图定位。未验证范围：本记录仅为纯文本引脚/端口意图，不代表逻辑复用已验证、不代表保护已实现、不代表网表一致；引脚与逻辑复用、电气参数与保护阈值、封装与耐压/爬电、母线泄放与轻载过压、效率与负载调整率、DRC/MISSFOOTPRINT、checks/voltage.json（本轮未复验 verify_voltage）全部未验证，且无任何实测数据；旧签认状态以 reviews 与校验为准，不构成本键结论。本键为\"意图/待核\"，未签认任何记录、器件或工序，未投板、未上电、未接线、未制造、未并网，未代签其他工序。",
+      "display": "P3"
+    },
+    {
+      "key": "INV48.R9RETRY",
+      "version": 1,
+      "owner": "P4",
+      "value": "# INV48-CN R9 增量重绘回执（设计副本·设计验证限定）\n\n## 实际调用序列\n1. `draw_native(mode=\"source\")`（未先读文件；本轮无 previous，属首绘）\n2. `check_netlist()`（仅在绘制 status 非 BLOCKED 且拿到产物后调用）\n\n## 原始回执（原文要点）\n- 步骤 1 返回：status=`pass`；scope=`engineering_schematic`；pages=4；parts=75；nets=53；pins=255；pads=285；release=`BLOCKED`；hardware=`UNVERIFIED`；revision=`f201766d15e2cee4aee69e6f98eeeaa094abdded4930886e469b2e22851931fa`；manifest=`engineering/G-dd3044cd0b2348c8/G-dd3044cd0b2348c8.eprj3`；next=`check_netlist`；attempts=`[]`（空列表，未列出任何 attempts 名，即无重试项）；previous 字段未返回（未返回即不臆补）。\n- 步骤 2 返回：id=`P4`；status=`passed`；evidence 与步骤 1 一致（pages=4、parts=75、nets=53、pins=255、pads=285、release=BLOCKED、hardware=UNVERIFIED），并补出 bom=`engineering/G-dd3044cd0b2348c8/parts.csv`。\n\n## 与独立意图的一致性\n器件 75、引脚 255、网络 53 三项与 engineering-intent.json（出自 INV48.R9PIN / INV48.R9IO）声明的 75 器件 / 255 脚 / 53 网逐项数值一致；页数 4、焊盘 285 为回执实际值，意图侧无对应声明项，故只记录不作比对。本轮未出现器件属性不匹配类告警条目（pending 中无该条目）。上一轮 6 个属性不匹配器件与旧警告是否已实际消除，需在嘉立创工程内逐项复看，本轮未验证。\n\n## 阻断项（不得读作通过）\nrelease=`BLOCKED`、hardware=`UNVERIFIED`。pending 原文共 5 条：仅派生 BOM，缺少独立采购表；U1 没有匹配的手册规则；U2 没有匹配的手册规则；U3 没有匹配的手册规则；U4 没有匹配的手册规则。以上为回执原文，未补充未返回内容。\n\n## 口径与可复查下一步\n本版仅为整机主板“设计副本”：外置变压器、输出扼流圈、滤波电感、隔离采样、独立联锁、辅助电源、输入保护尚需配套，绘制成功不等于整机通过。后续可复查项：补齐独立采购表、为 U1–U4 建立匹配的手册规则、复看 DRC 与 check_netlist 证据；P6 器件封装由主代理另行派发，本轮不推进。整机未验证，禁止投板、上电、接线、制造、签认。",
+      "evidence": "依据：本轮 R9 增量任务书（界面 P5 原理图，单轮单工序，仅限设计验证）+ 本轮实际调用回执：draw_native(mode=\"source\") 返回 status=pass / revision=f201766d15e2cee4aee69e6f98eeeaa094abdded4930886e469b2e22851931fa / manifest=engineering/G-dd3044cd0b2348c8/G-dd3044cd0b2348c8.eprj3 / attempts=[]（无 attempts 名）；check_netlist 返回 id=P4、status=passed、bom=engineering/G-dd3044cd0b2348c8/parts.csv；规则/告警条目取 pending 原文五项（缺少独立采购表；U1–U4 没有匹配的手册规则）。本轮未改动 INV48.R9PIN / INV48.R9IO / INV48.P3 / INV48.SCH 等既有记录，未回写原始文档。未验证范围：跨工序逻辑复用未复核；器件封装与实料未核对；DRC 未在本轮复验；checks/power.json 与 checks/voltage.json 缺失，verify_power / verify_voltage 仍为 unverified；无任何实测数据（无实测电压、电流、温升、绝缘或保护动作记录）；release=BLOCKED、hardware=UNVERIFIED 保持原状，本记录不构成签认或通过结论。",
+      "display": "P5"
+    },
+    {
+      "key": "INV48.R9BOARD",
+      "version": 1,
+      "owner": "P4",
+      "value": "验收G-e166b84aefe64698：4页75器件255脚53网285焊盘，check_netlist回执通过；发布阻断、硬件未验证。仅验几何网表，未签认安全物料；变压器、隔离采样、联锁、辅助电源、输入保护待配套，非整机通过。",
+      "evidence": "依据：本轮R9任务书、上轮audit_native回执、本次check_netlist原始回执（通过、发布阻断、硬件未验证）。未验证范围：安全与物料签认、外围配套、整机。",
+      "display": "P5"
+    },
+    {
+      "key": "INV48.R9PART",
+      "version": 1,
+      "owner": "P5",
+      "value": "verify_footprint状态pass但回执截断；audit_native核对磁盘工程G-e166b84aefe64698：4页75器件53网255脚285焊盘，release为BLOCKED、hardware为UNVERIFIED，pending五项（缺独立采购表、U1至U4无手册规则）。本轮未验证C49332853或BD18，未签认。",
+      "evidence": "依据本轮任务书及verify_footprint、audit_native实际回执。未验证范围：手册规则、安全签认、物料签认、外围配套、整机性能，P12首件缺失。",
+      "display": "P6"
+    },
+    {
+      "key": "INV48.R9LIMIT",
+      "version": 1,
+      "owner": "P3",
+      "value": "P4增量复核（计算/仿真/假设，非实测）：①verify_power pass：180mA候选按80%降额=144mA限值，母线368V 136.8mA、380V 132.5mA均通过（余量5%/8%），原160mA不足。②R9/link.json 45点仿真交流有功全在±0.1%内（仿真非实测）。③前级94%假设最差88.415%；92%时86.559%；辅助1.5W时87.417%（后两者低于88%）。④倒推94%下维持≥88%的辅助上限≈1.15W（线性折算有局限）。⑤阻断：磁件未选定、无实测损耗；前级效率未实测，需≈93.6%门槛；物料/安规未签认；P12首件已跳过。禁止投板上电。",
+      "evidence": "依据：verify_power 回执 status=pass，sha256 2d1c3065…c8f25c，input_versions INV48.P1=2/INV48.P3=2；两点 BUS@368V total_ma=136.79、BUS@380V total_ma=132.49，limit_ma=144（180mA×80%）均 ok=true（该限值来自工具回执，非本代理预设）。R9/link.json 45 点仿真：交流有功全在目标±0.1%（仿真，非实测）。前级效率 94%/92%、辅助 0.733→1.5W、倒推上限≈1.15W 均为计算/假设，线性折算有局限。本轮仅调用 verify_power，未调用 lookup_record。未验证范围：无实测电气数据；整机效率与五档负载调整率均未实测；磁件（变压器/输出扼流圈/滤波电感）未选定、无实测损耗；前级效率未实测，门槛≈93.6% 为反推假设；物料未签认；安全与安规未签认；P12 首件已跳过；禁止投板、上电、制造、并网或签认。",
+      "display": "P4"
+    },
+    {
+      "key": "INV48.R9AUX",
+      "version": 1,
+      "owner": "P3",
+      "value": "本键为独立纠正件（对应INV48.R9LIMIT，不改写旧记录）。本地数值积分Pout=47.9912 W、Pbus=50.3336 W。精确式P_aux_max=Pout/0.88−Pbus/0.94=54.5354−53.5463≈0.9891 W；扣辅助基线0.733 W后≈0.2561 W。三类目标分摊：辅助电源0.10 W、电压/电流采样0.08 W、保护（隔离反馈与联锁）0.07 W，合计0.25 W≤0.2561 W。0.88为整机目标下限、0.94为前级效率假设，均非实测；此为预算上限分配，器件未选无法证实。前级取0.92则预算≈−0.175 W转负。",
+      "evidence": "依据lookup_record INV48.R9LIMIT原文+本地积分Pout/Pbus，本键纠正件。前级效率假设，0.733 W基线估计，器件未选，无实测；安规热未评估，不批制造，P12跳过。",
+      "display": "P4"
+    },
+    {
+      "key": "INV48.R9LAY",
+      "version": 1,
+      "owner": "P6",
+      "value": "布局风险复核：audit_native 回执主板 G-e166b84aefe64698，release BLOCKED；给定 layout-05 副本 75 器件 285 焊盘，外框 240×160mm；14 处去耦最大 2.926mm，偏大；未布线，给定 253 条 No Connection 属未布线状态，非投产证据。阻断：U1–U4 手册规则缺失、物料与安规未签认、无实测，不得投板制造。",
+      "evidence": "依据：audit_native 回执（release BLOCKED，U1–U4 手册规则缺）与给定 layout-05 数值；未验证：未布线、无 PCB DRC 亲验、无实测、物料与安规未签认。",
+      "display": "P7"
+    },
+    {
+      "key": "INV48.R9SAFE",
+      "version": 1,
+      "owner": "P2",
+      "value": "J14 外置安全控制接口逻辑契约：脚序 PPA、PPB、FEN、KILL、RUN、WD、READY、RTN。PPA/PPB 为外置前级互锁 PWM 输出，FEN 低关前级，KILL 高关逆变。状态机含预充、正常运行、故障锁存；故障必须锁存，禁止自动重启，仅外部复位或失电恢复。采样异常立即锁存并拉 KILL，失电则安全关机后须预充。",
+      "evidence": "仅逻辑契约/非实物结论。依据：本轮任务书给定的 J14 接口定义，以及本工序上轮 verify_voltage 只读核验 pass 回执（仅覆盖三组栅驱动 12V±10% 供电包络）。未验证范围：其余供电轨未验证、未做实物或实测验证、硬件保护未实现、器件手册与安规物料未签认。本轮未重复调用任何校验器。",
+      "display": "P3"
+    }
+  ],
+  "sha256": {
+    "engineering/G-e166b84aefe64698/G-e166b84aefe64698.eprj3": "6a22a8aaa479e9836c87f6ba056604ec5ea5d3251844ccd89ab504e7c7258645",
+    "engineering/G-e166b84aefe64698/parts.csv": "428b5803abcd83e46a25ed168124132c24808c6a33b3356aff457636c88b48a7",
+    "R9/layout-05/G-e166b84aefe64698/pcb/PCB1.epcb2": "614bcfe4a1d4d378a82642620d36b4589fbe0ac807f68c124e7130d15c9679af",
+    "R9/link.json": "72453eae2cc2141e06c253f9dbc6ee6a42981f0f64e6c1bc1b22883ac020a3c0",
+    "R9/interface.json": "f8a36f1a96223d81a62c0e56d6a61f4e5ccac6a763d4aecc62a0a0a349c2f749",
+    "R9/layout-05/native.json": "673a6951e783b39f6cf628abae36d2d8d023e67231e905c20c4afc4741d3258a",
+    "R9/layout-05/layout.png": "19f26ab49e0019b97f9e41ab76005fbbb470baea12a2dcb2b863e1a7bc3e908f",
+    "R9/selection.csv": "d9788d67e4e7b9c97bbf840c6bbefc79721ede4dea625c88d173a26aa0cf3cca"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "drc": {
+    "state": "passed",
+    "totalCount": 0,
+    "failedItems": 0,
+    "violations": [],
+    "checkedAt": 1797567163209
+  },
+  "pcb_sha256": "16aeed10732b276b1796d242bffbbc4cb778c2f9c4e139808f7595f27cb6821a"
+}

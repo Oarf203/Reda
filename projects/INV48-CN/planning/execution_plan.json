@@ -1,0 +1,1057 @@
+{
+  "schema": "reda.execution_plan.v1",
+  "mode": "plan_only",
+  "requirements_sha256": "6527be80068b0bfc945f1919b81d62a2136e88a698f39e3a9cbadfd0935f46a2",
+  "acceptance_sha256": "6561da6ae4b694a906c9f39a9175e15a20a53e65431e7977c9467f91def1054f",
+  "directory_sha256": "b80c4d1cf9a2e31568513b5eaf0c258821dc690cd63405cfde9c07d70f35c452",
+  "tasks": [
+    {
+      "id": "ask.board_mm",
+      "title": "板尺寸或安装空间有限制吗？",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "clarify",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "确认答复"
+      ],
+      "field": "board_mm",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "ask.controller",
+      "title": "确认 MCU、反馈量和控制周期。",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "clarify",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "确认答复"
+      ],
+      "field": "controller",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "ask.cost_cny",
+      "title": "单板成本上限和估算批量是多少？",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "clarify",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "确认答复"
+      ],
+      "field": "cost_cny",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "ask.isolation",
+      "title": "确认隔离、保护与耐压要求。",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "clarify",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "确认答复"
+      ],
+      "field": "isolation",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "ask.load_range",
+      "title": "确认负载类型、调整率测量范围和分母。",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "clarify",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "确认答复"
+      ],
+      "field": "load_range",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "ask.power_boundary",
+      "title": "确认辅助电源计入方式及效率测试条件。",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "clarify",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "确认答复"
+      ],
+      "field": "power_boundary",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "research",
+      "title": "按已知需求预查本地参考设计",
+      "owner": {
+        "stage_key": "P1",
+        "number": "P2",
+        "name": "参考与对标"
+      },
+      "kind": "research",
+      "requires": [],
+      "gates": [],
+      "outputs": [
+        "候选来源与版本"
+      ],
+      "params": {
+        "query": "逆变器 全桥 单极性SPWM 数字PI 损耗优化",
+        "voltage": "20-30"
+      },
+      "scope": "local_only",
+      "layer": 1,
+      "blocked_by": [],
+      "status": "ready"
+    },
+    {
+      "id": "stage.P0",
+      "title": "复核需求、验收标准和未决条件",
+      "owner": {
+        "stage_key": "P0",
+        "number": "P1",
+        "name": "需求规格"
+      },
+      "kind": "stage",
+      "requires": [
+        "ask.load_range",
+        "ask.power_boundary",
+        "ask.isolation",
+        "ask.controller",
+        "ask.board_mm",
+        "ask.cost_cny"
+      ],
+      "gates": [
+        "revise"
+      ],
+      "outputs": [
+        "spec.md",
+        "reviews/P0.json"
+      ],
+      "layer": 2,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P1",
+      "title": "对比候选的适用性、来源、许可及修改差异",
+      "owner": {
+        "stage_key": "P1",
+        "number": "P2",
+        "name": "参考与对标"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P0",
+        "research"
+      ],
+      "gates": [],
+      "outputs": [
+        "refs/refs.md",
+        "reviews/P1.json"
+      ],
+      "layer": 3,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.digital_pi",
+      "title": "核验数字PI",
+      "owner": {
+        "stage_key": "P2",
+        "number": "P3",
+        "name": "架构选型"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P1",
+        "ask.controller"
+      ],
+      "gates": [],
+      "outputs": [
+        "控制参数及阶跃记录"
+      ],
+      "criterion": "H2.digital_pi",
+      "priority": "required",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "method": "核对反馈量、采样周期、限幅和负载阶跃",
+      "questions": [
+        "ask.controller"
+      ],
+      "layer": 4,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.inverter",
+      "title": "核验逆变器",
+      "owner": {
+        "stage_key": "P2",
+        "number": "P3",
+        "name": "架构选型"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P1",
+        "ask.isolation"
+      ],
+      "gates": [],
+      "outputs": [
+        "隔离方案与原理图"
+      ],
+      "criterion": "H2.inverter",
+      "priority": "required",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "method": "核对直流输入、交流输出和保护条件",
+      "questions": [
+        "ask.isolation"
+      ],
+      "layer": 4,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.unipolar_spwm",
+      "title": "核验单极性SPWM",
+      "owner": {
+        "stage_key": "P2",
+        "number": "P3",
+        "name": "架构选型"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P1"
+      ],
+      "gates": [],
+      "outputs": [
+        "四路驱动与桥输出波形"
+      ],
+      "criterion": "H2.unipolar_spwm",
+      "priority": "required",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "method": "核对反相参考及同臂互锁",
+      "questions": [],
+      "layer": 4,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P2",
+      "title": "确认设计方案、模块边界和接口",
+      "owner": {
+        "stage_key": "P2",
+        "number": "P3",
+        "name": "架构选型"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P1",
+        "verify.unipolar_spwm",
+        "verify.digital_pi",
+        "verify.inverter"
+      ],
+      "gates": [],
+      "outputs": [
+        "arch.md",
+        "reviews/P2.json"
+      ],
+      "layer": 5,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.input_v",
+      "title": "核验输入电压",
+      "owner": {
+        "stage_key": "P3",
+        "number": "P4",
+        "name": "电源树"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P2"
+      ],
+      "gates": [],
+      "outputs": [
+        "电源树、器件推荐范围与输入边界实测记录"
+      ],
+      "criterion": "H2.input_v",
+      "priority": "required",
+      "target": {
+        "value": [
+          20,
+          30
+        ],
+        "unit": "V",
+        "operator": "range"
+      },
+      "method": "核对外部输入全范围内各供电路径的工作条件，不能只测标称点",
+      "questions": [],
+      "layer": 6,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.loss_budget",
+      "title": "核验损耗优化",
+      "owner": {
+        "stage_key": "P3",
+        "number": "P4",
+        "name": "电源树"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P2",
+        "ask.power_boundary"
+      ],
+      "gates": [],
+      "outputs": [
+        "最坏工况及损耗表"
+      ],
+      "criterion": "H2.loss_budget",
+      "priority": "required",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "method": "分项核对开关、导通、磁件和辅助供电损耗",
+      "questions": [
+        "ask.power_boundary"
+      ],
+      "layer": 6,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P3",
+      "title": "核算各电源轨的工作区间与功耗余量",
+      "owner": {
+        "stage_key": "P3",
+        "number": "P4",
+        "name": "电源树"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P2",
+        "verify.loss_budget",
+        "verify.input_v"
+      ],
+      "gates": [],
+      "outputs": [
+        "power.md",
+        "reviews/P3.json"
+      ],
+      "layer": 7,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "review",
+      "title": "独立复核差异、证据、许可与回退方案",
+      "owner": {
+        "stage_key": "project",
+        "number": "P0",
+        "name": "项目主代理"
+      },
+      "kind": "review",
+      "requires": [
+        "stage.P3"
+      ],
+      "gates": [],
+      "outputs": [
+        "修改计划审查意见"
+      ],
+      "layer": 8,
+      "blocked_by": [
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.full_bridge",
+      "title": "核验全桥",
+      "owner": {
+        "stage_key": "P4",
+        "number": "P5",
+        "name": "原理图"
+      },
+      "kind": "verify",
+      "requires": [
+        "review"
+      ],
+      "gates": [
+        "approval"
+      ],
+      "outputs": [
+        "逐脚连接及驱动网表"
+      ],
+      "criterion": "H2.full_bridge",
+      "priority": "required",
+      "target": {
+        "value": true,
+        "unit": "",
+        "operator": "eq"
+      },
+      "method": "核查两个桥臂的上下开关及不同中点",
+      "questions": [],
+      "layer": 9,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P4",
+      "title": "在独立副本核对原理图、接线意图与网表",
+      "owner": {
+        "stage_key": "P4",
+        "number": "P5",
+        "name": "原理图"
+      },
+      "kind": "stage",
+      "requires": [
+        "review",
+        "verify.full_bridge"
+      ],
+      "gates": [
+        "approval"
+      ],
+      "outputs": [
+        "schematic.net",
+        "intent.json"
+      ],
+      "layer": 10,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P5",
+      "title": "核对器件型号、封装和引脚对应关系",
+      "owner": {
+        "stage_key": "P5",
+        "number": "P6",
+        "name": "器件封装"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P4"
+      ],
+      "gates": [],
+      "outputs": [
+        "parts.csv",
+        "reviews/P5.json"
+      ],
+      "layer": 11,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P6",
+      "title": "在副本核对布局、板框和去耦距离",
+      "owner": {
+        "stage_key": "P6",
+        "number": "P7",
+        "name": "布局"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P5"
+      ],
+      "gates": [],
+      "outputs": [
+        "placement.json",
+        "reviews/P6.json"
+      ],
+      "layer": 12,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P7",
+      "title": "在副本复核走线与网络一致性",
+      "owner": {
+        "stage_key": "P7",
+        "number": "P8",
+        "name": "布线"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P6"
+      ],
+      "gates": [],
+      "outputs": [
+        "routing.md",
+        "reviews/P7.json"
+      ],
+      "layer": 13,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P8",
+      "title": "核对电气检查结果和本版 DRC 报告",
+      "owner": {
+        "stage_key": "P8",
+        "number": "P9",
+        "name": "电气检查"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P7"
+      ],
+      "gates": [],
+      "outputs": [
+        "pcb-drc.json"
+      ],
+      "layer": 14,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P9",
+      "title": "审查制造约束与可采购性",
+      "owner": {
+        "stage_key": "P9",
+        "number": "P10",
+        "name": "可制造性"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P8"
+      ],
+      "gates": [],
+      "outputs": [
+        "dfm.md",
+        "reviews/P9.json"
+      ],
+      "layer": 15,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P10",
+      "title": "复核同版本制造文件和交付清单",
+      "owner": {
+        "stage_key": "P10",
+        "number": "P11",
+        "name": "制造包"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P9"
+      ],
+      "gates": [],
+      "outputs": [
+        "fab-manifest.json",
+        "reviews/P10.json"
+      ],
+      "layer": 16,
+      "blocked_by": [
+        "approval",
+        "revise"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.efficiency_pct",
+      "title": "核验整机效率",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10",
+        "ask.power_boundary"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "同步功率测量记录"
+      ],
+      "criterion": "H2.efficiency_pct",
+      "priority": "required",
+      "target": {
+        "value": 88,
+        "unit": "%",
+        "operator": "min"
+      },
+      "method": "按额定输出和全部输入有功功率计算",
+      "questions": [
+        "ask.power_boundary"
+      ],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.output_hz",
+      "title": "核验输出频率",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "输出波形及频率记录"
+      ],
+      "criterion": "H2.output_hz",
+      "priority": "required",
+      "target": {
+        "value": 50,
+        "unit": "Hz",
+        "operator": "eq"
+      },
+      "method": "复核基波频率",
+      "questions": [],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.output_v",
+      "title": "核验输出电压",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "输入、负载条件与输出电压实测记录"
+      ],
+      "criterion": "H2.output_v",
+      "priority": "required",
+      "target": {
+        "value": 220,
+        "unit": "V",
+        "operator": "eq"
+      },
+      "method": "在约定输入与负载条件下逐点核对输出",
+      "questions": [],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.output_w",
+      "title": "核验输出有功功率",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10",
+        "ask.load_range"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "功率分析仪记录"
+      ],
+      "criterion": "H2.output_w",
+      "priority": "required",
+      "target": {
+        "value": 48,
+        "unit": "W",
+        "operator": "eq"
+      },
+      "method": "核对额定稳态有功功率",
+      "questions": [
+        "ask.load_range"
+      ],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.regulation_pct",
+      "title": "核验负载调整率",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10",
+        "ask.load_range"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "负载扫描及测量不确定度"
+      ],
+      "criterion": "H2.regulation_pct",
+      "priority": "required",
+      "target": {
+        "value": 0.2,
+        "unit": "%",
+        "operator": "max"
+      },
+      "method": "对照约定负载范围内稳态有效值",
+      "questions": [
+        "ask.load_range"
+      ],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.switch_hz",
+      "title": "核验开关频率",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10",
+        "ask.controller"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "定时器配置与开关波形"
+      ],
+      "criterion": "H2.switch_hz",
+      "priority": "required",
+      "target": {
+        "value": 20000,
+        "unit": "Hz",
+        "operator": "eq"
+      },
+      "method": "检查载波频率",
+      "questions": [
+        "ask.controller"
+      ],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "verify.thd_pct",
+      "title": "核验电压总谐波失真",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "verify",
+      "requires": [
+        "stage.P10",
+        "ask.load_range"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "频谱与仪器记录"
+      ],
+      "criterion": "H2.thd_pct",
+      "priority": "required",
+      "target": {
+        "value": 3,
+        "unit": "%",
+        "operator": "max"
+      },
+      "method": "按约定带宽及谐波次数计算电压失真",
+      "questions": [
+        "ask.load_range"
+      ],
+      "layer": 17,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P11",
+      "title": "复核首件测试条件、测量记录与验收差异",
+      "owner": {
+        "stage_key": "P11",
+        "number": "P12",
+        "name": "首件验证"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P10",
+        "verify.output_w",
+        "verify.efficiency_pct",
+        "verify.regulation_pct",
+        "verify.output_v",
+        "verify.output_hz",
+        "verify.switch_hz",
+        "verify.thd_pct"
+      ],
+      "gates": [
+        "sample"
+      ],
+      "outputs": [
+        "first-article.md",
+        "reviews/P11.json"
+      ],
+      "layer": 18,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    },
+    {
+      "id": "stage.P12",
+      "title": "记录复盘结论、未解决问题与适用条件",
+      "owner": {
+        "stage_key": "P12",
+        "number": "P13",
+        "name": "复盘"
+      },
+      "kind": "stage",
+      "requires": [
+        "stage.P11"
+      ],
+      "gates": [],
+      "outputs": [
+        "review.md",
+        "reviews/P12.json"
+      ],
+      "layer": 19,
+      "blocked_by": [
+        "approval",
+        "revise",
+        "sample"
+      ],
+      "status": "blocked"
+    }
+  ],
+  "layers": [
+    [
+      "ask.board_mm",
+      "ask.controller",
+      "ask.cost_cny",
+      "ask.isolation",
+      "ask.load_range",
+      "ask.power_boundary",
+      "research"
+    ],
+    [
+      "stage.P0"
+    ],
+    [
+      "stage.P1"
+    ],
+    [
+      "verify.digital_pi",
+      "verify.inverter",
+      "verify.unipolar_spwm"
+    ],
+    [
+      "stage.P2"
+    ],
+    [
+      "verify.input_v",
+      "verify.loss_budget"
+    ],
+    [
+      "stage.P3"
+    ],
+    [
+      "review"
+    ],
+    [
+      "verify.full_bridge"
+    ],
+    [
+      "stage.P4"
+    ],
+    [
+      "stage.P5"
+    ],
+    [
+      "stage.P6"
+    ],
+    [
+      "stage.P7"
+    ],
+    [
+      "stage.P8"
+    ],
+    [
+      "stage.P9"
+    ],
+    [
+      "stage.P10"
+    ],
+    [
+      "verify.efficiency_pct",
+      "verify.output_hz",
+      "verify.output_v",
+      "verify.output_w",
+      "verify.regulation_pct",
+      "verify.switch_hz",
+      "verify.thd_pct"
+    ],
+    [
+      "stage.P11"
+    ],
+    [
+      "stage.P12"
+    ]
+  ],
+  "ready": [
+    "ask.board_mm",
+    "ask.controller",
+    "ask.cost_cny",
+    "ask.isolation",
+    "ask.load_range",
+    "ask.power_boundary",
+    "research"
+  ],
+  "gates": {
+    "revise": "补齐待确认项，更新 H1、H2 并重新规划",
+    "approval": "需独立审查修改计划、许可和回退方案，并取得本次副本操作授权",
+    "sample": "需提供与本版设计对应的首件和实测记录"
+  },
+  "source": {
+    "text": "采用全桥拓扑 + 单极性SPWM + 数字PI闭环控制，通过优化开关损耗、导通损耗和辅助电源效率，实现48W输出时效率≥88%、负载调整率≤0.2%的逆变器。\n参考中国大陆单相供电取交流输出有效值220V，输出频率50Hz。工程草案建议离网隔离升压后接全桥且直流输入20-30V，桥级建议开关频率20kHz，建议输出电压THD≤3%。",
+    "sha256": "854c1ba780353fcfd26da2337faf5bee0048ef445823d0e007d0b1a337442c4f"
+  },
+  "conflicts": [],
+  "unparsed": []
+}

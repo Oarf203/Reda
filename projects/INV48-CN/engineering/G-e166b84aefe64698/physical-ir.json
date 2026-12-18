@@ -1,0 +1,2529 @@
+{
+  "schema": "reda.physical.v1",
+  "snapshot": "a1a8acbe90632ff44599c87ec75b41a26ddc0707155f00c77a0d0c3cd2e30c1a",
+  "components": {
+    "U1": {
+      "chosen": {
+        "code": "C529355",
+        "mpn": "STM32G431CBT6",
+        "package": "LQFP-48(7x7)",
+        "pins": {
+          "1": "VBAT",
+          "2": "PC13",
+          "3": "PC14-OSC32_IN",
+          "4": "PC15-OSC32_OUT",
+          "5": "PF0-OSC_IN",
+          "6": "PF1-OSC_OUT",
+          "7": "PG10-NRST",
+          "8": "PA0",
+          "9": "PA1",
+          "10": "PA2",
+          "11": "PA3",
+          "12": "PA4",
+          "13": "PA5",
+          "14": "PA6",
+          "15": "PA7",
+          "16": "PB0",
+          "17": "PB1",
+          "18": "PB2",
+          "19": "VSSA",
+          "20": "VREF+",
+          "21": "VDDA",
+          "22": "PB10",
+          "23": "VSS",
+          "24": "VDD",
+          "25": "PB11",
+          "26": "PB12",
+          "27": "PB13",
+          "28": "PB14",
+          "29": "PB15",
+          "30": "PA8",
+          "31": "PA9",
+          "32": "PA10",
+          "33": "PA11",
+          "34": "PA12",
+          "35": "VSS",
+          "36": "VDD",
+          "37": "PA13",
+          "38": "PA14",
+          "39": "PA15",
+          "40": "PB3",
+          "41": "PB4",
+          "42": "PB5",
+          "43": "PB6",
+          "44": "PB7",
+          "45": "PB8-BOOT0",
+          "46": "PB9",
+          "47": "VSS",
+          "48": "VDD"
+        },
+        "source": "https://item.szlcsc.com/datasheet/STM32G431CBT6/549633.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "",
+        "3": "",
+        "4": "",
+        "5": "",
+        "6": "",
+        "7": "NRST",
+        "8": "VAC",
+        "9": "IAC",
+        "10": "VBUS",
+        "11": "TEMP",
+        "12": "",
+        "13": "",
+        "14": "",
+        "15": "RUN",
+        "16": "WD",
+        "17": "READY",
+        "18": "",
+        "19": "RTN",
+        "20": "V33",
+        "21": "V33",
+        "22": "",
+        "23": "RTN",
+        "24": "V33",
+        "25": "",
+        "26": "KILL",
+        "27": "AL",
+        "28": "BL",
+        "29": "",
+        "30": "AH",
+        "31": "BH",
+        "32": "",
+        "33": "",
+        "34": "",
+        "35": "RTN",
+        "36": "V33",
+        "37": "SWDIO",
+        "38": "SWCLK",
+        "39": "",
+        "40": "",
+        "41": "",
+        "42": "",
+        "43": "",
+        "44": "",
+        "45": "BOOT",
+        "46": "",
+        "47": "RTN",
+        "48": "V33"
+      },
+      "pin_names": {
+        "1": "VBAT",
+        "2": "PC13",
+        "3": "PC14-OSC32_IN",
+        "4": "PC15-OSC32_OUT",
+        "5": "PF0-OSC_IN",
+        "6": "PF1-OSC_OUT",
+        "7": "PG10-NRST",
+        "8": "PA0",
+        "9": "PA1",
+        "10": "PA2",
+        "11": "PA3",
+        "12": "PA4",
+        "13": "PA5",
+        "14": "PA6",
+        "15": "PA7",
+        "16": "PB0",
+        "17": "PB1",
+        "18": "PB2",
+        "19": "VSSA",
+        "20": "VREF+",
+        "21": "VDDA",
+        "22": "PB10",
+        "23": "VSS",
+        "24": "VDD",
+        "25": "PB11",
+        "26": "PB12",
+        "27": "PB13",
+        "28": "PB14",
+        "29": "PB15",
+        "30": "PA8",
+        "31": "PA9",
+        "32": "PA10",
+        "33": "PA11",
+        "34": "PA12",
+        "35": "VSS",
+        "36": "VDD",
+        "37": "PA13",
+        "38": "PA14",
+        "39": "PA15",
+        "40": "PB3",
+        "41": "PB4",
+        "42": "PB5",
+        "43": "PB6",
+        "44": "PB7",
+        "45": "PB8-BOOT0",
+        "46": "PB9",
+        "47": "VSS",
+        "48": "VDD"
+      },
+      "mpn": "STM32G431CBT6",
+      "package": "LQFP-48(7x7)",
+      "group": "main"
+    },
+    "U2": {
+      "chosen": {
+        "code": "C540888",
+        "mpn": "UCC21520QDWQ1",
+        "package": "SOIC-16-300mil",
+        "pins": {
+          "1": "INA",
+          "2": "INB",
+          "3": "VCCI",
+          "4": "GND",
+          "5": "DISABLE",
+          "6": "DT",
+          "7": "NC",
+          "8": "VCCI",
+          "9": "VSSB",
+          "10": "OUTB",
+          "11": "VDDB",
+          "12": "NC",
+          "13": "NC",
+          "14": "VSSA",
+          "15": "OUTA",
+          "16": "VDDA"
+        },
+        "source": "https://www.ti.com/cn/lit/gpn/ucc21520-q1",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "AH",
+        "2": "AL",
+        "3": "V33",
+        "4": "RTN",
+        "5": "KILL",
+        "6": "DTA",
+        "7": "",
+        "8": "V33",
+        "9": "HVRET",
+        "10": "DAL",
+        "11": "VLO",
+        "12": "",
+        "13": "",
+        "14": "SWA",
+        "15": "DAH",
+        "16": "VHA"
+      },
+      "pin_names": {
+        "1": "INA",
+        "2": "INB",
+        "3": "VCCI",
+        "4": "GND",
+        "5": "DISABLE",
+        "6": "DT",
+        "7": "NC",
+        "8": "VCCI",
+        "9": "VSSB",
+        "10": "OUTB",
+        "11": "VDDB",
+        "12": "NC",
+        "13": "NC",
+        "14": "VSSA",
+        "15": "OUTA",
+        "16": "VDDA"
+      },
+      "mpn": "UCC21520QDWQ1",
+      "package": "SOIC-16-300mil",
+      "group": "main"
+    },
+    "U3": {
+      "chosen": {
+        "code": "C540888",
+        "mpn": "UCC21520QDWQ1",
+        "package": "SOIC-16-300mil",
+        "pins": {
+          "1": "INA",
+          "2": "INB",
+          "3": "VCCI",
+          "4": "GND",
+          "5": "DISABLE",
+          "6": "DT",
+          "7": "NC",
+          "8": "VCCI",
+          "9": "VSSB",
+          "10": "OUTB",
+          "11": "VDDB",
+          "12": "NC",
+          "13": "NC",
+          "14": "VSSA",
+          "15": "OUTA",
+          "16": "VDDA"
+        },
+        "source": "https://www.ti.com/cn/lit/gpn/ucc21520-q1",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BH",
+        "2": "BL",
+        "3": "V33",
+        "4": "RTN",
+        "5": "KILL",
+        "6": "DTB",
+        "7": "",
+        "8": "V33",
+        "9": "HVRET",
+        "10": "DBL",
+        "11": "VLO",
+        "12": "",
+        "13": "",
+        "14": "SWB",
+        "15": "DBH",
+        "16": "VHB"
+      },
+      "pin_names": {
+        "1": "INA",
+        "2": "INB",
+        "3": "VCCI",
+        "4": "GND",
+        "5": "DISABLE",
+        "6": "DT",
+        "7": "NC",
+        "8": "VCCI",
+        "9": "VSSB",
+        "10": "OUTB",
+        "11": "VDDB",
+        "12": "NC",
+        "13": "NC",
+        "14": "VSSA",
+        "15": "OUTA",
+        "16": "VDDA"
+      },
+      "mpn": "UCC21520QDWQ1",
+      "package": "SOIC-16-300mil",
+      "group": "main"
+    },
+    "U4": {
+      "chosen": {
+        "code": "C185857",
+        "mpn": "UCC27524ADR",
+        "package": "SOIC-8",
+        "pins": {
+          "1": "ENA",
+          "2": "INA",
+          "3": "GND",
+          "4": "INB",
+          "5": "OUTB",
+          "6": "VDD",
+          "7": "OUTA",
+          "8": "ENB"
+        },
+        "source": "https://www.ti.com/cn/lit/ds/symlink/ucc27524a.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "FEN",
+        "2": "PPA",
+        "3": "RTN",
+        "4": "PPB",
+        "5": "DPB",
+        "6": "V12",
+        "7": "DPA",
+        "8": "FEN"
+      },
+      "pin_names": {
+        "1": "ENA",
+        "2": "INA",
+        "3": "GND",
+        "4": "INB",
+        "5": "OUTB",
+        "6": "VDD",
+        "7": "OUTA",
+        "8": "ENB"
+      },
+      "mpn": "UCC27524ADR",
+      "package": "SOIC-8",
+      "group": "main"
+    },
+    "Q1": {
+      "chosen": {
+        "code": "C3279021",
+        "mpn": "IPD65R380C6ATMA1",
+        "package": "TO-252-3",
+        "pins": {
+          "1": "G",
+          "2": "D",
+          "3": "S"
+        },
+        "source": "https://atta.szlcsc.com/upload/public/pdf/source/20240403/AB4FA357467C7AA051069C0D9E561956.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GAH",
+        "2": "BUS",
+        "3": "SWA"
+      },
+      "pin_names": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "mpn": "IPD65R380C6ATMA1",
+      "package": "TO-252-3",
+      "group": "main"
+    },
+    "R1": {
+      "chosen": {
+        "code": "C17415",
+        "mpn": "0805W8F100JT5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DAH",
+        "2": "GAH"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F100JT5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R7": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GAH",
+        "2": "SWA"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "Q2": {
+      "chosen": {
+        "code": "C3279021",
+        "mpn": "IPD65R380C6ATMA1",
+        "package": "TO-252-3",
+        "pins": {
+          "1": "G",
+          "2": "D",
+          "3": "S"
+        },
+        "source": "https://atta.szlcsc.com/upload/public/pdf/source/20240403/AB4FA357467C7AA051069C0D9E561956.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GAL",
+        "2": "SWA",
+        "3": "HVRET"
+      },
+      "pin_names": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "mpn": "IPD65R380C6ATMA1",
+      "package": "TO-252-3",
+      "group": "main"
+    },
+    "R2": {
+      "chosen": {
+        "code": "C17415",
+        "mpn": "0805W8F100JT5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DAL",
+        "2": "GAL"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F100JT5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R8": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GAL",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "Q3": {
+      "chosen": {
+        "code": "C3279021",
+        "mpn": "IPD65R380C6ATMA1",
+        "package": "TO-252-3",
+        "pins": {
+          "1": "G",
+          "2": "D",
+          "3": "S"
+        },
+        "source": "https://atta.szlcsc.com/upload/public/pdf/source/20240403/AB4FA357467C7AA051069C0D9E561956.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GBH",
+        "2": "BUS",
+        "3": "SWB"
+      },
+      "pin_names": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "mpn": "IPD65R380C6ATMA1",
+      "package": "TO-252-3",
+      "group": "main"
+    },
+    "R3": {
+      "chosen": {
+        "code": "C17415",
+        "mpn": "0805W8F100JT5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DBH",
+        "2": "GBH"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F100JT5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R9": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GBH",
+        "2": "SWB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "Q4": {
+      "chosen": {
+        "code": "C3279021",
+        "mpn": "IPD65R380C6ATMA1",
+        "package": "TO-252-3",
+        "pins": {
+          "1": "G",
+          "2": "D",
+          "3": "S"
+        },
+        "source": "https://atta.szlcsc.com/upload/public/pdf/source/20240403/AB4FA357467C7AA051069C0D9E561956.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GBL",
+        "2": "SWB",
+        "3": "HVRET"
+      },
+      "pin_names": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "mpn": "IPD65R380C6ATMA1",
+      "package": "TO-252-3",
+      "group": "main"
+    },
+    "R4": {
+      "chosen": {
+        "code": "C17415",
+        "mpn": "0805W8F100JT5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DBL",
+        "2": "GBL"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F100JT5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R10": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GBL",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "Q5": {
+      "chosen": {
+        "code": "C2566",
+        "mpn": "IRF540NPBF",
+        "package": "TO-220AB",
+        "pins": {
+          "1": "G",
+          "2": "D",
+          "3": "S"
+        },
+        "source": "https://item.szlcsc.com/datasheet/IRF540NPBF/2943.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GPA",
+        "2": "PRI1",
+        "3": "RTN"
+      },
+      "pin_names": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "mpn": "IRF540NPBF",
+      "package": "TO-220AB",
+      "group": "main"
+    },
+    "R5": {
+      "chosen": {
+        "code": "C17415",
+        "mpn": "0805W8F100JT5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DPA",
+        "2": "GPA"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F100JT5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R11": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GPA",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "Q6": {
+      "chosen": {
+        "code": "C2566",
+        "mpn": "IRF540NPBF",
+        "package": "TO-220AB",
+        "pins": {
+          "1": "G",
+          "2": "D",
+          "3": "S"
+        },
+        "source": "https://item.szlcsc.com/datasheet/IRF540NPBF/2943.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GPB",
+        "2": "PRI2",
+        "3": "RTN"
+      },
+      "pin_names": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "mpn": "IRF540NPBF",
+      "package": "TO-220AB",
+      "group": "main"
+    },
+    "R6": {
+      "chosen": {
+        "code": "C17415",
+        "mpn": "0805W8F100JT5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F100JT5E/18103.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DPB",
+        "2": "GPB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F100JT5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R12": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "GPB",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "D1": {
+      "chosen": {
+        "code": "C672350",
+        "mpn": "STTH112UFY",
+        "package": "SMBflat",
+        "pins": {
+          "1": "K",
+          "2": "A"
+        },
+        "source": "https://item.szlcsc.com/datasheet/STTH112UFY/703395.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "RAW",
+        "2": "SEC1"
+      },
+      "pin_names": {
+        "1": "K",
+        "2": "A"
+      },
+      "mpn": "STTH112UFY",
+      "package": "SMBflat",
+      "group": "main"
+    },
+    "D3": {
+      "chosen": {
+        "code": "C672350",
+        "mpn": "STTH112UFY",
+        "package": "SMBflat",
+        "pins": {
+          "1": "K",
+          "2": "A"
+        },
+        "source": "https://item.szlcsc.com/datasheet/STTH112UFY/703395.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "SEC1",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "K",
+        "2": "A"
+      },
+      "mpn": "STTH112UFY",
+      "package": "SMBflat",
+      "group": "main"
+    },
+    "D2": {
+      "chosen": {
+        "code": "C672350",
+        "mpn": "STTH112UFY",
+        "package": "SMBflat",
+        "pins": {
+          "1": "K",
+          "2": "A"
+        },
+        "source": "https://item.szlcsc.com/datasheet/STTH112UFY/703395.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "RAW",
+        "2": "SEC2"
+      },
+      "pin_names": {
+        "1": "K",
+        "2": "A"
+      },
+      "mpn": "STTH112UFY",
+      "package": "SMBflat",
+      "group": "main"
+    },
+    "D4": {
+      "chosen": {
+        "code": "C672350",
+        "mpn": "STTH112UFY",
+        "package": "SMBflat",
+        "pins": {
+          "1": "K",
+          "2": "A"
+        },
+        "source": "https://item.szlcsc.com/datasheet/STTH112UFY/703395.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "SEC2",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "K",
+        "2": "A"
+      },
+      "mpn": "STTH112UFY",
+      "package": "SMBflat",
+      "group": "main"
+    },
+    "R13": {
+      "chosen": {
+        "code": "C17621",
+        "mpn": "0805W8F3002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F3002T5E/18309.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DTA",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F3002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R14": {
+      "chosen": {
+        "code": "C17621",
+        "mpn": "0805W8F3002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F3002T5E/18309.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "DTB",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F3002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R15": {
+      "chosen": {
+        "code": "C17513",
+        "mpn": "0805W8F1001T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "KILL",
+        "2": "V33"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1001T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R16": {
+      "chosen": {
+        "code": "C17513",
+        "mpn": "0805W8F1001T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "FEN",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1001T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R17": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BOOT",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R18": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "RUN",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R19": {
+      "chosen": {
+        "code": "C17414",
+        "mpn": "0805W8F1002T5E",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/0805W8F1002T5E/18102.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "NRST",
+        "2": "V33"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "0805W8F1002T5E",
+      "package": "0805",
+      "group": "main"
+    },
+    "R20": {
+      "chosen": {
+        "code": "C17929",
+        "mpn": "1206W4F3303T5E",
+        "package": "1206",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/1206W4F3303T5E/18617.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BUS",
+        "2": "BLEED1"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "1206W4F3303T5E",
+      "package": "1206",
+      "group": "main"
+    },
+    "R21": {
+      "chosen": {
+        "code": "C17929",
+        "mpn": "1206W4F3303T5E",
+        "package": "1206",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/1206W4F3303T5E/18617.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BLEED1",
+        "2": "BLEED2"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "1206W4F3303T5E",
+      "package": "1206",
+      "group": "main"
+    },
+    "R22": {
+      "chosen": {
+        "code": "C17929",
+        "mpn": "1206W4F3303T5E",
+        "package": "1206",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/1206W4F3303T5E/18617.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BLEED2",
+        "2": "BLEED3"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "1206W4F3303T5E",
+      "package": "1206",
+      "group": "main"
+    },
+    "R23": {
+      "chosen": {
+        "code": "C17929",
+        "mpn": "1206W4F3303T5E",
+        "package": "1206",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/1206W4F3303T5E/18617.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BLEED3",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "1206W4F3303T5E",
+      "package": "1206",
+      "group": "main"
+    },
+    "C1": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C2": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C3": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C4": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C5": {
+      "chosen": {
+        "code": "C1712",
+        "mpn": "CL21B105KAFNFNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21B105KAFNFNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C6": {
+      "chosen": {
+        "code": "C15850",
+        "mpn": "CL21A106KAYNNNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21A106KAYNNNE/16532.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21A106KAYNNNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C7": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "NRST",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C8": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C9": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C10": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V12",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C11": {
+      "chosen": {
+        "code": "C1712",
+        "mpn": "CL21B105KAFNFNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V12",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21B105KAFNFNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C12": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VHA",
+        "2": "SWA"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C13": {
+      "chosen": {
+        "code": "C1712",
+        "mpn": "CL21B105KAFNFNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VHA",
+        "2": "SWA"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21B105KAFNFNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C14": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VHB",
+        "2": "SWB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C15": {
+      "chosen": {
+        "code": "C1712",
+        "mpn": "CL21B105KAFNFNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VHB",
+        "2": "SWB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21B105KAFNFNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C16": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VLO",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C17": {
+      "chosen": {
+        "code": "C1712",
+        "mpn": "CL21B105KAFNFNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VLO",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21B105KAFNFNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C18": {
+      "chosen": {
+        "code": "C49678",
+        "mpn": "CC0805KRX7R9BB104",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CC0805KRX7R9BB104/50686.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VLO",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CC0805KRX7R9BB104",
+      "package": "0805",
+      "group": "main"
+    },
+    "C19": {
+      "chosen": {
+        "code": "C1712",
+        "mpn": "CL21B105KAFNFNE",
+        "package": "0805",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/CL21B105KAFNFNE/2064.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VLO",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "CL21B105KAFNFNE",
+      "package": "0805",
+      "group": "main"
+    },
+    "C20": {
+      "chosen": {
+        "code": "C2960279",
+        "mpn": "50V470uF CD288",
+        "package": "插件,D10xL20mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "C2960279",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "LV",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "50V470uF CD288",
+      "package": "插件,D10xL20mm",
+      "group": "main"
+    },
+    "C21": {
+      "chosen": {
+        "code": "C49332853",
+        "mpn": "68uF450V18x25KM",
+        "package": "插件,D18xL25mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/68uF450V18x25KM/51816569.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BUS",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "68uF450V18x25KM",
+      "package": "插件,D18xL25mm",
+      "group": "main"
+    },
+    "C22": {
+      "chosen": {
+        "code": "C270268",
+        "mpn": "MPP684K0630D312011B2815",
+        "package": "插件,P=27.5mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/MPP684K0630D312011B2815/259679.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BUS",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "MPP684K0630D312011B2815",
+      "package": "插件,P=27.5mm",
+      "group": "main"
+    },
+    "C23": {
+      "chosen": {
+        "code": "C2686079",
+        "mpn": "Z684K310VD4L15",
+        "package": "插件,P=15mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/Z684K310VD4L15/2788692.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "ACOUT",
+        "2": "SWB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "Z684K310VD4L15",
+      "package": "插件,P=15mm",
+      "group": "main"
+    },
+    "J1": {
+      "chosen": {
+        "code": "C8465",
+        "mpn": "WJ500V-5.08-2P",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "LV",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "WJ500V-5.08-2P",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J2": {
+      "chosen": {
+        "code": "C72334",
+        "mpn": "WJ500V-5.08-03P-14-00A",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-03P-14-00A/73443.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "PRI1",
+        "2": "LV",
+        "3": "PRI2"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      },
+      "mpn": "WJ500V-5.08-03P-14-00A",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J3": {
+      "chosen": {
+        "code": "C7435784",
+        "mpn": "KF205-15.0-2P",
+        "package": "插件,P=15mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/KF205-15.0-2P/8452504.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "SEC1",
+        "2": "SEC2"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "KF205-15.0-2P",
+      "package": "插件,P=15mm",
+      "group": "main"
+    },
+    "J4": {
+      "chosen": {
+        "code": "C7435784",
+        "mpn": "KF205-15.0-2P",
+        "package": "插件,P=15mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/KF205-15.0-2P/8452504.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "RAW",
+        "2": "BUS"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "KF205-15.0-2P",
+      "package": "插件,P=15mm",
+      "group": "main"
+    },
+    "J5": {
+      "chosen": {
+        "code": "C7435784",
+        "mpn": "KF205-15.0-2P",
+        "package": "插件,P=15mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/KF205-15.0-2P/8452504.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "SWA",
+        "2": "ACOUT"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "KF205-15.0-2P",
+      "package": "插件,P=15mm",
+      "group": "main"
+    },
+    "J6": {
+      "chosen": {
+        "code": "C7435784",
+        "mpn": "KF205-15.0-2P",
+        "package": "插件,P=15mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/KF205-15.0-2P/8452504.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "ACOUT",
+        "2": "SWB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "KF205-15.0-2P",
+      "package": "插件,P=15mm",
+      "group": "main"
+    },
+    "J7": {
+      "chosen": {
+        "code": "C7435784",
+        "mpn": "KF205-15.0-2P",
+        "package": "插件,P=15mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/KF205-15.0-2P/8452504.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "BUS",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "KF205-15.0-2P",
+      "package": "插件,P=15mm",
+      "group": "main"
+    },
+    "J8": {
+      "chosen": {
+        "code": "C8465",
+        "mpn": "WJ500V-5.08-2P",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VHA",
+        "2": "SWA"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "WJ500V-5.08-2P",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J9": {
+      "chosen": {
+        "code": "C8465",
+        "mpn": "WJ500V-5.08-2P",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VHB",
+        "2": "SWB"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "WJ500V-5.08-2P",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J10": {
+      "chosen": {
+        "code": "C8465",
+        "mpn": "WJ500V-5.08-2P",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VLO",
+        "2": "HVRET"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "WJ500V-5.08-2P",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J11": {
+      "chosen": {
+        "code": "C8465",
+        "mpn": "WJ500V-5.08-2P",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V12",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "WJ500V-5.08-2P",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J12": {
+      "chosen": {
+        "code": "C8465",
+        "mpn": "WJ500V-5.08-2P",
+        "package": "插件,P=5.08mm",
+        "pins": {
+          "1": "1",
+          "2": "2"
+        },
+        "source": "https://item.szlcsc.com/datasheet/WJ500V-5.08-2P/8959.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "mpn": "WJ500V-5.08-2P",
+      "package": "插件,P=5.08mm",
+      "group": "main"
+    },
+    "J13": {
+      "chosen": {
+        "code": "C54876673",
+        "mpn": "PZ2.54-1x8PZZ-L11.5",
+        "package": "插件,P=2.54mm",
+        "pins": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "6": "6",
+          "7": "7",
+          "8": "8"
+        },
+        "source": "https://item.szlcsc.com/datasheet/PZ2.54-1x8PZZ-L11.5/58389788.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "VAC",
+        "2": "IAC",
+        "3": "VBUS",
+        "4": "TEMP",
+        "5": "RTN",
+        "6": "V33",
+        "7": "RTN",
+        "8": ""
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8"
+      },
+      "mpn": "PZ2.54-1x8PZZ-L11.5",
+      "package": "插件,P=2.54mm",
+      "group": "main"
+    },
+    "J14": {
+      "chosen": {
+        "code": "C54876673",
+        "mpn": "PZ2.54-1x8PZZ-L11.5",
+        "package": "插件,P=2.54mm",
+        "pins": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "6": "6",
+          "7": "7",
+          "8": "8"
+        },
+        "source": "https://item.szlcsc.com/datasheet/PZ2.54-1x8PZZ-L11.5/58389788.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "PPA",
+        "2": "PPB",
+        "3": "FEN",
+        "4": "KILL",
+        "5": "RUN",
+        "6": "WD",
+        "7": "READY",
+        "8": "RTN"
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8"
+      },
+      "mpn": "PZ2.54-1x8PZZ-L11.5",
+      "package": "插件,P=2.54mm",
+      "group": "main"
+    },
+    "J15": {
+      "chosen": {
+        "code": "C54876673",
+        "mpn": "PZ2.54-1x8PZZ-L11.5",
+        "package": "插件,P=2.54mm",
+        "pins": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "6": "6",
+          "7": "7",
+          "8": "8"
+        },
+        "source": "https://item.szlcsc.com/datasheet/PZ2.54-1x8PZZ-L11.5/58389788.html",
+        "alternatives": [],
+        "rejected": []
+      },
+      "pins": {
+        "1": "V33",
+        "2": "SWDIO",
+        "3": "SWCLK",
+        "4": "NRST",
+        "5": "RTN",
+        "6": "",
+        "7": "",
+        "8": ""
+      },
+      "pin_names": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8"
+      },
+      "mpn": "PZ2.54-1x8PZZ-L11.5",
+      "package": "插件,P=2.54mm",
+      "group": "main"
+    }
+  },
+  "nets": {
+    "V33": [
+      "U1.1",
+      "U1.20",
+      "U1.21",
+      "U1.24",
+      "U1.36",
+      "U1.48",
+      "U2.3",
+      "U2.8",
+      "U3.3",
+      "U3.8",
+      "R15.2",
+      "R19.2",
+      "C1.1",
+      "C2.1",
+      "C3.1",
+      "C4.1",
+      "C5.1",
+      "C6.1",
+      "C8.1",
+      "C9.1",
+      "J12.1",
+      "J13.6",
+      "J15.1"
+    ],
+    "NRST": [
+      "U1.7",
+      "R19.1",
+      "C7.1",
+      "J15.4"
+    ],
+    "VAC": [
+      "U1.8",
+      "J13.1"
+    ],
+    "IAC": [
+      "U1.9",
+      "J13.2"
+    ],
+    "VBUS": [
+      "U1.10",
+      "J13.3"
+    ],
+    "TEMP": [
+      "U1.11",
+      "J13.4"
+    ],
+    "RUN": [
+      "U1.15",
+      "R18.1",
+      "J14.5"
+    ],
+    "WD": [
+      "U1.16",
+      "J14.6"
+    ],
+    "READY": [
+      "U1.17",
+      "J14.7"
+    ],
+    "RTN": [
+      "U1.19",
+      "U1.23",
+      "U1.35",
+      "U1.47",
+      "U2.4",
+      "U3.4",
+      "U4.3",
+      "Q5.3",
+      "R11.2",
+      "Q6.3",
+      "R12.2",
+      "R13.2",
+      "R14.2",
+      "R16.2",
+      "R17.2",
+      "R18.2",
+      "C1.2",
+      "C2.2",
+      "C3.2",
+      "C4.2",
+      "C5.2",
+      "C6.2",
+      "C7.2",
+      "C8.2",
+      "C9.2",
+      "C10.2",
+      "C11.2",
+      "C20.2",
+      "J1.2",
+      "J11.2",
+      "J12.2",
+      "J13.5",
+      "J13.7",
+      "J14.8",
+      "J15.5"
+    ],
+    "KILL": [
+      "U1.26",
+      "U2.5",
+      "U3.5",
+      "R15.1",
+      "J14.4"
+    ],
+    "AL": [
+      "U1.27",
+      "U2.2"
+    ],
+    "BL": [
+      "U1.28",
+      "U3.2"
+    ],
+    "AH": [
+      "U1.30",
+      "U2.1"
+    ],
+    "BH": [
+      "U1.31",
+      "U3.1"
+    ],
+    "SWDIO": [
+      "U1.37",
+      "J15.2"
+    ],
+    "SWCLK": [
+      "U1.38",
+      "J15.3"
+    ],
+    "BOOT": [
+      "U1.45",
+      "R17.1"
+    ],
+    "DTA": [
+      "U2.6",
+      "R13.1"
+    ],
+    "HVRET": [
+      "U2.9",
+      "U3.9",
+      "Q2.3",
+      "R8.2",
+      "Q4.3",
+      "R10.2",
+      "D3.2",
+      "D4.2",
+      "R23.2",
+      "C16.2",
+      "C17.2",
+      "C18.2",
+      "C19.2",
+      "C21.2",
+      "C22.2",
+      "J7.2",
+      "J10.2"
+    ],
+    "DAL": [
+      "U2.10",
+      "R2.1"
+    ],
+    "VLO": [
+      "U2.11",
+      "U3.11",
+      "C16.1",
+      "C17.1",
+      "C18.1",
+      "C19.1",
+      "J10.1"
+    ],
+    "SWA": [
+      "U2.14",
+      "Q1.3",
+      "R7.2",
+      "Q2.2",
+      "C12.2",
+      "C13.2",
+      "J5.1",
+      "J8.2"
+    ],
+    "DAH": [
+      "U2.15",
+      "R1.1"
+    ],
+    "VHA": [
+      "U2.16",
+      "C12.1",
+      "C13.1",
+      "J8.1"
+    ],
+    "DTB": [
+      "U3.6",
+      "R14.1"
+    ],
+    "DBL": [
+      "U3.10",
+      "R4.1"
+    ],
+    "SWB": [
+      "U3.14",
+      "Q3.3",
+      "R9.2",
+      "Q4.2",
+      "C14.2",
+      "C15.2",
+      "C23.2",
+      "J6.2",
+      "J9.2"
+    ],
+    "DBH": [
+      "U3.15",
+      "R3.1"
+    ],
+    "VHB": [
+      "U3.16",
+      "C14.1",
+      "C15.1",
+      "J9.1"
+    ],
+    "FEN": [
+      "U4.1",
+      "U4.8",
+      "R16.1",
+      "J14.3"
+    ],
+    "PPA": [
+      "U4.2",
+      "J14.1"
+    ],
+    "PPB": [
+      "U4.4",
+      "J14.2"
+    ],
+    "DPB": [
+      "U4.5",
+      "R6.1"
+    ],
+    "V12": [
+      "U4.6",
+      "C10.1",
+      "C11.1",
+      "J11.1"
+    ],
+    "DPA": [
+      "U4.7",
+      "R5.1"
+    ],
+    "GAH": [
+      "Q1.1",
+      "R1.2",
+      "R7.1"
+    ],
+    "BUS": [
+      "Q1.2",
+      "Q3.2",
+      "R20.1",
+      "C21.1",
+      "C22.1",
+      "J4.2",
+      "J7.1"
+    ],
+    "GAL": [
+      "Q2.1",
+      "R2.2",
+      "R8.1"
+    ],
+    "GBH": [
+      "Q3.1",
+      "R3.2",
+      "R9.1"
+    ],
+    "GBL": [
+      "Q4.1",
+      "R4.2",
+      "R10.1"
+    ],
+    "GPA": [
+      "Q5.1",
+      "R5.2",
+      "R11.1"
+    ],
+    "PRI1": [
+      "Q5.2",
+      "J2.1"
+    ],
+    "GPB": [
+      "Q6.1",
+      "R6.2",
+      "R12.1"
+    ],
+    "PRI2": [
+      "Q6.2",
+      "J2.3"
+    ],
+    "RAW": [
+      "D1.1",
+      "D2.1",
+      "J4.1"
+    ],
+    "SEC1": [
+      "D1.2",
+      "D3.1",
+      "J3.1"
+    ],
+    "SEC2": [
+      "D2.2",
+      "D4.1",
+      "J3.2"
+    ],
+    "BLEED1": [
+      "R20.2",
+      "R21.1"
+    ],
+    "BLEED2": [
+      "R21.2",
+      "R22.1"
+    ],
+    "BLEED3": [
+      "R22.2",
+      "R23.1"
+    ],
+    "LV": [
+      "C20.1",
+      "J1.1",
+      "J2.2"
+    ],
+    "ACOUT": [
+      "C23.1",
+      "J5.2",
+      "J6.1"
+    ]
+  },
+  "modules": [],
+  "release": "BLOCKED"
+}

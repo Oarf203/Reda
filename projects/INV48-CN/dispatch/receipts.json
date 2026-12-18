@@ -1,0 +1,409 @@
+{
+  "project": "INV48-CN",
+  "hardware": "UNVERIFIED",
+  "manufacturing": "BLOCKED",
+  "missing": [
+    "schematic.net",
+    "intent.json",
+    "checks/voltage.json",
+    "checks/power.json"
+  ],
+  "dispatch": [
+    {
+      "master_turn": 21,
+      "worker_turn": 16,
+      "display": "P1",
+      "storage": "P0",
+      "dispatch_id": "f6ce1bbd8f324d889f490f23929fc745",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:05:26.790663+00:00",
+      "tools": [
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "spec.md"
+        },
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "spec.md"
+        },
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "spec.md"
+        },
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "reviews/P0.json"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed"
+        },
+        {
+          "name": "check_review",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "master_turn": 21,
+      "worker_turn": 17,
+      "display": "P2",
+      "storage": "P1",
+      "dispatch_id": "03bee886ec9c45098a55aa1afc733840",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:05:53.426639+00:00",
+      "tools": [
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "refs/refs.md"
+        },
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "reviews/P1.json"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed"
+        },
+        {
+          "name": "check_review",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "master_turn": 21,
+      "worker_turn": 18,
+      "display": "P3",
+      "storage": "P2",
+      "dispatch_id": "4b79b35690bd426881f2c5c877cd9b8a",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:06:21.162230+00:00",
+      "tools": [
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "arch.md"
+        },
+        {
+          "name": "verify_voltage",
+          "status": "unverified"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed"
+        },
+        {
+          "name": "check_review",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "master_turn": 21,
+      "worker_turn": 19,
+      "display": "P4",
+      "storage": "P3",
+      "dispatch_id": "c9e6187437404f79971d03526bed3d8f",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:07:00.148070+00:00",
+      "tools": [
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "power.md"
+        },
+        {
+          "name": "read_input",
+          "status": "error"
+        },
+        {
+          "name": "read_input",
+          "status": "completed",
+          "file": "reviews/P3.json"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "verify_power",
+          "status": "unverified"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed"
+        },
+        {
+          "name": "check_review",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "master_turn": 21,
+      "worker_turn": 20,
+      "display": "P5",
+      "storage": "P4",
+      "dispatch_id": "e430410352a44b908fe540aed838c623",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:07:27.760774+00:00",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "read_input",
+          "status": "error"
+        },
+        {
+          "name": "read_input",
+          "status": "error"
+        },
+        {
+          "name": "publish_record",
+          "status": "completed"
+        },
+        {
+          "name": "check_netlist",
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "master_turn": 27,
+      "worker_turn": 22,
+      "display": "P1",
+      "storage": "P0",
+      "dispatch_id": "4e3476fc2ad6455d9053a9058ed81aaf",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:09:01.850927+00:00",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "request_change",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "master_turn": 27,
+      "worker_turn": 23,
+      "display": "P2",
+      "storage": "P1",
+      "dispatch_id": "b0ed276d797a4dc4b55ee9442afb9ed6",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:09:54.915061+00:00",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "request_change",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "master_turn": 27,
+      "worker_turn": 24,
+      "display": "P3",
+      "storage": "P2",
+      "dispatch_id": "48d84a451d2d4a8daaeb5e55e2dc09dc",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:10:12.571814+00:00",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "verify_voltage",
+          "status": "unverified"
+        },
+        {
+          "name": "request_change",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "master_turn": 27,
+      "worker_turn": 25,
+      "display": "P4",
+      "storage": "P3",
+      "dispatch_id": "876cba8d3db44e55beb2851b5c938be3",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:10:41.691336+00:00",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "request_change",
+          "status": "proposed"
+        },
+        {
+          "name": "verify_power",
+          "status": "unverified"
+        }
+      ]
+    },
+    {
+      "master_turn": 27,
+      "worker_turn": 26,
+      "display": "P5",
+      "storage": "P4",
+      "dispatch_id": "2257d3581e254aad9df63a8aa1eac139",
+      "model": "deepseek-flash",
+      "completed": "2026-12-18T01:11:03.353643+00:00",
+      "tools": [
+        {
+          "name": "lookup_record",
+          "status": "completed"
+        },
+        {
+          "name": "request_change",
+          "status": "proposed"
+        },
+        {
+          "name": "check_netlist",
+          "status": "failed"
+        }
+      ]
+    }
+  ],
+  "revisions": [
+    {
+      "key": "INV48.P1",
+      "version": 2,
+      "change": "6601e722fe8f4462",
+      "status": "passed",
+      "inputs": {},
+      "artifacts": {
+        "spec.md": "025cfd5580d7f233de3b86362f62e0d25d0f7d413f85b499318b6f6587d79852",
+        "reviews/P0.json": "0b06ab68ac3d34e1819034949fb8fffa11ca82f8691881b8169bdd2cbfeee397"
+      },
+      "sha256": "9fc8059b9be0f972fb086a3507130fb4978cdfae31d7146f6da50b044fa60b86",
+      "markdown_sha256": "20ec7033171d6cc995f8e87faf8c04221cdb875c7cc927d0dfa65ded291631f4"
+    },
+    {
+      "key": "INV48.P2",
+      "version": 2,
+      "change": "00403be3d5854d9b",
+      "status": "passed",
+      "inputs": {
+        "INV48.P1": 2
+      },
+      "artifacts": {
+        "refs/refs.md": "83c4da287a580c0cb98157e644b2b4ff8c3a91c06752eaeff6e81ded95017310",
+        "reviews/P1.json": "5e8cd128f83343ec962e987f1011eddfab21bf9341eb6deb85f5d598ff6d2efd"
+      },
+      "sha256": "5c32e5f859e2dc7a11412f1f5520a989493389d3994bfc9522225839e387b88a",
+      "markdown_sha256": "e6661412ae02f8f934e92fe9ca3b28fa96fe140e164e2da6968989718ed0eb5a"
+    },
+    {
+      "key": "INV48.P3",
+      "version": 2,
+      "change": "3fd479c3a3d145b8",
+      "status": "passed",
+      "inputs": {
+        "INV48.P1": 2,
+        "INV48.P2": 2
+      },
+      "artifacts": {
+        "arch.md": "0533e61e423bef595ef7a5ed2da5174a2a9fab0b35465409446d951857eb6e99",
+        "reviews/P2.json": "1e9e367ddff399699719fed5269ead5501bcb0fa10535d6f58402dbcab6aa9f4"
+      },
+      "sha256": "66e3e4e015032bffa047c61b87d9bb90df911ebe064e9775ca768383b5920eb9",
+      "markdown_sha256": "9a1a30be92dcde35a459c14ae6d48daefe992b38ea45d8987dbc1273ac5ac7f1"
+    },
+    {
+      "key": "INV48.P4",
+      "version": 2,
+      "change": "d5e7188bd7574d2d",
+      "status": "passed",
+      "inputs": {
+        "INV48.P1": 2,
+        "INV48.P3": 2
+      },
+      "artifacts": {
+        "power.md": "e8340f1edca04511eacf1c5dd16475f766567ff516455ca25453131721936b68",
+        "reviews/P3.json": "3f4f3de3530fe4786783938a53c380ac56c6b1094285af70dc1f9b7eab0ad773"
+      },
+      "sha256": "3cbb4a2b024520b0fb1228ad242f4ef220b7280b81692abdcec3d556ae5b571b",
+      "markdown_sha256": "ff0dc8c95b5ea6b73f8c00354a684f84bd2eeacf3f37763685b024d5f08f7614"
+    },
+    {
+      "key": "INV48.P5",
+      "version": 2,
+      "change": "88d26fb54a6b4c30",
+      "status": "failed",
+      "inputs": {
+        "INV48.P1": 2,
+        "INV48.P3": 2,
+        "INV48.P4": 2
+      },
+      "artifacts": {},
+      "sha256": "310005b4aa16c23f29ad9d6a115a6fbb8e0e6a9289f47c3457496ffdb50522af",
+      "markdown_sha256": "7ed93863daea58ad9a68adae61d7e559ece6aeb367c01bcbaeb6e81e6dde15ce"
+    }
+  ],
+  "r8": {
+    "sha256": "b6bb55da8e20fc8953d3395cb430a588e0071c3512dce0ab6060e794acb2b438",
+    "points": 117,
+    "rated": 45,
+    "max_thd_pct": 2.377659907229938,
+    "max_inductor_peak_a": 1.5118616835193115,
+    "max_temporal_span_v": 0.01771269968006095,
+    "efficiency_at_94_pct": [
+      88.5167892582148,
+      88.88957186088865
+    ],
+    "efficiency_at_92_pct": [
+      86.63345331655066,
+      86.99830437448676
+    ],
+    "min_front_worst_pct": 93.45119800797923
+  },
+  "usage_including_initial_attempt": {
+    "model": "deepseek-flash",
+    "requests": 98,
+    "prompt": 437712,
+    "completion": 78394,
+    "cached": 221824,
+    "total": 516106
+  }
+}

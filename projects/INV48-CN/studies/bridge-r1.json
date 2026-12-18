@@ -1,0 +1,61 @@
+{
+  "schema": "reda.inverter.v1",
+  "example": true,
+  "description": "INV48-CN 后级参数探索，母线为假设。器件仅作损耗敏感度分析。前级、隔离、实物和安全未验证，禁止直接用于硬件。",
+  "output_w": 48,
+  "efficiency_pct": 88,
+  "regulation_pct": 0.2,
+  "output_v": 220,
+  "voltage_tolerance_pct": 1,
+  "output_hz": 50,
+  "switch_hz": 20000,
+  "bus_v": [
+    360,
+    380,
+    400
+  ],
+  "loads": [
+    0.1,
+    0.25,
+    0.5,
+    0.75,
+    1
+  ],
+  "dead_ns": 300,
+  "ticks": 8000,
+  "cycles": 30,
+  "limit": 0.9,
+  "kp": 0.000459619407771256,
+  "ki": 0.0742462120245875,
+  "l_uh": 10000,
+  "c_uf": 0.47,
+  "series_ohm": 14,
+  "thd_pct": 3,
+  "overshoot_v": 60,
+  "driver_v": 10,
+  "ambient_c": 45,
+  "aux_w": 0.65,
+  "aux_efficiency_pct": 85,
+  "magnetic_w": 0.55,
+  "other_w": 0.25,
+  "lc_tolerance_pct": 10,
+  "ripple_pp_a": 0.28,
+  "devices": [
+    {
+      "mpn": "HV600-SCENARIO",
+      "package": "TO-220",
+      "source": "虚拟损耗场景，未核实的器件参数仅用于模型筛查，不得用于 BOM。",
+      "vds_v": 600,
+      "peak_a": 1.51,
+      "hot_mohm": 6480,
+      "tr_ns": 14,
+      "tf_ns": 14,
+      "qg_nc": 11.8,
+      "vf_v": 1.5,
+      "rth_k_w": 65,
+      "tj_max_c": 150,
+      "drive_v": 10,
+      "extra_uj": 5
+    }
+  ]
+}

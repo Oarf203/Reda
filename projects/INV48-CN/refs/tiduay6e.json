@@ -1,0 +1,20 @@
+{
+  "search": "d60d5cc86905b0b239c2",
+  "query": "inverter",
+  "voltage": [],
+  "warnings": [],
+  "candidates": [
+    {
+      "id": "3ce59a1f961b90579f30",
+      "title": "TIDUAY6E",
+      "source": "ti",
+      "license": "TI terms",
+      "policy": "research_only",
+      "cached": false,
+      "matched": [],
+      "similarity": 0,
+      "measured": false,
+      "content_hits": []
+    }
+  ]
+}
