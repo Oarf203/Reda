@@ -39,7 +39,8 @@ class Document:
         for i,line in enumerate(self.lines):
             if not line.strip():
                 continue
-            header,body = line.strip().removesuffix('|').split('||',1)
+            header,body = line.strip().split('||',1)
+            body=body.removesuffix('|')
             head = json.loads(header,object_pairs_hook=_unique_object)
             tag = head['type']
             if tag=='DOCHEAD':

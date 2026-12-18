@@ -103,7 +103,7 @@ async function load(project) {
   for(const [i,s] of data.stages.entries()) {
     const button=el('button','',folder.children);
     button.dataset.stage=s.id;button.className=s.custom?'custom-row':'builtin-row';
-    el('small',s.number,button);el('span',s.name,button);
+    el('small',s.number,button);el('span',s.name+(s.scope==='logical_draft'?' · 草案':''),button);
     if(s.custom)el('em','自定义',button);
     const dot=el('i','',button);dot.className=s.status;
     button.title=(s.name)+' · '+labels[s.status];
@@ -207,6 +207,31 @@ function stageHead(center,project,stage,data,s){
   run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);if(selectedProject===project&&selectedStage===stage)switchPanel('proof');await load(project);}catch(e){error(e);run.disabled=false;}};
   if(s.custom)menu(row,'⋯',[['删除工序',()=>confirmArchive(project,stage,displayStage(data,stage)),true]],'更多工序操作');
   const meta=el('p','',head);meta.className='stage-meta';
+  if(s.id==='P4' && !s.custom && s.status!=='skipped'){
+    const draw=el('button','原生绘图',meta);draw.className='link';
+    draw.disabled=!s.can_draw;
+    draw.title=s.can_draw?'用可见嘉立创画布绘制新副本，保留现有工程':'请先由架构工序提供独立引脚意图、功率工序提供真实器件设计';
+    if(!s.can_draw)el('span','等待真实器件设计和独立引脚意图',meta);
+    draw.onclick=async()=>{
+      draw.disabled=run.disabled=true;
+      try{
+        openProjectView();
+        const job=invoke('draw_native',project,stage,JSON.stringify({mode:'canvas',previous:s.current_revision||''}));
+        const follow=setTimeout(()=>{
+          if(project===selectedProject&&stage===selectedStage&&$('#drawing').open&&$('#dv-progress').getAttribute('aria-pressed')==='false')
+            $('#dv-progress').click();
+        },1800);
+        const result=await job.finally(()=>clearTimeout(follow));
+        if(result.status!=='pass')throw Error(result.attempts?.at(-1)?.reason||'原生绘制未通过');
+        const check=await invoke('run',project,stage);
+        if(check.status!=='passed')throw Error(check.evidence?.error||'请核对验收证据');
+        await load(project);
+      }catch(e){error(e);}
+      finally{draw.disabled=run.disabled=false;}
+    };
+  }
+  if(s.scope==='logical_draft')el('span','逻辑草案 · 仅供器件预审',meta);
+  if(s.scope==='engineering_schematic')el('span','真实器件与焊盘核对 · 未授权制造',meta);
   if(s.requires)el('span','前置 '+s.requires.map(k=>displayStage(data,k)).join('、'),meta);
   el('span','检查输入 '+(s.rule.files.join('、')||'无'),meta);
   if(s.evidence||Object.keys(s.artifacts||{}).length){

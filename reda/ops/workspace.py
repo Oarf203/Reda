@@ -182,7 +182,8 @@ class SnapshotChanged(ValueError):
 
 def _board_files(project):
     return {f.relative_to(project).as_posix():f for f in sorted(project.rglob('*.epcb2'))
-            if not any(p.casefold() in ('.pipeline','.git') for p in f.relative_to(project).parts)}
+            if f.relative_to(project).parts[0]!='native-attempts'
+            and not any(p.casefold() in ('.pipeline','.git') for p in f.relative_to(project).parts)}
 
 
 class EngineeringSnapshot:

@@ -1,6 +1,8 @@
 const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',
   find_lessons:'检索经验',memory_search:'检索记忆',delegate:'派工',delegate_background:'后台派工',move_candidate:'移动副本器件',
-  check_netlist:'网表检查',check_drc:'设计规则检查',check_review:'工序审查',publish_record:'发布共享记录',
+  find_device:'查询真实符号与封装',record_intent:'登记独立验收意图',prepare_design:'展开电路并匹配参数',
+  draw_native:'原生绘图、重开验证与 PCB 同步',audit_native:'复核物料和焊盘',
+  generate_schematic:'绘制原理图并导出网表',check_netlist:'网表检查',check_drc:'设计规则检查',check_review:'工序审查',publish_record:'发布共享记录',
   verify_voltage:'核验电压',verify_placement:'核验布局',verify_footprint:'核验封装',verify_power:'核验功耗',verify_fabrication:'核验制造包'};
 const toolStates={error:'失败',completed:'完成',pass:'通过',passed:'通过',fail:'未通过',failed:'未通过',unverified:'证据不足',queued:'已排队',no_match:'无匹配',select_board:'需指定板文件',stale:'快照已失效',
   invalid_arguments:'参数待修正',unknown_board:'未找到指定板',missing_input:'缺少输入',approval_required:'等待审批',access_denied:'未获授权',transient_read:'暂时无法读取',busy:'工程占用中',

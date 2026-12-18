@@ -11,15 +11,15 @@ def _deleted(stream):
     removed = {}
     document = 0
     for number, line in enumerate(stream, 1):
-        if 'DOCHEAD' not in line and not line.rstrip().endswith('|||'):
+        if 'DOCHEAD' not in line and not line.rstrip().endswith('||'):
             continue
         try:
             header = json.loads(line.split('||', 1)[0])
             kind = header['type']
             if kind == 'DOCHEAD':
                 document = number
-            elif (kind in ('LINE','VIA','POLY','ATTR','PAD_NET','COMPONENT')
-                  and header.get('id') and line.rstrip().endswith('|||')):
+            elif (kind in ('LINE','VIA','POLY','ATTR','PAD_NET','COMPONENT','NET','RULE_SELECTOR')
+                  and header.get('id') and line.split('||',1)[1].strip() in ('','|')):
                 removed[document, kind, header['id']] = number
         except (ValueError, KeyError, TypeError, AttributeError):
             continue  # The main parser reports malformed records with line numbers.
@@ -37,7 +37,8 @@ def read_pcb(path, *, collect=None):
             if not line.strip():
                 continue
             try:
-                raw_header, raw_body = line.strip().removesuffix('|').split('||', 1)
+                raw_header, raw_body = line.strip().split('||', 1)
+                raw_body=raw_body.removesuffix('|')
                 header = json.loads(raw_header)
                 kind = header['type']
                 if kind == 'DOCHEAD':

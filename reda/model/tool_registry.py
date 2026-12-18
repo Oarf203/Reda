@@ -9,6 +9,12 @@ from reda.core.arguments import REFERENCE_FIELDS, InvalidArguments, reference_sc
 
 
 TOOLS = {
+    'find_device': Tool('在隔离会话用嘉立创器件库按立创 C 号或关键词查真实型号、引脚、封装和原生能力。仅发送器件检索词。','query','native',stages=('P1','P2','P3','P4','P5')),
+    'record_intent': Tool('独立记录架构要求的真实引脚连接，data 为 JSON 字符串 {"R1.1":"VIN","U1.3":""}，空串为明确 NC。修改需 previous 文件摘要。','data previous?','P2'),
+    'prepare_design': Tool('预选并展开工程电路，保存 design.json。data 为 JSON 字符串，例 {"parts":{"R1":{"pins":{"1":"1","2":"2"},"nets":{"1":"VIN","2":"MID"},"limits":{"ohm":[9900,10100]},"candidates":[{"code":"C269742","mpn":"RMC080510K1%N","package":"0805","source":"LCSC","pins":{"1":"1","2":"2"},"ratings":{"ohm":10000}}]}}}。必须给完整电路，单脚网络会拒绝。可用 modules、instances 展开。修改时 previous 为文件摘要。','data previous?','native',stages=('P3','P4')),
+    'draw_native': Tool('工程级绘图首选。依据 design.json 与独立验收意图生成嘉立创原生副本，自动排版、接线、关后重开、DRC、同步空白 PCB 并核对焊盘。mode 为 source 后台或 canvas 可见。已有版本须传 previous 摘要。通过后调用 check_netlist。','mode? previous?','P4'),
+    'audit_native': Tool('从磁盘独立复核当前原生原理图、物料和 PCB 焊盘，返回 BOM 路径和版本。不能代替人工签认。',group='native',stages=('P4','P5','P6','P8'),batch=True),
+    'generate_schematic': Tool('在新目录生成嘉立创原理图草案并用原生编辑器导出 ENET。先读取 schematic-parts.json，wiring 每行是位号及按引脚顺序排列的大写网络名，空格分隔。独立 intent.json 用于比对，禁止照抄。生成后另调 check_netlist。','wiring','P4'),
     'module_preview': Tool('只读组合本项目已入库模块。query 按功能位置给出逗号分隔的名称关键词，例如 电源,传感器,显示。仅核对逻辑网表，不能写板。',
                            'query','P1',batch=True),
     'pcb_quality': Tool('只读分析已导入 PCB 几何、断网、净距和自动布局布线候选。board_file 为工程查询返回路径。不能代替原生 DRC 或制造签认。',
@@ -124,7 +130,13 @@ def parameters(name,inputs=None):
                 field['enum'] = list(inputs)
             if key=='cursor':
                 field.update(minLength=16,maxLength=16)
-            if key=='task':
+            if key=='data' and name in ('record_intent','prepare_design'):
+                field['maxLength']=64000
+            elif key=='mode' and name=='draw_native':
+                field['enum']=['source','canvas']
+            elif name=='generate_schematic':
+                field['maxLength']=32000
+            elif key=='task':
                 field['maxLength'] = 8000
             elif TOOLS[name].handler in ('skill','agent'):
                 field['maxLength'] = {'params':64000,'text':64000,'steps':64000,'tasks':36000,'candidate':64000,

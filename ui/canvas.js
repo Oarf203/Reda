@@ -8,6 +8,46 @@ const openProjectView=(()=>{
   let paused=false,fullPage=false,reopen=null,ending=false,historyRequest=0;
   let locateNext,activity=Date.now(),idleTimer;
   const stageView=()=>JSON.stringify([project,actor]);
+  const progress=$('#dv-progress'), frame=$('#dv-native-frame');
+  let watch=0, poll;
+  function stopWatching(){
+    watch++;
+    clearTimeout(poll);
+    progress.setAttribute('aria-pressed','false');
+    frame.hidden=true;
+    frame.removeAttribute('src');
+  }
+  progress.onclick=()=>{
+    if(progress.getAttribute('aria-pressed')==='true'){stopWatching();notify('已停止跟随');return;}
+    if(connection||pending||closing)return;
+    const token=++watch;
+    progress.setAttribute('aria-pressed','true');
+    const phases={library:'读取真实器件库',placement:'放置器件',wiring:'按实际引脚连线',reopen:'重开工程并检查网表',pcb:'核对 PCB 焊盘'};
+    async function tick(){
+      if(token!==watch||!dialog.open)return;
+      try{
+        const state=await call('progress');
+        if(token!==watch||!dialog.open)return;
+        if(state.phase==='failed'){stopWatching();notify('绘图未通过，请检查工序回执',true);return;}
+        if(state.phase==='verified'&&state.board&&!pending&&!connection){
+          stopWatching();
+          await perform(async()=>{
+            const view=await load(state.board);
+            const sheet=view.documents.find(d=>d.kind==='sch');
+            present(sheet?await load(state.board,view.board.snapshot,sheet.id):view);
+          },'打开已验证的工程副本…');
+          return;
+        }
+        if(typeof state.png==='string'&&state.png.startsWith('iVBOR')){
+          frame.src='data:image/png;base64,'+state.png;
+          frame.hidden=false;
+        }
+        notify((phases[state.phase]||'等待本项目绘图')+(state.page?' · '+state.page+'/'+state.total:''));
+        poll=setTimeout(tick,1600);
+      }catch(e){if(token===watch){stopWatching();notify(String(e),true);}}
+    }
+    tick();
+  };
   drawingTools.owns=token=>token===connection;
   function remember(){
     if(!project||!workbench.states.has(project)||!model?.board||stale||closing)return;
@@ -30,6 +70,8 @@ const openProjectView=(()=>{
   const call=(action,params={})=>invoke('canvas_'+action,project,actor,JSON.stringify(params));
   const notify=(text,bad=false)=>{note.textContent=text;note.dataset.error=String(bad);};
   function controls() {
+    progress.disabled=!!connection||pending||closing;
+    if(connection)stopWatching();
     board.disabled=pending||!!connection||!model?.board;
     connect.disabled=pending||(!connection&&(!model?.native||stale));
     connect.textContent=connection?'断开立创':'连接立创 EDA';
@@ -307,6 +349,7 @@ const openProjectView=(()=>{
     } catch(e) {if(request===historyRequest) box.textContent=String(e);}
   };
   async function finish() {
+    stopWatching();
     if (ending) return;
     remember();
     closing=true;

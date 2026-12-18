@@ -42,6 +42,13 @@ def dashboard(action, project='', stage='', artifact=''):
             return _dashboard(action,project,stage,artifact)
     if not project or directory.parent!=root or directory.name!=project:raise ValueError('无效项目')
     actor=stage if stage and action!='add_stage' else 'project'
+    if action=='draw_native':
+        if stage!='P4' or not (directory/'.pipeline/P4.json').is_file():
+            raise ValueError('仅原理图工序可绘制工程副本')
+        from reda.model.stage_tools import execute
+        from reda.core.jsonio import parse_json
+        with security.session(directory,stage):
+            return execute(directory,stage,action,parse_json(artifact))
     if action=='create':
         with security.guard(root,'project','project','create: '+project,artifact):
             return _dashboard(action,project,stage,artifact)
@@ -147,8 +154,20 @@ def _dashboard(action, project='', stage='', artifact=''):
             state['name'] = card['name'] if state['custom'] else stages.catalog.NAMES[stages.IDS.index(state['id'])]
             state['number'] = stages.catalog.label(state['id'],directory)
             state['rule'] = card['rule']
+            if state['id']=='P4':
+                marker=directory/'native-schematic.json'
+                state['can_draw']=(directory/'design.json').is_file() and any(
+                    (directory/k).is_file() for k in ('engineering-intent.json','intent.json'))
+                if marker.resolve()==marker and marker.is_file():
+                    from reda.ops.driver import sha
+                    state['current_revision']=sha(marker)
+            if state.get('native_revision') and state['id'] in ('P4','P5'):
+                files=['design.json','native-schematic.json'] if state['id']=='P4' else [
+                    next((k for k in state.get('artifacts',{}) if k.endswith('/parts.csv')),'parts.csv'),'reviews/P5.json']
+                state['rule']=dict(state['rule'],files=files)
         ledger = directory / '.pipeline/ledger.jsonl'
-        return dict(stages=states, files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')),
+        return dict(stages=states, files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')
+                    if f.relative_to(directory).parts[0] not in ('.pipeline','native-attempts')),
                     decisions=[json.loads(line) for line in ledger.read_text(encoding='utf8').splitlines() if line.strip()])
     if action in ('version_status','version_mode','version_save','version_files','version_preview','version_diff','version_restore'):
         from reda.engine.versions import manage

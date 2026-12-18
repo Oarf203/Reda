@@ -51,12 +51,68 @@ def read_stage(project, stage):
     if stage not in IDS and not path.exists():
         return {'id':stage,'status':'pending'}
     state = load_json(path)
+    if stage=='P4' and state.get('generated_schematic'):
+        state.setdefault('scope','logical_draft')
+    if state['status']=='passed' and stage in IDS[4:]:
+        pointer=project/'native-schematic.json'
+        if pointer.exists() or state.get('native_revision'):
+            try:
+                if (pointer.resolve()!=project.resolve()/pointer.name or
+                        hashlib.sha256(pointer.read_bytes()).hexdigest()!=state.get('native_revision')):
+                    raise ValueError('工程版本已变化')
+                if stage!='P4':
+                    drawing=read_stage(project,'P4')
+                    if drawing['status']!='passed' or drawing.get('native_revision')!=state['native_revision']:
+                        raise ValueError('上游工程失效')
+                if stage in IDS[6:]:
+                    review=read_stage(project,'P5')
+                    if review['status']!='passed' or review.get('native_revision')!=state['native_revision']:
+                        raise ValueError('器件签认失效')
+                if stage in ('P4','P5'):
+                    for name,digest in state['artifacts'].items():
+                        path=project.resolve()/name
+                        if (path.resolve()!=path or not path.is_relative_to(project.resolve())
+                                or hashlib.sha256(path.read_bytes()).hexdigest()!=digest):
+                            raise ValueError('原生工程文件变化')
+            except (OSError,ValueError):
+                return {**state,'status':'blocked','requires':['原生工程版本变化，请重新验收']}
+    if stage=='P4' and state['status']=='passed' and 'schematic-source.json' in state.get('artifacts',{}):
+        try:
+            if _generated_sources(project,state['artifacts']['schematic.net'])!=state['artifacts']:
+                raise ValueError('原理图版本变化')
+        except (ValueError,OSError):
+            return {**state,'status':'blocked','requires':['原理图来源已改变，请重新导出并检查']}
     if state['status'] == 'passed' and (project/'.pipeline/shared.sqlite3').exists():
         from reda.pipeline.shared import inputs
         stamp, pending = inputs(project, stage)
         if pending or stamp != state.get('input_versions', {}):
             return {**state, 'status':'blocked', 'requires': pending or ['共享输入已变化，请重新检查']}
     return state
+
+
+def _generated_sources(project,net_hash):
+    """For generated drafts bind the page and manifest as well as the two legacy inputs."""
+    from reda.core.jsonio import mapping
+    import re
+    root=project.resolve()
+    record=root/'schematic-source.json'
+    if record.resolve()!=record:
+        raise ValueError('原理图记录路径无效')
+    meta=mapping(load_json(record),'source')
+    files=mapping(meta.get('files'),'files')
+    manifest=meta.get('manifest')
+    if not isinstance(manifest,str) or not re.fullmatch(r'engineering/(P5-[0-9a-f]{16})/\1\.eprj3',manifest):
+        raise ValueError('原理图工程路径无效')
+    base=manifest.rsplit('/',1)[0]
+    export=base+'/export.net'
+    expected={manifest,base+'/sch/Schematic1/P5.esch2',export,'schematic-parts.json','intent.json'}
+    if set(files)!=expected or files[export]!=net_hash:
+        raise ValueError('导出网表与原理图记录不一致')
+    for relative,digest in {**files,'schematic.net':net_hash}.items():
+        source=root/relative
+        if source.resolve()!=source or hashlib.sha256(source.read_bytes()).hexdigest()!=digest:
+            raise ValueError('原理图来源已改变 '+relative)
+    return {**files,'schematic.net':net_hash,record.name:hashlib.sha256(record.read_bytes()).hexdigest()}
 
 
 def decision(project, stage, kind, owner, reason, rule=None):
@@ -108,6 +164,9 @@ def _run(project, stage, cards=None):
     root = project / '.pipeline'
     state_path = root / f'{stage}.json'
     card_root = cards or CARDS
+    native=stage in IDS[4:] and (project/'native-schematic.json').exists()
+    if not native and state.get('native_revision'):
+        return dict(state,status='blocked',requires=['原生工程版本记录缺失'])
     # Follow skipped stages through to their own prerequisites.
     def blockers(current, seen):
         if current in seen or current not in catalog.ids(project):
@@ -133,24 +192,53 @@ def _run(project, stage, cards=None):
     from reda.pipeline.shared import inputs
     versions, unresolved = inputs(project, stage)
     missing = blockers(stage, set()) + unresolved
+    if stage in IDS[5:] and 'P4' in catalog.ids(project):
+        drawing = read_stage(project,'P4')
+        if drawing.get('scope')=='logical_draft' or (native and drawing.get('scope')!='engineering_schematic'):
+            missing.append('P5 仅逻辑草案，允许器件预审，需实际器件原理图复验')
+        if native and stage in IDS[6:] and read_stage(project,'P5')['status']!='passed':
+            missing.append('原生工程需完成器件签认后再进入布局')
     if missing:
         state = {'id': stage, 'status': 'blocked', 'requires': missing}
         store(state_path, state)
         return state
     card = card_for(project,stage,card_root)
+    generated = not native and stage=='P4' and card['rule']['kind']=='netlist' and (
+        state.get('generated_schematic') or 'schematic-source.json' in state.get('artifacts',{})
+        or (project/'schematic-source.json').exists())
     state = {'id': stage, 'status': 'running', 'template_sha256': card_hash(project,stage,card_root)}
+    if generated:
+        state['generated_schematic']=True
+        state['scope']='logical_draft'
     store(state_path, state)
     state.update(status='checking', artifacts={})
     store(state_path, state)
     try:
         paths = []
-        for name in card['rule']['files']:
+        names=card['rule']['files']
+        if native:
+            from reda.schematic.workflow import inspect
+            proof=inspect(project)
+            artifacts=proof.pop('artifacts')
+            state['native_revision']=artifacts['native-schematic.json']
+            if stage in ('P4','P5'):
+                state.update(scope=proof['scope'],artifacts=artifacts)
+                names=[] if stage=='P4' else [proof['bom'],names[1]]
+        for name in names:
             path = (project / name).resolve()
             if not path.is_relative_to(project.resolve()):
                 raise ValueError('artifact outside project')
             state['artifacts'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
             paths.append(path)
-        result = evaluate(card['rule'], paths)
+        if generated:
+            state['artifacts'].update(_generated_sources(project,state['artifacts']['schematic.net']))
+        result = proof if native and stage=='P4' else evaluate(card['rule'], paths)
+        if native and stage=='P5':
+            if load_json(paths[1]).get('native_revision')!=state['native_revision']:
+                raise ValueError('物料签认需要绑定当前工程版本 native_revision')
+            result.update(proof)
+        if generated:
+            result.update(scope='logical_draft',engineering='UNVERIFIED',release='BLOCKED')
     except (OSError, ValueError) as error:
         result = {'status': 'unverified', 'error': str(error)}
     current_versions, pending = inputs(project, stage)

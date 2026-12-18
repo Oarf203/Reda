@@ -1,0 +1,19 @@
+{
+  "offers": {
+    "10k": {"code":"C269742","mpn":"RMC080510K1%N","package":"0805",
+      "source":"LCSC C269742","pins":{"1":"1","2":"2"},"ratings":{"ohm":10000}}
+  },
+  "modules": {
+    "divider": {
+      "source":"Reda divider demonstration","license":"MIT","ports":["VIN","GND","MID"],
+      "parts":{
+        "R1":{"pins":{"1":"1","2":"2"},"nets":{"1":"VIN","2":"MID"},"limits":{"ohm":[9900,10100]},"candidates":["10k"]},
+        "R2":{"pins":{"1":"1","2":"2"},"nets":{"1":"MID","2":"GND"},"candidates":["10k"]}
+      }
+    }
+  },
+  "instances":{
+    "A":{"module":"divider","refs":{"R1":"R1","R2":"R2"},"ports":{"VIN":"VIN","MID":"MID","GND":"GND"}},
+    "B":{"module":"divider","refs":{"R1":"R3","R2":"R4"},"ports":{"VIN":"VIN","MID":"MID","GND":"GND"}}
+  }
+}

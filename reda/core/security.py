@@ -26,7 +26,9 @@ def classify(name):
     action = action_for(name)
     if action is not None:
         return action
-    if name in ('engineering_native','schematic_apply'):return 'copy'
+    if name in ('engineering_native','schematic_apply','generate_schematic','draw_native','find_device'):return 'copy'
+    if name in ('prepare_design','record_intent'):return 'project'
+    if name in ('audit_native','canvas_progress'):return 'analysis'
     if name=='module_register':return 'project'
     if name=='module_list':return 'read'
     if name=='synthesis_publish':return 'copy'

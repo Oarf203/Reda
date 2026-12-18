@@ -55,6 +55,7 @@
   <div class="dv-body">
     <div class="dv-viewport">
       <canvas id="dv-surface" tabindex="0" aria-label="工程绘图区"></canvas>
+      <img id="dv-native-frame" hidden alt="嘉立创绘图中的原生画面">
       <div id="dv-empty" hidden>项目中还没有 PCB<button id="dv-import">导入工程副本</button></div>
     </div>
     <div class="dv-side">
@@ -69,6 +70,7 @@
   </div>
   <div class="dv-status">
     <span id="dv-rev"></span><span role="status" id="dv-note"></span>
+    <button id="dv-progress" aria-pressed="false" title="跟随本项目 P5 原生绘图，验收后切换到新原理图">跟随绘图</button>
     <label id="dv-auto" hidden><input id="dv-follow" type="checkbox" checked>跟随立创</label>
     <button id="dv-pull" hidden>同步</button>
   </div>

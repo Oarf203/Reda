@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from urllib.request import urlretrieve
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -26,6 +27,15 @@ def build(out):
     out = out.resolve()
     out.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
+        # The build host may run a different Python ABI from the embedded interpreter.
+        deps = Path(tmp)/'deps'
+        subprocess.run([
+            sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check',
+            '--target', str(deps), '--no-compile', '--only-binary=:all:',
+            '--platform', 'win_amd64', '--implementation', 'cp', '--python-version', '3.13',
+            '--abi', 'cp313', '--abi', 'abi3', '--abi', 'none',
+            '-r', 'requirements-pcb.txt', '-r', 'requirements-datasheet.txt',
+        ], cwd=ROOT, check=True)
         payload=Path(tmp)/'payload.zip'
         with ZipFile(payload,'w',compression=ZIP_DEFLATED) as archive, ZipFile(runtime) as distribution:
             for member in distribution.namelist():
@@ -33,12 +43,21 @@ def build(out):
                 if member.endswith('._pth'):
                     data += b'\n..\n'
                 archive.writestr('runtime/'+member,data)
+            for file in sorted(deps.rglob('*')):
+                relative = file.relative_to(deps)
+                # Console wrappers point to the build host. Keep native DLLs and licenses.
+                if file.is_file() and relative.parts[0].lower() not in ('scripts', 'bin'):
+                    archive.write(file, Path('runtime')/relative)
             for folder,pattern in [('reda','*.py'),('reda','*.js'),('steps','*.json'),
                                    ('reda/skill_engine/hardware','*.md'),('reda/skill_engine/hardware','*.calc')]:
                 for file in sorted((ROOT/folder).rglob(pattern)):
                     archive.write(file,file.relative_to(ROOT))
-            for sample in ('pins.enet.json','intent.json','pcb-drc-pass.json','pcb-drc-fail.json'):
+            archive.write(ROOT/'reda/checks/ocr.ps1', 'reda/checks/ocr.ps1')
+            for sample in ('pins.enet.json','intent.json','pcb-drc-pass.json','pcb-drc-fail.json','r3.topology.json'):
                 relative = Path('examples/breath555') / sample
+                archive.write(ROOT/relative, relative)
+            for sample in ('demo.json','measurements.template.json'):
+                relative = Path('examples/inverter48') / sample
                 archive.write(ROOT/relative, relative)
             archive.write(ROOT/'examples/schematic-v1.esch2','examples/schematic-v1.esch2')
             archive.write(ROOT/'LICENSE','LICENSE')

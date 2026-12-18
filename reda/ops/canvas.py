@@ -31,6 +31,16 @@ def drawing(project, board_file='', snapshot='', document=''):
     files = index.board_files()
     if not files and not board_file:
         return dict(files=[],documents=[],parts=[],lines=[],pads=[],native=False)
+    marker=project/'native-schematic.json'
+    if not board_file and marker.is_file() and marker.resolve()==marker and marker.stat().st_size<=1024**2:
+        from reda.core.jsonio import load_json
+        import re
+        record=load_json(marker)
+        name=record.get('name') if isinstance(record,dict) else None
+        if isinstance(name,str) and re.fullmatch(r'G-[0-9a-f]{16}',name):
+            current=f'engineering/{name}/pcb/PCB1.epcb2'
+            if current in files:
+                board_file=current
     key = board_file or next((k for k in files if k.startswith('engineering/')),files[0])
     info,board,pages,links = index.drawing(key)
     if snapshot and snapshot!=info['snapshot']:
@@ -88,6 +98,16 @@ def handle(project, actor, action, args):
     if active and (security.key(active[0])!=security.key(project) or active[1]!=actor):
         raise security.AccessDenied('视图不可跨项目或工序')
     with security.session(project,actor) as epoch:
+        if action=='canvas_progress' and not args:
+            import time
+            from reda.core.jsonio import load_json
+            path=project/'.pipeline/drawing.json'
+            if path.resolve()!=path or not path.is_file() or path.stat().st_size>3000000:
+                return {}
+            info=load_json(path)
+            if not isinstance(info,dict) or time.time()-path.stat().st_mtime>180:
+                return {}
+            return {k:info[k] for k in ('phase','page','total','updated','png','board') if k in info}
         if action=='canvas_view':
             if set(args)-{'board_file','snapshot','document'}:
                 raise ValueError('未知工程视图参数')

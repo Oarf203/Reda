@@ -14,6 +14,23 @@ def catalog(stage, project=None, *, unfiltered=False):
     rule = stages.card_for(project,stage)['rule']
     names = registry.stage_names(stage,rule['kind'])
     inputs = list(rule['files'])
+    if stage in ('P3','P4','P5'):
+        inputs.extend(['design.json','native-schematic.json'])
+    if stage=='P2':
+        inputs.append('engineering-intent.json')
+    if project is not None and stage=='P5' and (project/'native-schematic.json').is_file():
+        from reda.core.jsonio import load_json
+        import re
+        path=project/'native-schematic.json'
+        if path.resolve()==project.resolve()/path.name:
+            try:
+                key=load_json(path).get('name','')
+                if isinstance(key,str) and re.fullmatch('G-[0-9a-f]{16}',key):
+                    inputs.append(f'engineering/{key}/parts.csv')
+            except (OSError,ValueError,AttributeError):
+                pass
+    if stage in ('P4','P5'):
+        inputs.append('schematic-parts.json')
     if stage in engineering.REGISTRY:
         inputs.append(f'checks/{engineering.REGISTRY[stage].__name__}.json')
     if project is not None and not unfiltered:
@@ -101,6 +118,12 @@ def _execute(project,stage,name,args,snapshot):
                 return snapshot.query(**args,full=True)
             return workspace.index(project, **args)
         return workspace.move(project,args,snapshot=snapshot)
+    if name in ('find_device','record_intent','prepare_design','draw_native','audit_native'):
+        from reda.schematic.tools import execute as native_execute
+        return native_execute(project,name,args)
+    if name=='generate_schematic':
+        from reda.ops.schematic_generation import generate
+        return generate(project,args['wiring'])
     if name.startswith('verify_'):
         return engineering.check(project,stage)
     if name in registry.SHARED:
