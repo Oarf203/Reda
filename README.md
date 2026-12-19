@@ -73,9 +73,9 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 本版包含技能与插件管理、工程证据复核、PCB 布线比较和工序模板。可在工作台调整工序顺序，按模板设置默认技能与插件，或从回收站恢复已停用的工序。
 
-[下载 Reda v0.1.0（Windows x64，49.4 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.1.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.1.0)
+**本地脱敏版（Windows x64，49.4 MiB）**：此构建尚未发布。下方校验值只适用于本地随附的 Reda.exe，不适用于原版下载。
 
-SHA-256：`b78747120d7172f87d181fdeaeb952f0679d7eb912f3db7c302986ad8bcd2f17`
+SHA-256：`4e40e51f2cda577d4ed17781df55d7ed90842c0ed0a8812f34b0df82e8949754`
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 

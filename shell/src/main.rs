@@ -24,7 +24,14 @@ fn release_views() {
 
 fn engine_root() -> std::path::PathBuf {
     env::var_os("REDA_ENGINE_ROOT").map(std::path::PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_owned())
+        .unwrap_or_else(|| {
+            // Portable builds ship the engine beside the shell, not at the build host's path.
+            if option_env!("REDA_PORTABLE_BUILD").is_some() {
+                env::current_exe().expect("shell location").parent().unwrap().to_owned()
+            } else {
+                Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_owned()
+            }
+        })
 }
 
 #[tauri::command]

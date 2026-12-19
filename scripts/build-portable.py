@@ -18,7 +18,22 @@ SHA = '91d828c2da3a029b41699e918674a0cb379c02cf20dab9c501306885f837402a'
 def build(out):
     home = Path(os.environ.get('CARGO_HOME') or Path.home()/'.cargo')
     cargo = shutil.which('cargo') or home/'bin/cargo.exe'
-    subprocess.run([cargo,'build','--locked','--release','--manifest-path','shell/Cargo.toml'],cwd=ROOT,check=True)
+    # Remap paths in Rust diagnostics, including dependency sources under Cargo home.
+    build_env = dict(os.environ, REDA_PORTABLE_BUILD='1')
+    flags = build_env.get('CARGO_ENCODED_RUSTFLAGS')
+    flags = flags.split('\x1f') if flags else build_env.get('RUSTFLAGS', '').split()
+    flags.extend(f'--remap-path-prefix={path}={label}' for path, label in (
+        (Path.home(), '/build/home'), (ROOT, '/build/reda')))
+    if not home.is_relative_to(Path.home()):
+        flags.append(f'--remap-path-prefix={home}=/build/cargo')
+    build_env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(flags)
+    subprocess.run([cargo,'build','--locked','--release','--manifest-path','shell/Cargo.toml'],
+                   cwd=ROOT, env=build_env, check=True)
+    shell = (ROOT/'shell/target/release/reda-shell.exe').read_bytes().lower()
+    for path in (Path.home(), home, ROOT):
+        for prefix in {str(path), path.as_posix()}:
+            if any(prefix.encode(enc).lower() in shell for enc in ('utf-8', 'utf-16le')):
+                raise ValueError('Local build path in portable shell')
     runtime = Path(tempfile.gettempdir())/'reda-python-3.13.9-embed-amd64.zip'
     if not runtime.exists():
         urlretrieve(URL,runtime)
