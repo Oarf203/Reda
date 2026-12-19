@@ -71,19 +71,20 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-下载包对应执行引擎 D-01（原 E1）版本，适合体验项目管理和工序对话。要使用下方更新记录中的原生绘图、PCB 设计和技能引擎，请[从源码启动](#启动桌面开发版)。
+本版包含技能与插件管理、工程证据复核、PCB 布线比较和工序模板。可在工作台调整工序顺序，按模板设置默认技能与插件，或从回收站恢复已停用的工序。
 
-[下载 Reda.exe（Windows x64，13.3 MiB）](https://github.com/Oarf203/Reda/raw/3a79ee750634ddd2acb8a72ef34f5025d3957263/Reda.exe)
+下载 Reda.exe（Windows x64，49.4 MiB）
 
-SHA-256：`c9b05d26a0a54616b4dce98cccc5c1f6d035f500dfc11721b48550110eab073c`
+SHA-256：`b78747120d7172f87d181fdeaeb952f0679d7eb912f3db7c302986ad8bcd2f17`
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
-「工作区设置 → 壁纸」可切换三套外观。右侧面板提供文件、证据和动态，中央对话草稿按项目和工序分别保留。
+在「工作区设置 → 壁纸」切换外观。下图均来自新版工作台的 BREATH-555-R3 示例，点击可查看大图。
 
 | 液态玻璃 | 像素风格 | 方舟风格 |
 |---|---|---|
-| ![液态玻璃](docs/proofs/wall-glass.png) | ![像素风格](docs/proofs/wall-pixel.png) | ![方舟风格](docs/proofs/wall-ark.png) |
+| [![液态玻璃：交互式装配图](docs/proofs/wall-glass.png)](docs/proofs/wall-glass.png) | [![像素风格：物料清单与原理图定位](docs/proofs/wall-pixel.png)](docs/proofs/wall-pixel.png) | [![方舟风格：PCB 布局布线](docs/proofs/wall-ark.png)](docs/proofs/wall-ark.png) |
+| 交互式装配图 | 物料清单与原理图定位 | PCB 布局布线 |
 
 ## 启动桌面开发版
 
