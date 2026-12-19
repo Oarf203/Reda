@@ -1,4 +1,4 @@
-"""D7. Resolve source-bound modules and enumerate directed interface matches lazily."""
+"""L-02. Resolve source-bound modules and enumerate directed interface matches lazily."""
 from collections import deque
 from itertools import product
 import re

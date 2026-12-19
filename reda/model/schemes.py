@@ -39,14 +39,25 @@ def save(data):
     return value
 
 
+def _apply_defaults(project):
+    from reda.model.library import apply_defaults
+    try:
+        apply_defaults(project)
+    except (OSError, ValueError):
+        pass
+
+
 def create(project, mode):
     if mode == 'default':
-        return stages.init(project)
+        result = stages.init(project)
+        _apply_defaults(project)
+        return result
     if mode != 'custom':
         raise ValueError('未知模型方案')
     routes = get()['routes']
     validate(routes)
     result = stages.init(project)
+    _apply_defaults(project)
     with closing(connection(project)) as db, db:
         db.executemany("INSERT INTO agents(scope,profile,role) VALUES(?,?,'')", routes.items())
     return result

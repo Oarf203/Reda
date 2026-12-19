@@ -1,4 +1,4 @@
-"""Offline H1 requirement drafts. No project writes or approval decisions."""
+"""Offline H-01 requirement drafts. No project writes or approval decisions."""
 import hashlib
 import re
 from decimal import Decimal

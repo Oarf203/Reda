@@ -2,7 +2,7 @@
 
 - 来源：<https://b23.tv/ORHA56n>（BV1Ygy7zvEBj，中文配音）
 - 原作者：Inside Embedded | Polezero（YouTube `WF07pZi8Nrc`，2026-09-27）；搬运/配音：myfreax
-- 时长：11 分 08 秒；无语音字幕，以下来自**抽帧读画面**（12 帧 + 9 帧，见本目录 `proofs/docs/bili4/`）
+- 视频时长 11 分 08 秒，无语音字幕。笔记根据[第一组画面](gpt6-hardware-frames1.png)和[第二组画面](gpt6-hardware-frames2.png)整理。
 
 ## 他做了什么
 

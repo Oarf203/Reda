@@ -1,4 +1,4 @@
-"""S6. Prepare reviewable decisions, without editing a board or signing a review."""
+"""F-06. Prepare reviewable decisions, without editing a board or signing a review."""
 from html import escape
 import json
 import os

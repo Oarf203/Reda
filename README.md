@@ -1,32 +1,77 @@
-# Reda · 立创 EDA 许愿式硬件开发 Agent
+# Reda（许愿机）· 嘉立创 EDA 硬件开发 Agent
 
-Reda 是一个 Windows 桌面工作台，把“我想做一块什么板”拆成 13 道有验收依据的工序。一个项目对应一个文件夹、一个主代理对话。展开项目后，每道工序有自己的代理、工具、对话和记忆。
+Reda 是一款面向硬件开发者的 Windows 桌面工作台。你可以从一句话开始。
 
-**源码导航**：[逐文件说明与本地数据位置](docs/FILES.md) · [B1–B10 模块边界与回归检查](docs/ARCHITECTURE-B1-B10.md)。
+> 我想做一块呼吸灯板，用单节锂电池供电，支持 USB-C 充电。
 
-**[工程视图与多项目工作台](docs/ENGINEERING-VIEW.md)**　左侧切换项目和工序，中间对话，右侧查看可缩放的 PCB 或原理图。支持立创 EDA 临时副本联动、器件引用、物料与拓扑检查、双板对比和复用计划。「全部项目」和「全部任务」可管理项目分组、后台任务、模型分配与费用。
+主代理会先梳理供电条件和验收标准，再把器件选型、原理图绘制和 PCB 布线等任务分给各工序代理。
 
-[S9 至 S21 工程工具与 H5、H6 接口](docs/HARDWARE-IR.md)覆盖统一工程模型、模块组合、八维参考评分、候选副本编辑、回读及恢复。
+每个项目默认有 13 道工序，各自保留对话、模型配置和工具权限。你可以在同一窗口查看图纸和检查结果，核对报告对应的工程版本，跟踪设计变更后需要复查的工序。
 
-**[单相全桥逆变器分析](docs/INVERTER.md)**　在源码版「设计工具 → 设计流程 → 逆变器分析」运行 `@demo`，可查看 48 W 合成示例的损耗预算、SPWM 与数字 PI、负载波形、LC 容差扫描和实测验收缺口。
+[下载 Windows 版](#windows-单文件版) · [运行离线案例](#先跑一个离线案例) · [启动源码版](#启动桌面开发版) · [主代理指南](docs/AGENT.md) · [近期更新](#近期更新)
 
-**[模块库与自动组合](docs/SYNTHESIS.md)**　在源码版打开「工程视图 → 分析 → 对比与复用」，从多个工程提取模块、核对接口和物料，在预算内选择候选并保存经过回读的逻辑网表。
+## 先跑一个离线案例
 
-**[G1–G14 原生原理图设计](docs/SCHEMATIC-G1-G14.md)**　原理图工序支持嘉立创真实器件、模块展开、自动分页布局、原生画布绘制、关后重开和 PCB 逐焊盘回读。逻辑草案只供器件预审。
+用呼吸灯样例核对引脚接线，再对比两份 PCB 设计规则检查报告。在仓库根目录用 Python 3.11 或更高版本运行以下命令，无需模型密钥或 EDA 编辑器。
 
-**[INV48-CN 48 W 离网逆变器预研](projects/INV48-CN/README.md)**　包含嘉立创 EDA 主板工程、候选 BOM、布线审查页和控制仿真。R10 主板已布通，整机性能与高压安全仍未验证，禁止据此制造或上电。
+```powershell
+python -m reda.engine check P4-netlist --netlist examples/breath555/pins.enet.json --intent examples/breath555/intent.json
+python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-pass.json
+python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
+```
 
-**[K1–K10 技能引擎](docs/SKILL-ENGINE-K1-K10.md)**　在「技能与插件 → 技能库」预览和启用 16 个硬件技能，按代理查看反馈。支持本地 SKILL.md 导入、依赖组合、数值计算、离线评测和版本回退。
+| 检查 | 预期结果 | 退出码 |
+|---|---|---|
+| BREATH-555 R3 网表 | 104 个逻辑引脚与接线意图一致 | `0` |
+| R3 PCB 设计规则检查（DRC） | 0 项违规 | `0` |
+| 旧版 PCB 反例 | 检出 1 项违规，板框与开槽区域间距不足 | `1` |
 
-**[PCB 布局布线与 FreeCAD 协同](docs/PCB-DESIGN.md)**　在源码版安装 `requirements-pcb.txt` 后打开「工程视图 → 分析 → PCB 布局布线」。可预览分层走线、规划叠层、比较候选、在副本上复验并调用立创原生 DRC。已发布的单文件版不含本次新增功能。
+**第三条命令应返回 `1`**，表示检查器识别出了报告中的已知问题。返回 `2` 表示输入无法验证。
 
-**参考检索**　在「设计工具 → 参考检索」搜索本地工程和 TI 目录，可按需加搜 GitHub。支持分析拓扑、排除供电冲突、对比评分和生成待复核的 `refs/refs.md`。详见 [S1 至 S8 使用说明](docs/REFERENCES.md)。
+命令中的 `P4` 和 `P8` 是固定工序标识，默认对应界面上的 P5 和 P9。插入自定义工序后，请按界面上的当前编号派工。
 
-选中主代理或工序即可从「技能与插件」打开技能库和插件库。工序头的「⋯」菜单或右键左栏可将项目或自定义工序移入回收站，在「工作区设置 → 回收站」恢复。「工作区设置 → 安全中心」管理操作策略、云端模型授权和审计记录。Ctrl+K 打开命令面板。
+## 用 Agent 推进设计
 
-E1 首版：在「模型设置 → 编辑 → 工具调用与执行预算」选择文本 JSON 或原生 Function Calling（单步一个工具）。默认最多调用 12 次工具、运行 300 秒。Token 和费用预算按单个代理的一轮请求统计，在步骤间检查，不能作为供应商账单硬上限。原生调用已用模拟接口验证。
+| 任务 | 操作与复核依据 |
+|---|---|
+| 明确需求 | [主代理](docs/AGENT.md)列出待确认项和验收条件。每道工序可单独配置模型，或继承项目配置。 |
+| 查资料、选器件 | 从「设计工具 → 参考检索」查询[工程索引与 TI 资料](docs/REFERENCES.md)，按需检索 GitHub。查看来源、许可证、拓扑差异和供电冲突。 |
+| 拆分与复用模块 | 在[工程视图](docs/ENGINEERING-VIEW.md)对比两块板，按[电路拓扑](docs/topology.md)追踪引脚和网络，通过[模块库](docs/SYNTHESIS.md)核对接口、物料与预算。 |
+| 生成原理图 | 用[原生原理图工具](docs/SCHEMATIC.md)查找器件、展开模块、分页绘图。保存并重新打开后，对照独立接线意图逐项复核。 |
+| 布局与布线 | 在[PCB 设计与 FreeCAD 协同](docs/PCB-DESIGN.md)中查看分层走线、比较候选方案，并在工程副本上运行原生 DRC。额外依赖见 `requirements-pcb.txt`。 |
+| 审批与返工 | 通过[工程模型](docs/HARDWARE-IR.md)预览差异，授权后修改副本并回读。需求变更后，跟踪受影响工序的复核结果。 |
+
+在「技能与插件 → 能力管理」中可按代理启用 [16 项硬件技能](docs/SKILL-ENGINE.md)，统一管理技能、插件、预设和调用记录：支持版本回退、差异对比、风险提示、数值自测、能力预设和变更审计。试用时，可以向主代理提出这项只读任务。
+
+> 输出功率为 48 W，目标效率至少 88%。请用 workflow_plan 列出待确认项，再用 python_calc 计算总损耗上限。给出计算回执，区分设计目标和实测结果，不修改工程。
+
+预期上限约为 **6.55 W**，计算式为 `48 / 0.88 - 48`。可在「设计工具 → 设计流程 → 逆变器分析」运行 [`@demo`](docs/INVERTER.md)，查看损耗分配和仿真波形。实物效率仍需测量。
+
+## 工程样板
+
+所有项目统一收纳在 [projects/](projects/README.md) 目录，每个项目一个文件夹。
+
+### BREATH-555 R3 单节锂电呼吸灯
+
+[下载完整工程包](projects/BREATH-555-R3.zip) · [工程与接线](projects/BREATH-555-R3/) · [制造文件](projects/BREATH-555-R3/fab/) · [验收记录](docs/验收报告.md)
+
+TLC555 产生缓慢变化的定时电压，TLV9002 缓冲该信号并调节红色 LED 电流。按标称值计算，一个呼吸周期约 **4.23 秒**。Type-C 接口提供 5 V 输入，TP4056 的充电电流设计目标约 200 mA。需另配带保护板的单节 4.2 V 锂电池包和 10 kΩ NTC 探头。
+
+![BREATH-555 R3 电路板](projects/BREATH-555-R3/fab/R3-board.png)
+
+**首件评审版**。35 个器件、104 个逻辑引脚，网表与预期接线一致，PCB DRC 为零违规。原理图保留 7 条警告。呼吸效果、温升、充电终止和温度保护都还需要实测。J2 电池座与 J3 探头座同型，接线前务必核对极性。
+
+本版用嘉立创 EDA 专业版 CLI 和专用脚本完成改版。Reda 用这些文件做离线复核，独立完成全流程设计的验证仍在[计划](docs/PLAN.md)中。
+
+### INV48-CN 48 W 离网逆变器
+
+[项目说明](projects/INV48-CN/README.md) · [R10 审查记录](projects/INV48-CN/R10/README.md) · [工程快照核验脚本](projects/INV48-CN/verify_snapshot.py)
+
+R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料尚未签认，首件和整机安全未经验证。**禁止据此投板、上电或并网。** 运行 `python -B projects/INV48-CN/verify_snapshot.py` 可核对已发布的工程文件及报告摘要。
 
 ## Windows 单文件版
+
+下载包对应执行引擎 D-01（原 E1）版本，适合体验项目管理和工序对话。要使用下方更新记录中的原生绘图、PCB 设计和技能引擎，请[从源码启动](#启动桌面开发版)。
 
 [下载 Reda.exe（Windows x64，13.3 MiB）](https://github.com/Oarf203/Reda/raw/3a79ee750634ddd2acb8a72ef34f5025d3957263/Reda.exe)
 
@@ -40,44 +85,6 @@ SHA-256：`c9b05d26a0a54616b4dce98cccc5c1f6d035f500dfc11721b48550110eab073c`
 |---|---|---|
 | ![液态玻璃](docs/proofs/wall-glass.png) | ![像素风格](docs/proofs/wall-pixel.png) | ![方舟风格](docs/proofs/wall-ark.png) |
 
-## BREATH-555 R3 单节锂电呼吸灯
-
-[下载完整工程包](hardware/BREATH-555-R3.zip) · [工程与接线](hardware/BREATH-555-R3/) · [制造文件](hardware/BREATH-555-R3/fab/) · [验收记录](docs/验收报告.md)
-
-TLC555 产生缓慢变化的定时电压，TLV9002 缓冲该信号并调节红色 LED 电流。按标称值计算，一个呼吸周期约 **4.23 秒**。Type-C 接口提供 5 V 输入，TP4056 的充电电流设计目标约 200 mA。需另配带保护板的单节 4.2 V 锂电池包和 10 kΩ NTC 探头。
-
-![BREATH-555 R3 电路板](hardware/BREATH-555-R3/fab/R3-board.png)
-
-**首件评审版**。35 个器件、104 个逻辑引脚，网表与预期接线一致，PCB DRC 为零违规。原理图保留 7 条警告。呼吸效果、温升、充电终止和温度保护都还需要实测。J2 电池座与 J3 探头座同型，接线前务必核对极性。
-
-本版用嘉立创 EDA 专业版 CLI 和专用脚本完成改版。Reda 用这些文件做离线复核，独立完成全流程设计的验证仍在[计划](docs/PLAN.md)中。
-
-## 当前能做什么
-
-| 能力 | 在 Reda 中的用法 |
-|---|---|
-| 项目统筹与工序执行 | P0 主代理支持同步派工与后台只读分析，任务可查看、取消和重试。插入自定义工序后按当前显示编号派工。 |
-| 模型接入 | 在供应商卡片中保存和切换 OpenAI Chat Completions 兼容配置。工序可以指定模型或继承项目主代理。支持流式文本和供应商上报的输入 token、缓存命中统计。 |
-| 对话与交接 | 每道工序独立续聊，支持压缩、交接开新段和只读归档。历史可检索，跨段派单回执按任务 ID 投递。 |
-| 需求变更与经验复用 | 需求和设计结论按版本引用。下游可以提出变更，主代理页面支持采纳或驳回，并跟踪受影响工序的复核。闭环后可保存带条件、例外和证据的经验卡。 |
-| EDA 检查与写入 | 读取文件夹格式 `.eprj3` 工程的 PCB 器件、坐标、焊盘和网络。默认 P5 比对接线意图与网表，P9 核对 DRC 报告。官方 CLI 移动器件前保留恢复副本，保存后核对位置和网络差异。 |
-| [电路拓扑](docs/topology.md) | 工程索引和工序代理可按位号、引脚或网名查看支路证据，输入 `U1.2 -> GND` 追踪同网或电阻路径。支持离线分析 ENET 网表。 |
-| 文件与版本 | 右栏预览项目文件，可跳转到工序目录。每个项目可选择仅保留当前文件，或手动保存本地 Git 快照、查看历史内容。 |
-
-界面默认使用 P1–P13，命令行检查器沿用固定名称。供电、功耗、封装、布局与制造包的只读检查和输入示例见[开发路线](docs/ROADMAP.md)。在 Windows 构建环境执行 `python scripts/build-portable.py` 生成 `dist/Reda.exe`。
-
-## 先跑一个离线案例
-
-在仓库根目录用 Python 3.11+ 执行以下命令，无需模型密钥。
-
-```powershell
-python -m reda.engine check P4-netlist --netlist examples/breath555/pins.enet.json --intent examples/breath555/intent.json
-python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-pass.json
-python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
-```
-
-第一条核对 R3 的 104 个逻辑引脚。后两条分别返回R3 零违规和旧版保留的单条间距违规反例。检查器以退出码 `0` 表示通过、`1` 表示发现差异或违规、`2` 表示输入无法验证。[样板验收报告](docs/验收报告.md)
-
 ## 启动桌面开发版
 
 Windows 需要 Python 3.11+、Rust/Cargo、MSVC C++ 构建工具和 WebView2。以下命令在源码根目录运行。
@@ -88,9 +95,33 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 在左侧创建项目，再用「模型设置」填写 API 基址、模型 ID 和密钥环境变量名。首次启动的供应商列表为空。保存自己的配置并点击「设为默认」后即可发起模型请求。要实际操作 EDA 工程，需要安装带 `lceda-pro` CLI 的嘉立创 EDA 专业版。项目文件的 Git 快照功能需要本地 Git。
 
-## 验证范围
+源码版支持 Chat Completions、Responses 和 Messages 三种协议。可在模型设置中选择文本 JSON 或原生工具调用。启用批量读取后，原生模式每批最多执行 4 个独立查询。检查、写入和派工单独执行。
 
-运行 `python -B -m unittest discover -s tests -v` 可复跑引擎回归。测试覆盖代理路由与工具权限、项目隔离、对话归档、变更回派、检查器和 Git 快照，模型协作用例使用模拟响应。BREATH-555 R3 已通过官方 CLI 生成 Gerber、BOM 和贴片坐标表，首件实物验证仍待完成。[测试](tests/) · [制造文件](hardware/BREATH-555-R3/fab/) · [技术设计](docs/DESIGN.md) · [实施记录](docs/IMPLEMENTATION.md)
+每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
+
+## 近期更新
+
+[改动编号规则](docs/CHANGES.md) · [按时间查看新旧编号对照](docs/CHANGES.md#历史对照表)
+
+| 日期 | 提交 | 源码版更新 |
+|---|---|---|
+| 2026-12-18 | [`a69d570`](https://github.com/Oarf203/Reda/commit/a69d5708b8e14c28251a9b82f00534a812ec88e3) | 发布 [INV48-CN R10 预研主板](projects/INV48-CN/R10/README.md)、控制模型和复核记录。53 个网络均已连通，整机安全尚未验证，禁止投板、上电或并网。 |
+| 2026-12-18 | [`6a9dbae`](https://github.com/Oarf203/Reda/commit/6a9dbae63c66622a75fb17c1b0f0979cd0997ba4) | **O** · 可在嘉立创 EDA 中[自动绘制多页原理图](docs/SCHEMATIC.md)。保存并重新打开工程后，逐项核对引脚接线和 PCB 焊盘。 |
+| 2026-12-17 | [`cc88bd9`](https://github.com/Oarf203/Reda/commit/cc88bd9134c18542ef0552c05171d1f518acb911) | **J–N** · 把工具分派、模型通信和回执存储拆成独立模块，新增代理和硬件技能的[离线回归检查](docs/ARCHITECTURE.md)。 |
+| 2026-12-16 | [`0c5bb51`](https://github.com/Oarf203/Reda/commit/0c5bb51544f886c85c9d5dff7fc97e622b0b05d2) | **I** · [比较 PCB 布局布线方案](docs/PCB-DESIGN.md)时，可查看未连通的网络数、走线总长和过孔数。选定方案后，可在工程副本上运行原生 DRC。 |
+| 2026-12-15 | [`a288a69`](https://github.com/Oarf203/Reda/commit/a288a69224363e567226d7aa80b8c4272a801bf4) | **E–H** · [工程视图](docs/ENGINEERING-VIEW.md)按项目和工序保留图页与选区。支持用嘉立创 EDA 打开临时副本、对比两块板的器件差异和检查模块复用条件。 |
+
+## 验证与开发
+
+在仓库根目录运行下列命令。离线评测使用脚本化模型和真实工具回执。真实供应商、EDA 编辑器和实物性能需要分别验证。
+
+```powershell
+python -B -X utf8 -m scripts.agent_eval
+python -B -X utf8 -m scripts.agent_eval --skills
+python -B -X utf8 scripts/isolated_regression.py --all
+```
+
+[源码导航](docs/FILES.md) · [架构与回归](docs/ARCHITECTURE.md) · [Agent 优化提案](docs/AGENT-ROADMAP.md) · [技术设计](docs/DESIGN.md) · [实施记录](docs/IMPLEMENTATION.md) · [开发路线](docs/ROADMAP.md)
 
 ## 许可证
 

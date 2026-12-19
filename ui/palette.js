@@ -31,8 +31,8 @@ const palette=(()=>{
       add('时间线','记录',()=>openOperations('timeline'));
       for(const [id,label] of [['resume_checks','断点检查'],['doctor','环境体检'],['evaluate','离线评测']])
         add(label,'诊断',()=>openOperations(id));
-      add('技能库','代理',()=>openLibrary(project,stage,'skills'));
-      add('插件库','代理',()=>openLibrary(project,stage,'plugins'));
+      add('能力管理 · 技能','代理',()=>openLibrary(project,stage,'skills'));
+      add('能力管理 · 插件','代理',()=>openLibrary(project,stage,'plugins'));
       add('代理配置、记忆与会话分段','代理',click('.agent-toggle'));
       for(const [page,label] of [['files','文件'],['proof','证据'],['activity','动态']])
         add('右栏 · '+label,'面板',click(`#tabs [data-page=${page}]`));

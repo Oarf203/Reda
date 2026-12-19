@@ -1,4 +1,4 @@
-"""S7. Shared operations for the reference agent, desktop and CLI."""
+"""F-07. Shared operations for the reference agent, desktop and CLI."""
 import json
 import re
 import sqlite3

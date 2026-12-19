@@ -640,7 +640,7 @@ with writer(project):
   await click('#manager-close');
   await click('#dv-close');
   if (env.REDA_CANVAS_DESKTOP==='1') {
-    const real=resolve('hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
+    const real=resolve('projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
     const stamp=readFileSync(real);
     execFileSync(env.REDA_PYTHON,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',real],{env});
     const inspectFrame=async label=>{

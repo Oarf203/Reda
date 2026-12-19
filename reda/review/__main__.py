@@ -54,13 +54,13 @@ def render(report):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='H4 只读审查。退出码 0 待人工复核，1 受阻，2 输入无效。')
+    cli = argparse.ArgumentParser(description='H-04 只读审查。退出码 0 待人工复核，1 受阻，2 输入无效。')
     for name in ('requirements','acceptance','execution_plan'):
         cli.add_argument(name,type=Path)
-    cli.add_argument('--project',type=Path,help='H3 使用的项目，用于检查工序顺序')
+    cli.add_argument('--project',type=Path,help='H-03 使用的项目，用于检查工序顺序')
     source = cli.add_mutually_exclusive_group()
-    source.add_argument('--refs',type=Path,help='S6 发布的 refs 目录，未提供则报告证据缺失')
-    source.add_argument('--analysis',type=Path,help='只诊断 reference_analyze 原始输出，不作为 S6 交接，始终受阻')
+    source.add_argument('--refs',type=Path,help='F-06 发布的 refs 目录，未提供则报告证据缺失')
+    source.add_argument('--analysis',type=Path,help='只诊断 reference_analyze 原始输出，不作为 F-06 交接，始终受阻')
     cli.add_argument('--changes',type=Path,help='待审查的 reda.changes.v1 清单')
     cli.add_argument('--out',type=Path,help='新建报告目录，不覆盖已有文件')
     cli.add_argument('--check',type=Path,help='用当前输入复核已有 review.json 是否仍然一致')

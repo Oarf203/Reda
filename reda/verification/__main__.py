@@ -1,4 +1,4 @@
-"""Recheck a saved H5 receipt and optionally export a new proposal for H5."""
+"""Recheck a saved H-05 receipt and optionally export a new proposal for H-05."""
 import argparse
 import json
 from pathlib import Path
@@ -82,10 +82,10 @@ def export(project,args,report):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='H6 只读复验。1 已知失败，2 证据不足或受阻；不代表已验收。')
-    cli.add_argument('receipt',type=Path,help='H5 apply 的完整 JSON 回执')
+    cli = argparse.ArgumentParser(description='H-06 只读复验。1 已知失败，2 证据不足或受阻；不代表已验收。')
+    cli.add_argument('receipt',type=Path,help='H-05 apply 的完整 JSON 回执')
     cli.add_argument('--project',type=Path,required=True)
-    cli.add_argument('--folder',required=True,help='H5 使用的项目内审查材料目录')
+    cli.add_argument('--folder',required=True,help='H-05 使用的项目内审查材料目录')
     cli.add_argument('--drc',help='项目内 DRC JSON，须附 snapshot 和 pcb_sha256')
     cli.add_argument('--check-format',action='store_true',help='调用嘉立创 CLI 检查候选 PCB 文件格式')
     cli.add_argument('--propose',action='store_true',help='仅提出受限修复清单，需另行审批')

@@ -1,4 +1,4 @@
-"""H7: reproducible local review materials, not a manufacturing release."""
+"""H-07: reproducible local review materials, not a manufacturing release."""
 from contextlib import contextmanager
 import json
 from pathlib import Path

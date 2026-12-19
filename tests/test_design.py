@@ -1,4 +1,4 @@
-"""D1-D5. Isolated board tests, including the real R3 as read-only input."""
+"""I-01–I-05. Isolated board tests, including the real R3 as read-only input."""
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ from reda.checks import schematic
 from test_pcb import fixture
 
 ROOT=Path(__file__).resolve().parents[1]
-R3=ROOT/'hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3'
+R3=ROOT/'projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3'
 
 
 class Design(unittest.TestCase):

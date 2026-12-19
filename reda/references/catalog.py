@@ -1,4 +1,4 @@
-"""S1 / S4. Per-project index and immutable evidence outside imported projects."""
+"""F-01 / F-04. Per-project index and immutable evidence outside imported projects."""
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from reda.core.digest import encode, fingerprint, sha
@@ -117,7 +117,7 @@ class Index:
 
 def roots(project):
     yield 'project', project.resolve()
-    yield 'hardware', Path(__file__).resolve().parents[2]/'hardware'
+    yield 'projects', Path(__file__).resolve().parents[2]/'projects'
     for i, raw in enumerate(os.environ.get('REDA_REFERENCE_ROOTS','').split(os.pathsep)):
         if raw.strip():
             yield f'library{i}', Path(raw).resolve()
@@ -196,7 +196,7 @@ def local(project, index, errors):
                 tags = str(meta.get('keywords',''))[:500]
                 license_id = str(meta.get('license') or 'unknown')[:80]
                 # The checked-in example profile belongs only to this exact board.
-                if key=='hardware' and origin=='hardware/BREATH-555-R3/BREATH-555-R3':
+                if key=='projects' and origin=='projects/BREATH-555-R3/BREATH-555-R3':
                     profile = root.parent/'examples/breath555/r3.topology.json'
                     if profile.is_file() and profile.resolve()==profile:
                         data = profile.read_bytes()

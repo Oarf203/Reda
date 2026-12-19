@@ -38,8 +38,8 @@ def render(plan):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='从 H1 需求生成验收清单。生成成功不代表工程通过验收。')
-    cli.add_argument('requirements',type=Path,help='H1 导出的 requirements.json')
+    cli = argparse.ArgumentParser(description='从 H-01 需求生成验收清单。生成成功不代表工程通过验收。')
+    cli.add_argument('requirements',type=Path,help='H-01 导出的 requirements.json')
     cli.add_argument('--out',type=Path,help='新建输出目录，写入 acceptance.json 和 acceptance.md')
     args = cli.parse_args(argv)
     try:

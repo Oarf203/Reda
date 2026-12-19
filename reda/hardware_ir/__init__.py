@@ -1,4 +1,4 @@
-"""S9–S10. Evidence-bound hardware model for one design revision."""
+"""G-01–G-02. Evidence-bound hardware model for one design revision."""
 import csv
 import os
 from pathlib import Path

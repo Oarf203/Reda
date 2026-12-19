@@ -1,4 +1,4 @@
-"""E1–E10. Single-phase full-bridge engineering study. Never grants manufacturing approval."""
+"""M-01–M-10. Single-phase full-bridge engineering study. Never grants manufacturing approval."""
 from pathlib import Path
 
 from reda.core.digest import fingerprint,sha

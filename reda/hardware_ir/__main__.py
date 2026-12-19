@@ -9,7 +9,7 @@ from .service import execute,TOOLS
 
 
 def main():
-    cli = argparse.ArgumentParser(description='Reda S9–S21 硬件工程工具')
+    cli = argparse.ArgumentParser(description='Reda G-01–G-13 硬件工程工具')
     cli.add_argument('operation',choices=TOOLS)
     cli.add_argument('--project',type=Path,required=True)
     cli.add_argument('--source',help='项目内工程清单或网表的相对路径')

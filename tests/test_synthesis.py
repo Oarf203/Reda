@@ -1,4 +1,4 @@
-"""Offline D7–D9 fixtures. No supplier data or hardware measurements."""
+"""Offline L-02–L-04 fixtures. No supplier data or hardware measurements."""
 import os
 from pathlib import Path
 import tempfile

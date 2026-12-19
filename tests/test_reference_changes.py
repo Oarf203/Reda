@@ -1,4 +1,4 @@
-"""Exercise real H1–H4 readers against a locally published S6 snapshot."""
+"""Exercise real H-01–H-04 readers against a locally published F-06 snapshot."""
 import json
 import os
 from pathlib import Path

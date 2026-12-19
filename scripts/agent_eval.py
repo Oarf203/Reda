@@ -1,4 +1,4 @@
-"""C12. Same grading for scripted contracts and explicitly requested provider calls."""
+"""K-12. Same grading for scripted contracts and explicitly requested provider calls."""
 import argparse
 import json
 import os
@@ -127,7 +127,7 @@ def evaluate(live=False,profile='',project=None,skills=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live',action='store_true',help='使用已配置模型，可能产生费用')
-    parser.add_argument('--skills',action='store_true',help='运行 K9 技能评测')
+    parser.add_argument('--skills',action='store_true',help='运行 N-09 技能评测')
     parser.add_argument('--profile',default='')
     parser.add_argument('--project',type=Path)
     args = parser.parse_args()

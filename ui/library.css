@@ -61,3 +61,45 @@
 .operations .workflow-form {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
 .operations .workflow-form input {flex:1 1 190px;min-width:0}
 .operations .workflow-form :is(select,button) {width:auto;max-width:100%}
+
+#manager:has(.cap-content) {width:min(680px,94vw)}
+.cap-tabs {display:flex;gap:6px;margin:10px 0 12px;flex-wrap:wrap}
+.cap-tabs button {flex:1;min-width:70px;justify-content:center}
+.cap-tabs button[aria-pressed=true] {box-shadow:inset 0 -3px var(--accent);font-weight:700}
+.cap-note {font-size:12px;line-height:1.6;margin:4px 0 10px;color:var(--muted,#536b60)}
+.cap-stale {border-left:3px solid #ae7928;padding:6px 10px;margin:8px 0;display:grid;gap:6px}
+.cap-stale div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cap-filter {display:flex;gap:6px;align-items:center;margin:8px 0}
+.cap-filter input {flex:1;min-width:0}
+.cap-list {display:grid;gap:2px}
+.cap-row {display:flex;align-items:center;gap:8px;padding-block:9px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;flex-wrap:wrap}
+.cap-row > label {display:flex;align-items:flex-start;flex:1;min-width:0;gap:9px}
+.cap-row > label > input {width:17px;height:17px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.cap-row > label > span {flex:1;min-width:0;display:grid;gap:3px}
+.cap-row > label small,.cap-row > small {white-space:pre-wrap;line-height:1.5}
+.cap-row > div:not(.cap-actions):not(.skill-preview) {flex:1;min-width:0;display:grid;gap:3px}
+.cap-badges {display:flex;gap:4px;flex-wrap:wrap}
+.cap-badge {display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;line-height:1.5;background:#e4ece6;color:var(--muted,#3d5549)}
+.cap-badge.warn {background:#f5e7c8;color:#7a5414}
+.cap-meta {flex:1 1 100%;display:grid;gap:2px;padding-left:26px}
+.cap-meta small {white-space:pre-wrap;line-height:1.5}
+.cap-actions {display:flex;gap:6px;flex-wrap:wrap}
+.cap-actions button {width:auto;flex:none}
+.cap-pack-head {display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+.cap-version {display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-block:4px;border-top:1px dashed var(--line)}
+.cap-version span {flex:1 1 180px;min-width:0}
+.cap-version button {width:auto;flex:none}
+.cap-version pre {flex:1 1 100%;max-height:24vh;overflow:auto;margin:4px 0 0;white-space:pre-wrap;font-size:12px}
+.cap-group-title {font-size:12px;margin:12px 0 2px;color:var(--muted,#536b60);text-transform:none}
+.cap-inline {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.cap-inline input {flex:1;min-width:120px}
+.cap-inline button {width:auto;flex:none}
+.cap-targets {margin:8px 0}
+.cap-targets label {display:flex;align-items:center;gap:6px;margin-block:5px}
+.cap-targets input {width:16px;height:16px;accent-color:var(--accent)}
+.cap-installed {margin:8px 0}
+.cap-content form {display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 0}
+.cap-content form input,.cap-content form textarea {flex:1;min-width:0}
+.cap-content form button {width:auto;flex:none}
+.cap-content footer {display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+.cap-content pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:32vh;overflow:auto}

@@ -1,4 +1,4 @@
-"""S11–S13. Versioned module snapshots and conservative interface checks."""
+"""G-03–G-05. Versioned module snapshots and conservative interface checks."""
 import json
 import math
 import re

@@ -1,4 +1,4 @@
-"""D5. Independently re-read the selected revision, never the optimizer's in-memory candidate."""
+"""I-05. Independently re-read the selected revision, never the optimizer's in-memory candidate."""
 import json
 import math
 

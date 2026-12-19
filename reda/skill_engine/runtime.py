@@ -9,12 +9,12 @@ from uuid import uuid4
 
 from reda.core import security
 from reda.core.digest import fingerprint, sha
-from reda.core.expression import calculate
 from reda.core.pagination import page
 from reda.core.jsonio import parse_json
 from reda.core.preferences import preferences
 from reda.core.text import terms
 from .instructions import skills
+from .numeric import numeric
 from . import packages as p
 
 MANUAL = ContextVar('user_skill', default='')
@@ -81,7 +81,7 @@ def score(query, m, wanted=None):
     query = query.casefold()
     if wanted is None:
         wanted = terms(query)
-    fields = (m['name'], m['title'], *m['tags'])
+    fields = (m['name'], m['title'], *m['tags'], *m.get('keywords', ()))
     labels, description, groups = index_terms(fields, m['description'])
     exact = any(x.casefold() in query for x in fields if len(x)>=2)
     concepts = sum(any(x in query for x in group) for group in groups)
@@ -89,29 +89,65 @@ def score(query, m, wanted=None):
             + min(3,len(wanted & description)))
 
 
-def recommendations(stage,query,selected):
+def _reason(query, m, wanted):
+    query = query.casefold()
+    fields = (m['name'], m['title'], *m['tags'], *m.get('keywords', ()))
+    reasons = []
+    hit = [x for x in fields if len(x)>=2 and x.casefold() in query]
+    if hit:
+        reasons.append('匹配「'+hit[0]+'」')
+    labels, description, groups = index_terms(fields, m['description'])
+    concepts = [group[0] for group in groups if any(x in query for x in group)]
+    if concepts:
+        reasons.append('概念：'+'、'.join(concepts[:3]))
+    overlap = wanted & labels
+    if overlap:
+        reasons.append('关键词：'+'、'.join(sorted(overlap)[:3]))
+    if m.get('manual'):
+        reasons.append('仅手动 /'+m['name'])
+    return '；'.join(reasons) or '说明匹配'
+
+
+def recommendations(stage,query,selected,stats=None):
     wanted = terms(query)
     for key,m,manual,group in entries(stage):
         explicit = MANUAL.get()==m['name']
         if manual and not explicit:
             continue
         rank = score(query, m, wanted)
-        if rank or explicit:
-            yield (1000 if explicit else rank),dict(id=m['name'],name=m['title'],enabled=key in selected,
-                                                    kind='pack',steps=len(group))
+        if not rank and not explicit:
+            continue
+        bonus = 0.0
+        if stats:
+            item = stats.get(m['name']) or {}
+            if item.get('rated'):
+                bonus = 0.1*min(3,item.get('useful',0))-0.2*min(3,item.get('incorrect',0))
+        reason = '用户显式调用' if explicit else _reason(query,m,wanted)
+        if bonus>0:
+            reason += '；历史反馈良好'
+        elif bonus<0:
+            reason += '；历史反馈需复核'
+        yield ((1000 if explicit else rank+bonus),dict(
+            id=m['name'],name=m['title'],enabled=key in selected,kind='pack',
+            steps=len(group),reason=reason))
 
 
 def discover(project,stage,query):
     from reda.skills.registry import catalog
+    from reda.skill_engine import metrics
     selected = preferences(project,stage)['skills']
     aliases = dict(edit_schematic='修改原理图',sync_pcb='同步 PCB',set_value='参数 阻值 容值',
                    replace_component='换料 替换器件',place_components='布局 摆放',route_pcb='布线 走线')
-    pool = [dict(id=k,name=name,enabled=k in selected) for k,(name,_) in skills().items()]
-    pool.extend(dict(id=k,name=aliases.get(k,k),**v,requires='H4 + H5') for k,v in catalog().items()
+    pool = [dict(id=k,name=name,enabled=k in selected,reason='工具名称匹配') for k,(name,_) in skills().items()]
+    pool.extend(dict(id=k,name=aliases.get(k,k),reason='硬件操作匹配',**v,requires='H4 + H5') for k,v in catalog().items()
                 if stage in ('project',v['stage']))
     wanted = terms(query)
     ranked = [(len(wanted & terms(row['name']+' '+row['id'])),row) for row in pool]
-    ranked.extend(recommendations(stage,query,selected))
+    try:
+        stats = metrics.quality(project,stage)
+    except (ValueError, OSError):
+        stats = None
+    ranked.extend(recommendations(stage,query,selected,stats))
     return dict(matches=[row for score,row in sorted(ranked,key=lambda pair:-pair[0]) if score][:5])
 
 
@@ -121,25 +157,6 @@ def enabled(project,actor):
         for key,m,manual,group in entries(actor):
             if key in keys and (not manual or MANUAL.get()==m['name']):
                 yield m['name'],group
-
-
-def numeric(text,params):
-    """First line is the exact input contract. Only finite numeric literals enter the AST."""
-    header,_,code = text.partition('\n')
-    bounds,values = parse_json(header),parse_json(params)
-    if (not isinstance(bounds,dict) or not isinstance(values,dict)
-            or bounds.keys()!=values.keys() or len(values)>16):
-        raise ValueError('计算参数与技能声明不符')
-    lines = []
-    for key,value in values.items():
-        limits = bounds[key]
-        if (not re.fullmatch('[a-z][a-z0-9_]{0,31}',key)
-                or not isinstance(limits,list) or len(limits)!=2
-                or any(type(n) not in (int,float) for n in [value,*limits])
-                or not limits[0]<=value<=limits[1]):
-            raise ValueError('计算参数类型或范围无效')
-        lines.append(f'{key}={value!r}')
-    return calculate('\n'.join([*lines,code]))
 
 
 def record(project,actor,skill,digest,action,status):

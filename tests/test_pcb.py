@@ -209,7 +209,7 @@ class PCB(unittest.TestCase):
     def test_real_drc(self):
         from reda.ops import workspace
         from reda.verification import _drc
-        path=Path(__file__).resolve().parents[1]/'hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3'
+        path=Path(__file__).resolve().parents[1]/'projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3'
         workspace.adopt(self.project,path)
         source='engineering/BREATH-555-R3/BREATH-555-R3.eprj3'
         ir=read(self.project,source)

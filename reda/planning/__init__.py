@@ -1,4 +1,4 @@
-"""Read-only task planning over H1, H2 and the project stage directory."""
+"""Read-only task planning over H-01, H-02 and the project stage directory."""
 from reda.core.digest import plan_digest
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path

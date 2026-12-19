@@ -1,4 +1,4 @@
-"""E5–E7. Center-aligned unipolar PWM and a cycle-rate RMS voltage loop."""
+"""M-05–M-07. Center-aligned unipolar PWM and a cycle-rate RMS voltage loop."""
 import math
 from decimal import Decimal
 from math import sin, cos, pi, sqrt

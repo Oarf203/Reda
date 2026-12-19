@@ -2,11 +2,11 @@
 
 ## 下一步
 
-当前样板为 [BREATH-555 R3](../hardware/BREATH-555-R3/)。优先进行首件验证，再按[对照计划](PLAN.md)独立复刻。
+当前样板为 [BREATH-555 R3](../projects/BREATH-555-R3/)。优先进行首件验证，再按[对照计划](PLAN.md)独立复刻。
 
 ## 工作台历史基线（2026-12-11）
 
-工作台实现已推送 GitHub `main`，提交 `f703b11`。从[首页](../README.md)启动桌面版，从[实施记录](IMPLEMENTATION.md)定位代码。当前模型回复、派单、记忆、变更审批和项目文件管理均有本地入口。
+提交 `2ed4118` 包含多代理工作台、工序验收和项目版本管理。启动方式见[首页](../README.md)，模块分工见[实施记录](IMPLEMENTATION.md)。
 
 ## 可复查的结果
 
@@ -42,12 +42,12 @@
 
 ```powershell
 # 打开工程（返回 sessionId 后立刻 invoke）
-lceda-pro open --path "hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3"
+lceda-pro open --path "projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3"
 
 # 原理图 / PCB DRC（无界面）
 #   sch_Drc.check(false,false,true)   → [violations]
 #   pcb_Drc.checkDetailed()           → { state, totalCount, violations[] }
 
 # 复现网表核对
-python -B hardware/BREATH-555-R3/review.py
+python -B projects/BREATH-555-R3/review.py
 ```

@@ -253,7 +253,7 @@ function render() {
   stageHead(center,project,stage,data,s);
   const bar=el('div','',center);bar.className='chat-toolbar';
   el('strong',stage?'工序代理':'项目主代理',bar);
-  menu(bar,'技能与插件',[['技能库',()=>openLibrary(project,stage,'skills')],['插件库',()=>openLibrary(project,stage,'plugins')]]);
+  menu(bar,'技能与插件',[['能力管理',()=>openLibrary(project,stage,'skills')]]);
   const toggle=el('button','代理',bar);toggle.title='代理模型、职责、记忆与会话分段';toggle.setAttribute('aria-expanded','false');
   toggle.className='agent-toggle';
   const box=el('section','',center);box.className='chat-options';box.hidden=true;

@@ -8,6 +8,7 @@
 # 流水线状态与运行产物
 .pipeline/
 out/
+/tmp/
 /proofs/
 *.log
 

@@ -1,4 +1,6 @@
-# Reda 主代理 C1–C12 使用说明
+# Reda 主代理 K-01–K-12 使用说明
+
+本文说明当前可用的操作。已复现的限制、改进优先级和验收用例见 [Agent 优化提案](AGENT-ROADMAP.md)。
 
 ## 从对话开始
 
@@ -10,20 +12,20 @@
 
 核查回执中的工具名、证据编号和数值。总损耗上限约 6.55 W，属于目标推导。需要检查实测记录才能判断实物是否达标。
 
-## C1–C4 工具与工作区
+## K-01–K-04 工具与工作区
 
 - 统一声明见 `reda/model/tool_registry.py`。文本和原生函数调用都校验参数，后台只读限制、插件禁用和安全中心策略仍然生效。
 - 主代理可直接调用 workflow_plan、workflow_find、workflow_inverter、workflow_propose、workflow_preview、workflow_apply、workflow_verify、workflow_delivery、workflow_export、workflow_check、workflow_capture、workflow_dispatch 和 workflow_capabilities。除 plan、find 外，参数放在 params 内的 JSON 对象字符串中。例子见下文。
-- Hardware IR 命令由服务的签名生成，名字加 hardware_ 前缀。直接 apply 和 restore 不向模型开放。普通元件改动走 H4 审查及 H5 单次审批。PCB、原理图、模块组合的专用副本操作仍由对应执行器检查项目授权。
+- Hardware IR 命令由服务的签名生成，名字加 hardware_ 前缀。直接 apply 和 restore 不向模型开放。普通元件改动走 H-04 审查及 H-05 单次审批。PCB、原理图、模块组合的专用副本操作仍由对应执行器检查项目授权。
 - file_search 搜索文件名与文本，每页最多 5 个匹配。line 为 0 表示文件名。搜索限制为 1500 个文件、4 MiB 文本和 3 秒。limited 或 skipped 非空时不可推断工程中没有匹配。file_read 只读工程内白名单 UTF-8 文本，每文件不超过 256 KiB。禁止隐藏路径、链接和部分敏感文件名。文件名过滤无法识别普通文档里的所有机密，外发前仍需审查。
-- draft_edit 使用相对路径保存全文到配置目录的 agent.sqlite3。新建时 expected 填 new，更新时填 draft_read 返回的 sha256。每个路径保留 8 版，draft_restore 用当前摘要回退。草稿不自动覆盖项目输入，不能用来伪造 H4、H5 证据。
+- draft_edit 使用相对路径保存全文到配置目录的 agent.sqlite3。新建时 expected 填 new，更新时填 draft_read 返回的 sha256。每个路径保留 8 版，draft_restore 用当前摘要回退。草稿不自动覆盖项目输入，不能用来伪造 H-04、H-05 证据。
 - python_calc 解释数值表达式与简单赋值，支持 pi、e、sqrt、sin、cos、log、log10、exp、hypot、abs、min 和 max。上限 2048 字符、256 个语法节点。draft_check 只支持 json、calc、stats。没有开放宿主 shell、任意 Python 程序、外部工程脚本或插件脚本。
 
 ```json
 {"tool":"workflow_inverter","args":{"params":"{\"file\":\"@demo\",\"simulate\":false}"}}
 ```
 
-## C5–C8 执行、恢复、修复与证据
+## K-05–K-08 执行、恢复、修复与证据
 
 task_plan 接受 steps 数组的 JSON 字符串，限制 1 到 16 步。按声明顺序串行执行，after 只能引用前面的步骤。每个子步骤使用真实工具，消耗本轮工具额度。只接受 agent_tasks.PLANNABLE 内的分析命令。独立工序并发使用 delegate_parallel。
 
@@ -33,12 +35,12 @@ task_plan 接受 steps 数组的 JSON 字符串，限制 1 到 16 步。按声�
 
 - task_status 省略 id 时列出最近 10 个计划。进程意外退出后，可用 task_resume 加 id 重新执行中断的分析步。正在执行的任务持有排他锁。每计划最多尝试 24 次。模型调用仍受配置中的每轮工具、时间、Token 和费用限制。计费限制按请求返回的 usage 核算，单次请求有超出预算的可能。
 - paused 表示本轮额度用完，blocked 表示遇到错误、证据不足或总尝试次数耗尽。修复前置条件后用 task_plan 携带原 id 和完整新计划保留已完成前缀。已读文件或已完成的草稿摘要失效时建立新计划。completed 只表示分析步骤完成，不授权制造。
-- draft_repair 可自动清除最多三处 JSON 末尾逗号，或验证模型给出的 JSON / 数值草稿候选全文。失败保留原版，成功写入后回读复验。硬件问题用 workflow_verify 的 propose 参数请求现有 H6 修复建议。引脚同步以外的故障可能需要人工定位。任何新硬件候选都要重新预览和授权。
+- draft_repair 可自动清除最多三处 JSON 末尾逗号，或验证模型给出的 JSON / 数值草稿候选全文。失败保留原版，成功写入后回读复验。硬件问题用 workflow_verify 的 propose 参数请求现有 H-06 修复建议。引脚同步以外的故障可能需要人工定位。任何新硬件候选都要重新预览和授权。
 - evidence_search 按关键字检索历史工具结果，evidence_read 传 id 和 offset 分页读取。默认按项目、代理、任务隔离，主对话共享项目主代理的记录。每个范围最多 64 条，每条 2 MiB。历史记录不能代替当前文件复验。工具返回 truncated 时先查 evidence_id。超出存储上限时缩小查询范围。
-- 工程交接依赖当前 spec.md、S6 参考交接和经 H4 验证的执行清单。workflow_propose 返回 evidence_id，workflow_materialize 按该编号把原始材料保存到新的 agent- 前缀目录，传 folder 给 workflow_preview。核对 request 后调用 workflow_apply。项目权限与 H5 单次授权分开检查，项目授权尚未生效时可能要重新申请 H5。禁止自动批准或自动重发未确认的写入。
-- workflow_verify 可将 apply 返回的 evidence_id 作为 receipt_id 传入。交付前分别保存 apply、verify 回执，使用 materialize 返回的文件路径作为 receipt、verification_file。交付草案继续由 H7 复查。授权状态与工程状态以执行器回执为准。
+- 工程交接依赖当前 spec.md、F-06 参考交接和经 H-04 验证的执行清单。workflow_propose 返回 evidence_id，workflow_materialize 按该编号把原始材料保存到新的 agent- 前缀目录，传 folder 给 workflow_preview。核对 request 后调用 workflow_apply。项目权限与 H-05 单次授权分开检查，项目授权尚未生效时可能要重新申请 H-05。禁止自动批准或自动重发未确认的写入。
+- workflow_verify 可将 apply 返回的 evidence_id 作为 receipt_id 传入。交付前分别保存 apply、verify 回执，使用 materialize 返回的文件路径作为 receipt、verification_file。交付草案继续由 H-07 复查。授权状态与工程状态以执行器回执为准。
 
-## C9–C11 检索、并发与技能
+## K-09–K-11 检索、并发与技能
 
 research_search 默认走 Crossref，source 为 brave 时使用环境变量 REDA_BRAVE_API_KEY。只有公开关键词会发给对应检索服务，审批资源显示关键词。返回资料依然属于未核验数据。不会自动追踪链接。现有 P1 参考来源、许可证检查与候选对比流程保持独立。
 
@@ -50,7 +52,7 @@ delegate_parallel 接受 tasks 对象的 JSON 字符串，键为当前 stage_dir
 {"name":"逆变器损耗复核","body":"分别列出开关、导通和辅助电源损耗，记录测试条件与证据来源。"}
 ```
 
-## C12 验证与边界
+## K-12 验证与边界
 
 在仓库根目录运行以下命令。
 

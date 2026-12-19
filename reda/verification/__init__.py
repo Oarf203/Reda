@@ -1,4 +1,4 @@
-"""Recheck an applied H5 operation against current review material and both designs."""
+"""Recheck an applied H-05 operation against current review material and both designs."""
 import json
 from pathlib import Path
 import re

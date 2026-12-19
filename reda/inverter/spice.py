@@ -1,4 +1,4 @@
-"""E7. Re-play an internally generated bridge voltage in an independent LC solver."""
+"""M-07. Re-play an internally generated bridge voltage in an independent LC solver."""
 from pathlib import Path
 import math
 import re

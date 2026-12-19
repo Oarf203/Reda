@@ -7,13 +7,13 @@ from . import capture,find,inspect
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='H8 本项目经验，仅作复核提示，不签认、不跨项目共享。')
+    cli = argparse.ArgumentParser(description='H-08 本项目经验，仅作复核提示，不签认、不跨项目共享。')
     cli.add_argument('--project',required=True)
     cli.add_argument('--check-format',action='store_true',help='允许重跑原交付使用的嘉立创格式检查')
     commands = cli.add_subparsers(dest='cmd',required=True)
     for op in ('inspect','capture'):
         parser = commands.add_parser(op,help='只读预览' if op=='inspect' else '登记来源供本项目复用')
-        parser.add_argument('folder',help='H7 交付目录')
+        parser.add_argument('folder',help='H-07 交付目录')
         parser.add_argument('--prior',help='仅用于网表漏同步修复前后的交付对照')
     search = commands.add_parser('find',help='重验最近 20 个来源并按工序及关键词检索')
     search.add_argument('--query',default='')

@@ -6,7 +6,7 @@ from reda.core.jsonio import mapping
 
 
 def from_library(project,selection):
-    """Materialize the previously verified S11–S13 interface graph, including local nets."""
+    """Materialize the previously verified G-03–G-05 interface graph, including local nets."""
     from . import modules
     mapping(selection,'composition')
     instances=mapping(selection.get('instances'),'instances')

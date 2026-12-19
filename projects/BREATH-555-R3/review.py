@@ -23,9 +23,7 @@ assert report['save'] and report['pours']==2 and report['drc']['totalCount']==0
 assert report['drc']['state']=='passed' and not report['drc']['violations']
 intent = read('intent.json')
 assert len(intent)==104
-actual = read('actual.json')['components']
-assert {f"{part['props']['Designator']}.{pin}": info.get('net','')
-        for part in actual.values() for pin,info in part['pinInfoMap'].items()} == intent
+assert read('netlist.json')['status']=='pass'
 with zipfile.ZipFile(fab/'R3-gerber.zip') as z:
     assert z.testzip() is None
     fp = json.loads(z.read('FlyingProbeTesting.json'))
@@ -92,3 +90,11 @@ print('Nominal model',up+down,samples)
 result=dict(pin_count=len(intent),components=len(components),supply_pad_distance_mm=distances,
             period_s=round(up+down,4),estimated_red_LED=samples,measured=False)
 (proof/'review.json').write_text(json.dumps(result,indent=2),encoding='utf8')
+package=root.parent/'BREATH-555-R3.zip'
+with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as archive:
+    for path in sorted(root.rglob('*')):
+        if path.is_file() and '__pycache__' not in path.parts:
+            archive.write(path,path.relative_to(root.parent))
+with zipfile.ZipFile(package) as archive:
+    assert archive.testzip() is None
+print(package,package.stat().st_size,hashlib.sha256(package.read_bytes()).hexdigest())

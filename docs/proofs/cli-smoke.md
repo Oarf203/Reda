@@ -1,14 +1,12 @@
 # CLI 冒烟记录（2026-12-08）
 
-> 目的：确认立创 EDA 专业版桌面端的 CLI 在本机可用，并摸清它能查什么。
-> 结论先说：**可用**，而且比预期深——`doc` 命令族能离线查到 728 个编辑器 API 类型
-> 和 199 个设计文件格式类型，我们后面每一道工序都有对应的类型可依。
+> 嘉立创 EDA 专业版的 `doc` 命令支持离线查询。本次测试查到 728 个编辑器 API 类型和 199 个设计文件格式类型。
 
 ## 环境
 
 | 项 | 值 |
 |---|---|
-| 可执行文件 | `D:\JLC\lceda-pro\lceda-pro.exe` |
+| 可执行文件 | `lceda-pro.exe`，通过 `PATH` 查找 |
 | 版本 | `JLCEDA Pro 4.1.123.e61f456f` |
 | 运行模式 | `HALF_OFFLINE`（`lceda-pro mode query`） |
 | 适配器探活 | `doctor` → `ok:true`，endpoint `JLCEDAPro15327e3b`，`connected:false`（当前没有编辑器窗口） |
@@ -43,7 +41,7 @@
 ## 复现
 
 ```powershell
-$exe = 'D:\JLC\lceda-pro\lceda-pro.exe'
+$exe = (Get-Command lceda-pro.exe -CommandType Application -ErrorAction Stop).Source
 # 注意：PowerShell 的 & 和 > 抓不到它的 stdout（官方帮助里明说）
 Start-Process $exe -ArgumentList 'doctor' -NoNewWindow -Wait -RedirectStandardOutput doctor.json
 Start-Process $exe -ArgumentList 'doc','api' -NoNewWindow -Wait -RedirectStandardOutput api.json

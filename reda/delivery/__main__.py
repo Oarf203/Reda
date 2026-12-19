@@ -7,9 +7,9 @@ from . import build,check,export
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='H7 本地交付草案；0 表示命令完成，不代表放行。')
+    cli = argparse.ArgumentParser(description='H-07 本地交付草案；0 表示命令完成，不代表放行。')
     cli.add_argument('--project',required=True)
-    cli.add_argument('--check-format',action='store_true',help='显式复跑 H6 使用的嘉立创格式检查')
+    cli.add_argument('--check-format',action='store_true',help='显式复跑 H-06 使用的嘉立创格式检查')
     cmds = cli.add_subparsers(dest='cmd',required=True)
     draft = cmds.add_parser('build',help='项目内使用相对路径，输出到未使用的一级目录')
     for field in ('folder','receipt','verification','out'):

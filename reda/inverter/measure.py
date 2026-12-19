@@ -1,4 +1,4 @@
-"""E10. Independently evaluate recorded AC real power and true RMS readings."""
+"""M-10. Independently evaluate recorded AC real power and true RMS readings."""
 from .loss import number
 
 

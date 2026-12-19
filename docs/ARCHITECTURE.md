@@ -1,0 +1,46 @@
+# Reda 模块边界与回归检查 J-01–J-10
+
+Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工序、技能包、项目数据库和 Hardware IR 文件格式保持兼容。使用者可以继续从工作台打开原来的项目。
+
+## 一次请求如何执行
+
+1. 桌面端按项目和工序的稳定标识保存草稿和运行状态。`ui/chat.js` 启动流式请求，`ui/state.js` 按运行实例过滤迟到的事件。切换标签只切换显示范围。
+2. `model/conversations.py` 装配记忆、权限范围和工程快照。`model/orchestrator.py` 驱动推理循环，启动工具前核对可用范围、预算、重复调用和调用编号。
+3. `model/providers.py` 保留原入口。配置校验、备用路由、协议编解码、请求传输和冷却分别由专门模块负责。用量不完整时不能推断整轮费用。
+4. `model/dispatch.py` 分派主代理和工序工具，遵守停用项、审批与只读限制。只有已声明可重试且被本地检查器归类为临时读失败的操作，才能在预算内再试一次。工程写入不得自动重发。
+5. `hardware_ir/facts.py` 将文件摘要、基线、变更和复验绑定到同一快照。工程副本仍须经执行器回读，H-04 审查、H-05 单次授权和 H-06 复验分别生效。快照变化会使依赖它的回执失效。
+6. `model/receipts.py` 输出回执并压缩旧记录。桌面端显示工具进度、任务状态和工程证据。模型回复和工具参数不进入全局进度通知。
+
+## 维护入口
+
+| 阶段 | 修改位置 | 需要保护的边界 |
+|---|---|---|
+| J-01 公共契约 | `core/contracts/`、`core/config.py`、`core/preferences.py`、`core/paths.py` | 旧摘要算法和序列化不变。设置目录随请求解析 |
+| J-02 工具声明 | `core/contracts/operations.py`、`model/tool_registry.py`、`application/capabilities.py` | 工具参数、代理范围、数据范围和权限分别核对。新增硬件处理器必须有对应权限。禁止向模型开放任意补丁和恢复操作 |
+| J-03 代理运行 | `model/budget.py`、`model/dispatch.py`、`model/receipts.py` | 子任务和重试共享本轮额度。并发读取保留调用顺序 |
+| J-04 模型接入 | `model/profiles.py`、`model/routing.py`、`model/transport.py`、`model/health.py` | 备用模型须保持数据范围、工具模式与单价，禁止重发部分响应 |
+| J-05 技能引擎 | `skill_engine/` 下的清单、扫描、依赖、存储、版本和运行模块 | 不依赖模型包。外部附件只作数据，计算走受限数值解释器 |
+| J-06 硬件工程 | `hardware_ir/document.py`、`layout.py`、`facts.py`、`edit.py` | 区分未知、失败和快照过期。候选发布前后检查源工程与回读结果 |
+| J-07 外部工具 | `integrations/` | 立创会话先验证副本路径。FreeCAD 只交换版本绑定的毫米制数据。ngspice 使用模板。项目版本走独立 Git 索引 |
+| J-08 存储 | `core/database.py`、`model/thread_store.py`、`model/job_inputs.py` | 连接不跨项目复用。旧表由各业务模块初始化。事务异常回滚，关闭连接。后台输入绑定当前任务 |
+| J-09 工作台 | `ui/state.js`、`providers.js`、`chat.js`、`tool-progress.js`、`timeline.js`、`drawing-surface.js` | 保留脚本加载顺序和现有工作台入口。多项目并行时仅更新对应运行实例 |
+| J-10 性能和回归 | `scripts/check_architecture.py`、`tests/test_structure.py`、`scripts/test-ui-state.mjs` | 最多缓存 256 组技能元数据分词，不缓存问题、授权、启用状态或验证结论。符号排序先建立位号索引 |
+
+## 本地验证
+
+在仓库根目录执行。桌面交互测试需要 Windows、Node、WebView2 和本地 Rust 构建依赖。
+
+```powershell
+python -B -X utf8 scripts/check_architecture.py
+python -B -X utf8 scripts/isolated_regression.py test_structure
+node scripts/test-ui-state.mjs
+python -B -X utf8 -m scripts.agent_eval
+python -B -X utf8 -m scripts.agent_eval --skills
+python -B -X utf8 scripts/isolated_regression.py --all
+$env:REDA_CANVAS_DESKTOP='0'
+python -B -X utf8 scripts/isolated_regression.py --desktop
+```
+
+架构检查扫描包内显式导入，检查顶层依赖环、直接双向依赖、模型层反向依赖和 SQLite 连接入口。函数内的多跳调用环和动态导入仍需结合运行测试检查。测试覆盖冷启动、拒绝关闭路径不符的原生会话、项目隔离、只读数据库、元数据缓存失效和预算缺失。
+
+离线回归使用临时项目和测试模型。它不能证明实际供应商可用、原生 EDA 可执行、实物性能达标或制造放行。参见[逐文件说明](FILES.md)、[工程视图](ENGINEERING-VIEW.md)、[技能引擎](SKILL-ENGINE.md)和[已有架构回归](ARCHITECTURE-BASELINE.md)。

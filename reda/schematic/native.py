@@ -1,4 +1,4 @@
-"""G2/G3. Only open fresh Reda-owned workspaces. No model-provided JS or session IDs."""
+"""O-02/O-03. Only open fresh Reda-owned workspaces. No model-provided JS or session IDs."""
 from contextlib import contextmanager
 from pathlib import Path
 import json

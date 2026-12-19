@@ -31,11 +31,4 @@ U1 为 TP4056，R4 从 1.2 kΩ 改为 5.1 kΩ，设计目标约 0.2 A，实际�
 
 - `checks/actual.json`、`intent.json` 和 `netlist.json` 给出官方导出网表、预期接线及比较结果。`pcb.js.json` 包含原理图提示与 PCB DRC。
 - `fab` 为本版官方导出。`python -B review.py` 复核贴片表、物料、飞针网络和理论电流并重新打包。脚本不执行新的官方 DRC，也不重建铜层连通图。
-
-## 复查与版本
-
-![R3 双层 PCB](fab/R3-board.png)
-
-R3 基于早期工程，用嘉立创 EDA 专业版命令行和专用脚本改版。这里提供可直接打开的文件夹工程，已替换本机账户标识。编辑时请保留原理图与 PCB 的目录结构。`checks` 中的报告记录导出时的状态，修改后需重新生成。只需离线复核时，在本目录运行 `python -B review.py`。
-
-[验收记录](../../docs/验收报告.md) · [离线样例](../../examples/breath555/) · [首件评审包](../BREATH-555-R3.zip)
+- `build.py`、`sch.js`、`pcb.js` 记录本机生成过程，依赖原始 BREATH-555、Reda 及本地库。运行生成器会重写本目录的设计，日常打开和修改请直接使用 EDA。

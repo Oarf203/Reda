@@ -1,4 +1,4 @@
-"""Read the published S6 bundle without opening the reference database or running source files."""
+"""Read the published F-06 bundle without opening the reference database or running source files."""
 import json
 from pathlib import Path
 import re

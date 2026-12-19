@@ -44,7 +44,7 @@ python -m reda.engine check topology --netlist examples/breath555/pins.enet.json
 `rails_v` 按本板实际网络名给出对参考地的电压上下限。常见地网默认 0 V，其他电压不从网名猜测。按正端最小值减负端最大值、正端最大值减负端最小值核对整个区间。自定义规则按完整型号匹配，必须注明出处，不能覆盖内置规则。内置规则来自 TI 手册 SLFS043K §4、§5.3 和 SBOS833R §6、§7.3，限已支持的八脚 TLC555 和 TLV9002 型号。当前检查供电脚和推荐电压，未覆盖所有引脚限制、温度、绝对最大额定值或芯片工作状态。
 
 ```powershell
-python -m reda.engine check topology --netlist hardware/BREATH-555-R3/checks/actual.json --profile examples/breath555/r3.topology.json --strict
+python -m reda.engine check topology --netlist projects/BREATH-555-R3/checks/actual.json --profile examples/breath555/r3.topology.json --strict
 ```
 
 上例需本地有 R3 导出的网表。配置取自 R3 设计说明。预期 U2 的 TLC555QDRG4 低于推荐供电下限，严格检查返回 `1`。按理想阈值算出的周期不能证明该器件会正常振荡。

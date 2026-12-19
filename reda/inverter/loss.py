@@ -1,4 +1,4 @@
-"""E3–E4. Rated, resistive-load engineering estimates in SI units."""
+"""M-03–M-04. Rated, resistive-load engineering estimates in SI units."""
 from math import pi, sqrt
 
 

@@ -1,6 +1,6 @@
 # Reda 逐文件说明
 
-路径从仓库根目录起算。索引包含源码、脚本、模板、测试、文档、样例和随库保存的硬件评审文件。用户项目 `projects/`、临时目录 `tmp/`、本机配置和构建缓存不逐项列入。
+路径从仓库根目录起算。索引包含源码、脚本、模板、测试、文档、样例和随库保存的硬件评审文件。项目统一收纳在 [projects/](../projects/README.md) 下，每个项目一个目录；临时目录 `tmp/`、本机配置和构建缓存不逐项列入。
 
 ## 按任务查找
 
@@ -8,12 +8,12 @@
 |---|---|
 | 桌面操作如何进入 Python | [界面](#界面) 的 `ui/app.js` → `shell/src/main.rs` → [引擎与工程](#引擎与工程) 的 `reda/engine/dashboard.py`。 |
 | 模型如何选用工具 | [代理与工序](#代理与工序) 中先看 `conversations.py` 选择代理和模型，再看 `orchestrator.py` 分派工具、`providers.py` 发出请求。 |
-| 技能为何未出现或无法调用 | 先查[技能引擎](#技能引擎-k1k10)的工序范围、版本和手动限制，再查[代理偏好](#本地数据位置)与模型的数据范围。具体操作见[技能使用说明](SKILL-ENGINE-K1-K10.md)。 |
-| 如何从需求走到工程交付 | [项目工作流](#项目工作流-h1h8) 负责阶段衔接，[参考检索](#参考设计检索-s1s8) 负责证据交接，[统一硬件模型](#统一硬件模型与模块组合) 负责工程读取与候选变更。 |
-| 如何核查板上连接和性能 | 分别查[逻辑拓扑](#电路分析与手册)、[铜箔与布线](#pcb-布局布线与机械协同)、[逆变器分析](#单相逆变器-e1e10)和[工程视图](ENGINEERING-VIEW.md)。 |
+| 技能为何未出现或无法调用 | 先查[技能引擎](#技能引擎-n-01n-10)的工序范围、版本和手动限制，再查[代理偏好](#本地数据位置)与模型的数据范围。具体操作见[技能使用说明](SKILL-ENGINE.md)。 |
+| 如何从需求走到工程交付 | [项目工作流](#项目工作流-h-01h-08) 负责阶段衔接，[参考检索](#参考设计检索-f-01f-08) 负责证据交接，[统一硬件模型](#统一硬件模型与模块组合) 负责工程读取与候选变更。 |
+| 如何核查板上连接和性能 | 分别查[逻辑拓扑](#电路分析与手册)、[铜箔与布线](#pcb-布局布线与机械协同)、[逆变器分析](#单相逆变器-m-01m-10)和[工程视图](ENGINEERING-VIEW.md)。 |
 | 如何复现问题 | 从[回归测试](#回归测试)找对应模块，用[评测脚本与基线](#评测脚本与基线)比较结果。 |
 
-本文中的 E1 在模型调用语境中指原生工具执行，在逆变器文档中指该专项的第一步。工序 P 编号的显示规则见[工序模板](#工序模板)。
+按提交时间查阅[改动编号对照表](CHANGES.md)。执行引擎从 D-01 开始，逆变器分析从 M-01 开始。工序 P 编号的显示规则见[工序模板](#工序模板)。
 
 ## 安全中心
 
@@ -25,8 +25,9 @@
 
 - 左栏顶部「全部项目」管理置顶与分组，「＋ 新建项目」展开后填写名称和模型方案。「工作区设置」收纳安全中心、模型设置、回收站、诊断和壁纸。「停止」固定在左栏底部。
 - 中栏工序头显示当前工序状态、上一/下一工序和「运行 Pn」。项目主代理的工序头显示通过进度、「决策台账」和「检查报告」。
-- 选择项目主代理或某道工序，打开「技能与插件 → 技能库」。可按名称搜索、预览技能包正文与附件、查看调用记录并反馈。每个代理最多勾选四项。自建短指令在本机共享，删除会使它在所有项目失效。
-- 「技能与插件 → 插件库」按当前代理列出已登记的内置工具，取消勾选后保存即可停用。后台分析仍受只读限制。此处不加载外部可执行插件。
+- 选择项目主代理或某道工序，打开「技能与插件 → 能力管理」。技能页统一列出内置指令、自建指令、文件扩展和技能包，支持搜索、预览、自测、风险提示、调用记录与反馈、版本激活/对比/回退/卸载、失效版本迁移、选择性导入和删除自建指令；每个代理最多勾选四项，保存时可复制到其他代理。
+- 「能力管理 → 插件」按当前代理列出内置工具，按只读、写入、检查、流程分组并显示说明；取消勾选后保存即可停用。后台分析仍受只读限制，此处不加载外部可执行插件。
+- 「能力管理 → 预设」保存当前代理的能力组合，可应用到其他代理或设为新项目的全局默认值；「记录」页汇总调用、反馈和标记版本，并显示项目级与全局管理变更记录。
 - 「代理」弹层设置代理模型、职责、记忆和会话分段。
 - 从工序头「⋯」菜单或右键左栏的项目、自定义工序可删除，确认后在「工作区设置 → 回收站」恢复。原目录及名称保留，删除不释放磁盘空间。内置工序不参与删除。
 - 右栏页签为「文件」「证据」「动态」。「动态」合并后台任务、共享需求与变更和最近运行记录，可按类别筛选。
@@ -44,14 +45,15 @@
 | 用户配置 | `providers.json`、`project-model-scheme.json`、`model-health.sqlite3` | 模型配置与密钥环境变量名、新建项目的模型方案、端点冷却与恢复记录。 |
 | 用户配置 | `security.sqlite3` | 策略、审批指纹、停止状态和审计记录。 |
 | 用户配置 | `skills.json`、`skills/*.json` | 界面新建的短指令和用户手动放入的旧版 JSON 技能。 |
-| 用户配置 | `skill-engine.sqlite3` | 外部技能快照、激活版本、切换历史、读取与计算记录、人工反馈。内置硬件技能随源码提供。 |
+| 用户配置 | `skill-engine.sqlite3` | 外部技能快照、激活版本、切换历史、管理变更审计、读取与计算记录、人工反馈。内置硬件技能随源码提供。 |
+| 用户配置 | `skill-defaults.json`、`capability-presets.json` | 新项目默认技能与插件开关、可复用的能力组合预设。 |
 | 用户配置 | `agent.sqlite3` | 按项目、代理和任务隔离的虚拟草稿、工具证据和分析计划。 |
 | 用户配置 | `references/<项目摘要>/` | `index.sqlite3` 保存参考索引和模块记录，目录中另有参考文件快照。 |
 | 用户配置 | `canvas/<项目摘要>/` | 立创查看会话的归属和版本记录。 |
-| 用户配置 | `lessons.sqlite3`、`observations.sqlite3` | 前者保存跨项目工序经验，后者登记 H8 按项目隔离的交付观察。 |
-| 项目 | `engineering/`、`refs/`、`parts/catalog.json` | 导入工程和副本、S6 参考交接材料、项目自备的器件与报价资料。 |
+| 用户配置 | `lessons.sqlite3`、`observations.sqlite3` | 前者保存跨项目工序经验，后者登记 H-08 按项目隔离的交付观察。 |
+| 项目 | `engineering/`、`refs/`、`parts/catalog.json` | 导入工程和副本、F-06 参考交接材料、项目自备的器件与报价资料。 |
 | 项目内 `.pipeline/` | `P*.json`、`catalog.sqlite3`、`archived.json` | 工序状态、自定义工序与归档标记、项目回收站标记。 |
-| 项目内 `.pipeline/` | `extensions.json` | 按代理保存已选技能及停用工具。技能包选择绑定根技能和全部依赖的摘要。 |
+| 项目内 `.pipeline/` | `extensions.json`、`library-audit.jsonl` | 按代理保存已选技能及停用工具，技能包选择绑定根技能和全部依赖的摘要；管理操作记录追加到审计日志。 |
 | 项目内 `.pipeline/` | `conversations.sqlite3`、`shared.sqlite3`、`ledger.jsonl` | 对话、代理、后台任务与记忆，共享记录和变更，以及决定台账。 |
 | 项目内 `.pipeline/` | `operations.db`、`checkpoints.json`、`boards/` | 运行时间线和模型用量、专业检查的复用条件、板级索引缓存。 |
 | 项目内 `.pipeline/` | `edit-journal.sqlite3`、`version-policy.sqlite3`、`versions.git` | 副本写入和待对账记录、版本策略、本地 Git 快照。 |
@@ -98,7 +100,7 @@
 | `ui/boardview.js` | 渲染板级几何，联动物料、差异与制造预检定位。 |
 | `ui/boardview.css` | 板图、交互式装配表与制造预检结果的样式。 |
 | `ui/versions.js` | 版本保留方式、历史预览、差异与恢复。 |
-| `ui/library.js` | 管理弹窗、停靠分析面板、技能选择和预览、附件切换、调用反馈、插件开关、删除确认与回收站。 |
+| `ui/library.js` | 能力管理弹窗（技能、插件、预设、记录页签）、停靠分析面板、技能选择与版本操作、预览自测、反馈、插件开关、默认值与预设、删除确认与回收站。 |
 | `ui/security.js` | 安全中心的审批、策略和记录，全局停止及 Ctrl+Alt+Esc。 |
 | `ui/operations.js` | 组织设计流程、逆变器波形和工况、参考检索、工程索引、时间线、断点检查、环境体检与离线评测。 |
 | `ui/canvas.js` | 组织工程文档导航、选中项和联动会话，核对画布同步版本。 |
@@ -116,7 +118,7 @@
 | `ui/layout.css` | 工序头、新建项目折叠、动态页、工具分组、分析面板和命令面板。 |
 | `ui/icon.svg` | Reda 图标：字母 R 画成一条 45° 倒角走线，连接两个金色通孔焊盘，底色为应用青绿。用于 32 px 以上尺寸、左栏标志和页面图标。 |
 | `ui/icon-ark.svg` | 方舟风格主题的图标变体：信号黄底、黑色走线与焊盘。 |
-| `ui/ark.css` | 方舟风格主题：信号黄底配黑字、黑色分隔线、直角、工序编号方括号标签、提示条和点阵标记。只借鉴配色与版式，不含游戏素材和字体。最后加载。 |
+| `ui/ark.css` | 方舟风格主题，使用黄底黑字、直角分隔线、方括号工序编号和点阵标记。最后加载。 |
 
 ## 引擎与工程
 
@@ -127,7 +129,7 @@
 | `reda/checks/netlist.py` | 逐引脚对照导出网表与设计意图。 |
 | `reda/core/arguments.py` | 工具参数的基础类型、必填项、未知字段与参考检索参数校验。 |
 | `reda/core/capabilities.py` | 保留旧的能力目录导入路径，实际汇总由 application 层完成。 |
-| `reda/application/capabilities.py` | 从主代理、工序、硬件工具和 H5 技能声明汇总只读能力目录。 |
+| `reda/application/capabilities.py` | 从主代理、工序、硬件工具和 H-05 技能声明汇总只读能力目录。 |
 | `reda/core/contracts/__init__.py` | 定义项目、代理、执行上下文和工具、证据、变更与复验的数据契约。 |
 | `reda/core/contracts/operations.py` | 维护工具字段、工作流和硬件操作权限，供注册和安全分级共同读取。 |
 | `reda/core/config.py` | 按当前配置根目录定位模型与全局数据。 |
@@ -188,7 +190,7 @@
 | `reda/model/conversations.py` | 选择代理与模型，组装记忆和技能推荐，区分用户手动调用与派工消息，保存对话和用量。 |
 | `reda/model/health.py` | 跨进程记录模型端点的失败冷却、试探请求和恢复状态。 |
 | `reda/model/jobs.py` | 后台只读任务排队、计划派工、并行分析、结果查询、取消、重试与恢复。 |
-| `reda/model/library.py` | 合并旧版指令、技能包和 H5 推荐，管理按代理保存的选择与禁用项，提供预览和反馈入口。 |
+| `reda/model/library.py` | 统一旧版指令、技能包和 H-05 推荐条目，提供工具元数据与分组、按代理选择与禁用、多代理复制、全局默认值、能力预设、管理审计、版本生命周期、差异、自测与反馈汇总。 |
 | `reda/model/native.py` | 生成原生函数声明，校验调用 ID、工具名、参数与只读批次。 |
 | `reda/model/orchestrator.py` | 驱动推理循环，控制可用工具、调用去重和最终回复。 |
 | `reda/model/dispatch.py` | 检查工序与工具范围，分派调用，在额度内并发读取和重试。 |
@@ -217,22 +219,23 @@
 | `reda/pipeline/shared.py` | 共享记录、版本引用、变更申请和影响传播。 |
 | `reda/pipeline/stages.py` | 初始化工序、检查前置、更新状态与中断恢复。 |
 
-## 技能引擎 K1–K10
+## 技能引擎 N-01–N-10
 
-`reda/skill_engine/` 管理方法、资料和数值公式。`reda/skills/` 负责 H5 工程副本操作。启用技能包不会授予工程修改权限。导入与版本切换通过用户命令行完成，桌面按代理勾选。若标为仅手动，请在当前对话开头输入 `/技能短名` 和空格。组合中任一依赖仅手动时，按根技能名触发。
+`reda/skill_engine/` 管理方法、资料和数值公式。`reda/skills/` 负责 H-05 工程副本操作。启用技能包不会授予工程修改权限。导入与版本切换通过用户命令行完成，桌面按代理勾选。若标为仅手动，请在当前对话开头输入 `/技能短名` 和空格。组合中任一依赖仅手动时，按根技能名触发。
 
 | 文件 | 用途 |
 |---|---|
-| `reda/skill_engine/__init__.py` | 声明版本化技能包，独立于 H5 工程操作执行器。 |
-| `reda/skill_engine/__main__.py` | 用户命令行入口，支持扫描、导入、查看、激活、停用、回退、内置公式计算和反馈。 |
-| `reda/skill_engine/packages.py` | 管理激活、停用和版本回退，保留原扫描及存储接口。 |
+| `reda/skill_engine/__init__.py` | 声明版本化技能包，独立于 H-05 工程操作执行器。 |
+| `reda/skill_engine/__main__.py` | 用户命令行入口，支持扫描、导入、查看、激活、停用、回退、卸载、差异、自测、更新检查、审计、公式计算和反馈汇总导出。 |
+| `reda/skill_engine/packages.py` | 管理激活、停用、按历史回退、依赖安全卸载、版本差异、风险审阅、数值自测、更新检查和变更审计。 |
+| `reda/skill_engine/numeric.py` | 解释受限 `.calc` 数值脚本，供运行时和自测共用。 |
 | `reda/skill_engine/manifest.py` | 解析 SKILL.md 受限元数据并计算技能版本摘要。 |
-| `reda/skill_engine/scanner.py` | 扫描技能目录、限制深度和大小、记录许可证与附件摘要并隔离脚本。 |
+| `reda/skill_engine/scanner.py` | 扫描技能目录并逐项报告错误，限制深度和大小，记录许可证与附件摘要并隔离脚本。 |
 | `reda/skill_engine/dependencies.py` | 按依赖顺序解析技能，检测循环、缺包及超限。 |
-| `reda/skill_engine/storage.py` | 安装不可变快照，读取活动目录并核对元数据和正文摘要。 |
+| `reda/skill_engine/storage.py` | 安装不可变快照，读取活动目录和任意历史摘要，记录管理审计。 |
 | `reda/skill_engine/instructions.py` | 读取内置短指令、自建指令和按内容固定的本地扩展。 |
-| `reda/skill_engine/runtime.py` | 按词项和同义词推荐，校验当前代理选择、手动触发和依赖版本，分页返回资料或执行受限数值计算。 |
-| `reda/skill_engine/metrics.py` | 按项目、代理和组合版本汇总调用结果，保存用户对具体调用的评价。 |
+| `reda/skill_engine/runtime.py` | 按词项、关键词和同义词推荐并说明原因，结合反馈权重，校验选择、手动触发和依赖版本，分页返回资料或执行受限计算。 |
+| `reda/skill_engine/metrics.py` | 按项目、代理和组合版本汇总调用与评价，标记问题版本，支持导出、CSV 与清理旧记录。 |
 
 ## 内置硬件技能与附件
 
@@ -259,35 +262,35 @@
 | `reda/skill_engine/hardware/hw-retro/SKILL.md` | 将实测纠正和失败案例整理为带适用边界的经验草案。 |
 | `reda/skill_engine/hardware/hw-factory/SKILL.md` | 组合澄清、规格、规划和验收技能，协调检索、审查、修改、复验与交付。 |
 
-## 项目工作流 H1–H8
+## 项目工作流 H-01–H-08
 
 | 文件 | 用途 |
 |---|---|
 | `reda/application/__init__.py` | 按项目统一调度需求规划、修改建议、派工、复验、交付和经验检索，沿用各执行器的权限检查。 |
 | `reda/application/__main__.py` | 解析项目路径、操作名和 JSON 参数，运行本地工作流并输出结构化结果。 |
-| `reda/requirements/__init__.py` | H1 从原话提取需求、来源、待确认项和冲突，生成参考检索条件。 |
+| `reda/requirements/__init__.py` | H-01 从原话提取需求、来源、待确认项和冲突，生成参考检索条件。 |
 | `reda/requirements/spec.py` | 将需求草稿渲染为现有规格读取器能识别的 Markdown，保留未签认状态。 |
 | `reda/requirements/__main__.py` | 从命令行读取需求原文，输出或保存需求草稿。 |
-| `reda/acceptance/__init__.py` | H2 将需求编为带来源的验收判据，对照观测值检查阈值和证据缺口。 |
+| `reda/acceptance/__init__.py` | H-02 将需求编为带来源的验收判据，对照观测值检查阈值和证据缺口。 |
 | `reda/acceptance/__main__.py` | 读取需求 JSON，输出验收标准和待核实问题。 |
-| `reda/planning/__init__.py` | H3 将验收编号映射到任务，检查依赖、阻断条件和可派工状态。 |
+| `reda/planning/__init__.py` | H-03 将验收编号映射到任务，检查依赖、阻断条件和可派工状态。 |
 | `reda/planning/__main__.py` | 读取需求与验收文件，生成任务计划及可读摘要。 |
-| `reda/review/__init__.py` | H4 独立核对需求、验收、任务、参考材料及拟议变更，列出阻断项。 |
-| `reda/review/handoff.py` | 只读解析 S6 已发布的交接材料，核对来源、文件摘要与选择记录。 |
-| `reda/review/__main__.py` | 从命令行汇合 H1–H3 文件与参考目录，生成审查报告。 |
-| `reda/skills/__init__.py` | H5 核对 H4 审查结果和预览指纹，消费单次授权，在副本执行工程操作。 |
+| `reda/review/__init__.py` | H-04 独立核对需求、验收、任务、参考材料及拟议变更，列出阻断项。 |
+| `reda/review/handoff.py` | 只读解析 F-06 已发布的交接材料，核对来源、文件摘要与选择记录。 |
+| `reda/review/__main__.py` | 从命令行汇合 H-01–H-03 文件与参考目录，生成审查报告。 |
+| `reda/skills/__init__.py` | H-05 核对 H-04 审查结果和预览指纹，消费单次授权，在副本执行工程操作。 |
 | `reda/skills/registry.py` | 定义修改原理图、同步 PCB、调值、换料、布局、布线六种操作及对应工序的参数约束。 |
-| `reda/skills/__main__.py` | H5 命令行入口，预览或按授权请求执行硬件操作。 |
-| `reda/verification/__init__.py` | H6 对照当前审查材料、基线与候选文件，独立核验 H5 回执及预期差异。 |
+| `reda/skills/__main__.py` | H-05 命令行入口，预览或按授权请求执行硬件操作。 |
+| `reda/verification/__init__.py` | H-06 对照当前审查材料、基线与候选文件，独立核验 H-05 回执及预期差异。 |
 | `reda/verification/repair.py` | 为网表漏同步生成从原始快照重新执行的修复建议，保留失败候选。 |
-| `reda/verification/__main__.py` | 复查已保存的操作回执，可导出需要重新审批的 H5 建议。 |
-| `reda/delivery/__init__.py` | H7 汇总复验、DRC、制造与样品证据，生成、导出并回查本地交付草案。 |
+| `reda/verification/__main__.py` | 复查已保存的操作回执，可导出需要重新审批的 H-05 建议。 |
+| `reda/delivery/__init__.py` | H-07 汇总复验、DRC、制造与样品证据，生成、导出并回查本地交付草案。 |
 | `reda/delivery/render.py` | 将交付结果渲染为设计摘要和测试计划。 |
 | `reda/delivery/__main__.py` | 创建交付目录或复查已有交付，命令成功不表示准予制造。 |
-| `reda/learning/__init__.py` | H8 登记本项目的交付观察，按证据重算经验条目并检索。 |
+| `reda/learning/__init__.py` | H-08 登记本项目的交付观察，按证据重算经验条目并检索。 |
 | `reda/learning/__main__.py` | 预览、登记或查询本项目的经验来源。 |
 
-## 参考设计检索 S1–S8
+## 参考设计检索 F-01–F-08
 
 | 文件 | 用途 |
 |---|---|
@@ -297,7 +300,7 @@
 | `reda/references/content.py` | 按版本提取设计内容特征并计算相似度，供检索排序使用。 |
 | `reda/references/analysis.py` | 评估适用性和工程证据，区分硬冲突与未知项，给候选评分排序。 |
 | `reda/references/handoff.py` | 对照规格找出差异和可复用部分，生成待复核的参考选择材料。 |
-| `reda/references/changes.py` | 将 S6 交接材料编为 H4 可读取的拟议变更清单。 |
+| `reda/references/changes.py` | 将 F-06 交接材料编为 H-04 可读取的拟议变更清单。 |
 | `reda/references/service.py` | 为桌面、命令行和工序代理提供检索、检查、快照、分析、比较及选择入口。 |
 | `reda/references/research.py` | 使用公开关键词查询 Crossref 或 Brave，返回资料线索，不自动访问结果链接。 |
 
@@ -330,7 +333,7 @@
 | `reda/pcb/audit.py` | 独立重建铜箔连通关系，检查断网、间距和布线质量。 |
 | `reda/pcb/service.py` | 组织候选生成、排序与比较，将发布限定到已预览的工程版本；按同一快照提供装配图与 DFM 预检。 |
 | `reda/pcb/joint.py` | 重新读取目标版本，联合核对工程数据、PCB 和可用仿真证据。 |
-| `reda/pcb/native.py` | 在独立立创会话内运行原生 DRC，保存 H6 可读取的证据并清理会话。 |
+| `reda/pcb/native.py` | 在独立立创会话内运行原生 DRC，保存 H-06 可读取的证据并清理会话。 |
 | `reda/pcb/native.js` | 在编辑器内核对目标板及页面，调用原生检查并返回结果。 |
 | `reda/pcb/mechanical.py` | 保留 FreeCAD 机械交换的原有调用入口。 |
 | `reda/integrations/freecad.py` | 生成和校验与快照绑定的毫米制 FreeCAD 机械交换数据。 |
@@ -341,7 +344,7 @@
 | `reda/pcb/diff.py` | 结构化比较 PCB 版本，标注器件和几何差异。 |
 | `reda/pcb/ibom.py` | 将物料、器件位置和焊盘几何关联为交互式装配视图。 |
 
-## 单相逆变器 E1–E10
+## 单相逆变器 M-01–M-10
 
 | 文件 | 用途 |
 |---|---|
@@ -379,11 +382,11 @@
 
 | 文件 | 用途 |
 |---|---|
-| `scripts/agent_eval.py` | C12 代理用例和 K9 技能评测。默认离线核对工具回执，`--skills` 选择技能组，`--live` 显式使用配置的模型。 |
+| `scripts/agent_eval.py` | K-12 代理用例和 N-09 技能评测。默认离线核对工具回执，`--skills` 选择技能组，`--live` 显式使用配置的模型。 |
 | `scripts/benchmark.py` | 在合成工程执行查询、换料、影响传播、副本和恢复用例，逐项对比工程基线。 |
 | `scripts/tool_benchmark.py` | 评测工具选择、参数、并发、版本、恢复、分页、上下文和权限，检测评测期间的代码变化。 |
 | `scripts/tool_scenarios.py` | 构造隔离项目和模拟模型提议，调用实际注册表、分派器与证据读取器。 |
-| `scripts/profile_workflow.py` | 在合成工程上采集 H6、H7、H8 的耗时与关键调用次数。 |
+| `scripts/profile_workflow.py` | 在合成工程上采集 H-06、H-07、H-08 的耗时与关键调用次数。 |
 | `scripts/test-native-canvas.ps1` | 启用立创原生画布测试，对照运行前后的样板窗口，可选桌面联测。 |
 | `tests/benchmark-v1.json` | 工程基准的输入情景与逐项预期。 |
 | `tests/baseline-v1.json` | 工程基准的历史结果、套件摘要和误放行记录。 |
@@ -417,10 +420,10 @@
 | `tests/test_delivery.py` | 交付草案、证据有效期、实测记录、导出复查与防覆盖。 |
 | `tests/test_design.py` | 联合复验、原理图重排、板框、禁布区与复杂布线。 |
 | `tests/test_drc_cli.py` | DRC 正例、违规和损坏输入。 |
-| `tests/test_e2_health.py` | 模型端点冷却、限流等待、并发试探和恢复。 |
-| `tests/test_e2_roundtrip.py` | 本地模拟接口的真实 HTTP 序列化、工具调用配对、纠错与归档。 |
-| `tests/test_e2_streaming.py` | Responses 和 Messages 流式分片、终止事件、异常与长度上限。 |
-| `tests/test_e3_index.py` | 器件库、图页、实例与引脚证据关联及冲突提示。 |
+| `tests/test_e2_health.py` | D-02 模型端点冷却、限流等待、并发试探和恢复。 |
+| `tests/test_e2_roundtrip.py` | D-02 本地模拟接口的真实 HTTP 序列化、工具调用配对、纠错与归档。 |
+| `tests/test_e2_streaming.py` | D-02 Responses 和 Messages 流式分片、终止事件、异常与长度上限。 |
+| `tests/test_e3_index.py` | D-03 器件库、图页、实例与引脚证据关联及冲突提示。 |
 | `tests/test_electrical.py` | 参数单位、定时、分压、偏置和供电范围检查。 |
 | `tests/test_engineering.py` | 五项专业检查的三态及跨工序拒绝。 |
 | `tests/test_hardware_ir.py` | 同版解析复用、工程差异、编辑回执、未完成写入和恢复。 |
@@ -441,7 +444,7 @@
 | `tests/test_project_inspect.py` | PCB 读取范围、格式错误与只读行为。 |
 | `tests/test_recall.py` | 长回执预算、变更理由和历史追溯。 |
 | `tests/test_recovery.py` | 跨进程互斥和崩溃恢复。 |
-| `tests/test_reference_changes.py` | 本地 S6 快照到 H4 的交接、许可限制和失效输入。 |
+| `tests/test_reference_changes.py` | 本地 F-06 快照到 H-04 的交接、许可限制和失效输入。 |
 | `tests/test_references.py` | 多来源检索、相似度、排序、许可、工况冲突和离线缓存。 |
 | `tests/test_requirements.py` | 参数来源、否定需求、单位换算、范围合并和冲突保留。 |
 | `tests/test_review.py` | 独立审查的参考依据、待确认项、证据缺口和只读边界。 |
@@ -450,14 +453,14 @@
 | `tests/test_segments.py` | 归档、换段与迟到回执。 |
 | `tests/test_shared_rework.py` | 需求返工与跨项目经验复用。 |
 | `tests/test_simulation.py` | 模型检查、数值边界、网表模板、周期测量和容差角点；本机有 ngspice 时另跑真实仿真。 |
-| `tests/test_skill_engine.py` | 技能导入、依赖与升级、手动调用、分页、脚本限制、桌面预览、人工反馈和 K9 评测。 |
-| `tests/test_skills.py` | H5 操作顺序、授权和批处理，副本变更、独立网表同步及恢复。 |
+| `tests/test_skill_engine.py` | 技能导入、依赖与升级、手动调用、分页、脚本限制、桌面预览、人工反馈和 N-09 评测。 |
+| `tests/test_skills.py` | H-05 操作顺序、授权和批处理，副本变更、独立网表同步及恢复。 |
 | `tests/test_stage_identity.py` | 插入后派工映射和过期任务拒绝。 |
 | `tests/test_synthesis.py` | 模块匹配、报价汇总、组合预算、回读及过期来源拒绝。 |
 | `tests/test_tool_benchmark.py` | 逐项基准差异、版本变化、异常隔离与报告兼容性。 |
 | `tests/test_tool_progress.py` | 当前工序进度、重试计数、审批阻断和敏感参数过滤。 |
 | `tests/test_topology.py` | 驱动关系、极性、充电支路、网络路径和物理焊盘证据。 |
-| `tests/test_verification.py` | H6 防回执替换、版本失效、证据不足和修复重新审批。 |
+| `tests/test_verification.py` | H-06 防回执替换、版本失效、证据不足和修复重新审批。 |
 | `tests/test_versions.py` | 中文文件版本、删除和保留模式。 |
 | `tests/test_workspace.py` | 工程副本导入、路径权限、增量索引、坐标回读和快照变化。 |
 
@@ -468,9 +471,9 @@
 | `docs/FILES.md` | 本索引。 |
 | `docs/DESIGN.md` | 工序设计、权限与验收目标。 |
 | `docs/HANDOFF.md` | 开发接手信息与待验证问题。 |
-| `docs/IMPLEMENTATION.md` | 桌面技术栈和 M0–M5 实施记录。 |
+| `docs/IMPLEMENTATION.md` | 桌面技术栈和 B-00–B-05 实施记录。 |
 | `docs/PLAN.md` | 参赛计划和基线对照安排。 |
-| `docs/ROADMAP.md` | R1–R7 优化路线与检查输入示例。 |
+| `docs/ROADMAP.md` | C-01–C-07 优化路线与检查输入示例。 |
 | `docs/decisions/0001-desktop-shell.md` | Tauri 和 Python 组合的选型理由。 |
 | `docs/合规检查.md` | 赛事规则与交付前核验清单。 |
 | `docs/报名表文案.md` | 参赛项目简介。 |
@@ -494,15 +497,18 @@
 | `docs/proofs/wall-pixel.png` | 像素主题预览。 |
 | `docs/proofs/wall-ark.png` | 方舟风格主题预览。 |
 | `docs/proofs/workspace-tree.png` | 左侧工序树的原型截图。 |
-| `docs/AGENT-C1-C12.md` | 主代理、分析计划、证据与草稿、并行派工和模型评测的使用说明。 |
-| `docs/ARCHITECTURE-A2-A8.md` | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
-| `docs/ARCHITECTURE-B1-B10.md` | 本轮架构分工、调用路径、兼容边界和离线回归命令。 |
+| `docs/CHANGES.md` | 各系列的首次提交、专题范围和新旧编号对照。 |
+| `docs/AGENT.md` | 主代理、分析计划、证据与草稿、并行派工和模型评测的使用说明。 |
+| `docs/AGENT-ROADMAP.md` | 从派工到验收的改进建议、实施顺序和回归场景。 |
+| `docs/ARCHITECTURE-BASELINE.md` | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
+| `docs/ARCHITECTURE.md` | 本轮架构分工、调用路径、兼容边界和离线回归命令。 |
 | `docs/ENGINEERING-VIEW.md` | 工程视图、多项目管理、图纸引用和立创原生画布联动。 |
 | `docs/HARDWARE-IR.md` | 硬件模型、模块接口、工程副本变更与核验流程。 |
-| `docs/INVERTER.md` | E1–E10 逆变器分析、仿真与实测验证说明。 |
+| `docs/INVERTER.md` | M-01–M-10 逆变器分析、仿真与实测验证说明。 |
 | `docs/PCB-DESIGN.md` | PCB 约束、布局布线候选、原生 DRC 与 FreeCAD 协同。 |
 | `docs/REFERENCES.md` | 参考来源、检索与筛选、缓存和审查交接流程。 |
-| `docs/SKILL-ENGINE-K1-K10.md` | 技能格式、16 个硬件技能、导入与启用、版本回退及效果评测。 |
+| `docs/SCHEMATIC.md` | O-01–O-14 原生原理图生成与接线复核。 |
+| `docs/SKILL-ENGINE.md` | 技能格式、16 个硬件技能、导入与启用、版本回退及效果评测。 |
 | `docs/SYNTHESIS.md` | 模块匹配、项目报价、组合预算与候选回读。 |
 | `docs/datasheet.md` | 本地 PDF 提取、手动确认、证据定位与电气约束使用方法。 |
 | `docs/topology.md` | 电路支路、引脚查询、电源网络与路径判断的适用范围。 |
@@ -519,34 +525,34 @@
 | `examples/inverter48/measurements.template.json` | 样品、仪表、测量边界和各负载点的记录模板。 |
 | `examples/inverter48-cn/README.md` | 48 W 单相离网逆变器需求评审稿，说明适用负载和待确认事项。 |
 | `examples/inverter48-cn/workbench.txt` | 可直接粘贴到需求规划页的原始目标与建议参数。 |
-| `examples/inverter48-cn/requirements.json` | H1 结构化需求、来源和待确认项。 |
-| `examples/inverter48-cn/acceptance.json` | 绑定需求摘要的 H2 验收判据与待核实问题。 |
+| `examples/inverter48-cn/requirements.json` | H-01 结构化需求、来源和待确认项。 |
+| `examples/inverter48-cn/acceptance.json` | 绑定需求摘要的 H-02 验收判据与待核实问题。 |
 | `examples/inverter48-cn/design-basis.json` | 设计依据、用户目标、建议工况和验证状态。 |
 | `examples/inverter48-cn/test-matrix.csv` | 分工况列出的测试项目和判定要求。 |
 
 ## 呼吸灯 R3 工程与评审资料
 
-下列路径对应仓库中的 R3 评审样板。本地工作区可能另有 build.py、pcb.js、sch.js 三个重建脚本，均不随本轮软件更新发布。重建与复核脚本会写入文件，查阅时直接打开 [R3 使用说明](../hardware/BREATH-555-R3/README.md) 和现有记录。实物状态以首件测试为准。
+下列文件对应 R3 评审样板。查阅时先打开 [R3 使用说明](../projects/BREATH-555-R3/README.md) 和现有记录。复核脚本会写入文件，运行前请备份工程。实物状态以首件测试为准。
 
 | 文件 | 用途 |
 |---|---|
-| `hardware/BREATH-555-R3.zip` | R3 首件评审归档，包含工程与复核资料。 |
-| `hardware/BREATH-555-R3/README.md` | 接口限制、工作原理、首件验证顺序和重新生成注意事项。 |
-| `hardware/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3` | 立创 EDA 文件夹工程入口，需保留相邻的原理图和 PCB 目录。 |
-| `hardware/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2` | 保存器件位置、层、走线和铺铜的板文件。 |
-| `hardware/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2` | R3 原理图页，包含充电、定时和 LED 驱动电路。 |
-| `hardware/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg` | 原理图配置文件。 |
-| `hardware/BREATH-555-R3/review.py` | 离线复核导出物、网络和理论电流，重新生成评审包，不重跑原生 DRC。 |
-| `hardware/BREATH-555-R3/checks/actual.json` | 原生工具导出的元件和网络记录。 |
-| `hardware/BREATH-555-R3/checks/intent.json` | 按器件引脚列出的预期连接。 |
-| `hardware/BREATH-555-R3/checks/netlist.json` | 实际连接与预期连接的逐脚比对结果。 |
-| `hardware/BREATH-555-R3/checks/pcb.js.json` | 板级生成、布线、铺铜、保存和 DRC 回执。 |
-| `hardware/BREATH-555-R3/checks/sch.js.json` | 原理图生成错误、几何检查和保存记录。 |
-| `hardware/BREATH-555-R3/checks/review.json` | 引脚计数、器件、供电焊盘距离、定时周期和 LED 电流估算。 |
-| `hardware/BREATH-555-R3/fab/R3-board.png` | R3 板图预览。 |
-| `hardware/BREATH-555-R3/fab/R3-bom.tsv` | R3 导出的物料清单。 |
-| `hardware/BREATH-555-R3/fab/R3-gerber.zip` | R3 导出的制造图层归档。 |
-| `hardware/BREATH-555-R3/fab/R3-pnp.xlsx` | R3 贴片坐标表。 |
+| `projects/BREATH-555-R3.zip` | R3 首件评审归档，包含工程与复核资料。 |
+| `projects/BREATH-555-R3/README.md` | 接口限制、工作原理、首件验证顺序和重新生成注意事项。 |
+| `projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3` | 立创 EDA 文件夹工程入口，需保留相邻的原理图和 PCB 目录。 |
+| `projects/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2` | 保存器件位置、层、走线和铺铜的板文件。 |
+| `projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2` | R3 原理图页，包含充电、定时和 LED 驱动电路。 |
+| `projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg` | 原理图配置文件。 |
+| `projects/BREATH-555-R3/review.py` | 离线复核导出物、网络和理论电流，重新生成评审包，不重跑原生 DRC。 |
+| `projects/BREATH-555-R3/checks/actual.json` | 原生工具导出的元件和网络记录。 |
+| `projects/BREATH-555-R3/checks/intent.json` | 按器件引脚列出的预期连接。 |
+| `projects/BREATH-555-R3/checks/netlist.json` | 实际连接与预期连接的逐脚比对结果。 |
+| `projects/BREATH-555-R3/checks/pcb.js.json` | 板级生成、布线、铺铜、保存和 DRC 回执。 |
+| `projects/BREATH-555-R3/checks/sch.js.json` | 原理图生成错误、几何检查和保存记录。 |
+| `projects/BREATH-555-R3/checks/review.json` | 引脚计数、器件、供电焊盘距离、定时周期和 LED 电流估算。 |
+| `projects/BREATH-555-R3/fab/R3-board.png` | R3 板图预览。 |
+| `projects/BREATH-555-R3/fab/R3-bom.tsv` | R3 导出的物料清单。 |
+| `projects/BREATH-555-R3/fab/R3-gerber.zip` | R3 导出的制造图层归档。 |
+| `projects/BREATH-555-R3/fab/R3-pnp.xlsx` | R3 贴片坐标表。 |
 
 ## 参考资料
 

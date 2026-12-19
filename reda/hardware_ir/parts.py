@@ -1,4 +1,4 @@
-"""D8. Project-owned, dated part offers. Suggestions never change a source BOM."""
+"""L-03. Project-owned, dated part offers. Suggestions never change a source BOM."""
 from collections import Counter
 from datetime import date
 import json

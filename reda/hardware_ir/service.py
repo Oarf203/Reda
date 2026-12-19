@@ -1,4 +1,4 @@
-"""S21. Shared, guarded H5/H6 adapter. No model prompts or project scripts."""
+"""G-13. Shared, guarded H-05/H-06 adapter. No model prompts or project scripts."""
 from pathlib import Path
 
 from reda.core import security

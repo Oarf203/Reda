@@ -53,7 +53,7 @@ def render(plan):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='根据 H1、H2 生成只读计划，不派工，不改板。')
+    cli = argparse.ArgumentParser(description='根据 H-01、H-02 生成只读计划，不派工，不改板。')
     cli.add_argument('requirements',type=Path)
     cli.add_argument('acceptance',type=Path)
     cli.add_argument('--project',type=Path,help='按已初始化项目的实际工序顺序规划')

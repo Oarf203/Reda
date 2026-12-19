@@ -1,4 +1,4 @@
-"""H5: review-bound, one-shot hardware copy operations."""
+"""H-05: review-bound, one-shot hardware copy operations."""
 from pathlib import Path
 from uuid import uuid4
 

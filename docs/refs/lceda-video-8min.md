@@ -2,8 +2,7 @@
 
 - 来源：<https://www.bilibili.com/video/BV1yF9bBWEwY/>
 - UP：电导不是韩导　上传：2026-05-01　时长：**9 分 29 秒**（568.9 s，1280×720）
-- 取帧证据：[`lceda-video-stills.png`](lceda-video-stills.png)（12 格缩略图）、
-  `proofs/docs/bili/s1.png` `s2.png` `s3.png`（三段各 12 格）
+- [查看关键画面（12 格缩略图）](lceda-video-stills.png)
 - 说明：该视频**没有语音字幕**（只有弹幕），以下内容由**抽帧读画面**得出，不是听写。
 
 ## 他做的板

@@ -513,10 +513,10 @@ project/
 
 | 阶段 | 交付 | 判据 |
 |---|---|---|
-| **M1** | 13 道工序的卡 + 判据清单 + 检查器骨架 | 每条判据有一个必然失败的反例 |
-| **M2** | 层 0 解析器 + P4–P6 检查器 | 离线跑通基线板，不开编辑器 |
-| **M3** | 层 1 CLI 适配 + P7–P10 | `open`→`invoke`→`format validate`→产物核对闭环 |
-| **M4** | P11/P12 模板 + 多厂商对比报告 | 三家模型同一任务，同一检查器出分 |
+| **A-01** | 13 道工序的卡 + 判据清单 + 检查器骨架 | 每条判据有一个必然失败的反例 |
+| **A-02** | 层 0 解析器 + P4–P6 检查器 | 离线跑通基线板，不开编辑器 |
+| **A-03** | 层 1 CLI 适配 + P7–P10 | `open`→`invoke`→`format validate`→产物核对闭环 |
+| **A-04** | P11/P12 模板 + 多厂商对比报告 | 三家模型同一任务，同一检查器出分 |
 
 ## 11. 不做什么
 
@@ -528,7 +528,6 @@ project/
 
 ---
 
-*本机核实记录（2026-12-08）：`lceda-pro --help` 输出 41 行命令表；
-`docs/cli-for-ai.md` / `docs/easyeda-cli.md` / `docs/easyeda-format.md` 三份官方文档在
-`D:\JLC\lceda-pro\docs\`；`--search export` 未返回独立导出命令 → 导出走 `invoke`
-或编辑器自带功能，设计上把它放在 P10 的"产物核对"里而不是依赖某条命令。*
+*2026-12-08 的 CLI 验证覆盖了 `lceda-pro --help` 和安装目录下的三份文档
+`docs/cli-for-ai.md`、`docs/easyeda-cli.md`、`docs/easyeda-format.md`。
+`--search export` 未返回独立导出命令。导出可通过 `invoke` 或编辑器完成，P10 负责核对产物。*

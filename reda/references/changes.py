@@ -1,4 +1,4 @@
-"""Compile a proposed S6 change list for the independent H4 reader."""
+"""Compile a proposed F-06 change list for the independent H-04 reader."""
 import argparse
 import json
 from pathlib import Path
@@ -49,14 +49,14 @@ def _items(ref, criteria):
                 obj,before,impact,rollback,fields = descriptions[line]
                 after = line
             else:
-                # H4 rejects uncovered differences. Never invent an unrelated check.
+                # H-04 rejects uncovered differences. Never invent an unrelated check.
                 continue
             yield dict(action=action,basis=basis,object=obj,before=before,after=after,
                        impact=impact,rollback=rollback,verify=[ids[k] for k in fields if k in ids])
 
 
 def prepare(project, requirements, criteria, plan=None, *, execution=None):
-    """Use H3 in plan-only mode and bind proposals to the exact S6 attachments."""
+    """Use H-03 in plan-only mode and bind proposals to the exact F-06 attachments."""
     project = Path(project).resolve()
     if plan is None:
         plan = planning.build(requirements,criteria,project=project)
@@ -86,12 +86,12 @@ def prepare(project, requirements, criteria, plan=None, *, execution=None):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='从 S6 生成候选副本修改草案并调用 H4 只读审查。')
+    cli = argparse.ArgumentParser(description='从 F-06 生成候选副本修改草案并调用 H-04 只读审查。')
     cli.add_argument('requirements',type=Path)
     cli.add_argument('acceptance',type=Path)
     cli.add_argument('--project',required=True,type=Path)
-    cli.add_argument('--plan',type=Path,help='可选的 H3 只读计划，缺省按项目目录生成')
-    cli.add_argument('--execution',type=Path,help='可选的具体副本操作清单，交由 H4 审查，不执行')
+    cli.add_argument('--plan',type=Path,help='可选的 H-03 只读计划，缺省按项目目录生成')
+    cli.add_argument('--execution',type=Path,help='可选的具体副本操作清单，交由 H-04 审查，不执行')
     cli.add_argument('--out',required=True,help='项目内新目录，如 proposals/rev1')
     args = cli.parse_args(argv)
     project = args.project.resolve()

@@ -13,7 +13,7 @@ from reda.model import agent_workspace as workspace
 def register_hardware():
     from reda.hardware_ir.service import TOOLS as hardware
     for op,(action,handler) in hardware.items():
-        # Direct arbitrary patches must go through reviewed H5. No model restore of engineering data.
+        # Direct arbitrary patches must go through reviewed H-05. No model restore of engineering data.
         if op in ('apply','restore'):
             continue
         fields = str(signature(handler)).replace('project, ','')

@@ -13,6 +13,7 @@ from .manifest import Pack, header
 BUILTINS = Path(__file__).parent/'hardware'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 MAX_FILE = 128*1024
+TEXT_FILES = ('agents/openai.yaml','LICENSE','LICENSE.txt','checks.json','tests/cases.json')
 
 
 def regular(path):
@@ -52,7 +53,7 @@ def load_pack(folder,root,version,license_text):
             if total>512*1024 or len(hashes)>=80 or len(relative)>180:
                 raise ValueError('技能资源超过限制')
             hashes[relative] = sha(raw)
-            if (relative in ('agents/openai.yaml','LICENSE','LICENSE.txt','checks.json')
+            if (relative in TEXT_FILES
                     or path.suffix.lower() in ('.md','.txt','.calc') and not relative.startswith('scripts/')
                     or relative.startswith('scripts/') and path.suffix=='.calc'):
                 text[relative] = raw.decode('utf-8-sig')
@@ -78,7 +79,8 @@ def load_pack(folder,root,version,license_text):
     license_name = fields.get('license') or ('MIT' if notice.strip().startswith('MIT License') else 'unknown')
     meta = dict(name=name,title=fields.get('title',name),description=fields['description'],
                 version=fields.get('version',version),license=license_name,manual=manual,
-                deps=deps,tags=parts('tags'),stages=parts('stages'),origin=fields.get('inspired-by',''),
+                deps=deps,tags=parts('tags'),keywords=parts('keywords'),stages=parts('stages'),
+                origin=fields.get('inspired-by',''),
                 source=folder.relative_to(root).as_posix(),blocked=blocked,files=hashes,
                 content=fingerprint(text))
     if len(meta['stages'])>64 or any(not re.fullmatch(r'P\d{1,9}',s) for s in meta['stages']):
@@ -86,12 +88,14 @@ def load_pack(folder,root,version,license_text):
     if not meta['version'].isprintable() or not meta['title'].strip():
         raise ValueError('技能标题或版本无效')
     if (any(len(meta[k])>120 for k in ('title','version','license','origin'))
-            or len(meta['tags'])>32 or any(len(t)>64 for t in meta['tags'])):
+            or len(meta['tags'])>32 or any(len(t)>64 for t in meta['tags'])
+            or len(meta['keywords'])>32 or any(len(t)>64 for t in meta['keywords'])):
         raise ValueError('技能标签或版本字段过长')
     return Pack(meta,text)
 
 
-def scan(root):
+def scan_report(root):
+    """Scan a library root and return valid packs plus per-pack errors."""
     root = Path(root).absolute()
     if not root.is_dir() or linked(root) or root.resolve()!=root:
         raise ValueError('需要无链接的本地目录')
@@ -105,21 +109,36 @@ def scan(root):
         info = parse_json(regular(root/'package.json').decode('utf-8-sig'))
         if isinstance(info,dict):
             version = str(info.get('version',version))
-    found = {}
+    found, errors = {}, []
     for base,dirs,files in walk(source):
         if 'SKILL.md' not in files:
             continue
         dirs.clear()
         try:
             item = load_pack(base,root,version,notice)
-        except ValueError as exc:
-            raise ValueError(f'{base.name} · {exc}') from exc
-        if base.name in found or len(found)>=128:
-            raise ValueError('技能名称重复或超过 128 个')
+        except (ValueError,OSError) as exc:
+            errors.append(dict(path=base.relative_to(root).as_posix(),name=base.name,error=str(exc)))
+            continue
+        if base.name in found:
+            errors.append(dict(path=base.relative_to(root).as_posix(),name=base.name,error='技能名称重复'))
+            continue
+        if len(found)>=128:
+            errors.append(dict(path=base.relative_to(root).as_posix(),name=base.name,error='超过 128 个技能上限'))
+            continue
         found[base.name] = item
-    if not found:
+    if not found and not errors:
         raise ValueError('目录没有 SKILL.md')
-    return list(found.values())
+    return dict(root=str(root),items=list(found.values()),errors=errors)
+
+
+def scan(root, strict=True):
+    report = scan_report(root)
+    if strict and report['errors']:
+        first = report['errors'][0]
+        raise ValueError(f"{first['name']} · {first['error']}")
+    if not report['items']:
+        raise ValueError('目录没有可用技能')
+    return report['items']
 
 
 @lru_cache(maxsize=1)

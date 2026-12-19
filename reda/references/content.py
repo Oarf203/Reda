@@ -1,4 +1,4 @@
-"""D6. Revision-keyed retrieval features. Never used as verification records."""
+"""L-01. Revision-keyed retrieval features. Never used as verification records."""
 from collections import Counter, defaultdict
 import json
 from pathlib import Path

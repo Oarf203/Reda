@@ -1,4 +1,4 @@
-"""D9. Bounded, deterministic assembly. Only publish a revalidated logical candidate."""
+"""L-04. Bounded, deterministic assembly. Only publish a revalidated logical candidate."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 

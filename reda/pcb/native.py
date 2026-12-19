@@ -1,4 +1,4 @@
-"""Run native DRC in a dedicated headless session and persist H6-compatible evidence."""
+"""Run native DRC in a dedicated headless session and persist H-06-compatible evidence."""
 import json
 from reda.integrations import lceda
 from pathlib import Path

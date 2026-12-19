@@ -1,4 +1,4 @@
-"""E2 and E8. Infer switch legs from named pins, inspect actual copper separately."""
+"""M-02 and M-08. Infer switch legs from named pins, inspect actual copper separately."""
 from collections import defaultdict
 from itertools import combinations
 from math import dist

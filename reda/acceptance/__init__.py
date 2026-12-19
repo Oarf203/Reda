@@ -1,4 +1,4 @@
-"""Compile an H1 draft into verification criteria, never an engineering sign-off."""
+"""Compile an H-01 draft into verification criteria, never an engineering sign-off."""
 import hashlib
 import json
 import math
@@ -6,7 +6,7 @@ import math
 from reda.requirements import LABELS, parse
 
 
-# Review procedure, required record, unresolved H1 conditions that affect this check.
+# Review procedure, required record, unresolved H-01 conditions that affect this check.
 RULES = {
     'inverter': ('核对直流输入、交流输出和保护条件','隔离方案与原理图',('input_v','output_v','isolation')),
     'full_bridge': ('核查两个桥臂的上下开关及不同中点','逐脚连接及驱动网表',()),

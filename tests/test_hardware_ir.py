@@ -317,7 +317,7 @@ class Hardware(unittest.TestCase):
     def test_lceda_copy(self):
         import shutil
         from reda.ops import driver
-        source = Path(__file__).resolve().parents[1]/'hardware/BREATH-555-R3/BREATH-555-R3'
+        source = Path(__file__).resolve().parents[1]/'projects/BREATH-555-R3/BREATH-555-R3'
         folder = self.folder.parent/source.name
         shutil.copytree(source,folder)
         path = (folder/(source.name+'.eprj3')).relative_to(self.project).as_posix()

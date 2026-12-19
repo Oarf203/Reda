@@ -1,4 +1,4 @@
-"""S5. Rank by evidence. Keep unknown conditions separate from failed checks."""
+"""F-05. Rank by evidence. Keep unknown conditions separate from failed checks."""
 import json
 from pathlib import Path
 import re

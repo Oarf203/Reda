@@ -1,4 +1,4 @@
-"""E9. Portable reference code only. The caller owns timer setup and independent hardware trips."""
+"""M-09. Portable reference code only. The caller owns timer setup and independent hardware trips."""
 from math import sin, pi
 from .control import parameters
 

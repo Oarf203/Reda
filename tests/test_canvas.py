@@ -277,7 +277,7 @@ class NativeCanvas(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('REDA_CANVAS_SMOKE')=='1','requires local LCEDA and a visible temporary window')
     def test_native(self):
-        source = Path(__file__).resolve().parents[1]/'hardware/BREATH-555-R3/BREATH-555-R3'
+        source = Path(__file__).resolve().parents[1]/'projects/BREATH-555-R3/BREATH-555-R3'
         manifest, = source.glob('*.eprj3')
         def hashes():
             return {p:driver.sha(p) for p in source.rglob('*') if p.is_file()}

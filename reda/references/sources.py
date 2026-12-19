@@ -1,4 +1,4 @@
-"""S2–S4. Public Git trees, curated TI literature and bounded evidence retrieval."""
+"""F-02–F-04. Public Git trees, curated TI literature and bounded evidence retrieval."""
 import hashlib
 from http.client import HTTPException
 import json

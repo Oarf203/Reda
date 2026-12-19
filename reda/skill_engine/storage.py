@@ -1,4 +1,4 @@
-"""Persistent skill snapshots and verification on read."""
+"""Persistent skill snapshots, verification on read and change audit."""
 from contextlib import contextmanager
 import json
 import sqlite3
@@ -33,9 +33,38 @@ def database(write=True):
         CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,project TEXT,actor TEXT,name TEXT,digest TEXT,
             action TEXT,status TEXT,at INT,feedback TEXT,note TEXT);
         CREATE INDEX IF NOT EXISTS skill_scope ON runs(project,actor,name,digest);
+        CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at INT,action TEXT,
+            name TEXT,digest TEXT,detail TEXT);
         ''')
+        columns = {row[1] for row in db.execute('PRAGMA table_info(history)')}
+        if 'via' not in columns:
+            db.execute("ALTER TABLE history ADD COLUMN via TEXT DEFAULT 'activate'")
         db.execute('BEGIN IMMEDIATE')
         yield db
+
+
+def audit(db, action, name='', digest='', detail=None):
+    """Append a change record inside an existing write transaction."""
+    db.execute('INSERT INTO audit(at,action,name,digest,detail) VALUES(?,?,?,?,?)',
+               (int(time.time()),str(action),name or '',digest or '',
+                json.dumps(detail or {},ensure_ascii=False,sort_keys=True)))
+
+
+def audit_log(limit=100):
+    if not db_path().exists():
+        return []
+    limit = max(1,min(int(limit),500))
+    with database(False) as db:
+        rows = db.execute('SELECT at,action,name,digest,detail FROM audit ORDER BY id DESC LIMIT ?',(limit,))
+        result = []
+        for row in rows:
+            try:
+                detail = json.loads(row['detail']) if row['detail'] else {}
+            except ValueError:
+                detail = {}
+            result.append(dict(at=row['at'],action=row['action'],name=row['name'],
+                               digest=row['digest'],detail=detail))
+        return result
 
 
 def user_only():
@@ -52,6 +81,7 @@ def install(packs,source='local'):
                 raise ValueError('与内置技能重名 '+name)
             db.execute('INSERT OR IGNORE INTO packs VALUES(?,?,?,?,?,?)',
                        (pack.digest,name,json.dumps(pack.meta),json.dumps(pack.text),str(source),int(time.time())))
+            audit(db,'install',name,pack.digest,{'source':str(source)})
 
 
 def unpack(row,body=False):
@@ -80,6 +110,22 @@ def full(pack):
         return pack
     with database(False) as db:
         row = db.execute('SELECT * FROM packs WHERE digest=?',(pack.digest,)).fetchone()
+        if not row:
+            raise ValueError('未找到该版本')
+        return unpack(row,True)
+
+
+def by_digest(digest):
+    """Read any stored version, active or not, plus built-in packs."""
+    if not isinstance(digest,str) or len(digest)!=64:
+        raise ValueError('无效版本摘要')
+    for pack in builtin().values():
+        if pack.digest==digest:
+            return full(pack)
+    if not db_path().exists():
+        raise ValueError('未找到该版本')
+    with database(False) as db:
+        row = db.execute('SELECT * FROM packs WHERE digest=?',(digest,)).fetchone()
         if not row:
             raise ValueError('未找到该版本')
         return unpack(row,True)

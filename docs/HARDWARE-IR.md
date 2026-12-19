@@ -1,6 +1,6 @@
-# S9 至 S21 工程工具
+# G-01 至 G-13 工程工具
 
-`reda.hardware_ir.service.execute(project, operation, params)` 提供 H5 调度和 H6 复验入口。也可以用 `python -B -m reda.hardware_ir --help` 查看操作。要求已经初始化的 Reda 项目。以下示例用工作台「导入副本」产生的 `engineering/board/board.eprj3`，路径和位号按实际工程替换。
+`reda.hardware_ir.service.execute(project, operation, params)` 提供 H-05 调度和 H-06 复验入口。也可以用 `python -B -m reda.hardware_ir --help` 查看操作。要求已经初始化的 Reda 项目。以下示例用工作台「导入副本」产生的 `engineering/board/board.eprj3`，路径和位号按实际工程替换。
 
 ```powershell
 $p = 'projects/demo'
@@ -11,7 +11,7 @@ $ir.components.R1
 python -B -m reda.hardware_ir analyze_modules --project $p --source $src
 ```
 
-## S9 至 S10 统一工程模型
+## G-01 至 G-02 统一工程模型
 
 `inspect_hardware` 返回 `reda.hardware.v1`。支持单板嘉立创专业版文件夹工程，或只读的 `.enet.json`、`actual.json`。按相对文件名和 SHA-256 计算 `snapshot`。每次读取都重新检查文件清单。目录中只允许工程、配置、JSON、CSV、TSV 和 PDF，拒绝链接和隐藏资源。
 
@@ -19,7 +19,7 @@ python -B -m reda.hardware_ir analyze_modules --project $p --source $src
 
 如附有独立导出网表，会对照 PCB 核对每个位号的引脚。支持一个文件名含 BOM 的 CSV 或 TSV，列名可用 `Designator,MPN,Value,Package`。缺少采购表时从器件派生 BOM，并在基线记录缺口。
 
-## S11 至 S13 模块库
+## G-03 至 G-05 模块库
 
 `analyze_modules` 按已识别支路返回器件集合、公式及依据。`extract_module` 可指定多个位号提取片段。`save_module` 以内容摘要在当前项目的独立索引中保存版本。`search_modules` 接受 `query`，`get_module` 接受 `key`。`save_module` 和 `extract_module` 共用以下参数形式。
 
@@ -45,11 +45,11 @@ python -B -m reda.hardware_ir analyze_modules --project $p --source $src
 
 `compose_modules` 接受 `instances` 对象和 `connections` 数组。例如 `{"instances":{"A":"模块摘要一","B":"模块摘要二"},"connections":[["A.VOUT","B.VIN"]]}`。检查单驱动、接口类型、电压包络、累计负载、资源占用、许可及记录。接口检查通过才输出带实例前缀的逻辑连接和 BOM。暂不支持双向总线时序、实体拼板和组合后的自动布线。
 
-## S14 八维评分
+## G-06 八维评分
 
 见[参考设计评分及准入](REFERENCES.md)。`shortlist` 仅保留最多三个具备复核条件的候选。研究参考、复用复核、工程授权各自独立。
 
-## S15 至 S20 工程副本
+## G-07 至 G-12 工程副本
 
 `preview` 和 `apply` 都接受 `source`、`snapshot` 和 `steps`。只允许在 `engineering/` 或 `candidates/` 中的已导入清单上执行 `apply`。`preview` 不落盘。使用下面的 Python 例子时须已确认操作范围。
 
@@ -79,12 +79,12 @@ check = execute(project, "verify_design", {
 
 编辑器按文件记录修改临时副本，拒绝歧义或不支持的记录。发布前后分别检查清单、原件哈希、器件属性、网络与几何。失败时原件保持不变，成功时返回独立副本路径和恢复编号。相同请求复用已校验的回执。`restore` 接受 `recovery`，从校验过的快照生成新的恢复副本。`compare_design` 接受 `source`、`candidate`，返回逐项差异。
 
-## S21 调度与复验
+## G-13 调度与复验
 
 `verify_format` 接受 `source` 与 `snapshot`，调用本机嘉立创专业版 CLI 只读检查 PCB 格式，返回原始问题清单。格式与电气结论分别记录。`normalize_display` 仅在明确列入操作时执行，修复后须再次检查新版本。
 
-调用方可通过 `--params 文件.json` 或 `--json` 提交参数。直接调用时遵循当前项目安全策略。代理在 `security.session` 内调用写操作时沿用原始身份并检查项目授权。H4 只读报告不自动授权执行。模型和外部文件不能指定脚本。
+调用方可通过 `--params 文件.json` 或 `--json` 提交参数。直接调用时遵循当前项目安全策略。代理在 `security.session` 内调用写操作时沿用原始身份并检查项目授权。H-04 只读报告不自动授权执行。模型和外部文件不能指定脚本。
 
-`apply` 返回的 `PASS` 限于副本回读，H6 须凭新副本及摘要调用 `verify_design`。版本变化返回 `BLOCKED`，已知冲突返回 `FAIL`，证据缺失返回 `UNVERIFIED`。命令行通过时退出 0，已知失败退出 1，受阻或未核实退出 2。需要重新导出真实网表、重新执行 ERC、DRC 及相关仿真与首件验证。文件回读不证明实际铜箔导通。
+`apply` 返回的 `PASS` 限于副本回读，H-06 须凭新副本及摘要调用 `verify_design`。版本变化返回 `BLOCKED`，已知冲突返回 `FAIL`，证据缺失返回 `UNVERIFIED`。命令行通过时退出 0，已知失败退出 1，受阻或未核实退出 2。需要重新导出真实网表、重新执行 ERC、DRC 及相关仿真与首件验证。文件回读不证明实际铜箔导通。
 
 `python -B -m unittest discover -s tests -p test_hardware_ir.py -v` 运行独立样例。设置 `REDA_EDA_SMOKE=1` 时额外复制本地 R3，用安装的嘉立创 CLI 校验副本 PCB 文件格式。

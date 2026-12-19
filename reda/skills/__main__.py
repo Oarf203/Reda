@@ -12,10 +12,10 @@ from . import catalog, gate, run
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description='H5 只对审查过的工程副本调度硬件技能。')
+    cli = argparse.ArgumentParser(description='H-05 只对审查过的工程副本调度硬件技能。')
     commands = cli.add_subparsers(dest='cmd',required=True)
     commands.add_parser('list',help='列出技能与工序')
-    check = commands.add_parser('check',help='只查看 H4 阻塞项，不授权')
+    check = commands.add_parser('check',help='只查看 H-04 阻塞项，不授权')
     check.add_argument('review',type=Path)
     for cmd,title in [('preview','只读预览'),('apply','按预览编号申请单次审批并执行')]:
         parser = commands.add_parser(cmd,help=title)

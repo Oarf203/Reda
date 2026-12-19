@@ -1,4 +1,4 @@
-> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](../验收报告.md)和[配套制造文件](../../hardware/BREATH-555-R3/fab/)。
+> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](../验收报告.md)和[配套制造文件](../../projects/BREATH-555-R3/fab/)。
 
 # 写路径打通：CLI + Source API 实测记录（2026-12-08）
 
@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | Skill | `github.com/easyeda/easyeda-cli-skill`（Apache-2.0），装到 `~/.dsh/skills/easyeda-cli` |
-| 检测结果 | `lceda-pro` **4.1.126.e878aa07**，`D:/JLC/lceda-pro/lceda-pro.exe`，在 PATH 上 |
+| 检测结果 | `lceda-pro` **4.1.126.e878aa07**，已加入 `PATH` |
 | 模式 | `HALF_OFFLINE` |
 | 工程 | `<旧工程目录>`（`format: folder`） |
 
@@ -506,7 +506,7 @@ pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
 
 | 步骤 | 结果 |
 |---|---|
-| 下载 CLI | `freerouting-cli-2.6.0-windows-x64.zip`（21.3 MB，**自带运行时，不需要 Java**）→ `D:\Reda\tools\freerouting\freerouting-cli.exe` |
+| 下载 CLI | `freerouting-cli-2.6.0-windows-x64.zip`（21.3 MB，自带运行时），解压后运行 `freerouting-cli.exe` |
 | 导出 DSN | `pcb_ManufactureData.getDsnFile("x.dsn")` → File → base64 → 落盘（清空走线后 10.1 KB） |
 | 布线 | `freerouting-cli -de in.dsn -do out.ses -mp 100`，**4.1 秒**完成：46 个网络全部布通，它自己报 0 violation，线长 249.5 mm，1 个过孔 |
 | 导入 SES | `pcb_Document.importAutoRouteSesFile(File)` → **true**（14.7 KB SES 成功进板） |

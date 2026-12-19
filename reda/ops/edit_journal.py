@@ -119,7 +119,7 @@ def bind(root, detail):
 
 @contextmanager
 def publishing(root, source, snapshot, operations, recovery):
-    """Called under the writer lock. A nested H5 call owns its final reconciliation."""
+    """Called under the writer lock. A nested H-05 call owns its final reconciliation."""
     parent = _parent.get()
     active = security.ACTIVE.get()
     actor = active[1] if active else 'project'

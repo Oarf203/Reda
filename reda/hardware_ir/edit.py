@@ -1,4 +1,4 @@
-"""S15–S20. Deterministic edits to isolated, single-board LCEDA copies."""
+"""G-07–G-12. Deterministic edits to isolated, single-board LCEDA copies."""
 from copy import deepcopy
 import csv
 import io
