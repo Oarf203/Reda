@@ -3,9 +3,9 @@ from pathlib import Path
 
 from reda import hardware_ir
 from reda.core import security
-from reda.core.digest import fingerprint
+from reda.core.digest import fingerprint, sha
 from reda.core.locks import writer
-from reda.core.jsonio import store,load_json
+from reda.core.jsonio import store,load_json,parse_json
 from reda.hardware_ir import edit
 from reda.hardware_ir.edit import require
 from . import mechanical
@@ -36,6 +36,7 @@ def read_board(folder,model,options):
     rules['signal_layers']=rules['signal_layers'] or [k for k in board.routable if k in (1,2)]
     require(all(int(k) in board.layers for k in rules['planes']),'参考区域对应未知走线层')
     board.keepouts.extend(rectangle(area) for area in rules['keepouts'])
+    board.keepouts.extend(rectangle(row['area']) for row in rules['electrical'] if row['kind']=='isolation')
     targets=mechanical.accept(board,rules,model['snapshot'])
     return board,rules,targets
 
@@ -90,13 +91,32 @@ def optimize(board,r,targets,baseline):
         seen.add(digest)
         check=audit(copy,r)
         eligible=(0<len(candidate)<=64 and not check['failures'] and not check['open'] and not misses)
-        trials.append(dict(version=trial+1,operations=len(candidate),issues=misses,eligible=eligible,
+        trials.append(dict(version=trial+1,engine=r['engine'],operations=len(candidate),issues=misses,eligible=eligible,
                            **summary(check)))
         if eligible and (rank(check)<rank(best) or ((targets or clear or r['zones']) and not selected)):
             selected=trial+1
             best,steps=check,candidate
         if not candidate or budget[0]<=0:break
     return dict(versions=trials,selected=selected,steps=steps,result=best,spent=r['budget']-budget[0])
+
+
+def compete(board,r,targets,baseline):
+    """Compare independent clones. Equal search allowances, one shared total cap."""
+    allowance=r['budget']//len(r['engines'])
+    runs={}
+    for engine in r['engines']:
+        security.checkpoint()
+        runs[engine]=optimize(board,dict(r,engine=engine,budget=allowance),targets,baseline)
+    eligible=[k for k,v in runs.items() if v['selected']]
+    winner=min(eligible,key=lambda k:rank(runs[k]['result'])) if eligible else None
+    chosen=runs[winner or r['engines'][0]]
+    return dict(selected=chosen['selected'],steps=chosen['steps'],result=chosen['result'],
+                selected_engine=winner,spent=sum(v['spent'] for v in runs.values()),
+                versions=[row for v in runs.values() for row in v['versions']],
+                engines={k:dict(selected=v['selected'],budget=allowance,spent=v['spent'],
+                                candidate=fingerprint(v['steps']) if v['selected'] else None,
+                                quality=summary(v['result']) if v['selected'] else None,
+                                native_drc='UNVERIFIED') for k,v in runs.items()})
 
 
 def review(project,source,snapshot,options):
@@ -113,11 +133,12 @@ def review(project,source,snapshot,options):
                 signal_layers=r['signal_layers'],pairs=hints(ir['nets']),stackup=stackup(board,r),blockers=blockers,
                 native_drc='UNVERIFIED',authorized=False)
     if blockers:
-        report.update(selected=0,steps=[],versions=[],result=initial,spent=0)
+        report.update(selected=0,steps=[],versions=[],result=initial,spent=0,selected_engine=None,engines={})
     else:
-        report.update(optimize(board,r,targets,initial))
+        report.update(compete(board,r,targets,initial))
     report['status']='BLOCKED' if blockers else report['result']['status']
-    report['id']=fingerprint([source,snapshot,options,report['steps'],report['result'],blockers])
+    report['id']=fingerprint([source,snapshot,options,report['selected_engine'],report['steps'],report['result'],blockers])
+    report['files']=ir['files']
     return report
 
 
@@ -138,7 +159,25 @@ def save_exchange(project,ir,board,r):
                 note=data['note'],authorized=False)
 
 
-def run(action,project,source,snapshot,options=None,plan_id=None,other=None):
+def saved_drc(project,name,model,inputs):
+    """Only match complete saved reports to the exact board revision being compared."""
+    import re
+    from reda.checks.drc import inspect_report
+    require(isinstance(name,str) and re.fullmatch(r'pcb-reports/[0-9a-f]{64}\.json',name),
+            '需要指定项目内原生 DRC 回执')
+    path=hardware_ir.checked(project,name)
+    require(path.stat().st_size<=16*1024**2,'DRC 报告过大')
+    raw=path.read_bytes()
+    data=parse_json(raw.decode('utf-8-sig'))
+    require(isinstance(data,dict) and name=='pcb-reports/'+fingerprint(data)+'.json'
+            and data.get('snapshot')==model['snapshot'] and data.get('pcb_sha256')==model['files'][model['pcb']]
+            and model['pcb_id'] and data.get('document')==model['pcb_id'],'DRC 回执与工程或板版本不符')
+    result=inspect_report(data)
+    inputs[name]=sha(raw)
+    return dict(file=name,status=result['status'].upper(),count=result['totalCount'])
+
+
+def run(action,project,source,snapshot,options=None,plan_id=None,other=None,drc_reports=None):
     options={} if options is None else options
     if action in ('pcb_ibom','pcb_dfm'):
         from . import dfm,ibom
@@ -162,7 +201,8 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None):
         receipt=edit._apply(project,source,snapshot,report['steps'],tuple(report['signal_layers']),
                             verify_candidate)
         board_file=(Path(receipt['source']).parent/report['pcb']).as_posix()
-        return dict(receipt,board_file=board_file,plan=plan_id,quality=report['result'],native_drc='UNVERIFIED',
+        return dict(receipt,board_file=board_file,plan=plan_id,engine=report['selected_engine'],
+                    quality=report['result'],native_drc='UNVERIFIED',
                     status=report['result']['status'],write_status=receipt['status'],authorized=False)
     ir,board,r,_=load(project,source,snapshot,options)
     if action=='pcb_export':
@@ -174,12 +214,26 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None):
     same=(ir['nets']==other_ir['nets'] and ir['bom']==other_ir['bom'] and
           sorted((p['ref'],p['pin'],p['net']) for p in ir['pads'])==
           sorted((p['ref'],p['pin'],p['net']) for p in other_ir['pads']) and
-          board.layers==other_board.layers and board.outline is not None and other_board.outline is not None
+          board.layers==other_board.layers and board.rules==other_board.rules and r==other_rules
+          and board.outline is not None and other_board.outline is not None
           and board.outline.equals(other_board.outline) and not board.unknown and not other_board.unknown
           and not ir['baseline']['failures'] and not other_ir['baseline']['failures'])
-    valid=[(rank(check),name) for name,check in [(source,a),(other['source'],b)] if not check['failures']]
-    preferred=min(valid)[1] if same and valid and rank(a)!=rank(b) else None
+    inputs={}
+    for model in (ir,other_ir):
+        for file,digest in model['files'].items():
+            key=(Path(model['source']).parent/file).as_posix()
+            require(inputs.setdefault(key,digest)==digest,'比较期间工程文件变化')
+    native={}
+    if drc_reports is not None:
+        require(isinstance(drc_reports,dict) and set(drc_reports)=={'before','after'},
+                '需要两份对应的 DRC 回执')
+        native={k:saved_drc(project,drc_reports[k],m,inputs) for k,m in [('before',ir),('after',other_ir)]}
+    valid=[(rank(check),name) for side,name,check in [('before',source,a),('after',other['source'],b)]
+           if not check['failures'] and not check['open'] and
+           (not native or native[side]['status']=='PASS')]
+    preferred=min(valid)[1] if same and valid and (len(valid)==1 or rank(a)!=rank(b)) else None
     from .diff import changes
-    return dict(before=summary(a),after=summary(b),comparable=same,preferred=preferred,
+    return dict(before=summary(a),after=summary(b),comparable=same,preferred=preferred,inputs=inputs,
+                drc_reports=native,scope='几何复核与已提供的同版 DRC 报告，不代表制造放行',
                 status='UNVERIFIED',authorized=False,delta=hardware_ir.diff(ir,other_ir),
                 changes=changes(ir,board,other_ir,other_board))

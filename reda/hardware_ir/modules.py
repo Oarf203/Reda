@@ -9,6 +9,8 @@ from reda.core.jsonio import _unique_object
 from reda.references.catalog import Index, fingerprint, sha
 from . import checked
 
+REUSABLE = ('MIT','BSD-2-Clause','BSD-3-Clause','Apache-2.0','CC0-1.0','owned')
+
 
 def extract(ir, refs, name, ports=None, license='unknown', records=None, rules=None):
     if (not isinstance(refs,list) or not refs or len(set(refs))!=len(refs)
@@ -94,6 +96,8 @@ def _verified(project,module,record):
                 and report.get('snapshot')==module['snapshot']
                 and report.get('refs')==sorted(module['components'])
                 and report.get('ports')==module['ports']
+                and ('parameters' not in module['rules'] or
+                     report.get('parameters')==module['rules']['parameters'])
                 and all(isinstance(report.get(k),str) and report[k].strip() for k in ('test','result')))
     except (ValueError,OSError,RecursionError):
         return False
@@ -113,7 +117,7 @@ def evaluate(instances,connections,resolve):
         if not re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,31}',alias):
             raise ValueError('模块实例名无效')
         project,m = resolve(key)
-        if m['license'] not in ('MIT','BSD-2-Clause','BSD-3-Clause','Apache-2.0','CC0-1.0','owned'):
+        if m['license'] not in REUSABLE:
             blocked.append(alias+' 许可范围未确认')
         if m['undeclared'] or not m['ports']:
             unknown.append(alias+' 存在未声明端口或无端口')

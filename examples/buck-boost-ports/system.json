@@ -1,0 +1,11 @@
+{
+  "required": ["辅助供电","控制","采样","驱动","开关级"],
+  "modules": {"辅助供电":["U1"],"控制":["U2"],"采样":["U4"],"驱动":["U3"],"开关级":["Q1","Q2","L1"]},
+  "links": {
+    "AUX_3V3": {"kind":"power","driver":"U1.1","voltage":[3.2,3.4],"loads":{"U2.1":[3,3.6],"U4.2":[3,3.6]},"basis":"合成接口测试 v1 · AUX_3V3，仅作数值区间示例"},
+    "SENSE": {"kind":"signal","driver":"U4.1","voltage":[0,3],"loads":{"U2.2":[0,3.3]},"basis":"合成接口测试 v1 · SENSE，仅作数值区间示例"},
+    "PWM": {"kind":"signal","driver":"U2.3","voltage":[0,3.3],"loads":{"U3.1":[0,3.6]},"basis":"合成接口测试 v1 · PWM，仅作数值区间示例"},
+    "GATE_A": {"kind":"signal","driver":"U3.2","voltage":[0,10],"loads":{"Q1.1":[0,12]},"basis":"合成接口测试 v1 · GATE_A，仅作数值区间示例"},
+    "GATE_B": {"kind":"signal","driver":"U3.3","voltage":[0,10],"loads":{"Q2.1":[0,12]},"basis":"合成接口测试 v1 · GATE_B，仅作数值区间示例"}
+  }
+}

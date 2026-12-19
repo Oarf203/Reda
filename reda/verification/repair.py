@@ -3,11 +3,42 @@ from copy import deepcopy
 
 from reda import review
 from reda.core import security
+from reda.core.digest import fingerprint
 from reda.hardware_ir import service
-from reda.skills.registry import text
+from reda.skills.registry import require, text
 
 
 MAX_EXTRA_PINS = 4
+
+
+def outcome(before,after,baseline):
+    """Consume the sole repair attempt; select a reference, never promote or overwrite a copy."""
+    proposal = before['repair']
+    require(proposal['status']=='pending_approval' and
+            fingerprint(proposal['review'])==after['review_sha256'] and
+            before['candidate']['source']!=after['candidate']['source'],
+            '新候选与原复验生成的修复清单不一致')
+    old = before['checks']['pins']['differences']
+    pins = after['checks']['pins']
+    repeated = sorted({d['pin'] for d in old} & {d['pin'] for d in pins.get('differences',[])})
+    new = sorted(set(after['failures'])-set(before['failures']))
+    if any(d not in old for d in pins.get('differences',[])) or pins.get('material_conflicts'):
+        new.append('pins')
+    if set(after['checks']['design']['failures'])-set(before['checks']['design']['failures']):
+        new.append('design')
+    if new:
+        status,reason = 'rollback','复验出现新违规，弃用修复副本并指回原快照'
+    elif repeated:
+        status,reason = 'stopped','同一引脚故障仍在，停止自动修复'
+    elif after['failures'] or pins['status']!='PASS':
+        status,reason = 'stopped','修复预算已用尽或缺少独立网表，需人工复核'
+    else:
+        status,reason = 'rechecked','漏同步引脚复验通过，其他证据仍需独立核对'
+    return dict(status=status,reason=reason,authorized=False,remaining=0,
+                cause='同一器件的部分引脚未同步',differences=old,added=proposal['added'],
+                previous_operation=before['operation_id'],operation=after['operation_id'],
+                repeated=repeated,new_failures=sorted(set(new)),baseline=baseline,
+                selected=after['candidate'] if status=='rechecked' else baseline)
 
 
 def propose_sync(project,docs,report,model,params):

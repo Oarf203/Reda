@@ -1,0 +1,11 @@
+{
+  "components": {
+    "U1": {"props":{"Designator":"U1","Manufacturer Part":"FIXTURE_AUX"},"pinInfoMap":{"1":{"net":"AUX_3V3"},"2":{"net":"GND"}}},
+    "U2": {"props":{"Designator":"U2","Manufacturer Part":"FIXTURE_CTRL"},"pinInfoMap":{"1":{"net":"AUX_3V3"},"2":{"net":"SENSE"},"3":{"net":"PWM"},"4":{"net":"GND"}}},
+    "U3": {"props":{"Designator":"U3","Manufacturer Part":"FIXTURE_DRIVER"},"pinInfoMap":{"1":{"net":"PWM"},"2":{"net":"GATE_A"},"3":{"net":"GATE_B"},"4":{"net":"GND"}}},
+    "Q1": {"props":{"Designator":"Q1","Manufacturer Part":"FIXTURE_SW_A"},"pinInfoMap":{"1":{"net":"GATE_A"},"2":{"net":"SW"},"3":{"net":"PORT_A"}}},
+    "Q2": {"props":{"Designator":"Q2","Manufacturer Part":"FIXTURE_SW_B"},"pinInfoMap":{"1":{"net":"GATE_B"},"2":{"net":"GND"},"3":{"net":"SW"}}},
+    "L1": {"props":{"Designator":"L1","Manufacturer Part":"FIXTURE_L"},"pinInfoMap":{"1":{"net":"SW"},"2":{"net":"PORT_B"}}},
+    "U4": {"props":{"Designator":"U4","Manufacturer Part":"FIXTURE_MON"},"pinInfoMap":{"1":{"net":"SENSE"},"2":{"net":"AUX_3V3"},"3":{"net":"GND"},"4":{"net":"PORT_B"}}}
+  }
+}

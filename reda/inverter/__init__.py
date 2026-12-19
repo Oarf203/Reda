@@ -2,16 +2,18 @@
 from pathlib import Path
 
 from reda.core.digest import fingerprint,sha
-from reda.core.jsonio import load_json
+from reda.core.jsonio import load_json,parse_json
 from reda.hardware_ir import checked,read
 from . import bridge,control,firmware,loss,measure,spice
 
 
-def _input(project,path):
+def _input(project,path,inputs):
     file = checked(project,path)
     if file.suffix.lower()!='.json' or file.stat().st_size>2**20:
         raise ValueError('输入需为项目内 1 MiB 以内的 JSON 文件')
-    result = load_json(file)
+    data = file.read_bytes()
+    inputs[path] = sha(data)
+    result = parse_json(data.decode('utf-8-sig'))
     if not isinstance(result,dict):
         raise ValueError('工程数据格式错误')
     return result
@@ -70,7 +72,9 @@ def study(s,*,project=None,record=None,simulate=False):
                     layout['reason'] = '缺少 PCB 几何依赖'
     code = firmware.render(s) if tune['status']=='PASS' else ''
     revision = fingerprint(dict(config=s,controller=sha(code.encode())))
-    sweep = control.sweep(s) if code else dict(status='BLOCKED',reason='控制参数预检失败')
+    host = firmware.timing(s) if 'mcu' in s else None
+    ready = code and (not host or host['status']=='PASS')
+    sweep = control.sweep(s) if ready else dict(status='BLOCKED',reason='控制参数或 MCU 时序预检失败')
     cross = spice.crosscheck(s) if simulate and code else dict(status='UNVERIFIED',reason='未运行交叉仿真')
     bench = measure.evaluate(s,record,revision)
     if ir and read(project,s['source'])['snapshot']!=s['snapshot']:
@@ -79,6 +83,8 @@ def study(s,*,project=None,record=None,simulate=False):
                   firmware=dict(status='UNVERIFIED',timer_clock_hz=s['ticks']*s['switch_hz'],
                                 code=code,scope='可移植参考核心，未适配目标 MCU 或验证硬件保护'),
                   bench=bench)
+    if host:
+        checks['mcu_host'] = host
     statuses = [c['status'] for c in checks.values()]
     status = next((k for k in ('FAIL','BLOCKED','UNVERIFIED') if k in statuses),'PASS')
     return dict(schema='reda.inverter.report.v1',revision=revision,example=s['example'],checks=checks,
@@ -86,18 +92,21 @@ def study(s,*,project=None,record=None,simulate=False):
                 'output_w','output_v','output_hz','efficiency_pct','regulation_pct','thd_pct')})
 
 
-def run(project,file,measurements=None,simulate=False):
+def run(project,file,measurements=None,simulate=False,*,expected=None):
+    inputs = {}
     if file=='@demo':
         spec = load_json(Path(__file__).resolve().parents[2]/'examples/inverter48/demo.json')
         if spec.get('example') is not True:
             raise ValueError('内置示例标记已变化')
     else:
-        spec = _input(project,file)
-    record = _input(project,measurements) if measurements else None
+        spec = _input(project,file,inputs)
+    if expected is not None and (spec.get('source'),spec.get('snapshot'))!=expected:
+        raise ValueError('逆变器配置未绑定当前工程及快照')
+    record = _input(project,measurements,inputs) if measurements else None
     result = study(spec,project=project,record=record,simulate=simulate)
-    if file!='@demo' and fingerprint(_input(project,file))!=fingerprint(spec):
-        raise ValueError('分析期间配置变化')
-    if measurements and fingerprint(_input(project,measurements))!=fingerprint(record):
-        raise ValueError('分析期间实测报告变化')
+    for path,digest in inputs.items():
+        if sha(checked(project,path).read_bytes())!=digest:
+            raise ValueError('分析期间配置或实测报告变化')
+    result['inputs'] = inputs
     result['measurement_digest'] = fingerprint(record) if record else None
     return result

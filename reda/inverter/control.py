@@ -52,8 +52,13 @@ def intervals(ticks,dead,ref):
     return edges
 
 
-def segments(edges,ticks):
-    times = sorted({0,ticks,*(t for group in edges for t in group)})
+def segments(edges,ticks,adc=None):
+    times = {0,ticks,*(t for group in edges for t in group)}
+    if adc is not None:
+        if type(adc)!=int or not 0<adc<ticks:
+            raise ValueError('ADC 触发点超出载波周期')
+        times.add(adc)
+    times = sorted(times)
     for start,end in zip(times,times[1:]):
         states = []
         for on,off,lon,loff in edges:
@@ -135,6 +140,7 @@ def run_point(s,bus,load,*,capture=False):
     l,c,r = s['l_uh']*1e-6,s['c_uf']*1e-6,s['series_ohm']
     g = s['output_w']*load/s['output_v']**2
     ticks = s['ticks']
+    adc = s['mcu']['adc_tick'] if 'mcu' in s else None
     dt = 1/(ticks*s['switch_hz'])
     ff = sqrt(2)*s['output_v']/bus
     m,integral,i,v = ff,0.,0.,0.
@@ -144,10 +150,13 @@ def run_point(s,bus,load,*,capture=False):
         security.checkpoint()
         samples = []
         energy = 0.
+        sampled = 0.
         for j in range(n):
             area = 0.
             ref = m*sin((j+0.5)*2*pi/n)
-            for start,end,(a,b) in segments(intervals(ticks,dead,ref),ticks):
+            for start,end,(a,b) in segments(intervals(ticks,dead,ref),ticks,adc):
+                if start==adc:
+                    sampled += v*v
                 # Floating legs clamp through the freewheel diode according to current direction.
                 u = bus*(int(a>0 or (not a and i<0))-int(b>0 or (not b and i>0)))
                 if capture and cycle==s['cycles']-1:
@@ -170,8 +179,9 @@ def run_point(s,bus,load,*,capture=False):
                     energy += weight*(old*old+v*v)*0.5
             samples.append(area)
         rms = sqrt(energy/n)
-        history.append(dict(rms_v=rms,modulation=m))
-        m,integral = update(s,s['output_v']-rms,integral,ff)
+        feedback = sqrt(sampled/n) if adc is not None else rms
+        history.append(dict(rms_v=rms,modulation=m,feedback_v=feedback))
+        m,integral = update(s,s['output_v']-feedback,integral,ff)
     stats = spectrum(samples)
     stats['rms_v'] = rms
     stable = max(abs(rms-p['rms_v']) for p in history[-3:])<=s['output_v']*0.0001

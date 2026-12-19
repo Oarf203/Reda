@@ -5,6 +5,37 @@ from reda.core.contracts import ToolResult
 
 
 def summarize(name,result) -> ToolResult:
+    if name in ('hardware_engineering_check','hardware_engineering_native') and 'checks' in result:
+        checks = result['checks']
+        return dict(status=result['status'],snapshot=result['snapshot'],authorized=False,
+                    layers={k:v['status'] for k,v in checks.items()},
+                    revision=checks.get('inverter',{}).get('revision'),
+                    failures={k:v.get('failures',[])[:5] for k,v in checks.items() if v['status']=='FAIL'})
+    if name=='hardware_pcb_plan' and 'engines' in result:
+        return dict(status=result['status'],snapshot=result['snapshot'],id=result['id'],
+                    selected=result['selected'],selected_engine=result['selected_engine'],
+                    engines=result['engines'],blockers=result['blockers'][:5],authorized=False,
+                    native_drc=result['native_drc'],failures=result['result']['failures'][:5])
+    if name=='hardware_module_plan':
+        return {k:v for k,v in result.items() if k not in ('inputs','parameters')}
+    if name=='hardware_screen_parts' and 'candidates' in result:
+        return dict(status=result['status'],snapshot=result['snapshot'],ref=result['ref'],
+                    eligible=result['eligible'],authorized=False,
+                    candidates={m:r['status'] for m,r in result['candidates'].items()})
+    if name=='hardware_system_check' and 'inputs' in result:
+        current = result.get('after',result)
+        impact = result.get('impact',{})
+        return dict(status=result['status'],snapshot=result['snapshot'],revision=result['revision'],
+                    candidate_snapshot=result.get('candidate_snapshot'),reason=result.get('reason'),
+                    failures=current['failures'][:6],unknown=current['unknown'][:6],
+                    power_domains=current['power_domains'],recheck=impact.get('recheck',[]),
+                    unchanged=impact.get('unchanged',[]),authorized=False)
+    if name in ('engineering_sweep','engineering_compare'):
+        return {k:v for k,v in result.items() if k!='inputs'}
+    if name=='engineering_progress':
+        return {**{k:v for k,v in result.items() if k!='stages'},
+                'issues':[{k:r[k] for k in ('number','verification','evidence','missing','changed')}
+                          for r in result['stages'] if r['ready'] or r['verification'] in ('BLOCKED','FAIL')][:4]}
     if name in ('workflow_plan','workflow_propose'):
         criteria = result['acceptance']
         return dict(criteria=[c['id'] for c in criteria['criteria']],ready=result['execution_plan']['ready'],
@@ -33,7 +64,8 @@ def _compact(value):
 def _brief(step):
     value = step['result']
     if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>700:
-        keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset')
+        keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',
+                'batch','next_check','trial_review','production','sample')
         return dict(abridged=True,**{k:value[k] for k in keys if k in value})
     if (step['tool'] not in ('read_input','board_query') or step['status']!='completed'
             or 'fragment' in value or len(json.dumps(value,ensure_ascii=False))<800):
@@ -127,7 +159,10 @@ def current(snapshot, receipts, updates, result, project, stage):
     except SnapshotChanged as error:
         for number,step in enumerate(receipts,1):
             if (step['tool'] in ('board_query','read_input','pcb_quality','delegate','file_read','file_search',
-                                 'hardware_inspect_hardware','hardware_verify_design','task_plan','task_resume')
+                                   'hardware_inspect_hardware','hardware_verify_design','task_plan','task_resume',
+                                   'engineering_progress','hardware_system_check','hardware_engineering_check',
+                                   'hardware_screen_parts','hardware_module_plan','hardware_pcb_plan',
+                                   'hardware_pcb_compare')
                     and step['status'] != 'error'):
                 step['status'] = 'stale'
                 updates.emit(number,'finished',status='stale')

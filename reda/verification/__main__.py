@@ -11,7 +11,7 @@ from reda.core.jsonio import load_json
 from reda.references.catalog import fingerprint
 from reda.requirements.spec import _quote
 from reda.skills.registry import require
-from . import verify
+from . import verify, recheck
 
 
 LABELS = dict(design='工程基线',pins='PCB 与网表逐脚比对',drc='所附 DRC 报告',format='PCB 格式',erc='ERC',
@@ -51,7 +51,11 @@ def render(report):
         repair = report['repair']
         lines += ['', '## 受限修复', '', _quote(repair.get('reason','没有已识别的可修复错误。'))]
         if repair.get('added'):
-            lines += ['', '建议追加同步：'+_quote('、'.join(repair['added']))+'。']
+            label = '本轮追加同步' if 'previous_operation' in repair else '建议追加同步'
+            lines += ['', label+'：'+_quote('、'.join(repair['added']))+'。']
+        if 'previous_operation' in repair:
+            lines += ['', '原操作：'+repair['previous_operation'],'本轮操作：'+repair['operation'],
+                      '复核参考快照：'+repair['selected']['snapshot'],'剩余自动修复次数：0']
     return '\n'.join(lines)+'\n'
 
 
@@ -89,6 +93,8 @@ def main(argv=None):
     cli.add_argument('--drc',help='项目内 DRC JSON，须附 snapshot 和 pcb_sha256')
     cli.add_argument('--check-format',action='store_true',help='调用嘉立创 CLI 检查候选 PCB 文件格式')
     cli.add_argument('--propose',action='store_true',help='仅提出受限修复清单，需另行审批')
+    cli.add_argument('--previous',type=Path,help='修复前的 H-05 回执，与 --previous-folder 配对')
+    cli.add_argument('--previous-folder',help='修复前的审查材料目录')
     cli.add_argument('--sim-model',type=Path,help='555 的 SPICE 模型文件，须为单个普通子电路库；用 ngspice 仿真定时周期')
     cli.add_argument('--vcc',type=float,help='仿真供电电压 V，使用 --sim-model 时必填')
     cli.add_argument('--tol-r',type=float,default=0,help='电阻容差比例，如 0.01')
@@ -101,8 +107,13 @@ def main(argv=None):
         require((args.sim_model is None)==(args.vcc is None),'--sim-model 与 --vcc 须同时给出')
         simulate = None if args.sim_model is None else dict(
             model=str(args.sim_model),vcc=args.vcc,tolerance=dict(r=args.tol_r,c=args.tol_c))
-        report = verify(project,args.folder,receipt,drc_file=args.drc,check_format=args.check_format,
-                        propose=args.propose,simulate=simulate)
+        require((args.previous is None)==(args.previous_folder is None) and not (args.previous and args.propose),
+                '修复复验需同时提供原回执和目录，不得再次提案')
+        options = dict(drc_file=args.drc,check_format=args.check_format,simulate=simulate)
+        if args.previous:
+            report = recheck(project,args.folder,receipt,args.previous_folder,load_json(args.previous),**options)
+        else:
+            report = verify(project,args.folder,receipt,propose=args.propose,**options)
         require(fingerprint(load_json(args.receipt))==report['receipt_sha256'],'复验期间回执变化')
         if args.out:
             with security.guard(project,'project','project','H6 导出报告',str(args.out)),security.session(project,'project'):

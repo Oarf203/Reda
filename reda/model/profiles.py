@@ -55,6 +55,11 @@ def profile_fields(profile):
     endpoint(base,protocol)
     if scope=='question':mode='text'
     if not isinstance(profile.get('fallback',''),str):raise ValueError('备用模型配置无效')
+    strategy = profile.get('route_policy','fallback')
+    if strategy not in ('fallback','background','review'):
+        raise ValueError('未知的模型路由策略')
+    if strategy!='fallback' and not profile.get('fallback'):
+        raise ValueError('按任务路由需先选择备用模型')
     stream = profile.get('stream',True)
     if type(stream) is not bool:
         raise ValueError('流式配置无效')
@@ -63,7 +68,7 @@ def profile_fields(profile):
         raise ValueError('只读批量调用配置无效')
     return dict(base_url=base, model=model, key_env=env, window=window, data_scope=scope,
                 tool_mode=mode, batch_reads=batch and mode=='native', protocol=protocol,
-                stream=stream, fallback=profile.get('fallback',''), **limits)
+                stream=stream, fallback=profile.get('fallback',''), route_policy=strategy, **limits)
 
 
 def activate(name, profile=None, *, set_active=True):

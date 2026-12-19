@@ -209,3 +209,16 @@ def verify(project,folder,result,*,drc_file=None,check_format=False,propose=Fals
             require(sha(checked(project,str(drc_file)).read_bytes())==checks['drc']['sha256'],'DRC 报告已变化')
         security.checkpoint()
         return report
+
+
+def recheck(project,folder,result,previous_folder,previous,*,drc_file=None,check_format=False,simulate=None):
+    """Bind the two approved operations by regenerating the exact H4 repair review."""
+    from .repair import outcome
+    before = verify(project,previous_folder,previous,propose=True)
+    after = verify(project,folder,result,drc_file=drc_file,check_format=check_format,simulate=simulate)
+    receipt = result['receipt']
+    require(receipt['before']==previous['receipt']['before'] and
+            receipt['recovery']==previous['receipt']['recovery'],'修复基线或恢复点不一致')
+    baseline = dict(snapshot=receipt['before'],recovery=receipt['recovery'])
+    after['repair'] = outcome(before,after,baseline)
+    return after

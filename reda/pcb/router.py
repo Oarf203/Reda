@@ -10,6 +10,7 @@ from shapely.ops import unary_union,linemerge
 from reda.core import security
 from reda.hardware_ir.edit import require
 from .geometry import Obstacles, point, track, via, rectangle
+from .electrical import preference
 
 
 def hpwl(board,classes):
@@ -56,13 +57,14 @@ def placement(board,r,variant,targets):
             zone=rectangle(r['zones'][ref])
             interior=interior.intersection(zone)
             if ref not in targets:candidates.append(tuple(zone.centroid.coords[0]))
+        penalty=preference(board,ref,r['electrical'])
         best=None
         for a,b in dict.fromkeys(candidates):
             shape=affinity.translate(boxes[ref],a-x,b-y)
             if not interior.covers(shape) or (not obstacles.is_empty and shape.distance(obstacles)<r['clearance']):continue
             if (a,b)!= (x,y) and (a,b) in board.parts.values():continue
             cost=sum(math.dist((a,b),p.center)*(.1 if r['classes'][p.net]=='ground' else 1) for p in neighbors)
-            rank=cost,math.dist((x,y),(a,b)),a,b
+            rank=penalty(a,b),cost,math.dist((x,y),(a,b)),a,b
             if best is None or rank<best[0]:best=(rank,a,b,shape)
         require(best is not None,ref+' 没有满足板框和避让要求的位置')
         _,a,b,boxes[ref]=best
@@ -81,6 +83,40 @@ def direct(start,end,layer,free,r):
         pts=list(dict.fromkeys([start,middle,end]))
         if len(pts)>1 and free.clear(LineString(pts).buffer(r['width']/2),(layer,)):
             return [(*p,layer) for p in pts]
+
+
+def channel(board,net,start,end,r,budget,variant):
+    """Bounded rectilinear channel sweep; no maze search or layer changes."""
+    layers=[k for k in r['signal_layers'] if k in start.layers and k in end.layers]
+    if not layers or start.center==end.center:return None
+    if variant%2:layers.reverse()
+    free=Obstacles(board,net,r['clearance'])
+    x,y=start.center
+    a,b=end.center
+    def paths():
+        yield [(x,b)]
+        yield [(a,y)]
+        for i in range(65):
+            gap=r['grid']*i
+            for h in (min(b,y)-gap,max(b,y)+gap,(b+y)/2-gap,(b+y)/2+gap):
+                yield [(x,h),(a,h)]
+            for v in (min(a,x)-gap,max(a,x)+gap,(a+x)/2-gap,(a+x)/2+gap):
+                yield [(v,y),(v,b)]
+    seen=set()
+    for middle in paths():
+        points=tuple(dict.fromkeys([start.center,*middle,end.center]))
+        if points in seen or points[-1]!=end.center:continue
+        seen.add(points)
+        if budget[0]<=0:return None
+        budget[0]-=1
+        if budget[0]%32==0:security.checkpoint()
+        line=LineString(points)
+        if not line.is_simple:continue
+        shape=line.buffer(r['width']/2)
+        for layer in layers:
+            if free.clear(shape,(layer,)):
+                return [(*p,layer) for p in points]
+    return None
 
 
 def search(board,net,start,end,r,budget,variant):
@@ -289,13 +325,14 @@ def route(board,r,variant,budget):
                     nearest[id(pin)]=(distance,latest)
             b=min(pending,key=lambda pin:nearest[id(pin)][0])
             a=nearest[id(b)][1]
-            path=search(work,n,a,b,r,budget,variant)
+            engine=channel if r.get('engine')=='channel' else search
+            path=engine(work,n,a,b,r,budget,variant)
             if not path:break
             new.extend(emit(work,n,path,r))
             latest=b
             pending.remove(b)
         if pending or len(new)+len(steps)>64:
-            misses.append(n+' 未找到完整路径')
+            misses.append(n+(' 搜索预算耗尽' if budget[0]<=0 else ' 未找到完整路径'))
         else:
             steps.extend(new)
             board.copper=work.copper

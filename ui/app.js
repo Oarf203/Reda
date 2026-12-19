@@ -239,6 +239,61 @@ function stageHead(center,project,stage,data,s){
     link.onclick=showProof;
   }
 }
+function engineeringProgress(parent, project, stage) {
+  const panel=el('details','',parent);
+  panel.className='engineering-progress';
+  el('summary','工程状态与证据复核',panel);
+  const controls=el('div','',panel);
+  controls.className='record-tools';
+  const mode=el('select','',controls);
+  mode.setAttribute('aria-label','复核范围');
+  for(const [value,label] of [['engineering','工程'],['research','预研'],['manufacturing','制造']]){
+    el('option',label,mode).value=value;
+  }
+  const refresh=el('button','重新核对',controls);
+  const body=el('div','',panel);
+  const text={...labels,completed:'已执行',paused:'暂停',not_required:'无需签认',approved:'已签认',
+    current:'证据有效',missing:'文件缺失',stale:'需复验',not_checked:'未核实',
+    BLOCKED:'阻断',UNVERIFIED:'未验证',PASS:'通过',FAIL:'未通过',PENDING_REVIEW:'待人工审查'};
+  let request=0;
+  async function update(){
+    const ticket=++request;
+    if(!panel.open)return;
+    body.textContent='正在核对工程文件…';
+    try{
+      const view=await invoke('engineering_progress',project,'',mode.value);
+      if(ticket!==request||!panel.isConnected)return;
+      body.replaceChildren();
+      el('small','仅复核，不改变审批或放行状态 · '+view.revision.slice(0,10),body);
+      const summary=el('p','',body);
+      for(const [label,value] of [['试制审查',view.trial_review],['首件记录',view.sample],['生产审查',view.production]]){
+        badge(summary,text[value],value,label);
+      }
+      for(const warning of view.review_warnings)el('p',warning,body);
+      if(view.next_check)el('p','下一项检查 · '+view.next_check,body);
+      for(const item of view.stages){
+        if(stage && item.key!==stage)continue;
+        const row=el('details','',body);
+        row.open=!!stage || item.number===view.next_check;
+        const title=el('summary',item.number+' '+item.name+' ',row);
+        badge(title,text[item.verification],item.verification,'工序复核');
+        const approval=item.approval==='pending'?'待签认':text[item.approval];
+        el('p',[text[item.execution],approval,text[item.evidence]].join(' · '),row);
+        if(item.revision)el('small',item.scope+' · '+item.revision.slice(0,10),row);
+        const upstream=view.stages.find(s=>s.key===item.blocked_by);
+        if(upstream)el('p','前置未通过 · '+upstream.number+' '+upstream.name,row);
+        if(item.explore)el('p','可在副本上预研，仍需单独授权',row);
+        for(const [label,values] of [['缺失',item.missing],['变化',item.changed],['依赖',item.requires]]){
+          if(values.length)el('p',label+' · '+values.join('、'),row);
+        }
+      }
+    }catch(e){if(ticket===request&&panel.isConnected)body.textContent=String(e);}
+  }
+  panel.ontoggle=update;
+  mode.onchange=update;
+  refresh.onclick=update;
+}
+
 function render() {
   const center=$('#content');center.replaceChildren();
   const project=selectedProject, stage=selectedStage, data=folders.get(project)?.data;
@@ -263,6 +318,7 @@ function render() {
   };
   renderAssistant(center,project,stage||'project',box);
   {
+    engineeringProgress($('#tasks'),project,stage);
     const tasks=el('details','',$('#tasks'));
     tasks.className='auto';
     el('summary','后台任务',tasks);

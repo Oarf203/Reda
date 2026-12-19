@@ -27,7 +27,7 @@
 
 ## K-05–K-08 执行、恢复、修复与证据
 
-task_plan 接受 steps 数组的 JSON 字符串，限制 1 到 16 步。按声明顺序串行执行，after 只能引用前面的步骤。每个子步骤使用真实工具，消耗本轮工具额度。只接受 agent_tasks.PLANNABLE 内的分析命令。独立工序并发使用 delegate_parallel。
+task_plan 接受 steps 数组的 JSON 字符串，限制 1 到 16 步。按依赖顺序串行执行，after 可引用稍后声明的步骤。next_step 表示下一执行步骤，waiting 列出依赖，pause_reason 记录暂停原因。每个子步骤使用真实工具，消耗本轮工具额度。只接受 agent_tasks.PLANNABLE 内的分析命令。独立工序并发使用 delegate_parallel。
 
 ```json
 {"tool":"task_plan","args":{"steps":"[{\"id\":\"input\",\"tool\":\"file_read\",\"args\":{\"path\":\"spec.md\"}},{\"id\":\"loss\",\"after\":[\"input\"],\"tool\":\"python_calc\",\"args\":{\"code\":\"48/0.88-48\"}}]"}}
@@ -44,7 +44,11 @@ task_plan 接受 steps 数组的 JSON 字符串，限制 1 到 16 步。按声�
 
 research_search 默认走 Crossref，source 为 brave 时使用环境变量 REDA_BRAVE_API_KEY。只有公开关键词会发给对应检索服务，审批资源显示关键词。返回资料依然属于未核验数据。不会自动追踪链接。现有 P1 参考来源、许可证检查与候选对比流程保持独立。
 
-delegate_parallel 接受 tasks 对象的 JSON 字符串，键为当前 stage_directory 显示的工序编号，值为任务。一次 2 到 4 个不同工序，全项目同时最多 4 个。部分入队时检查返回的 jobs，避免重复派工。job_result 按 id 查询并分页读取。后台工作进程有独立的临时登记输入快照，总量不超过 32 MiB。PCB 索引和工程仍只读共享，原始输入变化会使证据失效。不会自动合并写入。
+delegate_parallel 接受 tasks 对象的 JSON 字符串，键为当前 stage_directory 显示的工序编号，值为任务。一次 2 到 4 个不同工序，全项目同时最多 4 个。为每轮派工指定唯一 batch。部分入队时检查 items，保留原 batch 和完整 tasks 重试，只补派缺项。job_result 按 id 查询并分页读取。后台工作进程有独立的临时登记输入快照，总量不超过 32 MiB。PCB 索引和工程仍只读共享，原始输入变化会使证据失效。不会自动合并写入。
+
+用 [engineering_progress](Q-AUTOMATION.md) 复核工程状态、证据与签认缺口。数值工况扫描和硬约束比较可分别使用 engineering_sweep 和 engineering_compare。
+
+整机接口与换件复核使用 hardware_system_check，按项目手册和工况筛选候选料使用 hardware_screen_parts。两者均为只读工具，参数见 [整机接口、换件与候选料](Q-AUTOMATION.md#整机接口换件与候选料)。
 
 用户可在 REDA_CONFIG_HOME 下的 skills 目录安装 UTF-8 JSON 文件，默认目录为 ~/.reda/skills。读取最多 64 个、每个不超过 8 KiB。只接受下面两个字段。skill_discover 合并本地技能、内置技能与确定性硬件技能。未启用时只推荐名称，启用后的指令按文件内容摘要绑定。修改内容后需要重新选择。
 

@@ -101,7 +101,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
-[改动编号规则](docs/CHANGES.md) · [按时间查看新旧编号对照](docs/CHANGES.md#历史对照表)
+[改动编号规则](docs/CHANGES.md) · [按时间查看新旧编号对照](docs/CHANGES.md#历史对照表) · [Q 系列工程自动化与离线回放](docs/Q-AUTOMATION.md)
 
 | 日期 | 提交 | 源码版更新 |
 |---|---|---|

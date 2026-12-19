@@ -36,6 +36,11 @@ TOOL_LABELS = {
     'draft_check':'检查草稿','draft_repair':'修复草稿','draft_restore':'恢复草稿','file_read':'读取文件',
     'file_search':'搜索文件','evidence_search':'检索证据','evidence_read':'读取证据','research_search':'检索资料',
     'task_plan':'执行分析计划','task_status':'查看计划','task_resume':'续跑计划','delegate_parallel':'并行派工',
+    'engineering_sweep':'数值工况扫描','engineering_compare':'工程候选比较',
+    'hardware_system_check':'整机接口与变更影响复核',
+    'hardware_screen_parts':'候选料手册复核',
+    'hardware_module_plan':'模块参数预览','hardware_module_apply':'生成参数化模块副本',
+    'engineering_progress':'工程状态与证据复核',
     'job_result':'查看后台任务','reda_probe':'模型探测',
 }
 GROUP_LABELS = {'master':'流程与派工','memory':'记忆','stage':'工序工具','check':'检查','native':'原生原理图',

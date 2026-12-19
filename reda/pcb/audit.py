@@ -9,6 +9,7 @@ from reda.hardware_ir.edit import require
 from .geometry import rectangle
 from .router import hpwl,single_path
 from .rules import hints
+from . import electrical
 
 
 def audit(board,r):
@@ -126,8 +127,10 @@ def audit(board,r):
         if not any(set(pair)==set(g) for g in r['pairs']):notes.add('/'.join(pair)+' 疑似差分，需声明')
     length=round(sum(v['length_mil'] for v in metrics.values()),4)
     holes=sum(len(v) for v in vias.values())
+    constraints=electrical.inspect(board,r,metrics,faults)
     score=max(0,100-12*len(faults)-3*len(notes)-min(10,holes*.25))
     return dict(status='FAIL' if faults else 'UNVERIFIED' if notes else 'PASS',
                 scope='解析铜箔的连通与几何规则、已声明的电气近似检查',
                 failures=sorted(faults),unknown=sorted(notes),open=opens,nets=metrics,groups=groups,
+                electrical=constraints,
                 length_mil=length,vias=holes,hpwl=hpwl(board,r['classes']),score=score,authorized=False)

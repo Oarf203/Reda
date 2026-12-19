@@ -292,6 +292,9 @@ try {
   assert.equal(await run(`document.querySelector('#drawing').hidden && !!document.querySelector('#listing').offsetWidth`),true);
   await click('#tabs [data-page=activity]');
   await wait('动态页',()=>run(`!document.querySelector('#activity').hidden && document.querySelector('#tasks details.auto')?.open && document.querySelector('#records summary')?.textContent==='运行记录'`));
+  await run(`document.querySelector('#tasks .engineering-progress').open=true`);
+  await wait('工程状态与证据复核',()=>run(`document.querySelector('#tasks .engineering-progress')?.innerText.includes('生产审查')`));
+  await run(`document.querySelector('#tasks .engineering-progress').open=false`);
   await click('.activity-filter [data-filter=records]');
   assert.equal(await run(`document.querySelector('#tasks').hidden && !document.querySelector('#records').hidden`),true);
   await click('.activity-filter [data-filter=all]');
@@ -442,6 +445,7 @@ with writer(project):
   await run(`(()=>{const f=document.querySelector('#model-form').elements;
     f.base_url.value='${base}/messages';f.protocol.onchange();f.tool_mode.value='native';f.tool_mode.onchange();
     f.batch_reads.value='true';f.stream.value='false';document.querySelector('#model-form').requestSubmit()})()`);
+  await wait('已保存模型配置',()=>run(`document.querySelector('.provider-card footer button:nth-child(2)')?.textContent==='检测模型'`));
   await expect('检测模型');
   await expect(`${base}/messages`);
   await click('.provider-card footer button:nth-child(2)');
@@ -455,6 +459,7 @@ with writer(project):
   if (process.argv[4]) writeFileSync(process.argv[4],Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
   await click('.provider-card footer button');
   assert.equal(await run(`document.querySelector('[name=tool_mode]').value`),'native');
+  assert.equal(await run(`document.querySelector('[name=route_policy]').value`),'fallback');
   assert.equal(await run(`document.querySelector('[name=stream]').value`),'false');
   assert.equal(await run(`document.querySelector('[name=batch_reads]').value`),'true');
   assert.equal(probes[0].body.tool_choice.disable_parallel_tool_use,true);
@@ -628,6 +633,11 @@ with writer(project):
   await wait('样板已切换',()=>run(`!document.querySelector('#dv-board').disabled&&document.querySelector('#dv-list').innerText.includes('J1')`));
   await analysis('pcb');
   await wait('推荐布线',()=>run(`!!document.querySelector('.pcb-lab .primary')`));
+  await run(`(()=>{const s=document.querySelector('.pcb-lab [aria-label="布线引擎"]');s.value='both';s.dispatchEvent(new Event('change'));})()`);
+  assert.equal(await run(`!!document.querySelector('.pcb-lab .primary')`),false);
+  await click('.pcb-recalculate');
+  await expect('正交通道 · 搜索');
+  await expect('A* · 搜索');
   await click('.pcb-lab .primary');
   await expect('候选副本已回读');
   assert.equal(readFileSync(join(env.REDA_PROJECTS,'临时验证','engineering','routing','pcb','route.epcb2'),'utf8'),source);

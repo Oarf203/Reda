@@ -20,6 +20,24 @@ def register_hardware():
         if op in ('extract_module','save_module'):
             fields = '(source, snapshot, refs, name, ports?, license?, records?, rules?)'
         TOOLS['hardware_'+op] = (action,'params',f'Hardware IR {op}{fields}。params 为 JSON 对象字符串。',False)
+    TOOLS['hardware_module_plan'] = ('analysis','params',
+        '预览参数化阻容副本。params 为 JSON 字符串，含已验证模块的 key 和参数对象 values。'
+        '公式与范围从模块 rules.parameters 读取。只读，候选须另行授权。',False)
+    TOOLS['hardware_engineering_check'] = ('analysis','params',
+        '分层复验。params 为 JSON 字符串，含 source、snapshot，可选 options、simulation、system、'
+        'inverter {file:本版配置路径,measurements:可选实测报告路径}。主机仿真不代替实测。',False)
+    TOOLS['hardware_pcb_plan'] = ('analysis','params',
+        '预览 PCB 布局布线。params 为 JSON 字符串，含 source、snapshot、可选 options。'
+        'options.engines 可用 ["astar","channel"]。electrical 规则含 kind、source 及 '
+        'isolation 的 area、loop 的 refs 和 max_mil 或 sense 的 net 和 max_mil。',False)
+    TOOLS['hardware_screen_parts'] = ('analysis','params',
+        '候选料手册复核。params 为 JSON 字符串，含 source、snapshot、ref 和 candidates 料号列表。'
+        '按项目报价、封装、引脚与复核过的手册供电范围筛选。',False)
+    TOOLS['hardware_system_check'] = ('analysis','params',
+        '整机接口复核。params 为 JSON 字符串，含 source、snapshot、system {required:必需模块列表、'
+        'modules:模块到位号列表、links:网络到 {kind:power或signal,driver:位号.引脚,voltage:[下限,上限],'
+        'loads:接收引脚到电压区间,basis:依据}}。可选 candidate、candidate_snapshot 和 reviews '
+        '复核项到 {refs,nets,after,stage_key,evidence}，用于换件影响分析。', False)
 
 
 def execute(project,actor,name,args,snapshot,directory):
@@ -49,7 +67,12 @@ def execute(project,actor,name,args,snapshot,directory):
             if name.startswith('hardware_'):
                 from reda.hardware_ir.service import execute as hardware
                 result = hardware(project,name.removeprefix('hardware_'),params,actor=actor)
-                if name in ('hardware_inspect_hardware','hardware_verify_design') and result.get('files'):
+                if name in ('hardware_system_check','hardware_screen_parts','hardware_module_plan',
+                            'hardware_pcb_compare','hardware_engineering_check','hardware_engineering_native'):
+                    for path,digest in result.get('inputs',{}).items():
+                        snapshot.pin_input(path,digest)
+                if name in ('hardware_inspect_hardware','hardware_verify_design','hardware_engineering_check',
+                            'hardware_pcb_plan') and result.get('files'):
                     from pathlib import Path
                     folder = Path(params['source']).parent
                     for path,digest in result['files'].items():
@@ -67,7 +90,14 @@ def execute(project,actor,name,args,snapshot,directory):
                 return skill(project,actor,name,args)
             if name=='delegate_parallel':
                 from reda.model.jobs import parallel
-                return parallel(project,workspace.parse_json(args['tasks']),directory)
+                return parallel(project,workspace.parse_json(args['tasks']),directory,args.get('batch'))
+            if name in ('engineering_sweep','engineering_compare'):
+                from reda.checks import study
+                operation = study.sweep if name=='engineering_sweep' else study.compare
+                return operation(workspace.parse_json(args['params']))
+            if name=='engineering_progress':
+                from reda.pipeline.progress import report
+                return report(project,snapshot=snapshot,**args)
             if name=='job_result':
                 from reda.model.jobs import result_page
                 return result_page(project,**args)

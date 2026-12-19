@@ -25,6 +25,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     directory = None
     from reda.core import security
     master = stage == 'project'
+    context['_task_class'] = ('background' if readonly else
+                              'review' if stage in ('P5','P8','P9','P10','P11') else 'default')
     from reda.core.preferences import preferences
     scope = profile.get('data_scope','full')
     if master:
@@ -42,7 +44,9 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
 
     if master:
         guide += (' 工程原理图任务按目录派给参考工序查料、架构工序独立记录引脚意图、功率工序预选、原理图工序调用原生绘图、器件工序复核。'
-                  '逻辑草案仅供预审。已有签认不可替代新版本验收。不得将同步空板当作完成布局或制造放行。')
+                  '逻辑草案仅供预审。已有签认不可替代新版本验收。不得将同步空板当作完成布局或制造放行。'
+                  '推进工序前用 engineering_progress 核对同版交付物。只读并行派工指定 batch，部分失败时复用原批次和完整任务。'
+                  '已入队或已有回复不等于工序通过，签认、实测、试制和生产审批分别核对。')
     elif stage=='P4':
         guide += (' 工程级交付优先 draw_native，用户要求观看时用 canvas。缺真正器件或独立意图时返回上游，'
                   'generate_schematic 仅适用于逻辑草案。绘图成功后运行 check_netlist。')

@@ -146,8 +146,12 @@ def _dashboard(action, project='', stage='', artifact=''):
     if action == 'add_stage':
         options = json.loads(stage) if stage else {}
         return stages.catalog.add(directory, artifact, **options)
+    if action == 'engineering_progress':
+        from reda.pipeline.progress import report
+        return report(directory,artifact or 'engineering')
     if action == 'view':
-        states = [stages.read_stage(directory, s) for s in stages.catalog.ids(directory)]
+        from reda.pipeline.progress import reviewed_states
+        states = reviewed_states(directory)
         for state in states:
             card = stages.card_for(directory,state['id'])
             state['custom'] = state['id'] not in stages.IDS

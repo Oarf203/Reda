@@ -47,14 +47,27 @@ def _apply(project,folder,request):
     return skills.run(project,folder,request=request)
 
 
-def _verify(project,folder,receipt,*,drc_file=None,check_format=False,propose=False):
+def _receipt(project,receipt):
     if isinstance(receipt,str):
         path = checked(project,receipt)
         if path.suffix.lower()!='.json' or path.stat().st_size>16*1024**2:
             raise ValueError('需要项目内的 JSON 回执')
         receipt = load_json(path)
-    if not isinstance(receipt,dict) or type(propose)!=bool or type(check_format)!=bool:
+    if not isinstance(receipt,dict):
+        raise ValueError('回执必须是 JSON 对象')
+    return receipt
+
+
+def _verify(project,folder,receipt,*,drc_file=None,check_format=False,propose=False,
+            previous_folder=None,previous=None):
+    receipt = _receipt(project,receipt)
+    if type(propose)!=bool or type(check_format)!=bool:
         raise ValueError('复验参数无效')
+    if previous is not None or previous_folder is not None:
+        if propose or not isinstance(previous_folder,str) or not previous_folder:
+            raise ValueError('修复复验需原回执和审查目录，不得再次提案')
+        return verification.recheck(project,folder,receipt,previous_folder,_receipt(project,previous),
+                                    drc_file=drc_file,check_format=check_format)
     return verification.verify(project,folder,receipt,drc_file=drc_file,check_format=check_format,propose=propose)
 
 

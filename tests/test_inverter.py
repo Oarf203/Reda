@@ -54,6 +54,25 @@ class Inverter(unittest.TestCase):
         from reda.inverter.control import tuning
         self.assertEqual(tuning(self.demo())['dead_ticks'],24)
 
+    def test_mcu_feedback_and_fault_budget(self):
+        from reda.inverter import study,firmware
+        mcu = dict(target='host-80MHz',clock_hz=80000000,period_ticks=4000,dead_ticks=24,
+                   adc_tick=10,adc_ticks=32,guard_ticks=4,break_ticks=40,max_trip_ns=500,latched=True)
+        spec = dict(self.demo(),mcu=mcu,cycles=4)
+        checks = study(spec)['checks']
+        self.assertEqual(checks['mcu_host']['status'],'PASS')
+        self.assertEqual(checks['mcu_host']['break_ns'],500)
+        first = checks['sweep']['points'][0]['history'][0]
+        self.assertNotEqual(first['feedback_v'],first['rms_v'])
+        self.assertEqual(checks['firmware']['status'],'UNVERIFIED')
+        self.assertEqual(checks['bench']['status'],'UNVERIFIED')
+        for change in (dict(period_ticks=2000),dict(clock_hz=1),dict(adc_ticks=100),dict(dead_ticks=23),
+                       dict(latched=False),dict(break_ticks=41)):
+            self.assertEqual(firmware.timing(dict(spec,mcu=dict(mcu,**change)))['status'],'FAIL')
+        self.assertEqual(study(dict(spec,mcu=dict(mcu,latched=False)))['checks']['sweep']['status'],'BLOCKED')
+        with self.assertRaises(ValueError):
+            firmware.timing(dict(spec,mcu=dict(mcu,adc_tick=True)))
+
     def test_legs(self):
         from reda.inverter.bridge import identify
         from reda.checks.topology import Circuit

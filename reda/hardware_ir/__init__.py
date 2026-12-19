@@ -152,6 +152,7 @@ def _assemble(root,source,files,standalone):
     bom = _unique([k for k in find(('.csv','.tsv')) if 'bom' in Path(k).stem.lower()],'BOM')
     profile_file = _unique(find('.topology.json'),'拓扑配置')
     config = {}
+    manual_evidence = {}
     if profile_file:
         name = (pcb or net).removesuffix('.epcb2').removesuffix('.enet.json').removesuffix('.json')
         if profile_file!=name+'.topology.json':
@@ -160,6 +161,17 @@ def _assemble(root,source,files,standalone):
         if standalone and raw.get('manuals'):
             raise ValueError('含手册的配置须使用工程目录')
         config = datasheet.resolve_profile(raw,(root/profile_file).parent)
+        # resolve_profile re-extracts the selected PDF rows and checks the review.
+        # A free-form datasheets.source string never counts as a reviewed manual.
+        for selection in raw.get('manuals',[]):
+            model = selection['model'].upper()
+            filename = (Path(profile_file).parent/selection['file']).as_posix()
+            if model in manual_evidence or files.get(filename)!=selection['sha256']:
+                raise ValueError('手册重复或不属于本版工程')
+            rows = {k:selection[k] for k in ('range','positive','negative')}
+            manual_evidence[model] = dict(file=filename,sha256=files[filename],rows=rows,
+                                         pages=sorted({int(v[1:].split('t')[0]) for v in rows.values()}),
+                                         reviewer=selection['reviewer'])
     geometry = {}
     board = evidence.parse(root/pcb,geometry=geometry.setdefault(pcb,{})) if pcb else None
     exported = topology.from_netlist(load_json(root/net),config if not pcb else {}) if net else None
@@ -228,6 +240,7 @@ def _assemble(root,source,files,standalone):
                 pcb=pcb,enet=net,bom_file=bom,profile=profile_file,pages=pages,links=links,
                 components=components,pads=board['pads'] if board else [],geometry=geometry,
                 nets={n:sorted(p) for n,p in circuit.nets.items()},rails=circuit.voltages,
+                manual_evidence=manual_evidence,
                 datasheets={k.strip().upper():v for k,v in config.get('datasheets',{}).items()},
                 constraints=circuit.checks,branches=circuit.branches,bom=parts or {
                     r:{k:p.get(k,'') for k in ('mpn','value','package')} for r,p in components.items()},

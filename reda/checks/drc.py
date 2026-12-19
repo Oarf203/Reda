@@ -3,7 +3,11 @@ from reda.core.jsonio import load_json, mapping
 
 
 def check(path):
-    data = mapping(load_json(path), 'PCB DRC report')
+    return inspect_report(load_json(path))
+
+
+def inspect_report(report):
+    data = mapping(report, 'PCB DRC report')
     state = data.get('state')
     count = data.get('totalCount')
     failed_items = data.get('failedItems')

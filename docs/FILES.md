@@ -125,6 +125,7 @@
 | 文件 | 用途 |
 |---|---|
 | `reda/checks/drc.py` | 验证 PCB DRC 状态、计数和违规明细一致性。 |
+| `reda/checks/study.py` | 数值工况扫描、硬约束筛选和多方案加权排序。 |
 | `reda/checks/engineering.py` | 供电、功耗、封装、布局和制造包五个检查器。 |
 | `reda/checks/netlist.py` | 逐引脚对照导出网表与设计意图。 |
 | `reda/core/arguments.py` | 工具参数的基础类型、必填项、未知字段与参考检索参数校验。 |
@@ -190,6 +191,7 @@
 | `reda/model/conversations.py` | 选择代理与模型，组装记忆和技能推荐，区分用户手动调用与派工消息，保存对话和用量。 |
 | `reda/model/health.py` | 跨进程记录模型端点的失败冷却、试探请求和恢复状态。 |
 | `reda/model/jobs.py` | 后台只读任务排队、计划派工、并行分析、结果查询、取消、重试与恢复。 |
+| `reda/model/batches.py` | 只读派工批次去重、缺项补派和执行前输入版本核对。 |
 | `reda/model/library.py` | 统一旧版指令、技能包和 H-05 推荐条目，提供工具元数据与分组、按代理选择与禁用、多代理复制、全局默认值、能力预设、管理审计、版本生命周期、差异、自测与反馈汇总。 |
 | `reda/model/native.py` | 生成原生函数声明，校验调用 ID、工具名、参数与只读批次。 |
 | `reda/model/orchestrator.py` | 驱动推理循环，控制可用工具、调用去重和最终回复。 |
@@ -215,6 +217,7 @@
 | `reda/pipeline/catalog.py` | 固定存储键与可变显示编号、插入及归档顺序。 |
 | `reda/pipeline/dashboard.py` | 旧版桌面命令兼容入口。 |
 | `reda/pipeline/lessons.py` | 从已闭环变更保存和检索跨项目经验。 |
+| `reda/pipeline/progress.py` | 按当前工序目录复核工程证据、签认、前置阻断与审查缺项。 |
 | `reda/pipeline/rules.py` | 解释验收规则、复核人工签认和哈希。 |
 | `reda/pipeline/shared.py` | 共享记录、版本引用、变更申请和影响传播。 |
 | `reda/pipeline/stages.py` | 初始化工序、检查前置、更新状态与中断恢复。 |
@@ -311,10 +314,12 @@
 | `reda/hardware_ir/__init__.py` | 读取同一版本的原理图、PCB、网表与约束，汇合基线、冲突和差异，支持请求内复用。 |
 | `reda/hardware_ir/__main__.py` | 从命令行指定项目、来源和操作，调用硬件模型服务。 |
 | `reda/hardware_ir/service.py` | 注册硬件操作、权限等级和参数入口，对接工程分析、候选编辑与复验。 |
+| `reda/hardware_ir/system.py` | 把声明的模块、电源域和信号端口关联到工程引脚，复核电压及变更影响。 |
 | `reda/hardware_ir/modules.py` | 检测、提取、保存和查询版本化模块，核对端口并组合逻辑连接。 |
 | `reda/hardware_ir/matching.py` | 解析模块来源，按接口方向和约束枚举可匹配的组合。 |
 | `reda/hardware_ir/netlist.py` | 生成逻辑候选网表，回查原模块的实例和逐引脚网络分配。 |
 | `reda/hardware_ir/parts.py` | 检查项目提供的报价、供货时间和替代料兼容性，保留原 BOM。 |
+| `reda/hardware_ir/parameters.py` | 核对参数化阻容模块的许可与验证记录，按公式生成副本并回读。 |
 | `reda/hardware_ir/synthesis.py` | 在计算预算内比较组合与修正方案，重新验证后发布逻辑候选。 |
 | `reda/hardware_ir/sheets.py` | 依据嵌入的引脚定义重排已有符号和连线，生成原理图预览或副本。 |
 | `reda/hardware_ir/edit.py` | 对单板立创工程副本执行确定性变更、回读和恢复。 |
@@ -330,6 +335,7 @@
 | `reda/pcb/geometry.py` | 从立创记录解析板框、铺铜、焊盘、过孔、走线和障碍物，内部长度使用 mil。 |
 | `reda/pcb/rules.py` | 校验网络分类、叠层和设计规则，估算阻抗，区分名称提示和已确认约束。 |
 | `reda/pcb/router.py` | 评估布局线长，搜索避障路径、换层、差分走线和长度调整方案。 |
+| `reda/pcb/electrical.py` | 带来源的隔离区、回路周长和采样网络长度约束，供布局与独立复核使用。 |
 | `reda/pcb/audit.py` | 独立重建铜箔连通关系，检查断网、间距和布线质量。 |
 | `reda/pcb/service.py` | 组织候选生成、排序与比较，将发布限定到已预览的工程版本；按同一快照提供装配图与 DFM 预检。 |
 | `reda/pcb/joint.py` | 重新读取目标版本，联合核对工程数据、PCB 和可用仿真证据。 |
@@ -400,6 +406,7 @@
 |---|---|
 | `scripts/isolated_regression.py` | 在临时配置和项目目录运行指定测试、全量回归与基准，或构建调试版进行桌面回归。 |
 | `scripts/check_architecture.py` | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
+| `scripts/q_replay.py` | 离线回放 BREATH-555 R3 和 INV48-CN R10 验证记录与反例。 |
 | `scripts/test-ui-state.mjs` | 无需 WebView 即可验证多项目并发与迟到消息隔离。 |
 | `scripts/test-workbench.mjs` | 在隔离的 WebView2 工作台验证技能预览与启停、项目切换、工程视图、设计工具、主题和模型交互。 |
 | `tests/test_acceptance.py` | 需求到判据的覆盖、上下限、测量数据和来源追溯。 |
@@ -442,6 +449,10 @@
 | `tests/test_planning.py` | 判据覆盖、任务依赖顺序、阻断传播和就绪任务。 |
 | `tests/test_project_dispatch.py` | 主代理派工和实际 DRC 回执。 |
 | `tests/test_project_inspect.py` | PCB 读取范围、格式错误与只读行为。 |
+| `tests/test_q_analysis.py` | 工况分析、候选方案、模型路由与工程回放。 |
+| `tests/test_q_progress.py` | 工序证据、快照恢复、目录变化、只读批次和计划依赖。 |
+| `tests/test_q_system.py` | 接口反例、换件复核、候选手册与两版工程的断点失效。 |
+| `tests/test_q_layout.py` | 参数化模块副本、布局约束、双引擎搜索、预算及 DRC 报告版本匹配。 |
 | `tests/test_recall.py` | 长回执预算、变更理由和历史追溯。 |
 | `tests/test_recovery.py` | 跨进程互斥和崩溃恢复。 |
 | `tests/test_reference_changes.py` | 本地 F-06 快照到 H-04 的交接、许可限制和失效输入。 |
@@ -483,6 +494,7 @@
 | `examples/breath555/pins.enet.json` | 从样板导出网表提取的引脚记录。 |
 | `examples/breath555/pcb-drc-fail.json` | 旧版单条间距违规反例。 |
 | `examples/breath555/pcb-drc-pass.json` | 零违规正例。 |
+| `examples/buck-boost-ports/` | 合成接口网表、模块声明及换件复核依赖，仅用于离线测试。 |
 | `docs/fab/breath555-bom.tsv` | 文档留存的呼吸灯物料清单，使用前核对工程版本。 |
 | `docs/fab/breath555-gerber.zip` | 文档留存的呼吸灯制造图层归档。 |
 | `docs/fab/breath555-pnp.xlsx` | 文档留存的呼吸灯贴片坐标表。 |
@@ -499,6 +511,7 @@
 | `docs/proofs/workspace-tree.png` | 左侧工序树的原型截图。 |
 | `docs/CHANGES.md` | 各系列的首次提交、专题范围和新旧编号对照。 |
 | `docs/AGENT.md` | 主代理、分析计划、证据与草稿、并行派工和模型评测的使用说明。 |
+| `docs/Q-AUTOMATION.md` | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | `docs/AGENT-ROADMAP.md` | 从派工到验收的改进建议、实施顺序和回归场景。 |
 | `docs/ARCHITECTURE-BASELINE.md` | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
 | `docs/ARCHITECTURE.md` | 本轮架构分工、调用路径、兼容边界和离线回归命令。 |

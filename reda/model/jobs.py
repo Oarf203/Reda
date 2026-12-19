@@ -43,30 +43,14 @@ def workspace(project,stage):
             files[key].write_bytes(raw)
         token = INPUTS.set((project.resolve(),stage,files))
         try:
-            yield
+            yield files
         finally:
             INPUTS.reset(token)
 
 
-def parallel(project,tasks,directory):
-    from reda.core.preferences import preferences
-    from reda.core.arguments import InvalidArguments
-    if 'delegate_background' in preferences(project,'project')['disabled']:
-        raise security.AccessDenied('后台派工已停用')
-    if (not isinstance(tasks,dict) or not 2<=len(tasks)<=4 or stages.catalog.directory(project)!=directory
-            or any(k not in directory or not isinstance(t,str) or not 0<len(t.strip())<=8000
-                   for k,t in tasks.items())):
-        raise InvalidArguments('需要 2 到 4 个不同工序编号和任务')
-    for key,task in tasks.items():
-        target = directory[key][0]
-        security.authorize(project,target,'dispatch','delegate_background',dict(stage=key,task=task))
-    queued = []
-    for key,task in tasks.items():
-        try:
-            queued.append(enqueue(project,directory[key][0],task))
-        except (ValueError,OSError) as exc:
-            return dict(state='partial' if queued else 'blocked',jobs=queued,reason=str(exc)[:200])
-    return dict(state='queued',jobs=queued)
+def parallel(project,tasks,directory,batch=None):
+    from .batches import submit
+    return submit(project,tasks,directory,enqueue,batch)
 
 
 def result_page(project,id,offset=0):
@@ -133,7 +117,7 @@ def _check_binding(project,target,binding):
         raise ValueError('派工计划已变化，需重新规划')
 
 
-def enqueue(project, target, task, retry_of=None, *, binding=None):
+def enqueue(project, target, task, retry_of=None, *, binding=None, claim=None):
     from reda.model.conversations import handle
     if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
         raise ValueError('任务描述无效')
@@ -151,6 +135,12 @@ def enqueue(project, target, task, retry_of=None, *, binding=None):
         install(db)
         db.execute('BEGIN IMMEDIATE')
         reconcile(db,project)
+        if claim:
+            prior = db.execute('''SELECT id,state FROM batch_members JOIN jobs USING(id)
+                                  WHERE batch=? AND target=?''',(claim[0],target)).fetchone()
+            if prior:
+                return dict(id=prior['id'],target=target,state=prior['state'],reused=True)
+            db.execute('INSERT INTO batch_members VALUES(?,?,?,?)',(claim[0],target,task_id,claim[1]))
         if retry_of:
             binding = db.execute('SELECT folder,plan_task,plan_sha256 FROM job_plans WHERE id=?',(retry_of,)).fetchone()
         if binding:
@@ -216,7 +206,9 @@ def _run(project, task_id):
                 binding = db.execute('SELECT folder,plan_task,plan_sha256 FROM job_plans WHERE id=?',(task_id,)).fetchone()
                 if binding:
                     _check_binding(project,row['target'],binding)
-                with workspace(project,row['target']):
+                from .batches import check_inputs
+                with workspace(project,row['target']) as files:
+                    check_inputs(db,root_id,project,row['target'],files)
                     handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
         except Exception as exc:
             db.execute('BEGIN IMMEDIATE')

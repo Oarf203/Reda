@@ -42,7 +42,7 @@ def record_request(project, stage, reply, rates, ms, kind='model'):
                                  usage['completion'] * rates['output_price']) / 1_000_000
     detail = dict(provider=reply['provider'],model=reply['model'],ms=ms,usage=usage,
                   fallback=reply.get('fallback_from'))
-    for field in ('fallback_reason','protocol','streamed','native','text'):
+    for field in ('fallback_reason','protocol','streamed','native','text','route_policy','routed_from'):
         if field in reply:
             detail[field] = reply[field]
     record(project, stage, kind, detail)

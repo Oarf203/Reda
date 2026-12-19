@@ -132,6 +132,8 @@ def parameters(name,inputs=None):
                 field.update(minLength=16,maxLength=16)
             if key=='data' and name in ('record_intent','prepare_design'):
                 field['maxLength']=64000
+            elif key=='mode' and name=='engineering_progress':
+                field['enum']=['research','engineering','manufacturing']
             elif key=='mode' and name=='draw_native':
                 field['enum']=['source','canvas']
             elif name=='generate_schematic':

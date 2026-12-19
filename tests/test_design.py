@@ -17,6 +17,27 @@ R3=ROOT/'projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3'
 
 
 class Design(unittest.TestCase):
+    def test_joint_stress_revision(self):
+        ir=self.sample()
+        spec=json.loads((ROOT/'examples/inverter48/demo.json').read_text(encoding='utf8'))
+        spec.update(source=self.source,snapshot=ir['snapshot'],cycles=4)
+        config=self.project/'inverter.json'
+        config.write_text(json.dumps(spec),encoding='utf8')
+        study=dict(file=config.name)
+        result=self.call(ir,'engineering_check',inverter=study)
+        checks=result['checks']
+        self.assertEqual(list(result['inputs']),[config.name])
+        from reda.model.receipts import summarize
+        summary=summarize('hardware_engineering_check',result)
+        self.assertEqual(summary['layers']['bench'],'UNVERIFIED')
+        self.assertEqual(summary['revision'],checks['stress']['revision'])
+        self.assertEqual(len(checks['stress']['points']),6)
+        self.assertEqual(checks['stress']['revision'],checks['bench']['revision'])
+        self.assertEqual(checks['bench']['status'],'UNVERIFIED')
+        config.write_text(json.dumps(dict(spec,snapshot='old')),encoding='utf8')
+        with self.assertRaisesRegex(ValueError,'快照'):
+            self.call(ir,'engineering_check',inverter=study)
+
     def test_joint(self):
         ir=self.real()
         report=self.call(ir,'engineering_check')
@@ -28,6 +49,13 @@ class Design(unittest.TestCase):
         failed=self.call(ir,'engineering_check',**opts)
         self.assertEqual(failed['checks']['simulation']['status'],'FAIL')
         self.assertEqual(failed['status'],'FAIL')
+        system = dict(required=['驱动','负载'],modules={'驱动':['U3'],'负载':['D3']},
+                      links={'DRIVE':dict(kind='signal',driver='U3.7',loads={'D3.1':[0,3.3]},
+                                          voltage=[0,5],basis='合成越限测试，非器件实测')})
+        conflict=self.call(ir,'engineering_check',system=system)
+        self.assertEqual(conflict['status'],'FAIL')
+        self.assertEqual(conflict['checks']['system']['links']['DRIVE']['driver']['actual_net'],'DRIVE')
+        self.assertIn('D3.1',conflict['checks']['system']['failures'][0])
         page=(self.project/self.source).parent/ir['pages'][0]['file']
         page.write_bytes(page.read_bytes()+b'\n')
         with self.assertRaises(ValueError):self.call(ir,'engineering_check')

@@ -12,9 +12,11 @@ from reda.model import agent_workspace as ws
 from reda.core.config import settings_path
 
 PLANNABLE = frozenset(('file_read','file_search','python_calc','draft_read','draft_check',
+                       'engineering_sweep','engineering_compare',
                        'workflow_plan','workflow_inverter','workflow_verify','workflow_preview',
                        'hardware_verify_design','hardware_inspect_hardware','hardware_engineering_check',
-                       'hardware_pcb_plan','hardware_compare_design','hardware_analyze_modules'))
+                       'hardware_pcb_plan','hardware_compare_design','hardware_analyze_modules',
+                       'hardware_system_check','hardware_screen_parts','hardware_module_plan','hardware_pcb_compare'))
 
 
 def remember(project,actor,name,data):
@@ -98,11 +100,19 @@ def validate(steps):
         deps = item.get('after',[])
         if (not isinstance(key,str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,24}',key) or key in ids
                 or not isinstance(tool,str) or tool not in PLANNABLE or not isinstance(deps,list)
-                or any(not isinstance(k,str) or k not in ids for k in deps)):
-            raise InvalidArguments('步骤编号、顺序或工具不合法')
+                  or any(not isinstance(k,str) for k in deps) or len(set(deps))!=len(deps)):
+            raise InvalidArguments('步骤编号、依赖或工具不合法')
         tool_registry.validate(tool,item.get('args'))
         ids.add(key)
-    return steps
+    # Stable topological order keeps existing checkpoint prefixes intact.
+    ordered, done = [], set()
+    while len(ordered)<len(steps):
+        ready = next((s for s in steps if s['id'] not in done and set(s.get('after',()))<=done),None)
+        if ready is None:
+            raise InvalidArguments('依赖缺失或成环')
+        ordered.append(ready)
+        done.add(ready['id'])
+    return ordered
 
 
 def save(project,state):
@@ -120,9 +130,14 @@ def load(project,key):
 
 
 def summary(state):
+    pending = [s for s in state['steps'] if s['id'] not in state['done']]
+    ready = [s['id'] for s in pending if set(s.get('after',()))<=set(state['done'])]
+    resumable = bool(ready and state['state'] in ('running','paused') and state['attempts']<24)
     return dict(id=state['id'],state=state['state'],attempts=state['attempts'],done=state['done'],
-                next=[r['id'] for r in state['steps'] if r['id'] not in state['done']
-                      and set(r.get('after',[]))<=set(state['done'])],last=state.get('last'),
+                next=ready,next_step=ready[0] if resumable else None,resumable=resumable,
+                waiting={s['id']:[d for d in s.get('after',[]) if d not in state['done']]
+                         for s in pending if s['id'] not in ready},
+                pause_reason=state.get('pause_reason'),last=state.get('last'),
                 results=state['results'],scope='任务执行记录，不能作为工程签核')
 
 
@@ -146,10 +161,10 @@ def run(project,name,args,invoke,snapshot,deadline,remaining):
                 # Completed work is immutable. Only pending work may be replanned.
                 if steps[:len(old['done'])]!=old['steps'][:len(old['done'])]:
                     raise InvalidArguments('重规划须保留已完成前缀')
-                state = dict(old,steps=steps,state='paused')
+                state = dict(old,steps=steps,state='paused',pause_reason=None)
         else:
             state = load(project,key)
-            validate(state['steps'])
+            state['steps'] = validate(state['steps'])
             if state['state'] in ('completed','blocked'):
                 return summary(state)
         for path,digest in state['sources'].items():
@@ -159,21 +174,26 @@ def run(project,name,args,invoke,snapshot,deadline,remaining):
             if ws.draft(project,'project','draft_read',path)['sha256']!=digest:
                 raise ValueError('草稿已变化，需重新规划')
         # A crash leaves at most one in-flight, idempotent analysis.
+        if len(state['done'])==len(state['steps']):
+            state['pause_reason']=None
         for row in state['steps'][len(state['done']):]:
             security.checkpoint()
             if state['attempts']>=24 or remaining<=0 or time.monotonic()>=deadline:
                 state['state'] = 'blocked' if state['attempts']>=24 else 'paused'
+                state['pause_reason'] = ('attempt_limit' if state['attempts']>=24 else
+                                         'tool_budget' if remaining<=0 else 'deadline')
                 break
-            state.update(state='running',attempts=state['attempts']+1)
+            state.update(state='running',attempts=state['attempts']+1,pause_reason=None)
             save(project,state)
             remaining -= 1
             data = invoke(row['tool'],row['args'])
             snapshot.validate()
             state['last'] = dict(step=row['id'],**{k:data[k] for k in
                 ('status','error','code','hint','reason','value','sha256','evidence_id') if k in data})
-            if ('error' in data or data.get('status') in ('FAIL','BLOCKED','UNVERIFIED','blocked')
+            if ('error' in data or str(data.get('status','')).upper() in ('FAIL','FAILED','BLOCKED','UNVERIFIED')
                     or data.get('truncated') and not data.get('evidence_id')):
                 state['state'] = 'blocked'
+                state['pause_reason'] = 'step_failed'
                 save(project,state)
                 from reda.model import tool_errors
                 if isinstance(data,tool_errors.Failure):

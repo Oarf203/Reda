@@ -4,6 +4,7 @@ import re
 
 from reda.hardware_ir.edit import require, number
 from .geometry import rectangle
+from . import electrical
 
 
 def classify(name):
@@ -28,7 +29,7 @@ def hints(nets):
 
 
 DEFAULTS=dict(width=6,clearance=6,grid=10,iterations=3,budget=20000,via=24,drill=12,
-              zones={},fanout={},reroute=[],pair_detour=False,
+              zones={},fanout={},reroute=[],pair_detour=False,electrical=[],engines=['astar'],
               signal_layers=[],movable=[],fixed=[],route=[],keepouts=[],classes={},groups=[],pairs=[],planes={},
               current_ma={},max_drop_mv=50,return_radius=100,er=4.2,height=5,copper=1.4,
               target=50,diff_target=100,gap=6,tolerance=5,thickness_mm=1.6,
@@ -38,12 +39,18 @@ DEFAULTS=dict(width=6,clearance=6,grid=10,iterations=3,budget=20000,via=24,drill
 def validate(raw,ir):
     require(isinstance(raw,dict) and not set(raw)-DEFAULTS.keys(),'未知 PCB 规则')
     r={**DEFAULTS,**raw}
+    electrical.validate(r['electrical'],ir)
+    engines=r['engines']
+    require(isinstance(engines,list) and 1<=len(engines)<=2 and
+            all(k in ('astar','channel') for k in engines) and len(set(engines))==len(engines),
+            '请选择不同的布线引擎 astar 或 channel')
     nets,parts=ir['nets'],ir['components']
     layers=r['signal_layers']
     require(isinstance(layers,list) and len(layers)<=8 and all(type(i) is int for i in layers)
             and len(set(layers))==len(layers),'需要至多八个不同信号层')
     for key in ('iterations','budget'):
         require(type(r[key]) is int and 1<=r[key]<=(6 if key=='iterations' else 100000),'迭代或搜索预算无效')
+    require(r['budget']>=len(engines),'每个引擎至少需要一个搜索预算单位')
     for key in ('width','clearance','grid','via','drill','gap','target','diff_target','height','copper',
                 'max_drop_mv','return_radius','thickness_mm','case_margin_mm'):
         require(.01<=number(r[key])<=5000,key+' 超出范围')

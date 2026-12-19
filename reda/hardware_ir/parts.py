@@ -1,6 +1,7 @@
 """L-03. Project-owned, dated part offers. Suggestions never change a source BOM."""
 from collections import Counter
 from datetime import date
+from types import SimpleNamespace
 import json
 
 from reda.checks import electrical
@@ -117,3 +118,49 @@ def inspect(project,source,snapshot):
     table,digest = catalog(project)
     return dict(snapshot=snapshot,catalog=digest,branches=ir['branches'],authorized=False,
                 **audit(ir['components'],{c['ref']:c for c in ir['constraints']},table))
+
+
+def screen(project,source,snapshot,ref,candidates):
+    """Compare declared offers against observed pins and reviewed supply constraints."""
+    from pathlib import Path
+    ir = read(project,source)
+    if ir['snapshot']!=snapshot:
+        return dict(status='BLOCKED',reason='物料工程版本变化',snapshot=ir['snapshot'],authorized=False)
+    if not isinstance(ref,str) or ref not in ir['components']:
+        raise ValueError('请指定存在的器件位号')
+    if (not isinstance(candidates,list) or not 1<=len(candidates)<=20 or
+            any(not isinstance(m,str) or not m.strip() or m!=m.strip() for m in candidates)
+            or len({m.upper() for m in candidates})!=len(candidates)):
+        raise ValueError('需要 1–20 个不重复的候选料号')
+    part = ir['components'][ref]
+    table,digest = catalog(project)
+    inputs = {(Path(source).parent/k).as_posix():v for k,v in ir['files'].items()}
+    if digest:
+        inputs[CATALOG] = digest
+    rows,eligible = {},[]
+    for mpn in candidates:
+        offer = table.get(mpn)
+        proof = ir['manual_evidence'].get(mpn.upper())
+        circuit = SimpleNamespace(parts={ref:dict(mpn=mpn)},pins={ref:part['pins']},voltages=ir['rails'])
+        check = next(iter(electrical.supply_checks(circuit,ir['datasheets'])),None)
+        result = compatibility(part,offer,check)
+        errors,missing = result['failures'],result['unknown']
+        if not proof:
+            missing.append('缺少本版已复核手册表格与页码')
+        if not check or check['status']=='unverified':
+            missing.append(check['reason'] if check else '缺少推荐工作条件')
+        elif check['status']=='fail':
+            errors.append(check['reason'])
+        if offer:
+            if offer['stock']<1:
+                errors.append('候选库存不足')
+            if proof and check and offer.get('supply_v') and offer['supply_v']!=check.get('recommended_v'):
+                errors.append('报价表供电限值与已复核手册不符')
+        state = 'FAIL' if errors else 'UNVERIFIED' if missing else 'PASS'
+        rows[mpn] = dict(status=state,failures=errors,unknown=missing,offer=offer,
+                         supply=check,manual=proof)
+        if state=='PASS':
+            eligible.append(mpn)
+    return dict(status='PASS' if eligible else 'BLOCKED',snapshot=snapshot,source=source,ref=ref,
+                catalog=digest,inputs=inputs,candidates=rows,eligible=eligible,authorized=False,
+                scope='单个位号的本地报价、封装、引脚功能和手册供电范围，不能自动替换或批准采购')

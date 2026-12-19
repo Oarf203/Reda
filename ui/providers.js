@@ -15,6 +15,10 @@ function editProvider(name = '') {
     const api=el('select','',el('label','接口协议',providerForm));api.name='protocol';
     for(const [value,label] of Object.entries({chat:'Chat Completions',responses:'OpenAI Responses',messages:'Anthropic Messages'}))el('option',label,api).value=value;
     const backup=el('select','',el('label','备用配置',providerForm));backup.name='fallback';
+    const routing=el('select','',el('label','备用配置使用方式',providerForm));routing.name='route_policy';
+    for(const [key,title] of [['fallback','仅在主模型不可用时回退'],['background','后台只读任务优先使用'],['review','器件、电气、制造及首件审查优先使用']]){
+      el('option',title,routing).value=key;
+    }
     const label=document.createElement('label');label.textContent='允许发送的数据';
     const scope=el('select','',label);scope.name='data_scope';
     for(const [k,v] of Object.entries({question:'仅当前问题',stage:'问题与工序上下文',full:'问题、工序上下文、历史与记忆'})){
@@ -47,8 +51,9 @@ function editProvider(name = '') {
       base.setCustomValidity(wrong?'地址末尾与所选协议不符，请更正协议或使用 API 基址。':'');
       hint.textContent=wrong?base.validationMessage:`请求地址：${url||'API 基址'}${url.endsWith(suffix)?'':suffix}`;
     };
-    providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,limits,providerForm.querySelector('div'));
-    el('small','仅当前问题时不调用工具。备用模型须使用相同数据范围、工具模式和单价；临时不可用时最多切换一次。',backup.parentNode);
+    providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,routing.parentNode,limits,providerForm.querySelector('div'));
+    el('small','按任务路由还需匹配窗口、批量读取设置和执行预算。连接测试仅使用所选配置。',routing.parentNode);
+    el('small','仅当前问题时不调用工具。备用模型须使用相同数据范围、工具模式和单价。按任务优先使用时还须匹配协议、窗口、批量读取和预算。临时不可用时最多切换一次。',backup.parentNode);
     for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（可选）',0,10000000]]){
       const input=el('input','',el('label',title,limits));
       Object.assign(input,{name:key,type:'number',min,max,step:1});
@@ -65,6 +70,7 @@ function editProvider(name = '') {
   el('option','不回退',backup).value='';
   for(const key of Object.keys(config.profiles))if(key!==name)el('option',key,backup).value=key;
   backup.value=profile.fallback||'';
+  providerForm.elements.namedItem('route_policy').value=profile.route_policy||'fallback';
   providerForm.elements.namedItem('stream').value=String(profile.stream!==false);
   providerForm.elements.namedItem('batch_reads').value=String(profile.batch_reads===true);
   for(const [key,initial] of Object.entries({tool_mode:'text',max_tools:12,max_seconds:300,max_tokens_total:''})){

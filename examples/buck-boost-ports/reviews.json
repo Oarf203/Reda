@@ -1,0 +1,6 @@
+{
+  "驱动": {"refs":["Q1","Q2","U3"],"nets":["GATE_A","GATE_B"],"stage_key":"P4","evidence":"栅极驱动复核"},
+  "损耗": {"refs":["L1"],"after":["驱动"],"stage_key":"P8","evidence":"开关与磁件损耗预算"},
+  "封装": {"refs":["Q1","Q2"],"stage_key":"P5","evidence":"开关管焊盘映射"},
+  "采样": {"refs":["U4"],"nets":["SENSE"],"stage_key":"P8","evidence":"采样量程"}
+}

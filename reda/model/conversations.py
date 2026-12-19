@@ -44,7 +44,8 @@ def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
 def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
     master = stage == 'project'
     if master:
-        state = {'id': stage, 'progress': {s: stages.read_stage(project, s)['status'] for s in stages.catalog.ids(project)}}
+        from reda.pipeline.progress import reviewed_states
+        state = {'id': stage, 'progress': {s['id']:s['status'] for s in reviewed_states(project)}}
     else:
         state = stages.read_stage(project, stage)
     with closing(connection(project)) as db, db:

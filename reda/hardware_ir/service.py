@@ -6,7 +6,8 @@ from reda.core.contracts.operations import HARDWARE_ACTIONS
 from reda.core.locks import writer
 from reda.ops import driver
 from .facts import changes, verify
-from . import diff, edit, matching, modules, parts, read, synthesis
+from .system import assess, impact
+from . import diff, edit, matching, modules, parameters, parts, read, synthesis
 
 
 def inspect_hardware(project,source):
@@ -16,6 +17,38 @@ def inspect_hardware(project,source):
 def analyze_modules(project,source):
     model = read(project,source)
     return dict(snapshot=model['snapshot'],modules=modules.detect(model))
+
+
+def system_check(project,source,snapshot,system,candidate=None,candidate_snapshot=None,reviews=None):
+    """Check one revision, or compare two pinned revisions with the same declaration."""
+    if (candidate is None)!=(candidate_snapshot is None) or (reviews is not None and candidate is None):
+        raise ValueError('影响分析需同时指定候选工程及其版本')
+    model = read(project,source)
+    if model['snapshot']!=snapshot:
+        return dict(status='BLOCKED',reason='基线工程版本变化',snapshot=model['snapshot'],authorized=False)
+    result = assess(model,system)
+    inputs = {}
+    def pin(record):
+        folder = Path(record['source']).parent
+        for name,digest in record['files'].items():
+            path = (folder/name).as_posix()
+            edit.require(inputs.setdefault(path,digest)==digest,'工程文件版本冲突')
+    pin(model)
+    if candidate is not None:
+        other = read(project,candidate)
+        if other['snapshot']!=candidate_snapshot:
+            return dict(status='BLOCKED',reason='候选工程版本变化',snapshot=other['snapshot'],authorized=False)
+        pin(other)
+        new = assess(other,system)
+        result = dict(schema='reda.system.comparison.v1',before=result,after=new,
+                      snapshot=snapshot,candidate_snapshot=candidate_snapshot,
+                      revision=result['revision'],status=new['status'],authorized=False)
+        if reviews is not None:
+            result['impact'] = impact(model,other,reviews)
+            if result['impact']['recheck'] and result['status']=='PASS':
+                result.update(status='UNVERIFIED',reason='变更影响项待复核')
+        edit.require(read(project,source)['snapshot']==snapshot,'对比期间基线变化')
+    return dict(result,inputs=inputs)
 
 
 def extract_module(project,source,snapshot,**params):
@@ -76,9 +109,10 @@ def pcb_apply(project,source,snapshot,plan_id,options=None):
     return run('pcb_apply',project,source=source,snapshot=snapshot,plan_id=plan_id,options=options)
 
 
-def pcb_compare(project,source,snapshot,other,options=None):
+def pcb_compare(project,source,snapshot,other,options=None,drc_reports=None):
     from reda.pcb import run
-    return run('pcb_compare',project,source=source,snapshot=snapshot,other=other,options=options)
+    return run('pcb_compare',project,source=source,snapshot=snapshot,other=other,options=options,
+               drc_reports=drc_reports)
 
 
 def pcb_export(project,source,snapshot,options=None):
@@ -112,20 +146,21 @@ def schematic_apply(project,source,snapshot,groups,plan_id):
     return run(project,source,snapshot,groups,plan_id)
 
 
-def engineering_check(project,source,snapshot,options=None,simulation=None):
+def engineering_check(project,source,snapshot,options=None,simulation=None,system=None,inverter=None):
     from reda.pcb.joint import verify
-    return verify(project,source,snapshot,options,simulation,False)
+    return verify(project,source,snapshot,options,simulation,False,system=system,inverter=inverter)
 
 
-def engineering_native(project,source,snapshot,options=None,simulation=None):
+def engineering_native(project,source,snapshot,options=None,simulation=None,system=None,inverter=None):
     from reda.pcb.joint import verify
-    return verify(project,source,snapshot,options,simulation,True)
+    return verify(project,source,snapshot,options,simulation,True,system=system,inverter=inverter)
 
 
 _HANDLERS = {
     'synthesis_plan': synthesis.plan,
     'synthesis_publish': synthesis.publish,
     'inspect_parts': parts.inspect,
+    'screen_parts': parts.screen,
     'match_modules': matching.match,
     'engineering_check': engineering_check,
     'engineering_native': engineering_native,
@@ -140,6 +175,9 @@ _HANDLERS = {
     'pcb_dfm': pcb_dfm,
     'inspect_hardware': inspect_hardware,
     'analyze_modules': analyze_modules,
+    'module_plan': parameters.plan,
+    'module_apply': parameters.apply,
+    'system_check': system_check,
     'extract_module': extract_module,
     'save_module': save_module,
     'search_modules': modules.search,
@@ -175,7 +213,7 @@ def execute(project,name,params,*,actor='project'):
     scope = 'hardware.'+name
     with security.guard(project,actor,action,scope,params),security.session(project,actor):
         # Model-invoked edits need explicit project authorization in addition to copy policy.
-        if active and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native','synthesis_publish'):
+        if active and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native','synthesis_publish','module_apply'):
             security.authorize(project,actor,'project',scope,params)
         try:
             return handler(project,**params)

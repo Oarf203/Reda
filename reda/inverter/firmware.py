@@ -1,6 +1,43 @@
 """M-09. Portable reference code only. The caller owns timer setup and independent hardware trips."""
 from math import sin, pi
-from .control import parameters
+from .control import parameters, intervals
+
+
+def timing(s):
+    """Host model: one tick domain, independent latched break, one ADC trigger per carrier."""
+    n,dead = parameters(s)
+    cfg = s['mcu']
+    fields = {'clock_hz','period_ticks','dead_ticks','adc_tick','adc_ticks','guard_ticks',
+              'break_ticks','max_trip_ns'}
+    if not isinstance(cfg,dict) or set(cfg)!=fields|{'target','latched'} or type(cfg['latched'])!=bool:
+        raise ValueError('MCU 配置字段或关断锁存标志无效')
+    if not isinstance(cfg['target'],str) or not 1<=len(cfg['target'].strip())<=100:
+        raise ValueError('需声明 MCU 目标')
+    for key in fields:
+        if type(cfg[key])!=int or not 1<=cfg[key]<=10**9:
+            raise ValueError('MCU 时序需为正整数：'+key)
+    ticks = s['ticks']
+    failures = []
+    if cfg['period_ticks']!=ticks or cfg['clock_hz']!=ticks*s['switch_hz']:
+        failures.append('计数时钟或完整载波周期与控制模型不符')
+    if cfg['dead_ticks']!=dead:
+        failures.append('死区与参考固件不符')
+    if not cfg['latched'] or cfg['break_ticks']*10**9>cfg['max_trip_ns']*cfg['clock_hz']:
+        failures.append('故障关断超时或未锁存')
+    # The earliest switching edge is monotone in |modulation|. Check both legs at the limit.
+    start,end = cfg['adc_tick'],cfg['adc_tick']+cfg['adc_ticks']
+    first = ticks
+    for phase in range(n):
+        ref = s['limit']*sin(2*pi*(phase+0.5)/n)
+        for on,off,low_on,low_off in intervals(ticks,dead,ref):
+            first = min(first,low_off)
+    margin = min(start,first-end)-cfg['guard_ticks']
+    if margin<0:
+        failures.append('ADC 采样窗口未避开载波边界或最早开关沿')
+    return dict(status='FAIL' if failures else 'PASS',failures=failures,target=cfg['target'],
+                carriers=n,first_edge=first,adc_margin_ticks=margin,
+                break_ns=cfg['break_ticks']*1e9/cfg['clock_hz'],latched=cfg['latched'],
+                scope='主机按声明的计数时钟、采样窗口与硬件关断延迟核算，未测量目标板')
 
 
 def render(s):

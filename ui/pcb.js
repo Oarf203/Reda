@@ -22,10 +22,21 @@ function pcbWorkbench(project,actor,data,openCandidate){
   const input=el('textarea','',rules);
   input.setAttribute('aria-label','PCB 设计约束');
   input.rows=7;
-  input.value=JSON.stringify({width:6,grid:10,iterations:3,signal_layers:[],movable:[],route:[],pairs:[],groups:[]},null,2);
+  input.value=JSON.stringify({width:6,grid:10,iterations:3,signal_layers:[],movable:[],route:[],pairs:[],groups:[],electrical:[]},null,2);
+  el('small','electrical 支持隔离区 isolation、中心回路 loop 和采样网络 sense，每条规则须注明 source。',rules);
+  details(rules,'电气布局规则示例 · 请按本板调整',[
+    {kind:'isolation',area:[160,75,215,125],source:'示例隔离区'},
+    {kind:'loop',refs:['C1','U1'],max_mil:140,source:'示例回路'},
+    {kind:'sense',net:'SENSE',max_mil:200,source:'示例采样路径'}
+  ]);
   el('label','FreeCAD 回传 · mm',rules);
   const change=el('textarea','',rules);change.placeholder='可选 · reda.mechanical.changes.v1';
-  const calc=el('button','重新计算',analysis);
+  const engines=el('select','',analysis);engines.setAttribute('aria-label','布线引擎');
+  engines.add(new Option('按规则 · 默认 A*',''));
+  engines.add(new Option('正交通道','channel'));
+  engines.add(new Option('对比 A* 与正交通道','both'));
+  const engineName=k=>({astar:'A*',channel:'正交通道'})[k]||k;
+  const calc=el('button','重新计算',analysis);calc.className='pcb-recalculate';
   const verify=el('button','离线联合检查',inspect);verify.className='pcb-check';
   const native=el('button','立创联合复验',inspect);
   const schematic=el('button','预览原理图重排',output);
@@ -113,18 +124,23 @@ function pcbWorkbench(project,actor,data,openCandidate){
   }
   function report(p){
     el('p','原板 · '+metric(p.baseline),results);
-    const headline=el('strong',p.selected?'推荐 V'+p.selected+' · '+metric(p.result):
+    const headline=el('strong',p.selected?'推荐 '+engineName(p.selected_engine)+' V'+p.selected+' · '+metric(p.result):
       p.blockers.length?'自动修改受阻':'保留原板 · 暂无更优的完整候选',results);
     headline.className='pcb-result';
     badge(results,p.result.status,p.result.status,'离线几何计算 · 未经原生 DRC');
     el('small','仅限离线几何分析。原生 DRC、阻抗、仿真及制造放行均待复核。',results);
+    for(const [name,run] of Object.entries(p.engines)){
+      const quality=run.quality?metric(run.quality):'未选出完整改进方案';
+      el('p',engineName(name)+' · 搜索 '+run.spent+'/'+run.budget+' · '+quality,results);
+    }
+    if(p.result.electrical.length)details(results,'电气布局复核与规则来源',p.result.electrical);
     paint(p);
     for(const issue of [...new Set([...p.blockers,...p.result.failures,...p.result.unknown])].slice(0,6))el('p',issue,results);
     if(p.selected){
       const apply=el('button','确认并生成候选副本',results);apply.className='primary';
       apply.onclick=()=>run('pcb_apply',p.id);
     }
-    for(const trial of p.versions)details(results,'V'+trial.version+' · '+metric(trial),trial);
+    for(const trial of p.versions)details(results,engineName(trial.engine)+' V'+trial.version+' · '+metric(trial),trial);
     details(results,'叠层方案与阻抗估算',p.stackup);
     details(results,'板内规则与覆铜',{规则:p.geometry.rules,覆铜:p.geometry.pours});
     details(results,'网络分类、长度、压降与回流',p.result.nets);
@@ -142,6 +158,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
     try{
       const own={pcb_drc:undefined,pcb_ibom:{},pcb_dfm:{copper_oz:Number(copper.value)}};
       const options=action in own?own[action]:JSON.parse(input.value);
+      if(options&&!(action in own)&&engines.value)options.engines=engines.value==='both'?['astar','channel']:['channel'];
       if(options&&!(action in own)&&change.value.trim())options.mechanical=JSON.parse(change.value);
       const args={board:current,options,plan_id};
       if(action.startsWith('schematic')){
@@ -195,7 +212,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
     }catch(e){message.textContent=String(e);}
     finally{busy=false;controls();}
   }
-  rules.oninput=()=>{results.replaceChildren();message.textContent='约束已变化，请重新计算';};
+  engines.onchange=rules.oninput=()=>{results.replaceChildren();message.textContent='约束已变化，请重新计算';};
   peer.onchange=controls;
   compare.onclick=()=>run('pcb_compare');
   calc.onclick=()=>run('pcb_plan');

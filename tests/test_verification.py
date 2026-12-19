@@ -44,9 +44,9 @@ class Verification(unittest.TestCase):
     def verify(self,**options):
         return verification.verify(self.project,'proposal',self.result,**options)
 
-    def cli(self,code,*args):
-        p = subprocess.run([sys.executable,'-B','-m','reda.verification',self.receipt,
-                            '--project',self.project,'--folder','proposal',*args],capture_output=True,timeout=60)
+    def cli(self,code,*args,receipt=None,folder='proposal'):
+        p = subprocess.run([sys.executable,'-B','-m','reda.verification',receipt or self.receipt,
+                            '--project',self.project,'--folder',folder,*args],capture_output=True,timeout=60)
         self.assertEqual(p.returncode,code,(p.stdout,p.stderr))
         return json.loads(p.stdout)
 
@@ -75,6 +75,36 @@ class Verification(unittest.TestCase):
         self.assertEqual(len(list((self.project/'candidates').rglob('*.eprj3'))),1)
         self.fixture.decide()
         repaired = skills.run(self.project,folder,request=request)
+        path = self.project/'repaired.json'
+        store(path,repaired)
+        chain = self.cli(2,'--previous',self.receipt,'--previous-folder','proposal',
+                         '--out','rechecked',receipt=path,folder=folder)
+        self.assertEqual(chain['status'],'UNVERIFIED',chain)
+        self.assertEqual(chain['repair']['status'],'rechecked')
+        self.assertEqual(chain['repair']['remaining'],0)
+        self.assertEqual(chain['repair']['selected'],chain['candidate'])
+        self.assertEqual(chain['repair']['baseline']['recovery'],self.result['receipt']['recovery'])
+        from reda.verification.repair import outcome
+        changed = deepcopy(chain)
+        changed['checks']['pins'] = report['checks']['pins']
+        changed['failures'] = ['pins']
+        stopped = outcome(report,changed,chain['repair']['baseline'])
+        self.assertEqual(stopped['status'],'stopped')
+        self.assertEqual(stopped['repeated'],['R1.1'])
+        from reda.application import run
+        current = read(self.project,repaired['receipt']['source'])
+        self.drc(snapshot=current['snapshot'],pcb_sha256=current['files'][current['pcb']],
+                 state='failed',totalCount=1,violations=[dict(errorType='clearance')])
+        args = dict(folder=folder,receipt=path.name,previous=self.receipt.name,
+                    previous_folder='proposal',drc_file='drc.json')
+        rollback = run(self.project,'verify',args)['repair']
+        self.assertEqual(rollback['new_failures'],['drc'])
+        self.assertEqual(rollback['status'],'rollback')
+        self.assertEqual(rollback['selected']['snapshot'],old['snapshot'])
+        with self.assertRaises(ValueError):
+            run(self.project,'verify',dict(args,propose=True))
+        with self.assertRaises(ValueError):
+            verification.recheck(self.project,'proposal',self.result,'proposal',self.result)
         final = verification.verify(self.project,folder,repaired,propose=True)
         self.assertEqual(final['checks']['pins']['status'],'PASS')
         self.assertEqual(final['checks']['pins']['differences'],[])
