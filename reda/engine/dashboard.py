@@ -90,7 +90,12 @@ def _dashboard(action, project='', stage='', artifact=''):
     if not project or directory.parent != root or directory.name != project:
         raise ValueError('请输入有效的项目目录名')
     if action in ('archive_item','restore_item'):
-        return recycle.change(directory,stage,action=='archive_item')
+        confirm = bool(json.loads(artifact or '{}').get('confirm')) if artifact else False
+        result = recycle.change(directory,stage,action=='archive_item',confirm=confirm)
+        if action=='restore_item' and stage:
+            from reda.model.library import apply_stage_defaults
+            apply_stage_defaults(directory, stage, overwrite=False)
+        return result
     if recycle.hidden(directory):
         raise ValueError('项目已移入回收站')
     if action in ('design_model','reuse_plan','reuse_save','workbench_status',
@@ -145,7 +150,35 @@ def _dashboard(action, project='', stage='', artifact=''):
         return schemes.create(directory, artifact or 'default')
     if action == 'add_stage':
         options = json.loads(stage) if stage else {}
-        return stages.catalog.add(directory, artifact, **options)
+        if not isinstance(options,dict):
+            raise ValueError('无效的工序选项')
+        options = dict(options)
+        skills, disabled = options.pop('skills',None), options.pop('disabled',None)
+        card = stages.catalog.add(directory, artifact, **options)
+        from reda.model.library import apply_stage_defaults
+        card['defaults'] = apply_stage_defaults(directory, card['id'], skills=skills, disabled=disabled)
+        return card
+    if action == 'edit_stage':
+        options = json.loads(artifact) if artifact else {}
+        if not isinstance(options,dict):
+            raise ValueError('无效的工序选项')
+        options = dict(options)
+        skills, disabled = options.pop('skills',None), options.pop('disabled',None)
+        reset = options.pop('reset_defaults',False)
+        card = stages.catalog.update(directory, stage, **options)
+        from reda.model.library import apply_stage_defaults
+        if skills is not None or disabled is not None:
+            apply_stage_defaults(directory, stage, skills=skills, disabled=disabled)
+        elif reset:
+            apply_stage_defaults(directory, stage)
+        return card
+    if action == 'purge_stage':
+        return stages.catalog.purge(directory, stage)
+    if action == 'stage_templates':
+        from reda.pipeline import templates
+        return templates.list_all()
+    if action == 'stage_audit':
+        return stages.catalog.audit(directory, artifact or 100)
     if action == 'engineering_progress':
         from reda.pipeline.progress import report
         return report(directory,artifact or 'engineering')
@@ -158,6 +191,7 @@ def _dashboard(action, project='', stage='', artifact=''):
             state['name'] = card['name'] if state['custom'] else stages.catalog.NAMES[stages.IDS.index(state['id'])]
             state['number'] = stages.catalog.label(state['id'],directory)
             state['rule'] = card['rule']
+            state['template'] = card.get('template') or (stages.catalog.BUILTIN_KEYS.get(state['id']) if state['id'] in stages.catalog.BUILTIN_KEYS else 'review')
             if state['id']=='P4':
                 marker=directory/'native-schematic.json'
                 state['can_draw']=(directory/'design.json').is_file() and any(

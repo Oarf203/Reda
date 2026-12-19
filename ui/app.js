@@ -92,9 +92,9 @@ function select(project,stage='') {
 }
 async function load(project) {
   const folder=folders.get(project), generation=++folder.generation;
-  const data=await invoke('view',project);
+  const [data,templates]=await Promise.all([invoke('view',project),invoke('stage_templates',project)]);
   if(folder.generation!==generation)return;
-  folder.data=data;
+  folder.data=data;folder.templates=templates;
   folder.children.replaceChildren();
   const lead=el('button','P0　项目主代理',folder.children);
   lead.className='lead-row'; lead.dataset.stage=''; lead.onclick=()=>select(project);
@@ -110,12 +110,20 @@ async function load(project) {
     button.setAttribute('aria-label',`${s.number} ${button.title}`);
     button.setAttribute('aria-current',String(project===selectedProject&&s.id===selectedStage));
     button.onclick=()=>select(project,s.id);
-    if(s.custom)button.oncontextmenu=e=>{e.preventDefault();confirmArchive(project,s.id,`${s.number} ${s.name}`);};
+    button.oncontextmenu=e=>{e.preventDefault();editStage(project,s.id);};
   }
   const add=el('details','',folder.children);el('summary','＋ 新建工序',add);
   const form=el('form','',add), input=el('input','',form);
   input.placeholder='工序名称';input.required=true;input.maxLength=80;input.setAttribute('aria-label','工序名称');
   form.className='stage-add';
+  const template=el('select','',form);template.setAttribute('aria-label','工序模板');
+  const choices=(templates||[]).filter(t=>!t.builtin);
+  for(const t of choices)el('option',t.name,template).value=t.id;
+  if(choices.some(t=>t.id==='review'))template.value='review';
+  const hint=el('small','',form);hint.className='stage-template-hint';
+  const describeTemplate=()=>{const t=(templates||[]).find(item=>item.id===template.value);
+    hint.textContent=t?`默认技能：${(t.skills||[]).join('、')||'无'}；默认停用插件：${(t.disabled||[]).join('、')||'无'}`:'';};
+  describeTemplate();template.onchange=describeTemplate;
   const anchor=el('select','',form);anchor.setAttribute('aria-label','参考工序');
   for(const s of data.stages)el('option',`${s.number} ${s.name}`,anchor).value=s.id;
   anchor.value=(selectedProject===project && selectedStage) || data.stages.at(-1).id;
@@ -124,7 +132,7 @@ async function load(project) {
   const submit=el('button','添加',form);
   form.onsubmit=async e=>{
     e.preventDefault();submit.disabled=true;
-    try {const card=await invoke('add_stage',project,JSON.stringify({anchor:anchor.value,side:side.value}),input.value);await load(project);select(project,card.id);}
+    try {const card=await invoke('add_stage',project,JSON.stringify({anchor:anchor.value,side:side.value,template:template.value}),input.value);await load(project);select(project,card.id);}
     catch(e){error(e);submit.disabled=false;}
   };
   if(project===selectedProject)render();
@@ -205,7 +213,8 @@ function stageHead(center,project,stage,data,s){
   }
   const run=el('button','运行 '+s.number,row);run.className='primary stage-run';run.disabled=s.status==='skipped';
   run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);if(selectedProject===project&&selectedStage===stage)switchPanel('proof');await load(project);}catch(e){error(e);run.disabled=false;}};
-  if(s.custom)menu(row,'⋯',[['删除工序',()=>confirmArchive(project,stage,displayStage(data,stage)),true]],'更多工序操作');
+  menu(row,'⋯',[['编辑工序',()=>editStage(project,stage)],
+    [s.custom?'删除工序':'停用内置工序',()=>confirmArchive(project,stage,displayStage(data,stage),!s.custom),true]],'更多工序操作');
   const meta=el('p','',head);meta.className='stage-meta';
   if(s.id==='P4' && !s.custom && s.status!=='skipped'){
     const draw=el('button','原生绘图',meta);draw.className='link';

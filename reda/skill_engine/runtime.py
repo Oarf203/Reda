@@ -43,21 +43,22 @@ def invocation(question):
         MANUAL.reset(token)
 
 
-def entries(stage):
+def entries(stage, tags=()):
     pool = p.catalog()
+    allowed = {stage, *tags}
     for name,pack in pool.items():
         order = p.chain(pool,name)
         members = [pool[n] for n in order]
-        if stage!='project' and any(s.meta['stages'] and stage not in s.meta['stages'] for s in members):
+        if stage!='project' and any(s.meta['stages'] and not (allowed & set(s.meta['stages'])) for s in members):
             continue
         digest = fingerprint([s.digest for s in members])
         manual = any(s.meta['manual'] for s in members)
         yield f'pack:{name}:{digest}',pack.meta,manual,{n:pool[n] for n in order}
 
 
-def menu(stage):
+def menu(stage, tags=()):
     result = {}
-    for key,m,manual,group in entries(stage):
+    for key,m,manual,group in entries(stage, tags):
         info = [m['description'],m['name'],m['version'],m['license']]
         if m['deps']:
             info.append('依赖 '+' → '.join(list(group)[:-1]))
@@ -108,9 +109,9 @@ def _reason(query, m, wanted):
     return '；'.join(reasons) or '说明匹配'
 
 
-def recommendations(stage,query,selected,stats=None):
+def recommendations(stage,query,selected,stats=None,tags=()):
     wanted = terms(query)
-    for key,m,manual,group in entries(stage):
+    for key,m,manual,group in entries(stage, tags):
         explicit = MANUAL.get()==m['name']
         if manual and not explicit:
             continue
@@ -147,14 +148,16 @@ def discover(project,stage,query):
         stats = metrics.quality(project,stage)
     except (ValueError, OSError):
         stats = None
-    ranked.extend(recommendations(stage,query,selected,stats))
+    from reda.pipeline import catalog as stage_catalog
+    ranked.extend(recommendations(stage,query,selected,stats,stage_catalog.tags(stage,project)))
     return dict(matches=[row for score,row in sorted(ranked,key=lambda pair:-pair[0]) if score][:5])
 
 
 def enabled(project,actor):
     keys = preferences(project,actor)['skills']
     if any(k.startswith('pack:') for k in keys):
-        for key,m,manual,group in entries(actor):
+        from reda.pipeline import catalog as stage_catalog
+        for key,m,manual,group in entries(actor, stage_catalog.tags(actor,project)):
             if key in keys and (not manual or MANUAL.get()==m['name']):
                 yield m['name'],group
 

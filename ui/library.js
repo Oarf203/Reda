@@ -415,6 +415,10 @@ async function openLibrary(project,stage,tab){
     el('span','当前工序全局默认：'+(dprefs.skills.length?dprefs.skills.length+' 个技能':'未设置')+'，停用 '+(dprefs.disabled||[]).length+' 个插件',defaults);
     const setDefault=el('button','设为新项目默认',defaults);
     setDefault.onclick=async()=>{try{await request({action:'defaults_set',skills:[...selected],disabled:[...disabled]});await reload();}catch(e){reportError(e);}};
+    if(scope!=='project'){
+      const resetDefault=el('button','恢复模板默认',defaults);
+      resetDefault.onclick=async()=>{try{await request({action:'defaults_reset'});await reload();}catch(e){reportError(e);}};
+    }
     const presets=await read({action:'presets'});
     const names=Object.keys(presets);
     if(!names.length)el('p','暂无预设。',content);
@@ -460,17 +464,51 @@ async function openLibrary(project,stage,tab){
     sync();render();
   }catch(e){reportError(e);}
 }
-function confirmArchive(project,stage,name){
-  const body=modal('移入回收站');
-  el('p',`确认移除「${name}」？工程文件、对话和记忆将保留。`,body);
-  const btn=el('button','移入回收站',body);btn.className='danger';
+async function editStage(project,stage){
+  const folder=folders.get(project),data=folder?.data;
+  const s=data?.stages.find(item=>item.id===stage);
+  if(!s)return;
+  const templates=folder.templates||await invoke('stage_templates',project);
+  const builtin=!s.custom;
+  const box=modal(`编辑工序 · ${s.number} ${s.name}`);
+  const form=el('form','',box);form.className='stage-edit';
+  const name=el('input','',form);name.value=s.name;name.required=true;name.maxLength=80;name.disabled=builtin;
+  name.setAttribute('aria-label','工序名称');
+  const template=el('select','',form);template.setAttribute('aria-label','工序模板');template.disabled=builtin;
+  for(const t of templates.filter(item=>!item.builtin))el('option',t.name,template).value=t.id;
+  template.value=s.template||'review';
+  const anchor=el('select','',form);anchor.setAttribute('aria-label','参考工序');
+  el('option','排在最后',anchor).value='';
+  for(const item of data.stages)if(item.id!==stage)el('option',`${item.number} ${item.name}`,anchor).value=item.id;
+  anchor.value=s.anchor||'';
+  const side=el('select','',form);side.setAttribute('aria-label','插入位置');
+  el('option','在该工序后面',side).value='after';el('option','在该工序前面',side).value='before';
+  side.value=s.side||'after';
+  const reset=el('label','',form);reset.className='stage-reset';
+  const resetCheck=el('input','',reset);resetCheck.type='checkbox';
+  el('span','恢复模板默认技能与插件',reset);
+  const save=el('button','保存修改',form);save.className='primary';
+  form.onsubmit=async e=>{
+    e.preventDefault();save.disabled=true;
+    const options=builtin?{anchor:anchor.value||null,side:side.value}
+      :{name:name.value,template:template.value,anchor:anchor.value||null,side:side.value,reset_defaults:resetCheck.checked};
+    try{await invoke('edit_stage',project,stage,JSON.stringify(options));await load(project);manager.close();}
+    catch(err){reportError(err);save.disabled=false;}
+  };
+  const del=el('button',builtin?'停用内置工序':'删除工序',box);del.className='danger';
+  del.onclick=()=>{manager.close();confirmArchive(project,stage,`${s.number} ${s.name}`,builtin);};
+}
+function confirmArchive(project,stage,name,builtin=false){
+  const body=modal(builtin?'停用内置工序':'移入回收站');
+  el('p',builtin?`确认停用「${name}」？检查记录与输出会保留，可从回收站恢复。`:`确认移除「${name}」？工程文件、对话和记忆将保留。`,body);
+  const btn=el('button',builtin?'停用':'移入回收站',body);btn.className='danger';
   btn.onclick=async()=>{
     btn.disabled=true;
     try{
       if([...pendingThreads].some(k=>JSON.parse(k)[0]===project))throw Error('请等待对话完成');
       if ($('#drawing').open && $('#dv-connect').dataset.linked==='true') throw Error('请先在工程视图断开立创查看副本');
-      await invoke('archive_item',project,stage);
-      if(stage){select(project);await load(project);}
+      await invoke('archive_item',project,stage,builtin?JSON.stringify({confirm:true}):'');
+      if(stage){if(selectedStage===stage)select(project);await load(project);}
       else{folders.get(project).node.remove();folders.delete(project);const next=folders.keys().next().value||'';select(next);if(next)folders.get(project).node.open=true;}
       manager.close();
     }catch(e){reportError(e);btn.disabled=false;}
@@ -481,8 +519,9 @@ $('#trash').onclick=async()=>{
   try{
     const items=await invoke('recycle_list');
     if(!items.length)el('p','回收站为空',box);
-    for(const {project,stage,name} of items){
-      const row=el('article','',box);el('span',stage?`${project} / ${name}`:project,row);
+    for(const {project,stage,name,kind,evidence} of items){
+      const row=el('article','',box);
+      el('span',stage?`${project} / ${name}${kind==='builtin'?'（内置工序）':''}${evidence?' · 有历史证据':''}`:project,row);
       const restore=el('button','恢复',row);
       restore.onclick=async()=>{
         restore.disabled=true;
@@ -492,6 +531,15 @@ $('#trash').onclick=async()=>{
           manager.close();
         }catch(e){reportError(e);restore.disabled=false;}
       };
+      if(stage&&kind==='custom'&&!evidence){
+        const purge=el('button','彻底删除',row);purge.className='danger';
+        purge.onclick=async()=>{
+          if(purge.textContent==='彻底删除'){purge.textContent='确认彻底删除';return;}
+          purge.disabled=true;
+          try{await invoke('purge_stage',project,stage);await load(project);manager.close();}
+          catch(e){reportError(e);purge.textContent='彻底删除';purge.disabled=false;}
+        };
+      }
     }
   }catch(e){reportError(e);}
 };

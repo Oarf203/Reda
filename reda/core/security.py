@@ -18,8 +18,8 @@ LEVELS = {'read':0,'analysis':1,'dispatch':1,'note':2,'check':2,'project':2,
 ACTIVE = ContextVar('security',default=None)
 
 
-READ = {'files','view','evidence','archive','thread','shared_status','jobs','library','version_files','version_preview','version_status','version_diff','lookup_record','read_input','memory_search'}
-WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','library_save':'note','stage_dir':'project','add_stage':'project','create':'project','archive_item':'archive','restore_item':'restore','decide_change':'archive','version_mode':'snapshot','version_save':'snapshot','version_restore':'restore','run':'check','retry_job':'dispatch','delegate':'dispatch','delegate_background':'dispatch','publish_record':'project','cite_record':'project','request_change':'note','review_output':'check','resume_change':'check','find_lessons':'share','save_lesson':'share','ask':'analysis'}
+READ = {'files','view','evidence','archive','thread','shared_status','jobs','library','version_files','version_preview','version_status','version_diff','lookup_record','read_input','memory_search','stage_templates','stage_audit'}
+WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','library_save':'note','stage_dir':'project','add_stage':'project','edit_stage':'project','purge_stage':'archive','create':'project','archive_item':'archive','restore_item':'restore','decide_change':'archive','version_mode':'snapshot','version_save':'snapshot','version_restore':'restore','run':'check','retry_job':'dispatch','delegate':'dispatch','delegate_background':'dispatch','publish_record':'project','cite_record':'project','request_change':'note','review_output':'check','resume_change':'check','find_lessons':'share','save_lesson':'share','ask':'analysis'}
 
 
 def classify(name):

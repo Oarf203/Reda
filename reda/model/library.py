@@ -10,7 +10,8 @@ from reda.core.locks import exclusive
 from reda.core.paths import linked
 from reda.core.config import settings_path
 from reda.core.preferences import preferences
-from reda.pipeline.catalog import ids
+from reda.pipeline import catalog
+from reda.pipeline import templates
 from reda.skill_engine.instructions import BUILTIN, skills, extensions
 from reda.skill_engine.runtime import discover, menu, entries
 from reda.skill_engine import metrics, packages, runtime
@@ -79,10 +80,79 @@ def _load_presets():
     return _read_config('capability-presets.json', {})
 
 
+def _template_id(project, stage):
+    from reda.pipeline import stages as stage_mod
+    if stage == 'project':
+        return None
+    if stage in stage_mod.IDS:
+        template = templates.builtin_for(stage)
+        return template['id'] if template else templates.DEFAULT
+    card = catalog.custom(project).get(stage) or {}
+    return card.get('template') or templates.DEFAULT
+
+
+def _defaults_for(project, stage):
+    """Resolve template defaults, then global overrides keyed by template or legacy stage key."""
+    template_id = _template_id(project, stage)
+    template = templates.get(template_id) if template_id else None
+    base = dict(skills=list(template['skills'])[:4], disabled=list(template['disabled'])) if template else dict(skills=[], disabled=[])
+    defaults = _load_defaults()
+    raw = defaults.get(template_id) or defaults.get(stage)
+    if isinstance(raw, dict):
+        return dict(skills=list(raw.get('skills', []))[:4], disabled=list(raw.get('disabled', [])))
+    return base
+
+
+def _filter_defaults(project, stage, prefs):
+    allowed_skills, allowed_tools = _allowed(project, stage)
+    skills, disabled, skipped = [], [], []
+    for value in prefs.get('skills', []) if isinstance(prefs.get('skills'), list) else []:
+        if isinstance(value, str) and value in allowed_skills and value not in skills and len(skills) < 4:
+            skills.append(value)
+        elif value not in skipped:
+            skipped.append(value)
+    for value in prefs.get('disabled', []) if isinstance(prefs.get('disabled'), list) else []:
+        if isinstance(value, str) and value in allowed_tools and value not in disabled:
+            disabled.append(value)
+        elif value not in skipped:
+            skipped.append(value)
+    return dict(skills=skills, disabled=disabled), skipped
+
+
+def _has_prefs(project, stage):
+    path = project/'.pipeline/extensions.json'
+    if not path.exists():
+        return False
+    try:
+        data = load_json(path)
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and stage in data
+
+
+def apply_stage_defaults(project, stage, skills=None, disabled=None, overwrite=True):
+    """Write validated default capabilities for one stage and keep an audit trail."""
+    template_id = _template_id(project, stage)
+    if skills is not None or disabled is not None:
+        prefs = _validate_prefs(project, stage, dict(
+            skills=list(skills or []), disabled=list(disabled or [])))
+        skipped, source = [], 'override'
+    else:
+        resolved = _defaults_for(project, stage)
+        prefs, skipped = _filter_defaults(project, stage, resolved)
+        source = 'template:' + str(template_id)
+    if not overwrite and _has_prefs(project, stage):
+        return dict(prefs, skipped=[], source='kept', template=template_id, written=False)
+    _save_prefs(project, stage, prefs)
+    _record_project_audit(project, stage, 'defaults_inject',
+                          dict(template=template_id, source=source, after=prefs, skipped=skipped))
+    return dict(prefs, skipped=skipped, source=source, template=template_id, written=True)
+
+
 def _stage_list(project):
     from reda.pipeline import stages as stage_mod, catalog as cat
     result = [dict(id='project',label='P0 项目主代理',number='P0',name='项目主代理')]
-    for key in ids(project):
+    for key in catalog.ids(project):
         card = stage_mod.card_for(project,key)
         number = cat.label(key,project)
         result.append(dict(id=key,label=f'{number} {card["name"]}',number=number,name=card['name']))
@@ -153,7 +223,7 @@ def _skill_entries(project, stage, selected):
                            risk=dict(scripts=[],blocked=[],license_known=True,manual=False,
                                      warnings=[],suspicious=[]),
                            selected=id_ in selected))
-    for key,m,manual,group in runtime.entries(stage):
+    for key,m,manual,group in runtime.entries(stage, catalog.tags(stage, project)):
         pack = group[m['name']]
         full = packages.full(pack)
         result.append(dict(id=key,name=m['title'],title=m['title'],body=m['description'],
@@ -221,19 +291,21 @@ def _installed_packs():
 def _view(project, stage):
     prefs = preferences(project,stage)
     selected = set(prefs['skills'])
-    packs = menu(stage)
+    tags = catalog.tags(stage, project)
+    packs = menu(stage, tags)
     entry_list = _skill_entries(project,stage,selected)
     tool_info = _tool_info(project,stage)
     builtin_packs, installed = _installed_packs()
     return dict(skills={**skills(),**packs},tools=list(tool_info),tool_info=tool_info,
                 prefs=prefs,builtin=[*BUILTIN,*packs,*extensions()],entries=entry_list,
                 stale=_stale_selection(stage,prefs['skills'],entry_list),
-                agents=_stage_list(project),defaults=_load_defaults().get(stage),
+                agents=_stage_list(project),defaults=_defaults_for(project,stage),
+                template=_template_id(project,stage),
                 builtin_packs=builtin_packs,installed_packs=installed)
 
 
 def _allowed(project, stage):
-    return {**skills(),**menu(stage)}, _tool_names(project,stage)
+    return {**skills(),**menu(stage, catalog.tags(stage, project))}, _tool_names(project,stage)
 
 
 def _save_prefs(project, stage, prefs):
@@ -274,29 +346,26 @@ def _project_audit(project, limit=100):
 
 
 def apply_defaults(project):
-    defaults = _load_defaults()
-    if not defaults:
-        return
-    path = project/'.pipeline/extensions.json'
-    with exclusive(path.with_suffix('.lock')):
-        data = load_json(path) if path.exists() else {}
-        for stage,prefs in defaults.items():
-            if not isinstance(stage,str) or not isinstance(prefs,dict):
-                continue
-            data.setdefault(stage,dict(skills=list(prefs.get('skills',[]))[:4],
-                                       disabled=list(prefs.get('disabled',[]))))
-        if data:
-            store(path,data)
+    """Apply resolved template defaults to every active stage that has no preferences yet."""
+    result = {}
+    for stage in catalog.ids(project):
+        info = apply_stage_defaults(project, stage, overwrite=False)
+        if info.get('written'):
+            result[stage] = dict(skills=info['skills'], disabled=info['disabled'])
+    return result
 
 
 def _validate_prefs(project, stage, prefs):
     allowed_skills, allowed_tools = _allowed(project,stage)
     if (not isinstance(prefs.get('skills'),list) or not isinstance(prefs.get('disabled'),list)
-            or not all(isinstance(v,str) and v in allowed_skills for v in prefs['skills'])
-            or not all(isinstance(v,str) and v in allowed_tools for v in prefs['disabled'])):
+            or not all(isinstance(v,str) for v in prefs['skills'])
+            or not all(isinstance(v,str) for v in prefs['disabled'])):
         raise ValueError('无效的技能或插件')
     if len(prefs['skills'])>4:
         raise ValueError('每个代理最多同时启用 4 个技能')
+    if (not all(v in allowed_skills for v in prefs['skills'])
+            or not all(v in allowed_tools for v in prefs['disabled'])):
+        raise ValueError('无效的技能或插件')
     return dict(skills=list(prefs['skills']),disabled=list(prefs['disabled']))
 
 
@@ -341,7 +410,7 @@ def _find_pack(name, digest=None):
 
 def inspect_library(project,stage,args):
     packages.user_only()
-    if stage not in ('project',*ids(project)) or not isinstance(args,dict):
+    if stage not in ('project',*catalog.ids(project)) or not isinstance(args,dict):
         raise ValueError('请选择有效代理')
     action = args.get('action','preview')
     if action=='report':
@@ -379,12 +448,14 @@ def inspect_library(project,stage,args):
         return _load_defaults()
     if action=='presets':
         return _load_presets()
+    if action=='templates':
+        return templates.list_all()
     raise ValueError('技能版本、附件或查询操作无效')
 
 
 def manage(project,stage,args=None):
     packages.user_only()
-    if stage not in ('project',*ids(project)):
+    if stage not in ('project',*catalog.ids(project)):
         raise ValueError('请选择有效代理')
     if args is not None:
         action = args.get('action')
@@ -419,7 +490,7 @@ def manage(project,stage,args=None):
                 name,body = args['name'].strip(),args['body'].strip()
                 if not 0<len(name)<=60 or not 0<len(body)<=1500:
                     raise ValueError('请填写名称和技能内容')
-                if any(n==name for n,_ in {**skills(),**menu(stage)}.values()):
+                if any(n==name for n,_ in {**skills(),**menu(stage, catalog.tags(stage, project))}.values()):
                     raise ValueError('技能名称已存在')
                 data[uuid4().hex] = [name,body]
                 store(path,data)
@@ -510,20 +581,31 @@ def manage(project,stage,args=None):
             _record_project_audit(project,stage,'uninstall',dict(name=name,digest=digest))
             return result
         if action=='defaults_set':
-            allowed_skills, allowed_tools = _allowed(project,stage)
-            prefs = args
-            if (not isinstance(prefs.get('skills'),list) or not isinstance(prefs.get('disabled'),list)
-                    or not all(isinstance(v,str) and v in allowed_skills for v in prefs['skills'])
-                    or not all(isinstance(v,str) and v in allowed_tools for v in prefs['disabled'])):
-                raise ValueError('无效的技能或插件')
-            if len(prefs['skills'])>4:
-                raise ValueError('每个代理最多同时启用 4 个技能')
+            prefs = _validate_prefs(project,stage,args)
+            template_id = _template_id(project,stage) or stage
             data = _load_defaults()
-            data[stage] = dict(skills=list(prefs['skills']),disabled=list(prefs['disabled']))
+            data[template_id] = prefs
             _write_config('skill-defaults.json',data)
-            packages.record_audit('defaults_set',stage,'',data[stage])
-            _record_project_audit(project,stage,'defaults_set',data[stage])
-            return data[stage]
+            packages.record_audit('defaults_set',template_id,'',prefs)
+            _record_project_audit(project,stage,'defaults_set',dict(template=template_id,**prefs))
+            return dict(prefs,template=template_id)
+        if action=='defaults_reset':
+            result = apply_stage_defaults(project,stage)
+            return _view(project,stage) if result.get('written') else dict(_view(project,stage),skipped=result.get('skipped',[]))
+        if action=='template_save':
+            tid = args.get('id')
+            if not isinstance(tid,str) or not tid:
+                raise ValueError('缺少模板编号')
+            result = templates.save_user(tid,dict(name=args.get('name'),description=args.get('description',''),
+                rule=args.get('rule'),skills=args.get('skills',[]),disabled=args.get('disabled',[]),
+                tags=args.get('tags',[tid])))
+            packages.record_audit('template_save',tid,'',{'name':result['name']})
+            return result
+        if action=='template_delete':
+            tid = args.get('id')
+            result = templates.delete_user(tid)
+            packages.record_audit('template_delete',tid,'',{})
+            return result
         if action=='preset_save':
             name = args.get('name')
             if not isinstance(name,str) or not 1<=len(name.strip())<=60:

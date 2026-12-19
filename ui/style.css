@@ -62,3 +62,6 @@ main { display:flex; flex-direction:column; height:100vh; min-height:0; overflow
 .provider-card .probe-result {font-variant-numeric:tabular-nums;white-space:pre-line;border-left:3px solid var(--line);padding-left:9px}
 .provider-card .probe-result:empty {display:none}
 #models { margin: auto 10px 12px; } dialog { width: min(420px, 90vw); border: 1px solid #b8c8bd; border-radius: 8px; color: inherit; } dialog::backdrop { background: #18382e55; } dialog label { display: grid; gap: 3px; width: 100%; } #model-form { display: grid; padding: 10px 0 0; } dialog select, textarea { font: inherit; padding: 6px; } textarea { display: block; width: 100%; min-height: 65px; margin: 8px 0; resize: vertical; box-sizing: border-box; }
+.stage-edit {display:grid;gap:8px}
+.stage-edit input,.stage-edit select {width:100%;min-width:0}
+.stage-template-hint {opacity:.75;font-size:12px}
