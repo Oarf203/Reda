@@ -12,6 +12,10 @@ from reda.core import security
 
 def dashboard(action, project='', stage='', artifact=''):
     root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
+    if action in ('activate','configure','save_profile','delete_profile','save_model_scheme'):
+        # For model edits project and stage carry names, not filesystem paths.
+        with security.guard(root,'project','note',action,[project,stage,artifact]):
+            return _dashboard(action,project,stage,artifact)
     directory=(root/project).resolve()
     if action.startswith('security_'):
         if project and (directory.parent!=root or directory.name!=project):raise ValueError('无效项目')
@@ -37,9 +41,6 @@ def dashboard(action, project='', stage='', artifact=''):
             if project:
                 record_request(directory, 'project', result, rates, result['latency_ms'], 'probe')
             return result
-    if action in ('activate','configure','save_profile','save_model_scheme'):
-        with security.guard(root,'project','note',action,artifact):
-            return _dashboard(action,project,stage,artifact)
     if not project or directory.parent!=root or directory.name!=project:raise ValueError('无效项目')
     actor=stage if stage and action!='add_stage' else 'project'
     if action=='draw_native':
@@ -77,12 +78,14 @@ def _dashboard(action, project='', stage='', artifact=''):
             except (OSError, ValueError, sqlite3.Error) as exc:
                 print(f'{name}: {exc}', file=sys.stderr)
         return names
-    if action in ('providers', 'activate', 'configure', 'save_profile'):
-        from reda.model import providers
+    if action in ('providers', 'activate', 'configure', 'save_profile', 'delete_profile'):
+        from reda.model import providers, profiles
         if action == 'providers':
             return providers.settings()
+        if action == 'delete_profile':
+            return profiles.delete(project, json.loads(artifact or '{}').get('confirm'))
         return providers.activate(project, json.loads(artifact) if action != 'activate' else None,
-                                  set_active=action != 'save_profile')
+                                  set_active=action != 'save_profile', original=stage if action == 'save_profile' else None)
     if action in ('model_scheme','save_model_scheme'):
         from reda.model import schemes
         return schemes.get() if action == 'model_scheme' else schemes.save(json.loads(artifact))
@@ -260,7 +263,7 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('engineering_decide','sim_plan','sim_run','sim_import_model') and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('engineering_decide','sim_plan','sim_run','sim_import_model','save_profile','configure') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
                 raise ValueError('请求输入超过 512 KiB')

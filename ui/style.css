@@ -56,7 +56,19 @@ main { display:flex; flex-direction:column; height:100vh; min-height:0; overflow
 .provider-card:has(.active-provider) { border-color: #51916b; background: #f1f8f3; }
 .active-provider { margin-left: 10px; padding: 2px 7px; background: #d6ebdd; border-radius: 10px; }
 .provider-card p { margin: 6px 0; } .provider-card footer { justify-content: flex-end; margin-top: 8px; flex-wrap:wrap; }
-#model-form {gap:9px;overflow-wrap:anywhere}
+#model-form {gap:9px;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+#model-form select, #model-form label, #model-form details {min-width:0;max-width:100%}
+#model-form small {line-height:1.5}
+#provider-delete {overflow-wrap:anywhere;line-height:1.6}
+#provider-delete ul {padding-left:1.4em}
+#provider-delete li + li {margin-top:6px}
+#provider-delete > div, #provider-actions {display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#model-dialog .danger {color:var(--danger)}
+#model-dialog .danger:hover, #confirm-delete-provider {background:var(--danger-soft);border-color:var(--danger)}
+#model-dialog button:disabled {cursor:wait;opacity:.65}
+#model-error:empty {display:none}
+#model-error, #scheme-review {margin:8px 0 0;padding:8px 10px;border-radius:6px;line-height:1.5;overflow-wrap:anywhere;color:var(--danger);background:var(--danger-soft)}
+#model-error {position:sticky;bottom:0}
 #model-form details label {margin-top:6px}
 .provider-card small {display:block}
 .provider-card .probe-result {font-variant-numeric:tabular-nums;white-space:pre-line;border-left:3px solid var(--line);padding-left:9px}

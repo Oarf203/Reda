@@ -85,6 +85,8 @@ def timeline(project, scope='project'):
 
 
 def doctor(project):
+    from reda.model.profiles import has_credential
+    active = ''
     try:
         config = providers.settings()
         active = config.get('active', '')
@@ -98,7 +100,7 @@ def doctor(project):
         missing.append(schematic_eval.SAMPLE)
     return {'Python':sys.version.split()[0], 'Git':shutil.which('git') or '未安装，无法使用快照',
             'EDA CLI':driver.cli_path() or '未找到 lceda-pro，检查 PATH',
-            '默认模型':model, '模型凭据':'已设置' if os.environ.get(profile.get('key_env','')) else '未设置',
+            '默认模型':model, '模型凭据':'已设置' if has_credential(active, profile) else '未设置',
             '离线样例':'缺少 ' + '、'.join(missing) if missing else '齐全',
             '项目工序':len(stages.catalog.ids(project)),
             '工程清单':sorted(p.relative_to(project).as_posix() for p in project.rglob('*.eprj3')

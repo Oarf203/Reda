@@ -81,7 +81,8 @@ def evaluate(live=False,profile='',project=None,skills=False):
         if not profile or profile not in settings['profiles']:
             return dict(report,status='BLOCKED',reason='未配置可用模型')
         profile_data = providers.profile_fields(settings['profiles'][profile])
-        if not os.environ.get(profile_data['key_env']) or profile_data['data_scope']!='full':
+        from reda.model.profiles import has_credential
+        if not has_credential(profile,profile_data) or profile_data['data_scope']!='full':
             return dict(report,status='BLOCKED',reason='需要已配置密钥和 full 工具范围')
         if not project or not (Path(project)/'.pipeline/P0.json').is_file():
             return dict(report,status='BLOCKED',reason='请用 --project 指定联网审批所属的 Reda 项目')

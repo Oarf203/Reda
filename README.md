@@ -73,11 +73,11 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-**v0.2.0 包含 S 系列受控仿真和 T 系列工程决策与复核。** 在「设计工具」查看仿真记录和模型库，在「动态 → 任务 → 待决定」查看影响方案的关键问题和待补证据。
+**v0.2.1 支持在原位置恢复运行、改名和删除模型配置，还可直接输入 API Key，由 Windows 加密保存。** 保留 S 系列受控仿真和 T 系列工程决策与复核。在「设计工具」查看仿真记录和模型库，在「动态 → 任务 → 待决定」查看关键问题和待补证据。
 
-[下载 Reda v0.2.0（Windows x64，49.5 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.2.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.2.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.2.0/SHA256SUMS.txt)
+[下载 Reda v0.2.1（Windows x64，49.5 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.2.1/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.2.1) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.2.1/SHA256SUMS.txt)
 
-SHA-256：`485e14146634923bd3fe48f820fe4e5c18ee010cc07cb17080b05fac73b24da8`
+SHA-256：`03a847f06658cbc35cf9b83dcc564033dc90876330c4c8f663431945255fdf6f`
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
@@ -96,7 +96,15 @@ Windows 需要 Python 3.11+、Rust/Cargo、MSVC C++ 构建工具和 WebView2。�
 cargo run --locked --manifest-path shell/Cargo.toml
 ```
 
-在左侧创建项目，再用「模型设置」填写 API 基址、模型 ID 和密钥环境变量名。首次启动的供应商列表为空。保存自己的配置并点击「设为默认」后即可发起模型请求。要实际操作 EDA 工程，需要安装带 `lceda-pro` CLI 的嘉立创 EDA 专业版。项目文件的 Git 快照功能需要本地 Git。
+在左侧创建项目，再用「模型设置」填写 API 基址、模型 ID 并选择密钥来源。首次启动的供应商列表为空。保存后点击「设为默认」，也可在输入框下方只为本次消息选择模型。要实际操作 EDA 工程，需要安装带 `lceda-pro` CLI 的嘉立创 EDA 专业版。项目文件的 Git 快照功能需要本地 Git。
+
+### 恢复运行与模型设置
+
+从 v0.2.0 升级时，关闭旧版后启动新版即可沿用原有配置。旧版不支持新增的本机密钥和绑定方式，不建议交替编辑同一份配置。
+
+- **恢复运行**：点击左下角「恢复运行」并确认，或从「安全中心」恢复。旧请求不会自动重发。核对结果后，聊天可重新发送，后台任务在「全部任务」选择「重试」。需要审批的操作请重新授权。
+- **改名与删除**：「模型设置 → 编辑」可修改配置名称，无需改模型 ID。改名保留代理绑定；删除需要确认，只删除本地配置和关联的本机密钥，不删除云端模型、对话或环境变量。原先指定该配置的代理须重新选择模型或保存继承设置。
+- **密钥来源**：环境变量模式只填变量名，更新系统变量后重启 Reda。Windows 下也可选择「直接输入 API Key」，确认基址后在密码框粘贴密钥。用当前 Windows 用户加密保存，编辑时留空沿用，更换基址必须重新输入。不要把密钥写进对话、项目或环境变量名字段。
 
 Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模型设置中选择文本 JSON 或原生工具调用。启用批量读取后，原生模式每批最多执行 4 个独立查询。检查、写入和派工单独执行。
 
@@ -106,7 +114,7 @@ Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模�
 
 S-01～S-08 已接入「设计工具 → 仿真记录 / 模型库」。可用 ngspice 运行受控网表，并核对输入变化。未安装引擎时标记为未验证。仿真结果不代替实测。
 
-T-01～T-17 已接入源码和 Windows v0.2.0 工作台。见 [T 系列使用说明](docs/T-CABA.md)和[外部验收记录](docs/T-EXTERNAL.md)。原生 EDA、FreeCAD 和 ngspice 已在隔离副本上复核，板厂与实物验收尚未通过。
+T-01～T-17 已接入源码和 Windows 工作台。见 [T 系列使用说明](docs/T-CABA.md)和[外部验收记录](docs/T-EXTERNAL.md)。原生 EDA、FreeCAD 和 ngspice 已在隔离副本上复核，板厂与实物验收尚未通过。
 
 [改动编号规则](docs/CHANGES.md) · [按时间查看新旧编号对照](docs/CHANGES.md#历史对照表) · [Q 系列工程自动化与离线回放](docs/Q-AUTOMATION.md)
 

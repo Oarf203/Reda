@@ -1,16 +1,108 @@
 let config;
+const modelDialog = $('#model-dialog');
+const modelError = $('#model-error');
 const providerForm = $('#model-form');
+const schemeForm = $('#scheme-form');
+const providerName = providerForm.elements.namedItem('name');
+const providerBase = providerForm.elements.namedItem('base_url');
+const keySource = providerForm.elements.namedItem('key_source');
+const keyEnv = providerForm.elements.namedItem('key_env');
+const apiKey = providerForm.elements.namedItem('api_key');
 let editingProfile = '';
+let modelBusy = false;
+
+async function modelAction(button, action) {
+  if (modelBusy) return;
+  modelBusy = true;
+  modelError.textContent = '';
+  const panels = [providerForm, schemeForm, $('#provider-list'), $('#provider-delete')];
+  for (const panel of panels) panel.inert = true;
+  button.disabled = $('#models').disabled = true;
+  try { await action(); }
+  catch (e) { modelError.textContent = String(e); }
+  finally {
+    for (const panel of panels) panel.inert = false;
+    button.disabled = $('#models').disabled = false;
+    modelBusy = false;
+  }
+}
+
+function clearProviderKey() {
+  apiKey.value = '';
+}
+
+function clearSubmittedKey() {
+  if (!apiKey.value) return;
+  clearProviderKey();
+  $('#provider-key-hint').textContent = apiKey.required
+    ? '本次输入已清空，请重新输入 API Key。'
+    : '本次输入已清空。留空会沿用已存密钥，如需更换请重新输入。';
+}
+
+function updateKeySource() {
+  const local = keySource.value === 'local';
+  $('#provider-env').hidden = keyEnv.disabled = local;
+  $('#provider-local').hidden = apiKey.disabled = !local;
+  keyEnv.required = !local;
+  const profile = config.profiles[editingProfile];
+  const saved = profile?.key_source === 'local';
+  const base = url => url.trim().replace(/\/+$/, '');
+  const changed = saved && base(providerBase.value) !== base(profile.base_url);
+  apiKey.required = local && (!saved || changed);
+  $('#provider-key-hint').textContent = changed ? 'API 基址已更改，请重新输入 API Key。'
+    : saved ? '已加密保存，留空沿用已存密钥。更换 API 基址须重新输入。'
+    : '仅由 Windows 当前用户加密保存。更换 API 基址须重新输入。';
+}
+
+function validateProviderName() {
+  const name = providerName.value.trim();
+  const duplicate = name !== editingProfile && Object.hasOwn(config.profiles, name);
+  providerName.setCustomValidity(!name ? '请填写配置名称。' : duplicate ? '已有同名配置，请更换名称。' : '');
+  return !providerName.validationMessage;
+}
+
+function validateKeyEnv() {
+  if (keyEnv.disabled) return true;
+  const value = keyEnv.value.trim();
+  const looksLikeKey = /^(?:sk_(?:live|test)_|AIza\w{30}|ghp_\w{30})/.test(value);
+  if (value && (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value) || looksLikeKey)) {
+    keyEnv.value = '';
+    modelError.textContent = '这里只能填写环境变量名。要输入 API Key，请切换密钥来源。';
+    return false;
+  }
+  if (value !== keyEnv.value) keyEnv.value = value;
+  return true;
+}
+
+function resetProviderKey() {
+  clearProviderKey();
+  updateKeySource();
+}
+keySource.onchange = resetProviderKey;
+providerBase.addEventListener('input', resetProviderKey);
+providerForm.oninput = event => {
+  modelError.textContent = '';
+  if (event.target === keyEnv && !validateKeyEnv()) return;
+  if (event.target === providerName) validateProviderName();
+  if (providerName.value || event.target === providerName) modelError.textContent = providerName.validationMessage;
+};
+providerForm.addEventListener('invalid', event => {
+  event.target.closest('details')?.setAttribute('open', '');
+  if (event.target === providerName) modelError.textContent = providerName.validationMessage;
+  if (event.target === keyEnv) validateKeyEnv();
+  clearSubmittedKey();
+}, true);
+window.addEventListener('pagehide', clearProviderKey);
+
 function editProvider(name = '') {
   editingProfile = name;
   const profile = config.profiles[name] || {};
   $('#provider-list').hidden = true;
   providerForm.hidden = false;
   $('#model-title').textContent = name ? '编辑模型配置' : '添加模型配置';
-  $('#model-error').textContent = '';
-  const field = providerForm.elements.namedItem('name');
-  field.value = name;
-  field.readOnly = Boolean(name);
+  modelError.textContent = '';
+  providerName.value = name;
+  providerName.setCustomValidity('');
   if(!providerForm.elements.namedItem('data_scope')){
     const api=el('select','',el('label','接口协议',providerForm));api.name='protocol';
     for(const [value,label] of Object.entries({chat:'Chat Completions',responses:'OpenAI Responses',messages:'Anthropic Messages'}))el('option',label,api).value=value;
@@ -24,7 +116,8 @@ function editProvider(name = '') {
     for(const [k,v] of Object.entries({question:'仅当前问题',stage:'问题与工序上下文',full:'问题、工序上下文、历史与记忆'})){
       el('option',v,scope).value=k;
     }
-    providerForm.insertBefore(label,providerForm.querySelector('small'));
+    const hint = $('#model-endpoint');
+    providerForm.insertBefore(label,hint);
     const limits=el('details','',providerForm);
     el('summary','工具调用与执行预算',limits);
     const protocol=el('select','',el('label','工具协议',limits));
@@ -39,8 +132,7 @@ function editProvider(name = '') {
     const stream=el('select','',el('label','响应方式',providerForm));stream.name='stream';
     el('option','流式优先（SSE）',stream).value='true';
     el('option','非流式（JSON）',stream).value='false';
-    const base=providerForm.elements.namedItem('base_url');
-    const hint=providerForm.querySelector('small');
+    const base=providerBase;
     api.onchange=scope.onchange=protocol.onchange=base.oninput=()=>{
       native.disabled=scope.value==='question';
       if(native.disabled)protocol.value='text';
@@ -51,7 +143,7 @@ function editProvider(name = '') {
       base.setCustomValidity(wrong?'地址末尾与所选协议不符，请更正协议或使用 API 基址。':'');
       hint.textContent=wrong?base.validationMessage:`请求地址：${url||'API 基址'}${url.endsWith(suffix)?'':suffix}`;
     };
-    providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,routing.parentNode,limits,providerForm.querySelector('div'));
+    providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,routing.parentNode,limits,$('#provider-actions'));
     el('small','按任务路由还需匹配窗口、批量读取设置和执行预算。连接测试仅使用所选配置。',routing.parentNode);
     el('small','仅当前问题时不调用工具。备用模型须使用相同数据范围、工具模式和单价。按任务优先使用时还须匹配协议、窗口、批量读取和预算。临时不可用时最多切换一次。',backup.parentNode);
     for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（可选）',0,10000000]]){
@@ -76,52 +168,60 @@ function editProvider(name = '') {
   for(const [key,initial] of Object.entries({tool_mode:'text',max_tools:12,max_seconds:300,max_tokens_total:''})){
     providerForm.elements.namedItem(key).value=profile[key]||initial;
   }
-  for (const key of ['base_url','model','key_env','window']) {
+  for (const key of ['base_url','model','window']) {
     providerForm.elements.namedItem(key).value = profile[key] || '';
   }
+  keySource.value = profile.key_source === 'local' ? 'local' : 'env';
+  keyEnv.value = keySource.value === 'env' ? profile.key_env || '' : '';
+  resetProviderKey();
+  validateKeyEnv();
   providerForm.elements.namedItem('protocol').onchange();
-  providerForm.elements.namedItem(name ? 'model' : 'name').focus();
+  providerName.focus();
 }
 function syncScheme(scheme) {
   const select = $('#create-scheme');
   const custom = select.querySelector('[value="custom"]');
-  custom.disabled = !scheme.routes.project;
-  custom.textContent = custom.disabled ? '自定义方案（待配置）' : '自定义方案';
-  select.value = scheme.mode;
+  custom.disabled = Boolean(scheme.needs_review || !scheme.routes.project);
+  custom.textContent = scheme.needs_review ? '自定义方案（待重设）' : custom.disabled ? '自定义方案（待配置）' : '自定义方案';
+  select.value = custom.disabled ? 'default' : scheme.mode;
 }
-const schemeForm = $('#scheme-form');
-$('#edit-scheme').onclick = async () => {
-  try {
-    const scheme = await invoke('model_scheme');
-    const routes = $('#scheme-routes'); routes.replaceChildren();
-    for (const [i, name] of ['项目主代理', ...names].entries()) {
-      const scope = i === 0 ? 'project' : `P${i-1}`;
-      const select = el('select','',el('label',`P${i} ${name}`,routes));
-      select.name = scope;
-      el('option', i ? '跟随项目主代理' : '请选择项目模型', select).value = '';
-      for (const profile of Object.keys(config.profiles)) el('option',profile,select).value = profile;
-      select.value = scheme.routes[scope] || '';
-    }
-    schemeForm.elements.mode.value = scheme.mode;
-    schemeForm.elements.mode.onchange = () => {routes.hidden=schemeForm.elements.mode.value==='default';};
-    schemeForm.elements.mode.onchange();
-    $('#model-title').textContent='项目模型方案'; $('#provider-list').hidden=true;schemeForm.hidden=false;
-    $('#model-error').textContent='';
-  } catch(e) { $('#model-error').textContent=String(e); }
-};
+$('#edit-scheme').onclick = () => modelAction($('#edit-scheme'), async () => {
+  const scheme = await invoke('model_scheme');
+  syncScheme(scheme);
+  $('#scheme-review').hidden = !scheme.needs_review;
+  const routes = $('#scheme-routes'); routes.replaceChildren();
+  for (const [i, name] of ['项目主代理', ...names].entries()) {
+    const scope = i === 0 ? 'project' : `P${i-1}`;
+    const select = el('select','',el('label',`P${i} ${name}`,routes));
+    select.name = scope;
+    el('option', i ? '跟随项目主代理' : '请选择项目模型', select).value = '';
+    for (const profile of Object.keys(config.profiles)) el('option',profile,select).value = profile;
+    const selected = scheme.routes[scope] || '';
+    select.value = Object.hasOwn(config.profiles, selected) ? selected : '';
+  }
+  schemeForm.elements.mode.value = scheme.mode;
+  schemeForm.elements.mode.onchange = () => {routes.hidden=schemeForm.elements.mode.value==='default';};
+  schemeForm.elements.mode.onchange();
+  $('#model-title').textContent='项目模型方案'; $('#provider-list').hidden=true;schemeForm.hidden=false;
+});
 $('#scheme-back').onclick=()=>showProviders();
 schemeForm.onsubmit=async e=>{
   e.preventDefault();
   const {mode,...routes}=Object.fromEntries(new FormData(schemeForm));
-  try {syncScheme(await invoke('save_model_scheme','','',JSON.stringify({mode,routes})));showProviders();}
-  catch(err){$('#model-error').textContent=String(err);}
+  await modelAction(schemeForm.querySelector('button.primary'), async () => {
+    syncScheme(await invoke('save_model_scheme','','',JSON.stringify({mode,routes})));
+    showProviders();
+  });
 };
 function showProviders() {
+  clearProviderKey();
+  editingProfile = '';
+  hideProviderDelete();
   schemeForm.hidden=true;
   $('#model-title').textContent = '模型供应商';
   $('#provider-list').hidden = false;
   providerForm.hidden = true;
-  $('#model-error').textContent = '';
+  modelError.textContent = '';
   const cards = $('#provider-cards');
   cards.replaceChildren();
   if (!Object.keys(config.profiles).length) el('p','尚未配置模型。添加自己的供应商后，点击「设为默认」。',cards);
@@ -163,31 +263,115 @@ function showProviders() {
     };
     if (!active) {
       const use = el('button','设为默认',actions);
-      use.onclick = async () => {
-        use.disabled = true;
-        try { config = await invoke('activate',name); showProviders(); render(); }
-        catch (e) { $('#model-error').textContent = String(e); use.disabled = false; }
-      };
+      use.onclick = () => modelAction(use, async () => {
+        config = await invoke('activate',name);
+        showProviders();
+        render();
+      });
     }
+    const remove = el('button','删除',actions);
+    remove.className = 'delete-provider danger';
+    remove.onclick = () => confirmProviderDelete(name, remove);
   }
 }
+
+async function refreshProviders() {
+  showProviders();
+  render();
+  try { syncScheme(await invoke('model_scheme')); }
+  catch (e) {
+    syncScheme({routes:{}});
+    modelError.textContent = '配置已更新，但刷新项目模型方案失败，请重新打开方案核对。' + String(e);
+  }
+}
+
+function hideProviderDelete() {
+  $('#provider-delete').hidden = true;
+  $('#confirm-delete-provider').onclick = $('#cancel-delete-provider').onclick = null;
+}
+
+function confirmProviderDelete(name, trigger) {
+  modelError.textContent = '';
+  $('#model-title').textContent = '删除模型配置';
+  $('#provider-list').hidden = true;
+  $('#delete-provider-name').textContent = name;
+  $('#provider-delete').hidden = false;
+  const cancel = $('#cancel-delete-provider');
+  cancel.onclick = () => {
+    $('#model-title').textContent = '模型供应商';
+    hideProviderDelete();
+    $('#provider-list').hidden = false;
+    modelError.textContent = '';
+    trigger.focus();
+  };
+  const confirm = $('#confirm-delete-provider');
+  confirm.onclick = () => modelAction(confirm, async () => {
+    config = await invoke('delete_profile', name, '', JSON.stringify({confirm:true}));
+    await refreshProviders();
+  });
+  cancel.focus();
+}
+
 $('#models').onclick = async () => {
-  try { config = await invoke('providers'); showProviders(); $('#model-dialog').showModal(); }
+  $('#models').disabled = true;
+  try { config = await invoke('providers'); showProviders(); modelDialog.showModal(); }
   catch (e) { error(e); }
+  finally { $('#models').disabled = false; }
 };
 $('#add-provider').onclick = () => editProvider();
 $('#cancel-provider').onclick = showProviders;
-$('#dismiss').onclick = () => $('#model-dialog').close();
+$('#dismiss').onclick = () => {
+  clearProviderKey();
+  modelDialog.close();
+};
+modelDialog.onclose = clearProviderKey;
+modelDialog.oncancel = event => {
+  clearProviderKey();
+  if (!$('#provider-delete').hidden && !modelBusy) {
+    event.preventDefault();
+    $('#cancel-delete-provider').click();
+  }
+};
 providerForm.onsubmit = async event => {
   event.preventDefault();
+  if (modelBusy) return;
+  updateKeySource();
+  if (!validateProviderName() || !validateKeyEnv() || !providerForm.reportValidity()) {
+    clearSubmittedKey();
+    if (providerName.validationMessage) {
+      modelError.textContent = providerName.validationMessage;
+      providerName.focus();
+    }
+    return;
+  }
   const {name, ...fields} = Object.fromEntries(new FormData(providerForm));
+  clearSubmittedKey();
+  if (fields.key_source === 'local') {
+    fields.api_key = fields.api_key.trim();
+    if (apiKey.required && !fields.api_key) {
+      modelError.textContent = '请输入 API Key。';
+      apiKey.focus();
+      return;
+    }
+  } else {
+    fields.key_env = fields.key_env.trim();
+  }
   fields.stream=fields.stream==='true';
   fields.batch_reads=fields.tool_mode==='native' && fields.batch_reads==='true';
-  if (!editingProfile && Object.hasOwn(config.profiles, name.trim())) {
-    $('#model-error').textContent = '已有同名配置，请从列表中编辑。'; return;
-  }
-  try {
-    config = await invoke('save_profile',name.trim(),'',JSON.stringify(fields));
-    showProviders(); render();
-  } catch (e) { $('#model-error').textContent = String(e); }
+  await modelAction($('#save-provider'), async () => {
+    try {
+      config = await invoke('save_profile', name.trim(), editingProfile, JSON.stringify(fields));
+    } catch (e) {
+      let message = String(e);
+      if (fields.api_key) {
+        const escaped = JSON.stringify(fields.api_key).slice(1, -1);
+        message = message.replaceAll(escaped, '••••').replaceAll(fields.api_key, '••••');
+      }
+      modelError.textContent = message;
+      return;
+    } finally {
+      delete fields.api_key;
+    }
+    await refreshProviders();
+  });
 };

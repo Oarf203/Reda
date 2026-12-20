@@ -49,7 +49,7 @@ let holdReply;
 const gateway = createServer(async (req,res)=>{
   let body='';
   for await (const chunk of req) body+=chunk;
-  probes.push({url:req.url,body:JSON.parse(body)});
+  probes.push({url:req.url,body:JSON.parse(body),localKey:req.headers['x-api-key']==='fixture-direct-only'});
   res.writeHead(200,{'Content-Type':'application/json'});
   const request = probes.at(-1).body;
   const probe = request.tools?.some(t=>t.name==='reda_probe');
@@ -485,7 +485,7 @@ with writer(project):
   await run(`(()=>{const f=document.querySelector('#model-form').elements;
     f.base_url.value='${base}/messages';f.protocol.onchange();f.tool_mode.value='native';f.tool_mode.onchange();
     f.batch_reads.value='true';f.stream.value='false';document.querySelector('#model-form').requestSubmit()})()`);
-  await wait('已保存模型配置',()=>run(`document.querySelector('.provider-card footer button:nth-child(2)')?.textContent==='检测模型'`));
+  await wait('已保存模型配置',()=>run(`!document.querySelector('#provider-list').inert && document.querySelector('.provider-card footer button:nth-child(2)')?.textContent==='检测模型'`));
   await expect('检测模型');
   await expect(`${base}/messages`);
   await click('.provider-card footer button:nth-child(2)');
@@ -689,6 +689,78 @@ with writer(project):
   await expect('联合检查 · UNVERIFIED');
   await click('#manager-close');
   await click('#dv-close');
+  // Exercise both global resume paths. A repeated stop shortcut must never resume.
+  const stopState = stopped => wait(stopped?'已停止，可恢复':'恢复完成',()=>run(`(()=>{
+    const b=document.querySelector('#stop-all');
+    return !b.disabled && b.textContent===${JSON.stringify(stopped?'恢复运行':'停止')} &&
+      document.querySelector('#stop-status').hidden===${!stopped}
+  })()`));
+  const emergency = () => run(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',ctrlKey:true,altKey:true}))`);
+  const callsBeforeStop=probes.length;
+  await click('#stop-all');
+  await stopState(true);
+  await click('#stop-all');
+  await expect('已中断的任务不会自动重试');
+  await click('#resume-cancel');
+  await stopState(true);
+  await emergency();
+  await stopState(true);
+  await click('#stop-all');
+  await click('#resume-confirm');
+  await stopState(false);
+  await emergency();
+  await stopState(true);
+  await click('#security');
+  await wait('安全中心可恢复',()=>run(`!!document.querySelector('#manager[open] #security-resume:not([hidden])')`));
+  await click('#security-resume');
+  await click('#resume-confirm');
+  await stopState(false);
+  await wait('安全中心状态同步',()=>run(`!!document.querySelector('#manager[open] #security-resume[hidden]')`));
+  await click('#manager-close');
+  assert.equal(probes.length,callsBeforeStop);
+  console.log('PASS: explicit resume from sidebar and security center, no replay');
+  if(process.platform==='win32'){
+    await click('#models');
+    await expect('当前默认');
+    const listReady = name => wait('已更新配置 '+name,()=>run(`!document.querySelector('#provider-list').inert &&
+      !document.querySelector('#provider-list').hidden && document.querySelector('.provider-card strong')?.textContent===${JSON.stringify(name)}`));
+    await listReady('local demo');
+    await click('.provider-card footer button');
+    await run(`(()=>{
+      const f=document.querySelector('#model-form').elements;
+      f.namedItem('name').value='本机验证';f.key_source.value='local';f.key_source.onchange();
+      f.api_key.value='fixture-direct-only';
+    })()`);
+    assert.equal(await run(`document.querySelector('[name=api_key]').type`),'password');
+    await click('#save-provider');
+    await listReady('本机验证');
+    await expect('发送给 本机验证');
+    const path=join(env.REDA_CONFIG_HOME,'providers.json');
+    const raw=readFileSync(path,'utf8');
+    assert.ok(!raw.includes('fixture-direct-only') && JSON.parse(raw).profiles['本机验证'].key_cipher);
+    assert.ok(await run(`!document.querySelector('[name=api_key]').value && !JSON.stringify(config).includes('key_cipher')`));
+    await click('.provider-card footer button');
+    await expect('留空沿用');
+    assert.ok(await run(`!document.querySelector('[name=api_key]').value && !document.querySelector('[name=api_key]').required`));
+    await run(`document.querySelector('#model-form [name=name]').value='密钥沿用'`);
+    await click('#save-provider');
+    await listReady('密钥沿用');
+    await click('.provider-card footer button:nth-child(2)');
+    await expect('原生工具已响应');
+    assert.equal(probes.length,callsBeforeStop+1);
+    assert.ok(probes.at(-1).localKey && !JSON.stringify(probes.at(-1).body).includes('fixture-direct-only'));
+    await click('.delete-provider');
+    await expect('不会删除云端模型或对话');
+    await click('#cancel-delete-provider');
+    await listReady('密钥沿用');
+    await click('.delete-provider');
+    await click('#confirm-delete-provider');
+    await expect('尚未配置模型');
+    await expect('请先选择模型');
+    assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),{active:'',profiles:{}});
+    await click('#dismiss');
+    console.log('PASS: Windows local credential via stdin, retained on rename, loopback probe, confirmed deletion');
+  }
   if (env.REDA_CANVAS_DESKTOP==='1') {
     const real=resolve('projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
     const stamp=readFileSync(real);

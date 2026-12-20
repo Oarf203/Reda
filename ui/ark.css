@@ -45,8 +45,8 @@ html[data-wallpaper="ark"] :is(button.primary,.chat-composer button:enabled,#cre
 }
 html[data-wallpaper="ark"] #drawing #dv-connect[data-linked=true] {background:var(--black);color:var(--signal)}
 html[data-wallpaper="ark"] .danger {color:var(--danger)}
-html[data-wallpaper="ark"] #stop-all:not(:disabled) {border-color:var(--danger)}
-html[data-wallpaper="ark"] #stop-all:not(:disabled):hover {background:var(--danger);color:#fff}
+html[data-wallpaper="ark"] #stop-all.danger:not(:disabled) {border-color:var(--danger)}
+html[data-wallpaper="ark"] #stop-all.danger:not(:disabled):hover {background:var(--danger);color:#fff}
 
 /* Pressed and current: black block, signal text. */
 html[data-wallpaper="ark"] :is(#tabs button[aria-pressed=true],#browser #open-drawing[aria-pressed=true],#drawing button[aria-pressed=true],

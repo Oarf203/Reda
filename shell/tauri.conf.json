@@ -1,5 +1,5 @@
 {
-  "productName": "Reda", "version": "0.2.0", "identifier": "dev.reda.workbench",
+  "productName": "Reda", "version": "0.2.1", "identifier": "dev.reda.workbench",
   "build": {"frontendDist": "../ui"},
   "app": {"withGlobalTauri": true, "windows": [{"title":"Reda", "width":1280, "height":800, "minWidth":960, "minHeight":600, "center":true}]},
   "bundle": {"active":false}

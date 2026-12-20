@@ -14,7 +14,7 @@ function renderAssistant(box,project,stage,options) {
   for(const name of Object.keys(config.profiles))el('option',name,choice).value=name;
   const role=el('textarea','',settings);role.placeholder='这个代理负责什么？';role.maxLength=2000;
   const apply=el('button','保存代理配置',settings);apply.disabled=true;
-  let provider=config.active;
+  let provider=config.active, missingProfile=false;
   const section = el('details','',options), heading=el('summary','会话分段',section);
   const handoffText=el('textarea','',section); handoffText.placeholder='交给下一段的目标、依据和下一步'; handoffText.maxLength=1500;
   const compress=el('button','压缩上下文',section), rotate=el('button','交接并新开',section);
@@ -44,7 +44,8 @@ function renderAssistant(box,project,stage,options) {
   composer.insertBefore(once,send);
   function updateRoute(){
     const route=once.value||provider;
-    send.textContent=route?'发送给 '+route:'请先选择模型';
+    send.textContent=route?'发送给 '+route:missingProfile?'请重选代理模型':'请先选择模型';
+    send.title=route?'':missingProfile?'原绑定配置已删除，请在代理配置中重选，或在左侧下拉框选择本次模型。':'可在左侧下拉框选择本次模型，或在模型设置中设为默认。';
     once.disabled=!token||pendingThreads.has(key);
     send.disabled=!route||once.disabled;
   }
@@ -71,7 +72,7 @@ function renderAssistant(box,project,stage,options) {
       follow.disabled=true;
       try {
         const thread=await invoke('agent',project,stage,JSON.stringify({inherit_only:true}));
-        provider=thread.agent.effective; choice.value=''; send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置';
+        provider=thread.agent.effective; missingProfile=!!thread.agent.missing_profile; choice.value='';
         updateRoute();status.textContent='已跟随项目主代理模型：'+provider;
       } catch(e){status.textContent=String(e);} finally {follow.disabled=false;}
     };
@@ -79,7 +80,7 @@ function renderAssistant(box,project,stage,options) {
   async function refreshThread() {
     const thread=await invoke('thread',project,stage);
     if(!panel.isConnected)return;
-    provider=thread.agent.effective; choice.value=thread.agent.profile; role.value=thread.agent.role;
+    provider=thread.agent.effective; missingProfile=!!thread.agent.missing_profile; choice.value=thread.agent.profile; role.value=thread.agent.role;
     send.textContent=provider?'发送给 '+provider:'请先在模型设置中选择默认配置'; apply.disabled=false;
     if (follow) follow.disabled=false;
     const seg=thread.segment;
@@ -130,7 +131,7 @@ function renderAssistant(box,project,stage,options) {
     apply.disabled=true;
     try {
       const thread=await invoke('agent',project,stage,JSON.stringify({profile:choice.value,role:role.value}));
-      provider=thread.agent.effective;updateRoute();status.textContent='代理配置已保存';
+      provider=thread.agent.effective;missingProfile=!!thread.agent.missing_profile;updateRoute();status.textContent='代理配置已保存';
     } catch(e){status.textContent=String(e);} finally {apply.disabled=false;}
   };
   save.onclick=async()=>{

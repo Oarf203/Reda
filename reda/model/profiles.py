@@ -1,19 +1,64 @@
 """Validated model profiles and their existing local JSON format."""
 import json
 import math
+import os
 import re
 from urllib import parse
+from uuid import uuid4
 
 from reda.core.config import settings_path
 from reda.core.jsonio import store
+from reda.core.locks import exclusive
 
 
 DEFAULT = {'active': '', 'profiles': {}}
 
 
-def settings():
+def _read():
     path = settings_path()
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else json.loads(json.dumps(DEFAULT))
+
+
+def _public(config):
+    # The desktop, model context and diagnostics never need the protected bytes.
+    for profile in config['profiles'].values():
+        if isinstance(profile, dict):
+            profile.pop('key_cipher', None)
+            profile.pop('api_key', None)
+    return config
+
+
+def settings():
+    return _public(_read())
+
+
+def binding(config, name):
+    """Pre-0.2.1 projects store names. Preserve those references on rename."""
+    return config['profiles'][name].get('binding', name) if name else ''
+
+
+def binding_names(config):
+    return {binding(config, name): name for name in config.get('profiles', {})}
+
+
+def credential(name, profile):
+    if profile.get('key_source') != 'local':
+        return os.environ.get(profile['key_env'], '')
+    from .local_key import unprotect
+    saved = _read()['profiles'].get(name, {})
+    if not saved.get('key_cipher') or saved.get('key_source') != 'local' or saved.get('base_url') != profile['base_url']:
+        raise ValueError('本机密钥配置已变化，请重新打开模型设置并检查 API Key')
+    try:
+        return unprotect(saved['key_cipher'], profile['base_url'])
+    except (RuntimeError, ValueError, OSError):
+        raise ValueError('无法解密本机 API Key，请在原 Windows 用户下重新输入，或改用环境变量') from None
+
+
+def has_credential(name, profile):
+    try:
+        return bool(profile and credential(name, profile))
+    except (OSError, ValueError, KeyError):
+        return False
 
 
 def profile_fields(profile):
@@ -24,9 +69,12 @@ def profile_fields(profile):
             url.scheme == 'https' or (local and url.scheme == 'http')):
         raise ValueError('API 地址须为 HTTPS 或本机 HTTP 基址')
     model = profile['model'].strip()
-    env = profile['key_env'].strip()
-    if not model or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', env):
-        raise ValueError('请填写模型 ID 和密钥环境变量名')
+    source = profile.get('key_source', 'env')
+    if source not in ('env', 'local') or not model:
+        raise ValueError('请填写模型 ID 并选择密钥来源')
+    env = profile.get('key_env', '').strip() if source == 'env' else ''
+    if source == 'env' and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', env):
+        raise ValueError('请填写环境变量名；直接输入 API Key 请先切换密钥来源')
     window = int(profile.get('window') or 0)
     if window < 0: raise ValueError('窗口大小必须为正整数')
     scope=profile.get('data_scope','full')
@@ -66,22 +114,86 @@ def profile_fields(profile):
     batch = profile.get('batch_reads',False)
     if type(batch) is not bool:
         raise ValueError('只读批量调用配置无效')
-    return dict(base_url=base, model=model, key_env=env, window=window, data_scope=scope,
+    return dict(base_url=base, model=model, key_source=source, key_env=env, window=window, data_scope=scope,
                 tool_mode=mode, batch_reads=batch and mode=='native', protocol=protocol,
                 stream=stream, fallback=profile.get('fallback',''), route_policy=strategy, **limits)
 
 
-def activate(name, profile=None, *, set_active=True):
-    config = settings()
-    if not isinstance(name, str) or not name.strip() or len(name) > 80:
+def _prepare(fields, previous):
+    result = profile_fields(fields)
+    key = fields.get('api_key', '')
+    if not isinstance(key, str):
+        raise ValueError('请输入有效的 API Key')
+    if result['key_source'] == 'env':
+        if key:
+            raise ValueError('请先切换到直接输入 API Key')
+    elif key:
+        from .local_key import protect
+        if len(key) > 8192 or not key.isascii() or not key.isprintable() or any(c.isspace() for c in key):
+            raise ValueError('API Key 不能含空格、换行或非 ASCII 字符，最长 8192 字符')
+        try:
+            result['key_cipher'] = protect(key, result['base_url'])
+        except (RuntimeError, ValueError, OSError):
+            raise ValueError('无法使用 Windows 当前用户加密保存，请检查本机环境或改用环境变量') from None
+    elif previous.get('key_source') == 'local' and previous.get('key_cipher'):
+        if result['base_url'] != previous['base_url']:
+            raise ValueError('更换 API 基址须重新输入 API Key')
+        result['key_cipher'] = previous['key_cipher']
+    else:
+        raise ValueError('请先输入 API Key')
+    return result
+
+
+def _retarget(config, old, new):
+    if config['active'] == old:
+        config['active'] = new
+    for item in config['profiles'].values():
+        if item.get('fallback') == old:
+            item['fallback'] = new
+            if not new:
+                item['route_policy'] = 'fallback'
+
+
+def activate(name, profile=None, *, set_active=True, original=None):
+    """original='' creates, a name edits, None retains the configure API's upsert."""
+    if not isinstance(name, str) or not name.strip() or len(name) > 80 or not name.isprintable():
         raise ValueError('供应商配置名称无效')
-    if profile is not None:
-        config['profiles'][name] = profile_fields(profile)
-    if name not in config['profiles']:
-        raise ValueError('找不到供应商配置')
-    if set_active:
-        config['active'] = name
     path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    store(path, config)
-    return config
+    with exclusive(path.with_suffix('.lock')):
+        config = _read()
+        profiles = config['profiles']
+        if profile is not None:
+            old = original if original is not None else (name if name in profiles else '')
+            if old and old not in profiles:
+                raise ValueError('原配置不存在，请重新打开模型设置')
+            if old != name and name in profiles:
+                raise ValueError('已有同名配置，请换一个名称')
+            saved = _prepare(profile, profiles.get(old, {}))
+            if saved['fallback'] and (saved['fallback'] in (old, name) or saved['fallback'] not in profiles):
+                raise ValueError('请选择其他有效的备用配置')
+            # New IDs must never rebind a deleted profile's existing projects.
+            saved['binding'] = binding(config, old) if old else 'profile:' + uuid4().hex
+            if old and old != name:
+                del profiles[old]
+                _retarget(config, old, name)
+            profiles[name] = saved
+        if name not in profiles:
+            raise ValueError('找不到供应商配置')
+        if set_active:
+            config['active'] = name
+        store(path, config)
+        return _public(config)
+
+
+def delete(name, confirm):
+    if confirm is not True:
+        raise ValueError('请确认删除模型配置')
+    path = settings_path()
+    with exclusive(path.with_suffix('.lock')):
+        config = _read()
+        if name not in config['profiles']:
+            raise ValueError('找不到供应商配置')
+        del config['profiles'][name]
+        _retarget(config, name, '')
+        store(path, config)
+        return _public(config)

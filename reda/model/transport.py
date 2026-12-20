@@ -8,10 +8,11 @@ from reda.core.http import NoRedirect
 
 def _ask(name, profile, question, context, history, memory, instructions):
     from reda.model import adapters
+    from .profiles import credential
     from reda.model.recall import encode_context
     if not isinstance(question, str) or not question.strip() or len(question) > 8000:
         raise ValueError('问题长度应为 1–8000 字符')
-    key = os.environ.get(profile['key_env'])
+    key = credential(name, profile)
     if not key:
         raise ValueError('请设置环境变量 ' + profile['key_env'] + ' 后重新打开 Reda')
     payload = dict(model=profile['model'], messages=[
@@ -74,7 +75,7 @@ def _ask(name, profile, question, context, history, memory, instructions):
                 if exc.code in (429,502,503,504):
                     raise adapters.Unavailable(f'供应商暂不可用 HTTP {exc.code}',
                                                (exc.headers or {}).get('Retry-After')) from None
-                hints = {401:'请检查密钥环境变量',403:'请检查模型访问权限',
+                hints = {401:'请检查本机保存的 API Key' if profile.get('key_source')=='local' else '请检查密钥环境变量',403:'请检查模型访问权限',
                          404:f'请核对模型 ID 和实际接口地址 {url}',400:'请检查协议、工具和流式选项'}
                 raise ValueError(f'供应商返回 HTTP {exc.code} {hints.get(exc.code, "")}') from None
             with response as res:

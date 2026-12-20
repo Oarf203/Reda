@@ -78,8 +78,44 @@
 </aside>
 <dialog id="model-dialog" aria-labelledby="model-title">
 <div class="model-head"><h2 id="model-title">模型供应商</h2><button id="dismiss" aria-label="关闭模型设置">关闭</button></div>
-<section id="provider-list"><button id="add-provider" class="primary">＋ 添加配置</button><button id="edit-scheme">项目模型方案</button><div id="provider-cards"></div></section><form id="scheme-form" hidden><label>新建项目首选方案<select name="mode"><option value="default">默认 · 工序跟随主代理</option><option value="custom">自定义 · 按工序分配</option></select></label><div id="scheme-routes"></div><div><button class="primary">保存方案</button> <button type="button" id="scheme-back">返回列表</button></div></form>
-<form id="model-form" hidden><label>配置名称<input name="name" maxlength="80" required></label><label>API 基址<input name="base_url" type="url" placeholder="https://api.example.com/v1" required></label><label>模型 ID<input name="model" required></label><label>API Key 环境变量名<input name="key_env" placeholder="REDA_API_KEY" required></label><label>上下文窗口（tokens，可选）<input name="window" type="number" min="1"></label><small>OpenAI Chat Completions</small><div><button class="primary">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div></form><p role="status" id="model-error"></p></dialog>
+<section id="provider-list"><button id="add-provider" class="primary">＋ 添加配置</button><button id="edit-scheme">项目模型方案</button><div id="provider-cards"></div></section>
+<form id="scheme-form" hidden>
+  <p id="scheme-review" role="status" hidden>自定义方案引用的模型已删除。当前使用默认方案，请切换到“自定义”，检查并重新分配模型后保存。</p>
+  <label>新建项目首选方案<select name="mode"><option value="default">默认 · 工序跟随主代理</option><option value="custom">自定义 · 按工序分配</option></select></label>
+  <div id="scheme-routes"></div>
+  <div><button class="primary">保存方案</button> <button type="button" id="scheme-back">返回列表</button></div>
+</form>
+<section id="provider-delete" hidden aria-labelledby="model-title">
+  <p>确定删除配置「<strong id="delete-provider-name"></strong>」吗？</p>
+  <ul>
+    <li>只删除本地配置和为它保存的密钥（API Key），不修改环境变量。</li>
+    <li>若它是默认模型，将清除默认设置。其他配置对它的备用引用也会清除。</li>
+    <li>已绑定此配置的代理须重新选择模型，自定义方案可能需要重新设置。</li>
+  </ul>
+  <p>不会删除云端模型或对话。</p>
+  <div><button type="button" id="cancel-delete-provider">取消</button> <button type="button" class="danger" id="confirm-delete-provider">确认删除</button></div>
+</section>
+<form id="model-form" hidden autocomplete="off">
+  <label>配置名称<input name="name" maxlength="80" required></label>
+  <label>API 基址<input name="base_url" type="url" placeholder="https://api.example.com/v1" required></label>
+  <label>模型 ID<input name="model" required></label>
+  <label>密钥来源<select name="key_source">
+    <option value="env">环境变量（默认）</option>
+    <option value="local">直接输入 API Key（Windows 当前用户加密保存）</option>
+  </select></label>
+  <label id="provider-env">API Key 环境变量名
+    <input name="key_env" aria-label="API Key 环境变量名" aria-describedby="provider-env-hint" placeholder="REDA_API_KEY" pattern="[A-Za-z_][A-Za-z0-9_]*" autocomplete="off" spellcheck="false" required>
+    <small id="provider-env-hint">只填写环境变量名，请勿在此输入 API Key。</small>
+  </label>
+  <label id="provider-local" hidden>API Key
+    <input name="api_key" type="password" aria-label="API Key" aria-describedby="provider-key-hint" autocomplete="off" spellcheck="false" autocapitalize="none" disabled>
+    <small id="provider-key-hint"></small>
+  </label>
+  <label>上下文窗口（tokens，可选）<input name="window" type="number" min="1" placeholder="可留空，按 token 数填，如 32768"></label>
+  <small id="model-endpoint"></small>
+  <div id="provider-actions"><button class="primary" id="save-provider">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div>
+</form>
+<p role="alert" id="model-error"></p></dialog>
 <script src="state.js"></script>
 <script src="decisions.js"></script>
 <script src="app.js"></script>

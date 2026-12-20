@@ -60,7 +60,9 @@ def _status(project):
         with db_session(path, readonly=True) as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if 'agents' in tables:
-                agents = dict(db.execute('SELECT scope,profile FROM agents'))
+                from reda.model.profiles import binding_names, settings
+                names = binding_names(settings())
+                agents = {scope:names.get(ref, '') for scope,ref in db.execute('SELECT scope,profile FROM agents')}
         if 'jobs' in tables:
             jobs = [{k:j.get(k) for k in ('id','state','target','provider','task','updated')}
                     for j in manage(project,'jobs')]

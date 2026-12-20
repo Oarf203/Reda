@@ -64,16 +64,15 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
         cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage])
             .current_dir(engine_root());
-        // Evidence cards may exceed Windows' command line limit. Do not put
-        // private requirement text or quotes on the process command line.
-        let output = if matches!(action.as_str(), "engineering_decide" | "sim_plan" | "sim_run" | "sim_import_model") {
+        // Keep credentials and private engineering inputs off the process command line.
+        let output = if matches!(action.as_str(), "engineering_decide" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure") {
             use std::{io::Write, process::Stdio};
             if artifact.len() > 524288 {
                 return Err("请求输入超过 512 KiB，请缩小范围".into());
             }
             let mut child = cmd.arg("--stdin").stdin(Stdio::piped())
                 .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
-            let sent = child.stdin.take().ok_or("无法传递决策输入")?.write_all(artifact.as_bytes());
+            let sent = child.stdin.take().ok_or("无法传递请求输入")?.write_all(artifact.as_bytes());
             let reply = child.wait_with_output().map_err(|e| e.to_string())?;
             sent.map_err(|e| e.to_string())?;
             reply

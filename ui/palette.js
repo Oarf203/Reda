@@ -49,7 +49,7 @@ const palette=(()=>{
     for(const option of wallpaper.options)if(option.value!==wallpaper.value)add('壁纸切换为'+option.textContent,'工作区',()=>{
       wallpaper.value=option.value;wallpaper.onchange();
     });
-    if(!$('#stop-all').disabled)add('停止所有新任务和工具调用','工作区',click('#stop-all'),true,'Ctrl Alt Esc');
+    if(runControl.canStop())add('停止所有新任务和工具调用','工作区',runControl.stop,true,'Ctrl Alt Esc');
     return out;
   }
   function mark(){

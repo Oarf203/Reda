@@ -6,6 +6,7 @@ import json
 from reda.model import segments
 
 from reda.model import providers, orchestrator
+from reda.model.profiles import binding, binding_names
 from reda.pipeline import stages
 
 SECTIONS = ('长期事实', '决定与理由', '踩过的坑', '未完成的事', '偏好与约束', '操作步骤')
@@ -61,13 +62,18 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
                 profile, role = payload['profile'], payload['role']
                 if (profile and profile not in config['profiles']) or not isinstance(role, str) or len(role) > 2000:
                     raise ValueError('代理配置无效')
-                db.execute('INSERT OR REPLACE INTO agents VALUES(?,?,?)', (stage, profile, role))
+                db.execute('INSERT OR REPLACE INTO agents VALUES(?,?,?)', (stage, binding(config, profile), role))
         row = db.execute('SELECT profile,role FROM agents WHERE scope=?', (stage,)).fetchone()
         parent = db.execute("SELECT profile FROM agents WHERE scope='project'").fetchone()
-        profile = row['profile'] if row else ''
-        route = profile or (parent['profile'] if parent else '') or config['active']
+        names_by_binding = binding_names(config)
+        ref = row['profile'] if row else ''
+        route_ref = ref or (parent['profile'] if parent else '')
+        profile = names_by_binding.get(ref, '')
+        route = names_by_binding.get(route_ref, '') if route_ref else config['active']
         role = row['role'] if row else ''
         previous['agent'] = dict(profile=profile, effective=route, role=role)
+        if route_ref and not route:
+            previous['agent']['missing_profile'] = True
         if action in ('thread', 'agent'):
             if seg['handoff']:
                 from reda.pipeline import shared
@@ -83,6 +89,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
                 raise ValueError('工序记忆已更新，请重新打开后编辑')
             db.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?)', (stage, text, payload['version']+1))
             return snapshot(db, stage)
+        if not route and route_ref and 'once' not in payload:
+            raise ValueError('已绑定的模型配置不存在，请重新选择代理模型或明确选择继承')
         history = []
         size = 0
         replay = [t for t in previous['turns'] if t['id'] > seg['covered']]
