@@ -214,10 +214,16 @@ try {
   await wait('已停用技能',()=>run(`!document.querySelector('#manager').open`));
   await click('#workbench-tools');
   await wait('工程窗口已打开',()=>run(`!!document.querySelector('#manager[open] .operations')`));
-  assert.deepEqual(await run(`Array.from(document.querySelectorAll('.operations nav .op-group'),g=>g.getAttribute('aria-label'))`),['设计','记录','诊断']);
+  assert.deepEqual(await run(`Array.from(document.querySelectorAll('.operations nav .op-group'),g=>g.getAttribute('aria-label'))`),['设计','仿真','记录','诊断']);
   assert.equal(await run(`document.querySelector('[data-id=workflow]').getAttribute('aria-pressed')`),'true');
   await click('[data-id=timeline]');
   await expect('暂无执行记录');
+  await click('[data-id=sim_status]');
+  await expect('新建仿真请求');
+  const simulationSample = await run(`document.querySelector('.operations section textarea').placeholder`);
+  assert.equal(JSON.parse(simulationSample).analysis.kind,'op');
+  await click('[data-id=sim_models]');
+  await expect('模型库为空');
   await click('[data-id=workflow]');
   await run(`document.querySelector('[aria-label=一句话硬件需求]').value='Type-C，闪烁，输入5V，成本10元，板尺寸30x20mm';document.querySelector('.workflow-form').requestSubmit()`);
   await expect('任务与依赖');

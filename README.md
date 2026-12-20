@@ -32,7 +32,7 @@ python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
 
 ## 用 Agent 推进设计
 
-**源码版新增「动态 → 任务 → 待决定」**。输入一句愿望，先回答最影响方案的几个问题，也可以暂不回答，先查本地参考。比较器件时看整单实付与余料，比较布局时看锁定项与回流缺口。展开当前工程可查看哪些证据已过期。详见 [T 系列使用说明与离线回放](docs/T-CABA.md)。这些结果不会自动改板、下单或放行。
+**打开「动态 → 任务 → 待决定」**。输入一句愿望，先回答最影响方案的几个问题，也可以暂不回答，先查本地参考。比较器件时看整单实付与余料，比较布局时看锁定项与回流缺口。展开当前工程可查看哪些证据已过期。详见 [T 系列使用说明与离线回放](docs/T-CABA.md)。这些结果不会自动改板、下单或放行。
 
 | 任务 | 操作与复核依据 |
 |---|---|
@@ -73,13 +73,13 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-本版包含技能与插件管理、工程证据复核、PCB 布线比较和工序模板。可在工作台调整工序顺序，按模板设置默认技能与插件，或从回收站恢复已停用的工序。
+**v0.2.0 包含 S 系列受控仿真和 T 系列工程决策与复核。** 在「设计工具」查看仿真记录和模型库，在「动态 → 任务 → 待决定」查看影响方案的关键问题和待补证据。
 
-[下载 Reda v0.1.0（Windows x64，49.4 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.1.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.1.0)
+[下载 Reda v0.2.0（Windows x64，49.5 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.2.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.2.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.2.0/SHA256SUMS.txt)
 
-SHA-256：`4e40e51f2cda577d4ed17781df55d7ed90842c0ed0a8812f34b0df82e8949754`
+SHA-256：`485e14146634923bd3fe48f820fe4e5c18ee010cc07cb17080b05fac73b24da8`
 
-双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
+双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
 在「工作区设置 → 壁纸」切换外观。下图均来自新版工作台的 BREATH-555-R3 示例，点击可查看大图。
 
@@ -98,7 +98,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 在左侧创建项目，再用「模型设置」填写 API 基址、模型 ID 和密钥环境变量名。首次启动的供应商列表为空。保存自己的配置并点击「设为默认」后即可发起模型请求。要实际操作 EDA 工程，需要安装带 `lceda-pro` CLI 的嘉立创 EDA 专业版。项目文件的 Git 快照功能需要本地 Git。
 
-源码版支持 Chat Completions、Responses 和 Messages 三种协议。可在模型设置中选择文本 JSON 或原生工具调用。启用批量读取后，原生模式每批最多执行 4 个独立查询。检查、写入和派工单独执行。
+Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模型设置中选择文本 JSON 或原生工具调用。启用批量读取后，原生模式每批最多执行 4 个独立查询。检查、写入和派工单独执行。
 
 每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
 
@@ -106,7 +106,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 S-01～S-08 已接入「设计工具 → 仿真记录 / 模型库」。可用 ngspice 运行受控网表，并核对输入变化。未安装引擎时标记为未验证。仿真结果不代替实测。
 
-T-01～T-17 已接入源码工作台。[原生 EDA、FreeCAD 和 ngspice 验收](docs/T-EXTERNAL.md)已在隔离副本上执行，板厂与实物验收尚未通过。已发布的 Windows 单文件版不包含本轮改动。
+T-01～T-17 已接入源码和 Windows v0.2.0 工作台。见 [T 系列使用说明](docs/T-CABA.md)和[外部验收记录](docs/T-EXTERNAL.md)。原生 EDA、FreeCAD 和 ngspice 已在隔离副本上复核，板厂与实物验收尚未通过。
 
 [改动编号规则](docs/CHANGES.md) · [按时间查看新旧编号对照](docs/CHANGES.md#历史对照表) · [Q 系列工程自动化与离线回放](docs/Q-AUTOMATION.md)
 
