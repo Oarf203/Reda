@@ -130,6 +130,30 @@ def _dashboard(action, project='', stage='', artifact=''):
     if action in FIELDS or action in ('doctor','timeline','project_index','resume_checks','import_board','evaluate','ack_edit'):
         from reda.engine.operations import perform
         return perform(directory,stage or 'project',action,artifact)
+    if action in ('sim_plan','sim_run','sim_status','sim_read','sim_models','sim_import_model','sim_remove_model'):
+        from reda.core.jsonio import parse_json
+        from reda.simulation import report, models as sim_models
+        scope = stage or 'project'
+        args = parse_json(artifact) if artifact else {}
+        if not isinstance(args,dict):
+            raise ValueError('仿真参数必须为 JSON 对象')
+        if action=='sim_plan':
+            return report.plan(directory, scope, args)
+        if action=='sim_run':
+            return report.execute(directory, scope, args)
+        if action=='sim_status':
+            if args.get('run_id'):
+                return report.check(directory, scope, args['run_id'])
+            return report.list_runs(directory, scope)
+        if action=='sim_read':
+            if not args.get('run_id'):
+                raise ValueError('缺少仿真记录编号')
+            return report.read(directory, scope, args['run_id'], args.get('file','result.json'))
+        if action=='sim_models':
+            return sim_models.list_models()
+        if action=='sim_remove_model':
+            return sim_models.remove_model(args.get('name'))
+        return sim_models.import_model(**args)
     if action in ('library','library_save'):
         from reda.core.jsonio import unique_object
         from reda.model.library import manage,inspect_library
@@ -236,10 +260,10 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0]=='engineering_decide' and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('engineering_decide','sim_plan','sim_run','sim_import_model') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
-                raise ValueError('决策输入超过 512 KiB')
+                raise ValueError('请求输入超过 512 KiB')
             args[-1] = data.decode('utf-8')
         print(json.dumps(dashboard(*args)))
     except (OSError, ValueError, KeyError) as error:

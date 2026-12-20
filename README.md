@@ -104,6 +104,8 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
+S-01～S-08 已接入「设计工具 → 仿真记录 / 模型库」。可用 ngspice 运行受控网表，并核对输入变化。未安装引擎时标记为未验证。仿真结果不代替实测。
+
 T-01～T-17 已接入源码工作台。[原生 EDA、FreeCAD 和 ngspice 验收](docs/T-EXTERNAL.md)已在隔离副本上执行，板厂与实物验收尚未通过。已发布的 Windows 单文件版不包含本轮改动。
 
 [改动编号规则](docs/CHANGES.md) · [按时间查看新旧编号对照](docs/CHANGES.md#历史对照表) · [Q 系列工程自动化与离线回放](docs/Q-AUTOMATION.md)

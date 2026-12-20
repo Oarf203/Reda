@@ -20,8 +20,8 @@ function openOperations(initial = 'workflow') {
   path.ariaLabel = '工程清单路径';
   const content = el('section','',body);
   content.setAttribute('aria-live','polite');
-  const actions = {timeline:'时间线',workflow:'设计流程',project_index:'工程索引',reference_search:'参考检索',resume_checks:'断点检查',doctor:'环境体检',evaluate:'离线评测'};
-  const groups = [['设计',['workflow','reference_search','project_index']],['记录',['timeline']],['诊断',['resume_checks','doctor','evaluate']]];
+  const actions = {timeline:'时间线',workflow:'设计流程',project_index:'工程索引',reference_search:'参考检索',resume_checks:'断点检查',doctor:'环境体检',evaluate:'离线评测',sim_status:'仿真记录',sim_models:'模型库',sim_run:'运行仿真',sim_read:'仿真详情'};
+  const groups = [['设计',['workflow','reference_search','project_index']],['仿真',['sim_status','sim_models']],['记录',['timeline']],['诊断',['resume_checks','doctor','evaluate']]];
   const states = {pass:'通过',fail:'未通过',unverified:'缺少有效证据',error:'失败',completed:'完成'};
   let sequence = 0;
   function line(text, detail) {
@@ -39,8 +39,34 @@ function openOperations(initial = 'workflow') {
 
 
   function render(action, result, arg) {
-    if (action==='timeline') return renderTimeline(result,{project,stage,data,content,line,details,run,states});
-    if (action==='doctor') {
+    if (action==='sim_status') {
+      el('p','仿真结果为模型计算值，不代表整板验收，也不替代实物首测。',content).className='scope-note';
+      if (!result.length) el('p','暂无仿真记录。',content);
+      for (const item of result) {
+        const row = el('article','',content);
+        el('span',`${item.run_id} · ${item.analysis||''} · ${item.status}${item.stale?'（输入已变化，结果失效）':''}`,row);
+        const open = el('button','查看结果',row);
+        open.onclick = () => run('sim_read',JSON.stringify({run_id:item.run_id,file:'result.json'}));
+      }
+      const box = el('details','',content);
+      el('summary','新建仿真请求',box);
+      const area = el('textarea','',box);
+      area.placeholder = JSON.stringify({netlist:'V1 in 0 DC 5\nR1 in out 1k\nR2 out 0 1k\n.end',analysis:{kind:'op'}});
+      area.rows = 6;
+      const go = el('button','运行仿真',box);
+      go.onclick = () => { const text = area.value.trim(); if (!text) return; run('sim_run',text); };
+    } else if (action==='sim_run') {
+      details(`仿真 ${result.status}`,result,result.status==='FAILED'?'error':result.status==='MEASURED'?'pass':'unverified').open = true;
+      el('p',result.note||'模型计算结果，不代表整板验收，也不替代实物首测。',content).className='scope-note';
+      if (result.metrics && result.metrics.measures) details('测量值',result.metrics.measures);
+    } else if (action==='sim_read') {
+      details('仿真结果',result.result||result,result.checked?.stale?'error':'').open = true;
+      if (result.checked && result.checked.stale) el('p','输入文件或网表已变化，该结果已失效。',content).className='scope-note';
+    } else if (action==='sim_models') {
+      if (!result.length) el('p','模型库为空。可在项目 models/ 目录放置 .lib 模型文件，或通过工具导入模型。',content);
+      for (const m of result) line(`${m.name} · ${(m.pins||[]).join('、')||'引脚未声明'}`,m.source||'');
+    } else if (action==='timeline') return renderTimeline(result,{project,stage,data,content,line,details,run,states});
+    else if (action==='doctor') {
       for (const [k,v] of Object.entries(result)) line(k,Array.isArray(v)?v.join('、')||'暂无':String(v));
     } else if (action==='evaluate') {
       el('p',`离线样例：${result.cases.filter(c=>c.ok).length} / ${result.cases.length} 符合预期，不代表当前工程已通过。`,content);

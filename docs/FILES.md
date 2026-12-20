@@ -159,6 +159,13 @@
 | `reda/ops/driver.py` | 官方 CLI 调用、超时、工程副本和失败恢复。 |
 | `reda/ops/move.js` | 在 EDA 编辑器中定位唯一位号并保存坐标修改。 |
 | `reda/ops/parse_eprj3.py` | 解析文件夹工程的 PCB 器件、坐标和焊盘网络。 |
+| `reda/simulation/runner.py` | 受控 ngspice 批处理运行器：隔离目录、超时、日志与输出收集。 |
+| `reda/simulation/whitelist.py` | 仿真网表与模型白名单校验，拒绝控制块、外部引用和脚本词。 |
+| `reda/simulation/analyses.py` | 仿真工况规范化、测量语句、受控控制块与结果解析。 |
+| `reda/simulation/circuit.py` | 从结构化电路或 `design.json` 生成仿真网表并解析模型。 |
+| `reda/simulation/models.py` | 仿真模型库：导入校验、摘要绑定、项目覆盖与删除。 |
+| `reda/simulation/report.py` | 仿真计划、执行、结果目录、证据绑定与失效检查。 |
+| `tests/test_simulation_backend.py` | 通用仿真后端 S-01–S-08：白名单、工况、模型库、结果失效与工具接入。 |
 | `reda/simulation/__init__.py` | 调用本机 ngspice 批处理仿真 555 定时周期及容差角点。只用固定网表模板和经检查的器件模型，结果是模型值而非实测值。 |
 
 ## 电路分析与手册

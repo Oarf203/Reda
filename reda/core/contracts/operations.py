@@ -26,6 +26,10 @@ TOOLS = {
     'draft_restore': ('restore','path expected','回到草稿上一版，expected 为当前 sha256。',False),
     'draft_check': ('analysis','path command','对草稿运行内置命令 json、calc 或 stats。',True),
     'python_calc': ('analysis','code','Python 数值子集，变量赋值后以表达式结束，支持 pi、sqrt、sin、cos、log、exp 等。',True),
+    'sim_plan': ('analysis','params','生成受控 ngspice 仿真计划。params 为 JSON 对象字符串，含 circuit 或 file，analysis 工况，可选 models、probes、measures。只读，不执行仿真。',False),
+    'sim_run': ('project','params','在隔离目录运行受控 ngspice 仿真并保存结果。params 同 sim_plan。结果仅为模型计算值，不替代实物验证。',False),
+    'sim_status': ('read','params?','查看当前项目或工序的仿真记录及失效状态。params 可选 {"run_id":"..."}。',True),
+    'sim_read': ('read','params','读取仿真结果、网表、日志或波形。params 为 {"run_id":"...","file":"result.json"}。',True),
 }
 WORKFLOWS = {
     'materialize': ('project','按 evidence_id 保存 propose、apply 或 verify 的原始 JSON 到新目录，返回 folder 和 files'),

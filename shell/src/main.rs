@@ -66,10 +66,10 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
             .current_dir(engine_root());
         // Evidence cards may exceed Windows' command line limit. Do not put
         // private requirement text or quotes on the process command line.
-        let output = if action == "engineering_decide" {
+        let output = if matches!(action.as_str(), "engineering_decide" | "sim_plan" | "sim_run" | "sim_import_model") {
             use std::{io::Write, process::Stdio};
             if artifact.len() > 524288 {
-                return Err("决策输入超过 512 KiB，请缩小范围".into());
+                return Err("请求输入超过 512 KiB，请缩小范围".into());
             }
             let mut child = cmd.arg("--stdin").stdin(Stdio::piped())
                 .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;

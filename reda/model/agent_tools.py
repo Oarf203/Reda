@@ -115,4 +115,23 @@ def execute(project,actor,name,args,snapshot,directory):
                 return workspace.draft(project,actor,name,**args)
             if name=='python_calc':
                 return workspace.calculate(args['code'])
+            if name in ('sim_plan','sim_run','sim_status','sim_read'):
+                from reda.simulation import report
+                try:
+                    params = workspace.parse_json(args['params']) if 'params' in args else dict(args)
+                except ValueError as exc:
+                    raise InvalidArguments('params 必须为无重复键的 JSON 对象字符串') from exc
+                if not isinstance(params,dict):
+                    raise InvalidArguments('params 必须为 JSON 对象')
+                if name=='sim_plan':
+                    return report.plan(project,actor,params)
+                if name=='sim_run':
+                    return report.execute(project,actor,params)
+                if name=='sim_status':
+                    if params.get('run_id'):
+                        return report.check(project,actor,params['run_id'])
+                    return report.list_runs(project,actor)
+                if not params.get('run_id'):
+                    raise InvalidArguments('缺少仿真记录编号')
+                return report.read(project,actor,params['run_id'],params.get('file','result.json'))
             raise InvalidArguments('未注册的工程能力')
