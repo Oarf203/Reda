@@ -5,6 +5,7 @@ from reda.checks import netlist,schematic
 from reda.ops import evidence
 from reda.core.jsonio import load_json
 from reda.components import verify_device
+from . import review
 
 
 def verify_board(board,intent,parts):
@@ -40,6 +41,7 @@ def manifest_csv(parts):
 
 
 def verify_net(ir, enet, intent, drc):
+    review.freeze(ir,intent)
     result=netlist.compare(enet,intent)
     if result['status']!='pass':
         raise ValueError('网表差异 '+str(result['differences'][:5]))
@@ -61,6 +63,8 @@ def verify_net(ir, enet, intent, drc):
         if (chosen['code'],chosen['mpn'],chosen['package'])!=(p['Supplier Part'],p['Manufacturer Part'],p['Supplier Footprint']):
             raise ValueError('导出物料变化 '+ref)
         for n,pin in c['pinInfoMap'].items():
+            if str(pin.get('number',n))!=n or str(pin.get('props',{}).get('Pin Number',n))!=n:
+                raise ValueError('物理引脚编号不符 '+ref+'.'+n)
             if (pin.get('name') or n)!=chosen['pins'][n]:
                 raise ValueError('引脚功能不符 '+ref+'.'+n)
     if actual.keys()!=ir['components'].keys():
@@ -90,6 +94,8 @@ def audit(folder,ir,intent):
                 refs.append(ref)
     if sorted(refs)!=sorted(parts):
         raise ValueError('原理图与网表位号不一致')
+    if report.get('drawing')!=review.review(folder,ir,intent,report):
+        raise ValueError('原理图独立复核缺失或变化')
     board=evidence.parse(folder/'pcb/PCB1.epcb2')
     count=verify_board(board,intent,parts)
     if (folder/'parts.csv').read_bytes()!=manifest_csv(parts):

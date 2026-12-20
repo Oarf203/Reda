@@ -11,7 +11,7 @@ from reda.hardware_ir.edit import require
 from . import mechanical
 from .audit import audit
 from .geometry import extract, rectangle
-from .router import placement,route,tune
+from .strategy_trials import optimize,rank,summary
 from .rules import stackup,hints,validate
 
 
@@ -54,52 +54,6 @@ def preview(board):
                       for c in board.copper if c.kind=='via'])
 
 
-def rank(report):
-    # A shorter route cannot buy its way past an electrical failure.
-    return (len(report['failures']),len(report['open']),len(report['unknown']),
-            report['vias'],report['length_mil'],report['hpwl'])
-
-
-def summary(report):
-    return {k:report[k] for k in ('status','score','failures','unknown','open','vias','length_mil','hpwl')}
-
-
-def optimize(board,r,targets,baseline):
-    trials=[]
-    best=baseline
-    selected=0
-    steps=[]
-    seen=set()
-    budget=[r['budget']]
-    for trial in range(r['iterations']):
-        security.checkpoint()
-        copy=board.clone()
-        clear=[]
-        for net in r['reroute']:
-            require(net not in board.locked_nets,'网络存在锁定铜线')
-            require(any(c.net==net and c.kind!='pad' for c in board.copper),'网络没有可拆走线')
-            copy.copper=[c for c in copy.copper if c.net!=net or c.kind=='pad']
-            clear.append(dict(op='remove_routes',net=net))
-        moves=placement(copy,r,trial,targets)
-        routes,misses=route(copy,r,trial,budget)
-        tune(copy,routes,r)
-        candidate=clear+moves+routes
-        digest=fingerprint(candidate)
-        if digest in seen:
-            if trial>=2 or not candidate:break
-            continue
-        seen.add(digest)
-        check=audit(copy,r)
-        eligible=(0<len(candidate)<=64 and not check['failures'] and not check['open'] and not misses)
-        trials.append(dict(version=trial+1,engine=r['engine'],operations=len(candidate),issues=misses,eligible=eligible,
-                           **summary(check)))
-        if eligible and (rank(check)<rank(best) or ((targets or clear or r['zones']) and not selected)):
-            selected=trial+1
-            best,steps=check,candidate
-        if not candidate or budget[0]<=0:break
-    return dict(versions=trials,selected=selected,steps=steps,result=best,spent=r['budget']-budget[0])
-
-
 def compete(board,r,targets,baseline):
     """Compare independent clones. Equal search allowances, one shared total cap."""
     allowance=r['budget']//len(r['engines'])
@@ -132,11 +86,18 @@ def review(project,source,snapshot,options):
                 baseline=initial,ir_baseline=ir['baseline'],geometry=preview(board),
                 signal_layers=r['signal_layers'],pairs=hints(ir['nets']),stackup=stackup(board,r),blockers=blockers,
                 native_drc='UNVERIFIED',authorized=False)
-    if blockers:
+    if r['strategy'] is not None:
+        from .strategy import plan
+        report.update(plan(board,r,targets,initial,blockers))
+        report['strategy']['baseline_snapshot']=snapshot
+    elif blockers:
         report.update(selected=0,steps=[],versions=[],result=initial,spent=0,selected_engine=None,engines={})
     else:
         report.update(compete(board,r,targets,initial))
     report['status']='BLOCKED' if blockers else report['result']['status']
+    if r['strategy'] is not None and not blockers:
+        status=report['strategy']['status']
+        if status!='UNVERIFIED' or report['status']=='PASS':report['status']=status
     report['id']=fingerprint([source,snapshot,options,report['selected_engine'],report['steps'],report['result'],blockers])
     report['files']=ir['files']
     return report

@@ -4,6 +4,7 @@ A pre-check flags geometry the fab cannot build, or will charge extra for. It is
 fab release: pours, unmodelled primitives and estimated text extents stay outside it.
 """
 from collections import defaultdict
+import json
 
 from shapely import Point, LineString, STRtree, affinity, box
 from shapely.ops import nearest_points
@@ -79,13 +80,75 @@ class Findings:
         return rows[:cap], {k: dict(title=TITLES[k], **v) for k, v in counts.items()}, len(rows) > cap
 
 
-def extras(path):
+class FootprintDrills:
+    """Recognize only the footprint MULTI circles corroborated by R3's NPTH export."""
+
+    def __init__(self):
+        self.board_layers = []
+        self.layers = defaultdict(list)
+        self.fills = defaultdict(dict)
+
+    def collect(self, doc, uid, head, body):
+        if doc not in ('FOOTPRINT', 'PCB'):
+            return
+        if head['type'] == 'LAYER':
+            # Library layer IDs are in the record key. PCB layers can repeat the ID in the body.
+            try:
+                key = json.loads(head['id'])
+            except (KeyError, TypeError, ValueError):
+                key = None
+            declared = body.get('layerId')
+            if key == ['LAYER', 12] or declared == 12:
+                valid = (key == ['LAYER', 12] and type(key[1]) is int and
+                         ('layerId' not in body or type(declared) is int and declared == 12) and
+                         body.get('layerType') == 'MULTI' and body.get('use') is True)
+                layers = self.layers[uid] if doc == 'FOOTPRINT' else self.board_layers
+                layers.append(valid)
+        elif doc == 'FOOTPRINT' and head['type'] == 'FILL' and body.get('layerId') in (12, 47, '12', '47'):
+            # Layer 47 (HOLE) has no verified shape mapping here. Report it as unresolved.
+            key = head.get('id')
+            entries = self.fills[uid]
+            entries[key] = None if key in entries else body
+
+    def placed(self, components):
+        holes, unknown = [], []
+        for ref, part in components.items():
+            uid, loc = part.get('footprint'), part.get('placement')
+            for key, fill in self.fills.get(uid, {}).items():
+                require(len(holes) + len(unknown) < 40000, '封装孔数量超出预算')
+                name = f'{ref}.npth:{key}'
+                try:
+                    require(uid and isinstance(key, str) and key and loc and loc['layerId'] in (1, 2),
+                            '封装身份或安装面不明')
+                    require(fill is not None, '封装填充 ID 重复')
+                    require(self.layers.get(uid) == [True] and self.board_layers == [True]
+                            and type(fill['layerId']) is int and fill['layerId'] == 12,
+                            '未确认唯一启用的封装与 PCB MULTI 层')
+                    require(fill.get('fillStyle') == 'SOLID' and fill.get('netName') == ''
+                            and fill.get('isBridgingCopper') is False and fill.get('networkList') == []
+                            and fill.get('refs') == [] and fill.get('plated', False) is False
+                            and fill.get('conductive', False) is False, '填充属性不足以确认非金属孔')
+                    path = fill.get('path')
+                    require(isinstance(path, list) and len(path) == 4 and path[0] == 'CIRCLE',
+                            '未支持的封装孔轮廓')
+                    x, y, radius = map(number, path[1:])
+                    require(radius > 0, '封装孔半径无效')
+                    center = place(Point(x, y), loc)
+                    holes.append(dict(id=name, kind='npth', center=[center.x, center.y], drill=2 * radius))
+                except (KeyError, TypeError, ValueError) as exc:
+                    unknown.append(f'{name} {exc}')
+        return holes, unknown
+
+
+def extras(path, *, drills=None):
     """Second read for what the routing geometry ignores: holes, silk and text."""
     lib, silk, vias, texts = defaultdict(dict), defaultdict(list), [], []
     state = dict(doc='', uid='')
 
     def collect(head, body, line):
         tag = head['type']
+        if drills is not None:
+            drills.collect(state['doc'], state['uid'], head, body)
         if tag == 'DOCHEAD':
             state.update(doc=body['docType'], uid=body.get('uuid'))
         elif state['doc'] == 'FOOTPRINT':
@@ -137,7 +200,10 @@ def check(path, ir, board, options):
     mil = {k: x * MIL for k, x in v.items() if not isinstance(x, list)}
     found = Findings()
     limits = set(board.unknown)
-    lib, silk, via_records, texts = extras(path)
+    drills = FootprintDrills()
+    lib, silk, via_records, texts = extras(path, drills=drills)
+    npth, unresolved = drills.placed(ir['components'])
+    limits.update(unresolved)
     traces = [c for c in board.copper if c.kind == 'trace']
     pads = board.pads()
 
@@ -192,6 +258,13 @@ def check(path, ir, board, options):
         dims = []
 
     holes = []
+    if npth:
+        limits.add('封装 MULTI 圆孔按设计直径预检，成品孔径与公差待确认')
+    for row in npth:
+        at, size, name = row['center'], row['drill'], row['id']
+        holes.append(('npth', Point(at).buffer(size / 2), name))
+        if size < mil['npth_hole'] - 1e-6:
+            found.add('npth', 'fail', name, size, v['npth_hole'], at)
     for body in via_records:
         try:
             hole, dia = number(body['holeDiameter']), number(body['viaDiameter'])
@@ -357,7 +430,8 @@ def check(path, ir, board, options):
     rows, counts, truncated = found.report()
     fail = sum(c['fail'] for c in counts.values())
     warn = sum(c['warn'] for c in counts.values())
-    return dict(schema='reda.pcb.dfm.v1', profile=prof, status='FAIL' if fail else 'WARN' if warn else 'PASS',
+    status = 'FAIL' if fail else 'UNVERIFIED' if unresolved else 'WARN' if warn else 'PASS'
+    return dict(schema='reda.pcb.dfm.v1', profile=prof, status=status,
                 fail=fail, warn=warn, findings=rows, counts=counts, truncated=truncated,
                 board=dict(layers=layers, size_mm=[round(s, 2) for s in dims]),
                 checked=dict(traces=len(traces), pads=len(pads), vias=len(via_records), holes=len(holes),

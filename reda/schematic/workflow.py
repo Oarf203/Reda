@@ -9,7 +9,8 @@ from reda.core.locks import writer
 from reda.pipeline.prerequisites import upstream
 from reda.ops import driver
 from reda.hardware_ir import checked,inventory
-from reda.hardware_ir.expansion import expand
+from .semantics import compile_design, port_index
+from . import review
 from . import native,layout,audit
 
 POINTER='native-schematic.json'
@@ -26,7 +27,7 @@ def load_inputs(root):
         from reda.core.digest import sha
         hashes[k]=sha(raw)
         values.append(mapping(parse_json(raw.decode('utf-8-sig')),k))
-    return expand(values[0],root),values[1],hashes
+    return compile_design(values[0],root),values[1],hashes
 
 
 def progress(root,phase,**data):
@@ -37,7 +38,10 @@ def progress(root,phase,**data):
 
 
 def render(root,folder,ir,intent,live,retry):
+    frozen=review.freeze(ir,intent)
     pages=layout.groups(ir,12 if retry else 20)
+    ports=port_index(ir,pages)
+    planned=[]
     manifest=native.seed(folder,len(pages))
     devices={}
     deferred=[]
@@ -58,8 +62,10 @@ def render(root,folder,ir,intent,live,retry):
             parts,boxes=layout.place(ir,refs,devices,220 if retry else 120)
             geometry=go('place',page=index,parts=parts)['geometry']
             routes,nc=layout.route(ir,geometry,boxes,retry)
-            if live and nc:
-                deferred.append((index,nc))
+            planned.append(review.planned(ir,intent,geometry,boxes,routes,nc,ports))
+            labels=[[net,line[1]] for net,line,visible in routes if visible]
+            if live and (nc or labels):
+                deferred.append((index,nc,labels))
                 nc=[]
             update('wiring',**(go('frame',page=index) if live else {}))
             for j in range(0,max(len(routes),len(nc)),50):
@@ -68,9 +74,9 @@ def render(root,folder,ir,intent,live,retry):
                     update('wiring',**go('frame',page=index))
     if deferred:
         with native.editor(manifest) as go:
-            for index,nc in deferred:
-                for j in range(0,len(nc),50):
-                    go('wire',page=index,nc=nc[j:j+50])
+            for index,nc,labels in deferred:
+                for j in range(0,max(len(nc),len(labels)),50):
+                    go('wire',page=index,nc=nc[j:j+50],labels=labels[j:j+50])
     progress(root,'reopen')
     with native.editor(manifest) as go:
         result=go('export')
@@ -81,7 +87,11 @@ def render(root,folder,ir,intent,live,retry):
             raise ValueError('PCB 导入位号不全')
     for path in (folder/'sch').rglob('*.esch2'):
         driver.validate(path)
-    store(folder/'report.json',dict(drc=result['drc'],devices=devices,pages=pages,live=live))
+    report=dict(drc=result['drc'],devices=devices,pages=pages,live=live,planned=planned)
+    report['drawing']=review.review(folder,ir,intent,report)
+    if report['drawing']['frozen']!=frozen:
+        raise ValueError('独立引脚意图发生变化')
+    store(folder/'report.json',report)
     (folder/'actual.json').write_bytes(result['enet'].encode('utf8'))
     (folder/'parts.csv').write_bytes(audit.manifest_csv(actual))
     store(folder/'physical-ir.json',ir)

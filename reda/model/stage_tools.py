@@ -83,6 +83,7 @@ def _execute(project,stage,name,args,snapshot):
         if name=='workflow_plan':
             criteria = data['acceptance']
             return dict(questions=criteria['questions'],criteria=[c['id'] for c in criteria['criteria']],
+                        next_questions=data.get('suggestions',{}).get('questions',[]),
                         ready=data['execution_plan']['ready'],authorized=False)
         return dict(data,cards=data['cards'][:3],limited=data['limited'] or len(data['cards'])>3)
     if name in registry.REFERENCE_FIELDS:

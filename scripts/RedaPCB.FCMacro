@@ -17,9 +17,26 @@ def choose(save=False):
     return result[0] if isinstance(result,(list,tuple)) else result
 
 
+def inspect_models(model):
+    if not any(p.get('model') for p in model['parts']):
+        return None, {}
+    # Reda must be installed on the operator's trusted Python path.
+    # Never import Python from a model or JSON directory.
+    from reda.integrations.freecad import inspect_steps
+    directory=QtGui.QFileDialog.getExistingDirectory(None,'Reda STEP (SHA256.step)')
+    if not directory:
+        raise ValueError('STEP directory selection cancelled')
+    report,shapes=inspect_steps(model,directory)
+    if report['status']=='INVALID':
+        raise ValueError('Invalid assembly data')
+    App.Console.PrintMessage(json.dumps(report,ensure_ascii=False,allow_nan=False)+'\n')
+    return report,shapes
+
+
 def create(model):
     if model['schema']!='reda.mechanical.v1' or model['unit']!='mm':
         raise ValueError('Expected Reda mechanical JSON (mm)')
+    report,shapes=inspect_models(model)
     doc=App.newDocument('RedaPCB')
     t=model['thickness']
     outline=[V(x,y,0) for x,y in model['outline']]
@@ -31,15 +48,27 @@ def create(model):
     base.ViewObject.ShapeColor=(0.12,0.45,0.32)
     base.addProperty('App::PropertyString','RedaModel')
     base.RedaModel=json.dumps(model)
+    if report:
+        base.addProperty('App::PropertyString','RedaAssembly')
+        base.RedaAssembly=json.dumps(report,allow_nan=False)
     for row in model['parts']:
-        l,b,r,u=row['box']
-        item=doc.addObject('Part::Box','Component')
-        item.Length,item.Width,item.Height=r-l,u-b,row['height'] or 1
-        item.Placement=App.Placement(V(l,b,t),App.Rotation())
+        if row['ref'] in shapes:
+            item=doc.addObject('Part::Feature','Component')
+            item.Shape=shapes[row['ref']]
+            item.addProperty('App::PropertyString','RedaPose')
+            pose=item.Placement
+            item.RedaPose=json.dumps([pose.Base.x,pose.Base.y,pose.Base.z,*pose.Rotation.Q])
+            item.ViewObject.ShapeColor=(.25,.55,.80)
+        else:
+            l,b,r,u=row['box']
+            item=doc.addObject('Part::Box','Component')
+            item.Length,item.Width,item.Height=r-l,u-b,row['height'] or 1
+            z=-(row['height'] or 1) if row.get('side')=='bottom' else t
+            item.Placement=App.Placement(V(l,b,z),App.Rotation())
+            item.ViewObject.ShapeColor=(.22,.25,.29) if row['height'] else (.92,.57,.22)
         item.Label=row['ref']
         item.addProperty('App::PropertyString','RedaRef')
         item.RedaRef=row['ref']
-        item.ViewObject.ShapeColor=(.22,.25,.29) if row['height'] else (.92,.57,.22)
     m=model['margin']
     bbox=pcb.BoundBox
     height=t+max([p['height'] or 1 for p in model['parts']]+[1])+2*m
@@ -66,11 +95,19 @@ def changes(doc):
         if hasattr(item,'RedaRef'):
             p=origin.pop(item.RedaRef)
             pos=item.Placement
-            l,b,r,u=p['box']
-            if (abs(pos.Rotation.Angle)>1e-6 or abs(pos.Base.z-model['thickness'])>1e-6 or
-                    abs(item.Length.Value-(r-l))>1e-6 or abs(item.Width.Value-(u-b))>1e-6 or
-                    abs(item.Height.Value-(p['height'] or 1))>1e-6):
-                raise ValueError('Only XY translation supported')
+            if hasattr(item,'RedaPose'):
+                l,b,z,*q=json.loads(item.RedaPose)
+                # A unit quaternion and its negative denote the same orientation.
+                diff=min(math.dist(pos.Rotation.Q,q),math.dist(pos.Rotation.Q,[-v for v in q]))
+                if abs(pos.Base.z-z)>1e-6 or diff>1e-6:
+                    raise ValueError('Only XY translation supported')
+            else:
+                l,b,r,u=p['box']
+                z=-(p['height'] or 1) if p.get('side')=='bottom' else model['thickness']
+                if (abs(pos.Rotation.Angle)>1e-6 or abs(pos.Base.z-z)>1e-6 or
+                        abs(item.Length.Value-(r-l))>1e-6 or abs(item.Width.Value-(u-b))>1e-6 or
+                        abs(item.Height.Value-(p['height'] or 1))>1e-6):
+                    raise ValueError('Only XY translation supported')
             dx,dy=pos.Base.x-l,pos.Base.y-b
             if math.hypot(dx,dy)>1e-6:
                 if p['fixed']:raise ValueError('Fixed part '+p['ref'])
@@ -93,4 +130,6 @@ if App.ActiveDocument and App.ActiveDocument.getObject('RedaBoard'):
 else:
     path=choose()
     if path:
+        if Path(path).stat().st_size>8*1024**2:
+            raise ValueError('JSON exceeds 8 MiB')
         create(json.loads(Path(path).read_text(encoding='utf-8-sig')))

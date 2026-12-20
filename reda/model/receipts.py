@@ -32,6 +32,12 @@ def summarize(name,result) -> ToolResult:
                     unchanged=impact.get('unchanged',[]),authorized=False)
     if name in ('engineering_sweep','engineering_compare'):
         return {k:v for k,v in result.items() if k!='inputs'}
+    if name=='engineering_decide':
+        keys = ('mode','status','revision','snapshot','input_digest','stop','next_check','scope',
+                'authorized','production','example','questions','unknown','actions','issues','findings',
+                'queries','candidates','blockers','failures','cost','coverage','cards','gaps')
+        return _compact({k:result[k][:3] if isinstance(result.get(k),list) else result[k]
+                         for k in keys if k in result})
     if name=='engineering_progress':
         return {**{k:v for k,v in result.items() if k!='stages'},
                 'issues':[{k:r[k] for k in ('number','verification','evidence','missing','changed')}
@@ -40,6 +46,7 @@ def summarize(name,result) -> ToolResult:
         criteria = result['acceptance']
         return dict(criteria=[c['id'] for c in criteria['criteria']],ready=result['execution_plan']['ready'],
                     power_budget=result.get('power_budget'),questions=criteria['questions'],
+                    next_questions=result.get('suggestions',{}).get('questions',[]),
                     review=result.get('review'),authorized=False)
     if name=='workflow_inverter':
         return {**result,'checks':{k:v['status'] for k,v in result['checks'].items()}}
@@ -160,7 +167,7 @@ def current(snapshot, receipts, updates, result, project, stage):
         for number,step in enumerate(receipts,1):
             if (step['tool'] in ('board_query','read_input','pcb_quality','delegate','file_read','file_search',
                                    'hardware_inspect_hardware','hardware_verify_design','task_plan','task_resume',
-                                   'engineering_progress','hardware_system_check','hardware_engineering_check',
+                                   'engineering_progress','engineering_decide','hardware_system_check','hardware_engineering_check',
                                    'hardware_screen_parts','hardware_module_plan','hardware_pcb_plan',
                                    'hardware_pcb_compare')
                     and step['status'] != 'error'):

@@ -2,6 +2,7 @@ const manager = $('#manager');
 const toolNames = {
   skill_discover:'推荐匹配技能',skill_read:'读取技能与附件',skill_run:'运行技能数值公式',
   pcb_quality:'PCB 几何与布线质量',
+  engineering_decide:'待决定与证据复核',
   workflow_plan:'需求与验收规划',workflow_find:'项目经验',workflow_preview:'修改预览',
   workflow_verify:'候选复验',workflow_check:'交付复核',workflow_capabilities:'能力目录',
   module_preview:'预览模块组合',reference_search:'检索参考',reference_inspect:'查看来源',reference_fetch:'缓存资料',

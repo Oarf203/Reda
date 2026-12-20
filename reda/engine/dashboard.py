@@ -179,6 +179,13 @@ def _dashboard(action, project='', stage='', artifact=''):
         return templates.list_all()
     if action == 'stage_audit':
         return stages.catalog.audit(directory, artifact or 100)
+    if action == 'engineering_decide':
+        from reda.caba import evaluate
+        from reda.core.jsonio import parse_json
+        if stage and stage!='project':
+            raise ValueError('请使用项目级待决定面板')
+        with security.session(directory,'project'):
+            return evaluate(parse_json(artifact),project=directory)
     if action == 'engineering_progress':
         from reda.pipeline.progress import report
         return report(directory,artifact or 'engineering')
@@ -228,7 +235,13 @@ def _dashboard(action, project='', stage='', artifact=''):
 
 def main():
     try:
-        print(json.dumps(dashboard(*sys.argv[1:])))
+        args = sys.argv[1:]
+        if len(args)==4 and args[0]=='engineering_decide' and args[-1]=='--stdin':
+            data = sys.stdin.buffer.read(524289)
+            if len(data)>524288:
+                raise ValueError('决策输入超过 512 KiB')
+            args[-1] = data.decode('utf-8')
+        print(json.dumps(dashboard(*args)))
     except (OSError, ValueError, KeyError) as error:
         print(json.dumps(str(error)))
         sys.exit(2)

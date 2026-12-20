@@ -41,6 +41,7 @@ TOOL_LABELS = {
     'hardware_system_check':'整机接口与变更影响复核',
     'hardware_screen_parts':'候选料手册复核',
     'hardware_module_plan':'模块参数预览','hardware_module_apply':'生成参数化模块副本',
+    'engineering_decide':'待决定与证据复核',
     'engineering_progress':'工程状态与证据复核',
     'job_result':'查看后台任务','reda_probe':'模型探测',
 }

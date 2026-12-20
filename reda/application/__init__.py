@@ -14,9 +14,10 @@ def plan(project, text: str) -> dict:
     if not isinstance(text,str) or not 0<len(text.strip())<=8000:
         raise ValueError('需要 1 到 8000 字的需求')
     req = requirements.parse(text)
+    from reda.caba.wish import preview
     criteria = acceptance.build(req)
     result = dict(requirements=req,acceptance=criteria,execution_plan=planning.build(req,criteria,project=project),
-                  authorized=False)
+                  suggestions=preview(req),authorized=False)
     fields = req['fields']
     if (fields.get('inverter',{}).get('value') and fields.get('output_w',{}).get('operator')=='eq'
             and fields.get('efficiency_pct',{}).get('operator') in ('min','eq')):

@@ -47,6 +47,24 @@ def search(project, actor, index, query, voltage='', github='', link='', similar
                     security.checkpoint()
                     warnings.append('GitHub · '+str(exc)[:180])
         pool.extend(c for c in index.candidates() if c['source']!='local')
+    return _rank_pool(project,index,pool,query,voltage,warnings,anchor,similar,link,online)
+
+
+def local_search(project,index):
+    """One request-local scan for multiple queries. No network adapters here."""
+    warnings = []
+    pool = [*sources.ti(), *local(project,index,warnings),
+            *(c for c in index.candidates() if c['source']!='local')]
+    features = {}
+    def lookup(query, voltage=''):
+        if not query.strip() or len(query)>160:
+            raise ValueError('需要 1 至 160 字的检索词')
+        return _rank_pool(project,index,pool,query,parse_voltage(voltage),list(warnings),
+                          {},'','',set(),features)
+    return lookup
+
+
+def _rank_pool(project,index,pool,query,voltage,warnings,anchor,similar,link,online,features=None):
     unique, seen, hits = {}, set(), {}
     for candidate in pool:
         if candidate['origin'] in seen:
@@ -55,7 +73,12 @@ def search(project, actor, index, query, voltage='', github='', link='', similar
         cid = candidate['id']
         if cid==similar:
             continue
-        info = content.summary(project,index,candidate)
+        if features is None:
+            info = content.summary(project,index,candidate)
+        else:
+            if cid not in features:
+                features[cid] = content.summary(project,index,candidate)
+            info = features[cid]
         score = content.similarity(anchor,info) if similar else 0
         matched, _ = analysis.matches(query,candidate,' '.join(b['text'] for b in info.get('boards',[])))
         if not matched and not link and cid not in online and score<0.5:

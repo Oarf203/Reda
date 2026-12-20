@@ -11,9 +11,12 @@ const step=async(label,operation,limit=5000)=>{
 };
 await pause(1500);
 let project;
-for(let i=0;i<80&&!project?.uuid;i++){
-  try{project=await step('project',eda.dmt_Project.getCurrentProjectInfo(),8000);}
-  catch(e){if(i!==0)throw e;}
+// A cold editor may not answer the first project queries. Bound only this
+// read-only handshake; never retry a failed check or accept a different PCB.
+const deadline=Date.now()+32000;
+while(!project?.uuid && Date.now()<deadline){
+  try{project=await step('project',eda.dmt_Project.getCurrentProjectInfo(),Math.min(10000,deadline-Date.now()));}
+  catch(e){if(e.message!=='project timeout')throw e;}
   if(!project?.uuid)await pause(400);
 }
 if(!project?.uuid)throw Error('No active project');

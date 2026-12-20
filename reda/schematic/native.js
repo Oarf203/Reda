@@ -115,10 +115,14 @@ if(a.action==='place'||a.action==='wire'){
     }else{
       checked(await eda.sch_SourcePrimitiveWire.add({...id,line,net}));
       if(label){
-        const [x,y]=line.at(-1);
+        const [x,y]=line[1];
         checked(await eda.sch_SourcePrimitiveAttribute.addNetLabel({...id,net,x,y}));
       }
     }
+  }
+  for(const [net,[x,y]] of a.labels||[]){
+    if(a.live)throw Error('Use a separate persistence session for labels');
+    checked(await eda.sch_SourcePrimitiveAttribute.addNetLabel({...id,net,x,y}));
   }
   for(const [primitiveId,pinId] of a.nc||[]){
     if(a.live)throw Error('Use a separate persistence session for NC');

@@ -62,8 +62,24 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
             cmd.env("REDA_VIEW_OWNER",canvas_owner());
         }
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
-        let output = cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage, &artifact])
-            .current_dir(engine_root()).output().map_err(|e| e.to_string())?;
+        cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage])
+            .current_dir(engine_root());
+        // Evidence cards may exceed Windows' command line limit. Do not put
+        // private requirement text or quotes on the process command line.
+        let output = if action == "engineering_decide" {
+            use std::{io::Write, process::Stdio};
+            if artifact.len() > 524288 {
+                return Err("决策输入超过 512 KiB，请缩小范围".into());
+            }
+            let mut child = cmd.arg("--stdin").stdin(Stdio::piped())
+                .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+            let sent = child.stdin.take().ok_or("无法传递决策输入")?.write_all(artifact.as_bytes());
+            let reply = child.wait_with_output().map_err(|e| e.to_string())?;
+            sent.map_err(|e| e.to_string())?;
+            reply
+        } else {
+            cmd.arg(&artifact).output().map_err(|e| e.to_string())?
+        };
         let reply = serde_json::from_slice(&output.stdout).map_err(|_| String::from_utf8_lossy(&output.stderr).into_owned())?;
         if output.status.success() { Ok(reply) } else { Err(format!("{reply}")) }
     }).await.map_err(|e| e.to_string())?

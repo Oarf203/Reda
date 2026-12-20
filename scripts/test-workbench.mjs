@@ -157,6 +157,40 @@ try {
   await expect('架构选型');
   await wait('临时项目已选中',()=>run(`document.querySelector('.lead-row[aria-current=true]') && !!document.querySelector('.chat-composer') && typeof document.querySelector('#workbench-tools').onclick==='function'`));
   assert.equal(await run(`!!document.querySelector('.stage-head meter') && document.querySelector('.chat-toolbar .agent-toggle')?.textContent`),'代理');
+  // Decision previews use the real stdin bridge, but no provider, EDA or board writes.
+  await run("document.querySelector('#tasks .decisions').open=true");
+  const decisions = "document.querySelector('#tasks .decisions')";
+  const shown = text => wait(text,()=>run(decisions+".textContent.includes("+JSON.stringify(text)+")"));
+  await shown('查看工序');
+  const previewDecision = async key=>{
+    await run("(()=>{const box="+decisions+",s=box.querySelector('select');s.value="+JSON.stringify(key)+";s.onchange();box.querySelector('button').click()})()");
+    await shown('合成示例，非本项目证据');
+    await run(decisions+".querySelectorAll('.record-tools')[1].querySelector('button').click()");
+    await shown('完整结果与版本');
+  };
+  await previewDecision('wish');
+  await shown('拔线后也要亮');
+  await run("(()=>{const box="+decisions+",i=box.querySelector('article input');i.value='只接线';i.oninput();box.querySelectorAll('.record-tools')[1].querySelector('button').click()})()");
+  await shown('答复草稿');
+  assert.equal(await run(decisions+".textContent.includes('拔线后也要亮')"),false);
+  await previewDecision('parts');
+  await shown('CNY 11.00');
+  await previewDecision('copper');
+  await shown('信号跨参考面');
+  await previewDecision('strategy');
+  await shown('预览回到基线');
+  await run("[..."+decisions+".querySelectorAll('button')].find(b=>b.textContent==='预览回到基线').click()");
+  await shown('保留原板，未生成写入操作');
+  await previewDecision('study');
+  await shown('精算 49 / 49');
+  await previewDecision('assembly');
+  await shown('真实模型 0 / 2');
+  await previewDecision('decision');
+  await shown('未决负担');
+  await run("(()=>{const s="+decisions+".querySelector('select');s.value='project';s.onchange()})()");
+  await shown('查看工序');
+  await run(decisions+".open=false");
+  console.log('PASS: decision cards, draft answers, order totals and copper evidence');
   const skillsMenu = async()=>{
     await click('.chat-toolbar .toolbar-menu > button');
     await click('.chat-toolbar [role=menuitem]');

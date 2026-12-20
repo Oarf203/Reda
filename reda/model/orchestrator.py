@@ -45,6 +45,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     if master:
         guide += (' 工程原理图任务按目录派给参考工序查料、架构工序独立记录引脚意图、功率工序预选、原理图工序调用原生绘图、器件工序复核。'
                   '逻辑草案仅供预审。已有签认不可替代新版本验收。不得将同步空板当作完成布局或制造放行。'
+                  '许愿先以 engineering_decide 的 wish 模式按影响反问，回答只作草稿；工程待办用 project 模式，示例不作证据。'
                   '推进工序前用 engineering_progress 核对同版交付物。只读并行派工指定 batch，部分失败时复用原批次和完整任务。'
                   '已入队或已有回复不等于工序通过，签认、实测、试制和生产审批分别核对。')
     elif stage=='P4':

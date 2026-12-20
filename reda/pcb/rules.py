@@ -2,6 +2,7 @@
 import math
 import re
 
+from reda.core.digest import encode
 from reda.hardware_ir.edit import require, number
 from .geometry import rectangle
 from . import electrical
@@ -33,7 +34,26 @@ DEFAULTS=dict(width=6,clearance=6,grid=10,iterations=3,budget=20000,via=24,drill
               signal_layers=[],movable=[],fixed=[],route=[],keepouts=[],classes={},groups=[],pairs=[],planes={},
               current_ma={},max_drop_mv=50,return_radius=100,er=4.2,height=5,copper=1.4,
               target=50,diff_target=100,gap=6,tolerance=5,thickness_mm=1.6,
-              heights_mm={},mounts_mm=[],case_margin_mm=2,mechanical=None)
+              heights_mm={},mounts_mm=[],case_margin_mm=2,mechanical=None,strategy=None)
+
+
+FIXED_ROLES=('connector','switch','heatsink','mount','enclosure')
+_ROLES=(*FIXED_ROLES,'critical','driver','sense','bypass','passive','heat_source')
+
+
+def validate_strategy(cfg,ir):
+    require(isinstance(cfg,dict) and not set(cfg)-{'as_of','processes','roles','region','restore'},
+            'strategy 仅接受 as_of、processes、roles、region 和 restore')
+    require(type(cfg.get('restore',False)) is bool,'restore 需为布尔值')
+    if 'region' in cfg:rectangle(cfg['region'])
+    roles=cfg.get('roles',{})
+    require(isinstance(roles,dict) and set(roles)<=ir['components'].keys()
+            and all(v in _ROLES for v in roles.values()),'未知器件角色或位号')
+    rows=cfg.get('processes',[])
+    require(isinstance(rows,list) and len(rows)<=8 and
+            all(isinstance(x,dict) and isinstance(x.get('id'),str) and 0<len(x['id'].strip())<=160 for x in rows)
+            and len({x['id'] for x in rows})==len(rows),'工艺需要 0–8 个唯一 id')
+    require(len(encode(cfg))<=100000,'工艺数据过大')
 
 
 def validate(raw,ir):
@@ -93,6 +113,9 @@ def validate(raw,ir):
     for hole in r['mounts_mm']:
         require(isinstance(hole,list) and len(hole)==3 and number(hole[2])>0,'安装孔需为 [x,y,直径] mm')
         number(hole[0]);number(hole[1])
+    if r['strategy'] is not None:
+        if 'engines' not in raw:r['engines']=['astar','channel']
+        validate_strategy(r['strategy'],ir)
     return r
 
 

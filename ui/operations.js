@@ -349,11 +349,12 @@ function openOperations(initial = 'workflow') {
           line('整机损耗上限',b.loss_limit_w.toFixed(3)+' W');
         }
         line(`验收项 ${a.criteria.length} · 待确认 ${a.questions.length}`,`计划任务 ${p.tasks.length}`);
-        for (const q of a.questions) line(q.question,q.field);
+        for (const q of result.suggestions?.questions||[]) line(q.question,q.impact);
+        details('全部验收问题',a.questions);
         for (const item of a.criteria) details(`${item.label} · ${item.priority}`,item);
         details('结构化需求',result.requirements);
         details('任务与依赖',p);
-        const lookup = result.requirements.reference_search;
+        const lookup = result.requirements.reference_search || result.suggestions?.queries.find(q=>q.kind==='module');
         if (lookup) el('button','转到参考检索',content).onclick = () => {
           queryRef.value = lookup.query;
           voltage.value = lookup.voltage||'';

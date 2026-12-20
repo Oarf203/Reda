@@ -3,7 +3,7 @@ from reda.core import security
 from reda.core.jsonio import parse_json, mapping, store,load_json
 from reda.core.locks import writer
 from reda.ops import driver
-from reda.hardware_ir.expansion import expand
+from .semantics import compile_design, port_index
 from . import workflow,layout,native
 
 
@@ -26,9 +26,11 @@ def execute(project,name,args):
         relative='engineering-intent.json'
         result=dict(pins=len(content))
     else:
-        ir=expand(content,root)
+        ir=compile_design(content,root)
+        pages=layout.groups(ir)
+        port_index(ir,pages)
         relative='design.json'
-        result=dict(pages=layout.groups(ir),nets=len(ir['nets']),parts=len(ir['components']),
+        result=dict(pages=pages,nets=len(ir['nets']),parts=len(ir['components']),
                     choices={k:v['chosen']['code'] for k,v in ir['components'].items()})
     with writer(root):
         path=root/relative

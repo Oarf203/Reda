@@ -10,6 +10,7 @@ TOOLS = {
     'delegate_parallel': ('dispatch','tasks batch?','并行只读派工。tasks 为 2–4 个显示编号到任务的 JSON 对象字符串。建议指定唯一 batch；部分失败后传原 batch 和原 tasks 只补缺项，existing 不代表验证通过。',False),
     'engineering_sweep': ('analysis','params','数值工况扫描。params 为 JSON 字符串，含 formula 数值表达式、bounds 参数名到 [下限,上限]、cases 工况名到参数对象。限 32 组，禁止文件或系统命令。',False),
     'engineering_compare': ('analysis','params','按硬约束筛选再评分。params 为 JSON 字符串，含 criteria 指标到 {min,max,weight,prefer} 和 options 方案到指标值。prefer 取 min 或 max，缺项不参评。',False),
+    'engineering_decide': ('analysis','params','待决定与证据复核。params 为 JSON 对象字符串，mode 为 project、wish（text、answers?、local? 仅本地检索）、decision、parts、strategy、copper、assembly、study。除 project 外传 mode 和 example:true 取得示例。只读建议，不能写板、授权或放行。',False),
     'engineering_progress': ('analysis','mode?','只读核对当前工序依赖、交付物版本与签认缺口。mode 为 research、engineering 或 manufacturing，不授予写入或制造许可。',False),
     'job_result': ('read','id offset?','按后台任务 id 查询结果与状态。',True),
     'task_plan': ('note','steps id?','创建并自动执行分析计划。steps 为 JSON 数组字符串，每步含 id,tool,args,after?（前置编号列表）。可用 file_read/search、python_calc、draft_read/check、workflow_plan/inverter/verify/preview 及硬件分析。传 id 可调整未完成步骤。',False),

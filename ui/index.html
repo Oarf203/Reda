@@ -81,6 +81,7 @@
 <section id="provider-list"><button id="add-provider" class="primary">＋ 添加配置</button><button id="edit-scheme">项目模型方案</button><div id="provider-cards"></div></section><form id="scheme-form" hidden><label>新建项目首选方案<select name="mode"><option value="default">默认 · 工序跟随主代理</option><option value="custom">自定义 · 按工序分配</option></select></label><div id="scheme-routes"></div><div><button class="primary">保存方案</button> <button type="button" id="scheme-back">返回列表</button></div></form>
 <form id="model-form" hidden><label>配置名称<input name="name" maxlength="80" required></label><label>API 基址<input name="base_url" type="url" placeholder="https://api.example.com/v1" required></label><label>模型 ID<input name="model" required></label><label>API Key 环境变量名<input name="key_env" placeholder="REDA_API_KEY" required></label><label>上下文窗口（tokens，可选）<input name="window" type="number" min="1"></label><small>OpenAI Chat Completions</small><div><button class="primary">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div></form><p role="status" id="model-error"></p></dialog>
 <script src="state.js"></script>
+<script src="decisions.js"></script>
 <script src="app.js"></script>
 <script src="providers.js"></script>
 <script src="tool-progress.js"></script>

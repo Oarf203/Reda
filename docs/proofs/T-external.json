@@ -1,0 +1,407 @@
+{
+  "date": "2026-12-20",
+  "baseline": "4606bc8 + local T changes",
+  "lceda": "4.1.128",
+  "production": "BLOCKED",
+  "authorized": false,
+  "boards": {
+    "original": {
+      "snapshot": "4c8b59ee756d36835a07c6ae484dd413dead67353cd5dffb2340c208d1358f2d",
+      "document": "ff19d2ccb0bd1b45",
+      "pcb_sha256": "52d5940dca7d57b1d2ae69fd8ba638fc8015e2bf068ea6f36454e7418f9a00e4",
+      "intent_sha256": "4d2e6644b6f0cd90f71df6ffc65dedd5e563781d00bef1c0504c6cb87f28015a",
+      "drc_fingerprint": "b480f874ceceb74cbf4692ef64f7ad7db160984fa73485783368a03dd5049ebf",
+      "drc_count": 0,
+      "erc": "UNVERIFIED",
+      "erc_rules": {
+        "NETOBJECTONGRID": 6,
+        "ATTRMATCHCODE": 1
+      },
+      "netlist": {
+        "check": "P4-netlist",
+        "status": "pass",
+        "expected_pins": 104,
+        "actual_pins": 104,
+        "differences": []
+      },
+      "fills_mil2": [
+        [
+          "GND",
+          1,
+          2763308.286
+        ],
+        [
+          "GND",
+          2,
+          3630383.995
+        ]
+      ],
+      "copper": "UNVERIFIED",
+      "counts": {
+        "fail": 0,
+        "unknown": 728,
+        "pads": 107,
+        "holes": 17,
+        "nodes": 410,
+        "planes": 2
+      },
+      "copper_findings": [],
+      "dfm": {
+        "status": "FAIL",
+        "fail": 4,
+        "warn": 97,
+        "checked": {
+          "traces": 276,
+          "pads": 107,
+          "vias": 7,
+          "holes": 17,
+          "silk": 228,
+          "texts": 43
+        }
+      },
+      "dfm_failures": [
+        {
+          "rule": "pth_ring",
+          "title": "通孔环宽",
+          "level": "fail",
+          "subject": "J1.17",
+          "measured_mm": 0.0998,
+          "limit_mm": 0.18,
+          "count": 4,
+          "at": [
+            411.34,
+            938.35
+          ],
+          "refs": []
+        }
+      ]
+    },
+    "rebuilt": {
+      "snapshot": "bc8ef662b99e7fd7373a73e6db6e6b8ee663a8912afb4bfae2d96078eb196eaa",
+      "document": "ff19d2ccb0bd1b45",
+      "pcb_sha256": "50d7ed75b84e3ad419d7f57da23ffc90d63214cee3f519c107c6da8d0a11b365",
+      "intent_sha256": "4d2e6644b6f0cd90f71df6ffc65dedd5e563781d00bef1c0504c6cb87f28015a",
+      "drc_fingerprint": "eb317709d4e99ebfcec9655b6aef8dc371b2622409732a70cca16168fc7db164",
+      "drc_count": 0,
+      "erc": "UNVERIFIED",
+      "erc_rules": {
+        "NETOBJECTONGRID": 6,
+        "ATTRMATCHCODE": 1
+      },
+      "netlist": {
+        "check": "P4-netlist",
+        "status": "pass",
+        "expected_pins": 104,
+        "actual_pins": 104,
+        "differences": []
+      },
+      "fills_mil2": [
+        [
+          "GND",
+          1,
+          2763308.286
+        ],
+        [
+          "GND",
+          2,
+          3630383.995
+        ]
+      ],
+      "copper": "UNVERIFIED",
+      "counts": {
+        "fail": 0,
+        "unknown": 729,
+        "pads": 107,
+        "holes": 17,
+        "nodes": 410,
+        "planes": 2
+      },
+      "copper_findings": [],
+      "dfm": {
+        "status": "FAIL",
+        "fail": 4,
+        "warn": 97,
+        "checked": {
+          "traces": 276,
+          "pads": 107,
+          "vias": 7,
+          "holes": 17,
+          "silk": 228,
+          "texts": 43
+        }
+      },
+      "dfm_failures": [
+        {
+          "rule": "pth_ring",
+          "title": "通孔环宽",
+          "level": "fail",
+          "subject": "J1.17",
+          "measured_mm": 0.0998,
+          "limit_mm": 0.18,
+          "count": 4,
+          "at": [
+            411.34,
+            938.35
+          ],
+          "refs": []
+        }
+      ]
+    },
+    "route-06": {
+      "snapshot": "4ce984423a18c5434dfb96fe64a31da7d6cc3c4f699f6a77c7ed113d2c9880ac",
+      "document": "d4f429c885d14fc1",
+      "pcb_sha256": "16aeed10732b276b1796d242bffbbc4cb778c2f9c4e139808f7595f27cb6821a",
+      "intent_sha256": "584356d9cb9b27a6af0c211e50c3f39664770501152128a89aac7ef3644cea6a",
+      "drc_fingerprint": "4b124e094de87ef87ffddbe4cfc97af14eab22dfc06f26dc9751ac2821ba13fa",
+      "drc_count": 0,
+      "erc": "PASS",
+      "erc_rules": {},
+      "netlist": {
+        "check": "P4-netlist",
+        "status": "pass",
+        "expected_pins": 255,
+        "actual_pins": 255,
+        "differences": []
+      },
+      "fills_mil2": [],
+      "copper": "FAIL",
+      "counts": {
+        "fail": 5,
+        "unknown": 2006,
+        "pads": 285,
+        "holes": 176,
+        "nodes": 1271,
+        "planes": 0
+      },
+      "copper_findings": [
+        {
+          "code": "empty_copper",
+          "subject": "trace:15",
+          "message": "扣除板框、槽孔后本图元无剩余铜",
+          "layer": 1,
+          "at": [
+            3811.405,
+            2311.245
+          ],
+          "other": "via:3",
+          "net": "AL",
+          "hole_net": "AL",
+          "hole_kind": "via",
+          "plated": true
+        },
+        {
+          "code": "empty_copper",
+          "subject": "trace:111",
+          "message": "扣除板框、槽孔后本图元无剩余铜",
+          "layer": 1,
+          "at": [
+            1588.52,
+            1235.17
+          ],
+          "other": "via:22",
+          "net": "DPA",
+          "hole_net": "DPA",
+          "hole_kind": "via",
+          "plated": true
+        },
+        {
+          "code": "empty_copper",
+          "subject": "trace:256",
+          "message": "扣除板框、槽孔后本图元无剩余铜",
+          "layer": 2,
+          "at": [
+            4616.7,
+            1265.9
+          ],
+          "other": "via:40",
+          "net": "KILL",
+          "hole_net": "KILL",
+          "hole_kind": "via",
+          "plated": true
+        },
+        {
+          "code": "empty_copper",
+          "subject": "trace:263",
+          "message": "扣除板框、槽孔后本图元无剩余铜",
+          "layer": 1,
+          "at": [
+            4616.42,
+            1265.9
+          ],
+          "other": "via:40",
+          "net": "KILL",
+          "hole_net": "KILL",
+          "hole_kind": "via",
+          "plated": true
+        },
+        {
+          "code": "trace_cut",
+          "subject": "trace:643",
+          "message": "扣孔后线段分离，需复核铜环与导通",
+          "layer": 1,
+          "at": [
+            4761.38,
+            1249.82068
+          ],
+          "other": "via:71",
+          "net": "V33",
+          "hole_net": "V33",
+          "hole_kind": "via",
+          "plated": true
+        }
+      ],
+      "dfm": {
+        "status": "PASS",
+        "fail": 0,
+        "warn": 0,
+        "checked": {
+          "traces": 730,
+          "pads": 285,
+          "vias": 83,
+          "holes": 176,
+          "silk": 474,
+          "texts": 83
+        }
+      },
+      "dfm_failures": []
+    }
+  },
+  "drawings": {
+    "divider": {
+      "revision": "0acaf9ca0811d52dae56455f03eeaa9c62ce862a493d5aaefb31cb6f8db51a58",
+      "inputs": {
+        "design.json": "1e925d19c0e1db71d944830d603a5aa5cdc9dc8a67b2a2533c19db1ae8b95bbb",
+        "engineering-intent.json": "8fc905ce98e4a4f6f82c683a8bf438c3a4ca1fe4e61ab63e72dd1e6b4e46c45e"
+      },
+      "enet_sha256": "220bb29f5927f337ce9aee542bee715747ba94cf745d1ad75a1b24249c286fc3",
+      "report_sha256": "5aa61d83e20d3fe757f3b3396bf6038399824a628bc66293f23b3b9f8910cd77",
+      "schematic_drc_count": 0,
+      "nc": 0,
+      "blind": "PENDING",
+      "page_jumps": 3,
+      "stats": {
+        "labels": 6,
+        "segments": 10,
+        "junctions": 0,
+        "crossings": 0
+      },
+      "pages": 2,
+      "parts": 4,
+      "pins": 8,
+      "pads": 8,
+      "nets": 3,
+      "release": "BLOCKED"
+    },
+    "INV48-CN": {
+      "revision": "f38a85f0b506843afd854ece4914b6da902456c0ab48b7ac22ff52f66efd959f",
+      "inputs": {
+        "design.json": "cdab76ecf9adf028b62d154ca09b9ac6edc4bf9803c4fc5bf131daa770b6ef27",
+        "engineering-intent.json": "584356d9cb9b27a6af0c211e50c3f39664770501152128a89aac7ef3644cea6a"
+      },
+      "enet_sha256": "661aedecc209416253aa95f546b93b34b4153a0de551c123090dc559b76364a2",
+      "report_sha256": "b2cc8dc7b2a42daacab2cfdd648bf75c4fa6eaae5131a93fae37041ee6fa0e7c",
+      "schematic_drc_count": 0,
+      "nc": 32,
+      "blind": "PENDING",
+      "page_jumps": 44,
+      "stats": {
+        "labels": 223,
+        "segments": 223,
+        "junctions": 0,
+        "crossings": 0
+      },
+      "pages": 7,
+      "parts": 75,
+      "pins": 255,
+      "pads": 285,
+      "nets": 53,
+      "release": "BLOCKED"
+    },
+    "junction": {
+      "revision": "1a3322f96839936391c5963d598cbdf479bce83fcba87a45dcaa848bc3e3c0a9",
+      "inputs": {
+        "design.json": "823cfc3d3d97de7179d0240ecc78507d987771445c26f4ffb21beff2821abc59",
+        "intent.json": "dcd327ef37e8be7ea236aee245ca9db77282f91a4a299dd7dbc7bc9c81ae6f13"
+      },
+      "enet_sha256": "5cc3e138b25cc874fc5fca8ecb81472fb85e1161c164441c0385c170fb7a063a",
+      "report_sha256": "7e351b2c1fc7ac4c56f183e18fdaf2acafb39003c0ae6ca48218f8fa81b87b51",
+      "schematic_drc_count": 0,
+      "nc": 0,
+      "blind": "PENDING",
+      "page_jumps": 0,
+      "stats": {
+        "labels": 9,
+        "segments": 13,
+        "junctions": 2,
+        "crossings": 0
+      },
+      "pages": 1,
+      "parts": 4,
+      "pins": 8,
+      "pads": 8,
+      "nets": 3,
+      "release": "BLOCKED"
+    },
+    "INV48-CN-final": {
+      "revision": "3d66f4a61dc875f97d75418c9b5742dbc2c448f275e4b0f0e86c77e53fe0e235",
+      "inputs": {
+        "design.json": "cdab76ecf9adf028b62d154ca09b9ac6edc4bf9803c4fc5bf131daa770b6ef27",
+        "engineering-intent.json": "584356d9cb9b27a6af0c211e50c3f39664770501152128a89aac7ef3644cea6a"
+      },
+      "enet_sha256": "f68954519ac960eeb51a09ac34f52c2d5957c30675ed586a1c5470785851536c",
+      "report_sha256": "da82910c5061429742de8459f390da68be6619199ce78239b452b2afe3788402",
+      "schematic_drc_count": 0,
+      "nc": 32,
+      "blind": "PENDING",
+      "page_jumps": 44,
+      "stats": {
+        "labels": 223,
+        "segments": 223,
+        "junctions": 0,
+        "crossings": 0
+      },
+      "pages": 7,
+      "parts": 75,
+      "pins": 255,
+      "pads": 285,
+      "nets": 53,
+      "release": "BLOCKED"
+    }
+  },
+  "repour": {
+    "uuid": "ff19d2ccb0bd1b45",
+    "rebuilt": 2,
+    "saved": true
+  },
+  "source_sha256": {
+    "scripts/t_external.py": "7ea015a1da7b6a730e0da371ec18382fa080e30ae947814837e67b4710987cbc",
+    "scripts/t_repour.js": "57bf97050412372b84499a7bb7fe76b2cc129f2c4c090f1f7bbe1c7c7eeb17cd",
+    "reda/pcb/native.js": "863d69ca57773e7dafa6321c4211f038b647841878c8c9f732485d68d7e7faed",
+    "reda/pcb/copper.py": "5611fd1adf3816cf5847123e81308e9c373feea0f4afcc6e25ad36a54a1e9ab2",
+    "reda/pcb/dfm.py": "bac661ee5cba93722bb4be60f1134186b88d555771db88d900bd8d18bb3afdfa",
+    "reda/schematic/layout.py": "40ae490754f3169aff8d7fe948b212964ea6182d829bf1acd94dfc34954ce1fa",
+    "reda/schematic/native.js": "4204473bb99c49696302fb393043bf2e8cbcfb37a045c811e874315b5ba48c72",
+    "reda/schematic/review.py": "5ca2f06f6b2482eb04833de707a1408b42ab4f4704565a073f7b094fe08321d9",
+    "reda/schematic/workflow.py": "342dae1d577a8934d3ddb5296a9686de5592734a187aadf913879e24a4218542",
+    "reda/integrations/freecad.py": "e38b80d5b007edeade6e713188d5eed78e3297f6ced7c14922053196e2aeddaa"
+  },
+  "software": {
+    "system_python": "3.14.2",
+    "freecad": "26.3.0",
+    "occ": "8.0.2",
+    "freecad_python": "3.13.18",
+    "freecad_tests": 19,
+    "ngspice": 47,
+    "ngspice_template_rms_v": 11.9996,
+    "python_template_rms_v": 11.99968672901095,
+    "ngspice_template_sha256": "93b8ce869c34332df75ae20c146d7f682cc2999300c0178959a714dde747721e",
+    "ngspice_timer_model_sha256": "33238fb40cda5c7cfe904f47903e86c09d592aece132ca73b2411171ac32fb24",
+    "ngspice_timer_period_s": 0.00072887131
+  },
+  "source_formatting": {
+    "reda/pcb/copper.py": {
+      "acceptance_sha256": "1d9341ffb4f03335c36766f18befe6b50ae57f70f145783cde5df09bf0322398",
+      "change": "Removed one trailing LF after acceptance; source_sha256 identifies the published file."
+    }
+  }
+}

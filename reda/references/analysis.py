@@ -21,7 +21,9 @@ ALIASES = (('呼吸灯','呼吸','breathing','breath','ramp_led'), ('运放','op
 
 
 ALIASES += (('逆变器','inverter'),('全桥','full_bridge','full bridge','h-bridge'),
-            ('单极性spwm','unipolar spwm','spwm'),('数字pi','digital pi'))
+            ('单极性spwm','unipolar spwm','spwm'),('数字pi','digital pi'),
+            ('温湿度','temperature humidity'),('损耗优化','power loss'),('锂电池','li-ion'),
+            ('蓝牙','bluetooth'),('wi-fi','wifi'),('无线','wireless'),('低功耗','low power'))
 
 
 def terms(text):

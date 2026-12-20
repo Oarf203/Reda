@@ -137,7 +137,16 @@ def screen(project,source,snapshot,ref,candidates):
     inputs = {(Path(source).parent/k).as_posix():v for k,v in ir['files'].items()}
     if digest:
         inputs[CATALOG] = digest
-    rows,eligible = {},[]
+    rows = screen_rows(ir,ref,part,table,candidates)
+    eligible = [m for m,row in rows.items() if row['status']=='PASS']
+    return dict(status='PASS' if eligible else 'BLOCKED',snapshot=snapshot,source=source,ref=ref,
+                catalog=digest,inputs=inputs,candidates=rows,eligible=eligible,authorized=False,
+                scope='单个位号的本地报价、封装、引脚功能和手册供电范围，不能自动替换或批准采购')
+
+
+def screen_rows(ir,ref,part,table,candidates):
+    """Share the loaded revision and catalog across BOM lines."""
+    rows = {}
     for mpn in candidates:
         offer = table.get(mpn)
         proof = ir['manual_evidence'].get(mpn.upper())
@@ -159,8 +168,4 @@ def screen(project,source,snapshot,ref,candidates):
         state = 'FAIL' if errors else 'UNVERIFIED' if missing else 'PASS'
         rows[mpn] = dict(status=state,failures=errors,unknown=missing,offer=offer,
                          supply=check,manual=proof)
-        if state=='PASS':
-            eligible.append(mpn)
-    return dict(status='PASS' if eligible else 'BLOCKED',snapshot=snapshot,source=source,ref=ref,
-                catalog=digest,inputs=inputs,candidates=rows,eligible=eligible,authorized=False,
-                scope='单个位号的本地报价、封装、引脚功能和手册供电范围，不能自动替换或批准采购')
+    return rows

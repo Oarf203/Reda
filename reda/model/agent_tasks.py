@@ -12,7 +12,7 @@ from reda.model import agent_workspace as ws
 from reda.core.config import settings_path
 
 PLANNABLE = frozenset(('file_read','file_search','python_calc','draft_read','draft_check',
-                       'engineering_sweep','engineering_compare',
+                       'engineering_sweep','engineering_compare','engineering_decide',
                        'workflow_plan','workflow_inverter','workflow_verify','workflow_preview',
                        'hardware_verify_design','hardware_inspect_hardware','hardware_engineering_check',
                        'hardware_pcb_plan','hardware_compare_design','hardware_analyze_modules',
@@ -191,6 +191,8 @@ def run(project,name,args,invoke,snapshot,deadline,remaining):
             state['last'] = dict(step=row['id'],**{k:data[k] for k in
                 ('status','error','code','hint','reason','value','sha256','evidence_id') if k in data})
             if ('error' in data or str(data.get('status','')).upper() in ('FAIL','FAILED','BLOCKED','UNVERIFIED')
+                    or (row['tool']=='engineering_decide' and
+                        data.get('status') not in ('PASS','SUPPORTED','GRID_SUPPORTED','SCREENED'))
                     or data.get('truncated') and not data.get('evidence_id')):
                 state['state'] = 'blocked'
                 state['pause_reason'] = 'step_failed'

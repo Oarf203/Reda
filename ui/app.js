@@ -327,6 +327,7 @@ function render() {
   };
   renderAssistant(center,project,stage||'project',box);
   {
+    engineeringDecisions($('#tasks'),project);
     engineeringProgress($('#tasks'),project,stage);
     const tasks=el('details','',$('#tasks'));
     tasks.className='auto';

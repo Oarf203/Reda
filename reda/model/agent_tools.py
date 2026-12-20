@@ -95,6 +95,9 @@ def execute(project,actor,name,args,snapshot,directory):
                 from reda.checks import study
                 operation = study.sweep if name=='engineering_sweep' else study.compare
                 return operation(workspace.parse_json(args['params']))
+            if name=='engineering_decide':
+                from reda.caba import evaluate
+                return evaluate(workspace.parse_json(args['params']),project=project,actor=actor,snapshot=snapshot)
             if name=='engineering_progress':
                 from reda.pipeline.progress import report
                 return report(project,snapshot=snapshot,**args)

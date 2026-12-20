@@ -25,11 +25,31 @@ def hpwl(board,classes):
     return round(total,5)
 
 
+def priority(board,r):
+    """Only declared roles and constraints affect the local trial order."""
+    pads=board.pads()
+    bottlenecks={p.net for p in pads if p.ref in r['fanout']}
+    loops={ref for row in r['electrical'] if row['kind'] in ('loop','bypass') for ref in row['refs']}
+    critical={p.net for p in pads if p.ref in loops} | set(r['current_ma'])
+    sensitive={row['net'] for row in r['electrical'] if row['kind'] in ('sense','timing')}
+    pairs={n for pair in r['pairs'] for n in pair}
+    return {n:0 if n in bottlenecks else 1 if n in critical or kind=='power' else
+            2 if n in pairs else 3 if n in sensitive or kind in ('fast','clock','memory') else 4
+            for n,kind in r['classes'].items()}
+
+
 def placement(board,r,variant,targets):
     boxes=board.bounds()
     traces={c.net for c in board.copper if c.kind!='pad'}
     selected=list(dict.fromkeys([*targets,*r['movable']]))
     if variant%2:selected.reverse()
+    if r.get('_local'):
+        order=priority(board,r)
+        roles=r['strategy'].get('roles',{})
+        ranks={'critical':0,'driver':1,'sense':2,'bypass':3}
+        pads=board.pads()
+        selected.sort(key=lambda ref:(ref not in targets,ranks.get(roles.get(ref),4),
+                                       min((order.get(p.net,5) for p in pads if p.ref==ref),default=5)))
     moves=[]
     for ref in selected:
         security.checkpoint()
@@ -45,6 +65,12 @@ def placement(board,r,variant,targets):
             anchors=[(x,y)]+[p.center for p in neighbors[:12]]
             if neighbors:
                 anchors.insert(0,tuple(sum(k)/len(k) for k in zip(*(p.center for p in neighbors))))
+            if r.get('_local'):
+                # Consider vacated positions and nearby alternatives around a local peer.
+                peers=[k for k in selected if k!=ref and k in boxes]
+                peers.sort(key=lambda k:math.dist(board.parts[k],(x,y)))
+                anchors.extend(board.parts[k] for k in peers[:2])
+                anchors.extend(r['_origins'][k] for k in peers[:2] if r['_origins'][k]!=board.parts[k])
             size=max(boxes[ref].bounds[2]-boxes[ref].bounds[0],boxes[ref].bounds[3]-boxes[ref].bounds[1])
             step=max(r['grid'],size/2+r['clearance'])*(1+.12*variant)
             candidates=[(round((a+i*step)/r['grid'])*r['grid'],round((b+j*step)/r['grid'])*r['grid'])
@@ -59,12 +85,17 @@ def placement(board,r,variant,targets):
             if ref not in targets:candidates.append(tuple(zone.centroid.coords[0]))
         penalty=preference(board,ref,r['electrical'])
         best=None
-        for a,b in dict.fromkeys(candidates):
+        for index,(a,b) in enumerate(dict.fromkeys(candidates)):
+            if index%128==0:security.checkpoint()
             shape=affinity.translate(boxes[ref],a-x,b-y)
             if not interior.covers(shape) or (not obstacles.is_empty and shape.distance(obstacles)<r['clearance']):continue
             if (a,b)!= (x,y) and (a,b) in board.parts.values():continue
             cost=sum(math.dist((a,b),p.center)*(.1 if r['classes'][p.net]=='ground' else 1) for p in neighbors)
-            rank=penalty(a,b),cost,math.dist((x,y),(a,b)),a,b
+            # Prefer a free routing channel around the envelope, capped at one track pitch.
+            deficit=0
+            if r.get('_local') and not obstacles.is_empty:
+                deficit=max(0,2*r['clearance']+r['width']-shape.distance(obstacles))
+            rank=penalty(a,b),cost+deficit,math.dist((x,y),(a,b)),a,b
             if best is None or rank<best[0]:best=(rank,a,b,shape)
         require(best is not None,ref+' 没有满足板框和避让要求的位置')
         _,a,b,boxes[ref]=best
@@ -275,30 +306,41 @@ def route(board,r,variant,budget):
     for p in board.pads():
         if p.net:pads[p.net].append(p)
     names=list(dict.fromkeys((r['route'] or sorted(n for n,ps in pads.items() if len(ps)>1 and n not in existing))+r['reroute']))
-    for pair in r['pairs']:
-        if not set(pair).intersection(names):continue
-        names=[n for n in names if n not in pair]
+    order=priority(board,r) if r.get('_local') else {}
+    pairs=[pair for pair in r['pairs'] if set(pair).intersection(names)]
+    paired_nets={n for pair in pairs for n in pair}
+    names=[n for n in names if n not in paired_nets]
+    def route_pair(pair):
         security.checkpoint()
-        if set(pair)&existing or len(steps)>62 or budget[0]<2:
-            misses.append('/'.join(pair)+' 已有走线或成对布线预算不足')
-            continue
+        if set(pair)&(existing|board.locked_nets) or len(steps)>62 or budget[0]<2:
+            reason=' 已有走线或锁定' if set(pair)&(existing|board.locked_nets) else ' 成对布线预算不足'
+            misses.append('/'.join(pair)+reason)
+            return
         budget[0]-=2
         new=paired(board,pads,pair,r,budget)
         if new:steps.extend(new)
-        else:misses.append('/'.join(pair)+' 无安全的等距成对直线路径')
+        else:misses.append('/'.join(pair)+(' 成对搜索预算耗尽' if budget[0]<=0 else ' 未找到匹配焊盘间距、层和避障的成对路径'))
     names=sorted(names,key=lambda n:(r['classes'][n] not in ('fast','memory','clock'),len(pads[n]),n))
     if variant%2:names.reverse()
     if names:
         offset=(variant//2)%len(names)
         names=names[offset:]+names[:offset]
-    for n in names:
+    jobs=pairs+names
+    if order:jobs.sort(key=lambda job:min(order[n] for n in job) if isinstance(job,list) else order[job])
+    for n in jobs:
+        if isinstance(n,list):
+            route_pair(n)
+            continue
         security.checkpoint()
+        if n in board.locked_nets:
+            misses.append(n+' 网络已锁定')
+            continue
         if n in existing or len(pads[n])<2:
             misses.append(n+' 已有铜线或不足两焊盘')
             continue
         if budget[0]<=0 or len(steps)>=64:
-            misses.append('搜索或操作预算已耗尽')
-            break
+            misses.append(n+' 搜索或操作预算已耗尽')
+            continue
         # Each net is atomic. A failed branch leaves no partial stubs.
         if len(pads[n])>65-len(steps):
             misses.append(n+' 端点数超过剩余操作预算')
@@ -332,7 +374,12 @@ def route(board,r,variant,budget):
             latest=b
             pending.remove(b)
         if pending or len(new)+len(steps)>64:
-            misses.append(n+(' 搜索预算耗尽' if budget[0]<=0 else ' 未找到完整路径'))
+            if budget[0]<=0:reason=' 搜索预算耗尽'
+            elif len(new)+len(steps)>=64:reason=' 操作预算耗尽'
+            elif engine is channel and not set(a.layers)&set(b.layers)&set(r['signal_layers']):
+                reason=' 通道引擎无共同信号层'
+            else:reason=f' {a.ref}.{a.pin} → {b.ref}.{b.pin} 在板框、禁布区和铜间距约束下未找到完整路径'
+            misses.append(n+reason)
         else:
             steps.extend(new)
             board.copper=work.copper

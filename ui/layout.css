@@ -42,6 +42,14 @@ button.link {padding:0;border:0;background:none;box-shadow:none;color:var(--acce
 #activity>section[hidden] {display:none}
 .record-tools {display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
 .record-tools button {font-size:12px;padding:3px 8px}
+.decisions {overflow-wrap:anywhere;line-height:1.5}
+.decisions textarea,.decisions input {box-sizing:border-box;width:100%;padding:7px;font:inherit}
+.decisions textarea {resize:vertical;min-height:5em}
+.decisions article {margin:8px 0;border-left:3px solid var(--accent);padding:4px 9px}
+.decisions p {margin:4px 0}
+.decisions pre {white-space:pre-wrap;max-height:32vh;overflow:auto;font-size:12px}
+.decisions small {color:var(--muted)}
+.decisions .notice {border:1px solid var(--line);padding:7px;border-radius:var(--radius-s)}
 #records article {padding:5px 0;border-top:1px solid var(--line)}
 #records article p {margin:2px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
 

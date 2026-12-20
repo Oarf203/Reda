@@ -12,12 +12,10 @@ function Get-CanvasTestWindow {
     }
 }
 $before = @(Get-CanvasTestWindow)
-$env:REDA_CANVAS_SMOKE = '1'
 if ($Desktop) {
-    $env:REDA_CANVAS_DESKTOP = '1'
-    python -B scripts/isolated_regression.py --desktop
+    python -B scripts/isolated_regression.py --native-canvas --desktop
 } else {
-    python -B scripts/isolated_regression.py test_canvas
+    python -B scripts/isolated_regression.py --native-canvas
 }
 $result = $LASTEXITCODE
 for ($i=0; $i -lt 10; $i++) {

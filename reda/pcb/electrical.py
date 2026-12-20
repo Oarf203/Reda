@@ -14,14 +14,14 @@ def validate(rows,ir):
         if kind=='isolation':
             require(set(row)=={'kind','source','area'},'隔离区需指定矩形 area')
             rectangle(row['area'])
-        elif kind=='loop':
+        elif kind in ('loop','bypass'):
             refs = row.get('refs')
             require(set(row)=={'kind','source','refs','max_mil'} and isinstance(refs,list)
-                    and 2<=len(refs)<=16 and all(isinstance(k,str) and k in ir['components'] for k in refs)
+                    and 2<=len(refs)<=(2 if kind=='bypass' else 16) and all(isinstance(k,str) and k in ir['components'] for k in refs)
                     and len(set(refs))==len(refs),'回路需指定 2–16 个不同的有效位号')
-        elif kind=='sense':
+        elif kind in ('sense','timing'):
             require(set(row)=={'kind','source','net','max_mil'} and isinstance(row['net'],str)
-                    and len(ir['nets'].get(row['net'],()))>=2,'采样路径需指定至少两个引脚的网络')
+                    and len(ir['nets'].get(row['net'],()))>=2,'采样或时序长度约束需指定至少两个引脚的网络')
         else:
             raise ValueError('未知电气布局规则')
         if kind!='isolation':
@@ -32,10 +32,17 @@ def perimeter(refs,locations):
     return sum(math.dist(locations[a],locations[b]) for a,b in zip(refs,refs[1:]+refs[:1]))
 
 
+def loop_length(item,locations):
+    refs=item['refs']
+    if item['kind']=='bypass':
+        return math.dist(locations[refs[0]],locations[refs[1]])
+    return perimeter(refs,locations)
+
+
 def preference(board,ref,rows):
     # Rank violations before wire length. Final audit checks the whole variant.
-    loops = [item for item in rows if item['kind']=='loop' and ref in item['refs']]
-    senses = [(item['net'],item['max_mil']) for item in rows if item['kind']=='sense']
+    loops = [item for item in rows if item['kind'] in ('loop','bypass') and ref in item['refs']]
+    senses = [(item['net'],item['max_mil']) for item in rows if item['kind'] in ('sense','timing')]
     x,y = board.parts[ref]
     pads = board.pads()
     limits = []
@@ -53,7 +60,7 @@ def preference(board,ref,rows):
         for item in loops:
             refs = item['refs']
             locations = {k:board.parts[k] if k!=ref else (a,b) for k in refs}
-            score += max(0,perimeter(refs,locations)-item['max_mil'])
+            score += max(0,loop_length(item,locations)-item['max_mil'])
         for axis,lo,hi,left,right,maximum in limits:
             center = (a,b)[axis]
             span = max(center+hi,right)-min(center+lo,left)
@@ -79,23 +86,28 @@ def inspect(board,r,metrics,faults):
             detail['hits'] = sorted(hits)
             if hits:
                 reason = '隔离区净距不足 '+', '.join(sorted(hits))
-        elif kind=='loop':
+        elif kind in ('loop','bypass'):
             refs = row['refs']
+            detail['locations'] = {k:list(board.parts[k]) for k in refs}
             if any(ref not in boxes for ref in refs):
                 reason = '回路缺少焊盘几何 '+','.join(refs)
             else:
-                span = perimeter(refs,board.parts)
-                detail['perimeter_mil'] = round(span,5)
+                span = loop_length(row,board.parts)
+                detail['distance_mil' if kind=='bypass' else 'perimeter_mil'] = round(span,5)
                 if span>row['max_mil']+1e-7:
-                    reason = '器件中心回路周长超限 '+','.join(refs)
+                    reason = ('旁路中心距超限 ' if kind=='bypass' else '器件中心回路周长超限 ')+','.join(refs)
         else:
             net = row['net']
             data = metrics[net]
+            detail['locations'] = sorted((dict(ref=p.ref,pin=p.pin,at=list(p.center))
+                                          for p in board.pads() if p.net==net),
+                                         key=lambda p:(p['ref'],p['pin'],p['at']))
+            label = '采样' if kind=='sense' else '时序约束'
             detail['length_mil'] = data['length_mil']
             if data['islands']!=1 or data['pins']<2 or not data['length_mil'] or data['vias']:
-                reason = net+' 采样路径缺少完整无过孔走线'
+                reason = net+' '+label+'路径缺少完整无过孔走线'
             elif data['length_mil']>row['max_mil']:
-                reason = net+' 采样网络总线长超限'
+                reason = net+' '+label+'网络总线长超限'
         if reason:
             detail.update(status='FAIL',reason=reason)
             faults.add(reason+' · '+row['source'])
