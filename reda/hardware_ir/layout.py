@@ -1,49 +1,12 @@
 """Pin geometry and deterministic layout. Caller owns revision and publication."""
-from collections import defaultdict
-import json
-
-from .document import require, number
-
-
-def units(path,doc,page):
-    pins=defaultdict(dict)
-    numbers={}
-    for line in path.read_text(encoding='utf-8-sig').splitlines():
-        if not line.strip() or line.endswith('|||'):continue
-        header,raw=line.strip().removesuffix('|').split('||',1)
-        h=json.loads(header)
-        kind=h['type']
-        if kind=='DOCHEAD':
-            meta=json.loads(raw)
-            symbol=meta.get('uuid') if meta['docType']=='SYMBOL' else None
-        elif symbol and kind=='PIN':
-            pin=json.loads(raw)
-            pins[symbol,pin['partId']][h['id']]=pin
-        elif symbol and kind=='ATTR':
-            attr=json.loads(raw)
-            if attr['key']=='Pin Number':
-                numbers[symbol,attr['parentId']]=str(attr['value'])
-    symbols={a['parentId']:a['value'] for _,a in doc.all('ATTR') if a['key']=='Symbol'}
-    for part in page['parts']:
-        key=part['object']
-        body=doc.get('COMPONENT',key)
-        symbol=symbols.get(key)
-        local=pins[symbol,body['partId']]
-        require(local and not body.get('isMirror') and body.get('rotation',0)%90==0,
-                part['ref']+' 缺少可用符号或方向未支持')
-        rows=[]
-        for ident,p in local.items():
-            angle=p.get('rotation',0)
-            require(angle%90==0,'非正交引脚')
-            dx,dy=((-1,0),(0,-1),(1,0),(0,1))[int(angle//90)%4]
-            x,y=number(p['x']),number(p['y'])
-            for _ in range(int(body.get('rotation',0)//90)%4):
-                x,y,dx,dy=-y,x,-dy,dx
-            rows.append((part['ref']+'.'+numbers[symbol,ident],x,y,dx,dy))
-        yield part,key,body,rows
+from .document import require
+from .symbol_units import units
 
 
 def generate(rev,groups):
+    if isinstance(groups,dict):
+        from .sheet_reflow import generate_local
+        return generate_local(rev,groups)
     model=rev.model
     require(model['pages'] and all(link['status']=='matched' for link in model['links']),
             '需要已匹配原理图和 PCB 实例')

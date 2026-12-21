@@ -6,9 +6,8 @@ from shapely.ops import unary_union
 
 from reda.core import security
 from reda.hardware_ir.edit import require
-from .geometry import rectangle
 from .router import hpwl,single_path
-from .rules import hints
+from .rules import fabrication_issues, hints, reference_planes, width_issue
 from . import electrical
 
 
@@ -21,8 +20,13 @@ def audit(board,r):
             parents[i]=parents[parents[i]]
             i=parents[i]
         return i
-    faults=set()
+    faults=set(fabrication_issues(r))
     notes=set(board.unknown)
+    widths=r.get('net_widths',{})
+    limits=r.get('fab_limits',{})
+    required=set(r.get('reference_nets',()))
+    for ref,origin in r.get('_fixed_origins',{}).items():
+        if board.parts.get(ref)!=origin:faults.add(ref+' 固定件位置改变')
     pads=defaultdict(list)
     traces=defaultdict(list)
     vias=defaultdict(list)
@@ -32,10 +36,20 @@ def audit(board,r):
         if i%256==0:security.checkpoint()
         label=c.net or c.ref or str(i)
         if c.kind=='pad' and c.net:pads[c.net].append(i)
-        if c.kind=='trace':traces[c.net].append(c)
-        if c.kind=='trace' and not board.rules.get('min_width',0)<=c.width<=board.rules.get('max_width',math.inf):
-            faults.add(label+' 线宽超出工程规则')
-        if c.kind=='via':vias[c.net].append(c)
+        if c.kind=='trace':
+            traces[c.net].append(c)
+            issue=width_issue(board,r,c.width)
+            if issue:faults.add(label+' '+issue)
+            if c.net in widths and c.width!=widths[c.net]:
+                faults.add(f'{label} 线宽 {c.width} mil 不符合逐网线宽 {widths[c.net]} mil')
+        if c.kind=='via':
+            vias[c.net].append(c)
+            if limits and limits.keys() & {'min_drill_mil','min_ring_mil','max_aspect'}:
+                # The geometry reader retains the via diameter, not the finished hole.
+                minimum=max(limits.get('min_drill_mil',0),r['thickness_mm']/.0254/limits.get('max_aspect',math.inf))
+                if c.width+1e-7<minimum+2*limits.get('min_ring_mil',0):
+                    faults.add(label+' 过孔外径无法满足工艺孔径与环宽')
+                notes.add(label+' 过孔实际孔径、环宽与厚径比需原生复核')
         if edges is not None and not edges.covers(c.shape):faults.add(label+' 板边净距')
         if any(c.shape.distance(k)<r['clearance']-1e-7 for k in board.keepouts):faults.add(label+' 禁布区')
         neighbors=tree.query(c.shape,predicate='dwithin',distance=r['clearance'])
@@ -56,7 +70,7 @@ def audit(board,r):
                 faults.add(' / '.join(sorted((label,other)))+(' 铜箔相交' if dist<1e-7 else ' 净距不足'))
     opens=[]
     metrics={}
-    planes={int(k):unary_union([rectangle(a) for a in zones]) for k,zones in r['planes'].items()}
+    planes=reference_planes(r)
     grounds=[v.center for net,group in vias.items() if r['classes'].get(net)=='ground' for v in group]
     for n,kind in r['classes'].items():
         lines=traces[n]
@@ -68,11 +82,17 @@ def audit(board,r):
             else:faults.add(n+' 未连通')
         if not pads[n]:notes.add(n+' 未找到几何焊盘')
         row=dict(kind=kind,length_mil=round(length,5),vias=len(vias[n]),pins=len(pads[n]),islands=islands)
-        if kind in ('fast','clock','memory') or any(n in p for p in r['pairs']):
+        if n in widths:
+            row.update(target_width_mil=widths[n],actual_widths_mil=sorted({t.width for t in lines}))
+            issue=width_issue(board,r,widths[n])
+            if issue:faults.add(n+' 目标'+issue)
+        if n in required or kind in ('fast','clock','memory') or any(n in p for p in r['pairs']):
             if not lines:notes.add(n+' 缺少可测走线')
             for t in lines:
                 ref=planes.get(t.layers[0])
-                if ref is None:notes.add(n+' 无参考平面证据')
+                if ref is None:
+                    notes.add(n+' 无参考平面证据')
+                    if n in required:faults.add(n+' 缺少强制参考平面')
                 elif not ref.covers(t.shape):faults.add(n+' 跨参考平面缺口')
             for v in vias[n]:
                 if not any(math.dist(v.center,g)<=r['return_radius'] for g in grounds):

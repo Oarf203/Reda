@@ -73,8 +73,21 @@ def compete(board,r,targets,baseline):
                                 native_drc='UNVERIFIED') for k,v in runs.items()})
 
 
+def _planning_options(options):
+    # Keep scheduling out of geometric rules, but include the original options
+    # in the preview digest. Applying a candidate always reruns the same plan.
+    if not isinstance(options,dict) or 'adaptive' not in options:
+        return options,None
+    from reda.caba.adaptive import parse
+    rules=dict(options)
+    schedule=parse(rules.pop('adaptive'),'strategy')
+    require(isinstance(rules.setdefault('strategy',{}),dict),'按需试布需要 strategy 规则')
+    return rules,schedule
+
+
 def review(project,source,snapshot,options):
-    ir,board,r,targets=load(project,source,snapshot,options)
+    rules,schedule=_planning_options(options)
+    ir,board,r,targets=load(project,source,snapshot,rules)
     initial=audit(board,r)
     blockers=sorted(board.unknown)+list(ir['baseline']['failures'])
     if not r['signal_layers']:blockers.append('没有可用信号层')
@@ -88,7 +101,10 @@ def review(project,source,snapshot,options):
                 native_drc='UNVERIFIED',authorized=False)
     if r['strategy'] is not None:
         from .strategy import plan
-        report.update(plan(board,r,targets,initial,blockers))
+        report.update(plan(board,r,targets,initial,blockers,adaptive=schedule))
+        if schedule is not None:
+            from reda.caba.adaptive import receipt
+            receipt(report,schedule)
         report['strategy']['baseline_snapshot']=snapshot
     elif blockers:
         report.update(selected=0,steps=[],versions=[],result=initial,spent=0,selected_engine=None,engines={})
@@ -154,7 +170,7 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None,drc_
         require(plan_id==report['id'] and report['selected'] and report['steps'],'计划过期或没有可写入的合格候选')
         security.checkpoint()
         def verify_candidate(folder,model):
-            follow=dict(options)
+            follow=dict(_planning_options(options)[0])
             if follow.get('mechanical'):
                 follow['mechanical']=dict(follow['mechanical'],snapshot=model['snapshot'],moves={})
             after,r,_=read_board(folder,model,follow)
@@ -163,7 +179,7 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None,drc_
                             verify_candidate)
         board_file=(Path(receipt['source']).parent/report['pcb']).as_posix()
         return dict(receipt,board_file=board_file,plan=plan_id,engine=report['selected_engine'],
-                    quality=report['result'],native_drc='UNVERIFIED',
+                    quality=report['result'],native_drc='UNVERIFIED',spent=report['spent'],
                     status=report['result']['status'],write_status=receipt['status'],authorized=False)
     ir,board,r,_=load(project,source,snapshot,options)
     if action=='pcb_export':

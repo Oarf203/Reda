@@ -1,6 +1,5 @@
 """Read-only, layer-resolved fill and hole review. All distances are in mil."""
 from collections import defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 
 from shapely import Point, Polygon, LineString, STRtree, get_num_coordinates
@@ -12,10 +11,11 @@ from reda.core import security
 from reda.hardware_ir.document import number, require
 from . import dfm
 from .geometry import pad_shape, point, rectangle
+from .review_schedule import Schedule, StepLimit
 
-EPS = 1e-7
-VIAS = {'via', 'thermal_via', 'stitch'}
-PLATED = VIAS | {'pth', 'plated_slot'}
+from .copper_graph import EPS, PLATED, VIAS, Groups, Item, pieces
+
+DEFAULT_BUDGET = 100000
 
 
 def positive(x):
@@ -43,16 +43,6 @@ def area(row):
     return shape
 
 
-def pieces(shape):
-    if shape.is_empty:
-        return
-    if shape.geom_type == 'Polygon':
-        yield shape
-    elif hasattr(shape, 'geoms'):
-        for child in shape.geoms:
-            yield from pieces(child)
-
-
 def where(shape):
     p = shape.representative_point()
     return [round(p.x, 5), round(p.y, 5)]
@@ -61,34 +51,6 @@ def where(shape):
 def between(a, b):
     p, q = nearest_points(a, b)
     return Point((p.x + q.x) / 2, (p.y + q.y) / 2)
-
-
-@dataclass
-class Item:
-    id: str
-    kind: str
-    net: str
-    domain: str
-    layer: int
-    shape: object
-
-    @property
-    def key(self):
-        return self.net, self.domain
-
-
-class Groups:
-    def __init__(self, n):
-        self.parent = list(range(n))
-
-    def root(self, i):
-        while i != self.parent[i]:
-            self.parent[i] = self.parent[self.parent[i]]
-            i = self.parent[i]
-        return i
-
-    def join(self, a, b):
-        self.parent[self.root(b)] = self.root(a)
 
 
 def native(params, project):
@@ -151,17 +113,19 @@ def native(params, project):
 
 
 class Review:
-    def __init__(self, data):
+    def __init__(self, data, schedule=None):
         self.d = data
+        self.schedule = schedule
         self.rules = data.get('rules', {})
         self.layers = data.get('layers', [1, 2])
         require(1 <= len(self.layers) <= 32 and all(type(k) is int and k > 0 for k in self.layers)
                 and len(set(self.layers)) == len(self.layers), '层序无效')
-        self.limit = data.get('budget', 100000)
+        self.limit = data.get('budget', DEFAULT_BUDGET)
         require(type(self.limit) is int and 1 <= self.limit <= 250000, '预算无效')
         self.used = 0
         self.items, self.holes, self.rows = [], [], {}
         self.findings, self.unknown = [], []
+        self.codes = set()
         self.fail = self.missing = 0
         self.outline = data.get('outline')
         if self.outline is not None and '_pcb' not in data:
@@ -176,11 +140,17 @@ class Review:
         self.trace_gap = positive(self.rules['trace_gap']) if 'trace_gap' in self.rules else self.clearance
 
     def spend(self, count=1):
+        if self.used + count > self.limit:
+            if self.schedule is not None and self.schedule.policy == 'adaptive':
+                raise StepLimit
+            raise ValueError('几何或邻接检查超出预算')
+        if self.schedule is not None:
+            self.schedule.spend(count)
         self.used += count
-        require(self.used <= self.limit, '几何或邻接检查超出预算')
         security.checkpoint()
 
     def note(self, code, subject, message, shape=None, layer=None, *, missing=False, **values):
+        self.codes.add(code)
         target = self.unknown if missing else self.findings
         self.missing += int(missing)
         self.fail += int(not missing)
@@ -641,40 +611,51 @@ class Review:
                            for i, c in enumerate(self.items)):
                     self.note('tie_open', p, '单点器件端点没有同域铜区路径', missing=not self.planes)
 
-    def run(self):
-        self.shapes()
-        self.hole_checks()
-        self.connect()
-        self.planes_and_necks()
-        self.returns()
-        self.thermal()
-        self.ties()
+    def run(self, scope='current'):
+        self.networks = []
+        stages = (self.shapes, self.hole_checks, self.connect, self.planes_and_necks,
+                  self.returns, self.thermal, self.ties)
+        incomplete = False
+        for index, stage in enumerate(stages):
+            try:
+                if self.schedule is not None and self.schedule.limit == 0:
+                    raise StepLimit
+                stage()
+            except StepLimit:
+                incomplete = True
+                self.schedule.deferred.extend(f'{scope}.{fn.__name__}' for fn in stages[index:])
+                self.note('step_budget', scope, '几何复核预算不足，未完成的检查仍待验', missing=True)
+                break
         data = self.d
         return dict(status='FAIL' if self.fail else 'UNVERIFIED' if self.missing else 'PASS',
                     authorized=False, units='mil', findings=self.findings, unknown=self.unknown,
                     counts=dict(fail=self.fail, unknown=self.missing, pads=len(self.pad_ids),
                                 holes=len(self.holes), nodes=len(self.items), planes=len(self.planes)),
-                    truncated=self.fail > len(self.findings) or self.missing > len(self.unknown),
+                    truncated=incomplete or self.fail > len(self.findings) or self.missing > len(self.unknown),
                     networks=self.networks, spent=self.used, source=data.get('source', 'json'),
                     snapshot=data.get('snapshot'), pcb_sha256=data.get('_sha'))
 
 
-def _review(params, project):
+def _review(params, project, schedule=None, scope='current'):
     require(isinstance(params, dict) and all(not k.startswith('_') for k in params), '审查输入无效')
     allowed = {'source', 'snapshot', 'units', 'before', 'layers', 'outline', 'rules', 'domains', 'object_domains',
                'pads', 'holes', 'vias', 'traces', 'fills', 'slots', 'keepouts', 'isolation', 'electrical',
                'mounts', 'mounts_mm', 'process', 'connections', 'capabilities', 'references', 'ties', 'budget'}
+    if schedule is not None:
+        allowed.add('copper_changed')
+        require(type(params.get('copper_changed', False)) is bool, '改铜标记必须为布尔值')
     require(not params.keys() - allowed, '未知铜审查参数 ' + str(sorted(params.keys() - allowed)[:3]))
     require(params.get('units', 'mil') == 'mil', '铜审查使用 mil')
     if 'source' in params or 'snapshot' in params:
         data = native(params, project)
     else:
         data = params
-    result = Review(data).run()
+    review = Review(data, schedule)
+    result = review.run(scope)
     if '_pcb' in data:
         folder = (Path(project).resolve() / data['source']).parent
         require(hardware_ir.inventory(folder) == data['_files'], '审查期间 PCB 已变化')
-    return result
+    return result, review if schedule is not None and scope == 'current' else None
 
 
 def _validate(value, depth=0):
@@ -692,28 +673,110 @@ def _validate(value, depth=0):
     return 1
 
 
-def evaluate(params: dict, *, project=None) -> dict:
+def _pending(result, code, message, subject='PCB'):
+    if len(result['unknown']) < 250:
+        result['unknown'].append(dict(code=code, subject=subject, message=message, at=None, layer=None))
+    else:
+        result['truncated'] = True
+    result['counts']['unknown'] += 1
+    if result['status'] == 'PASS':
+        result['status'] = 'UNVERIFIED'
+
+
+def _plan_review(params, result, review, schedule):
+    """Keep physical evidence separate from the supplied geometry and its verdict."""
+    before = params.get('before')
+    fields = ('source', 'snapshot', 'layers', 'outline', 'pads', 'holes', 'vias', 'traces',
+              'fills', 'slots', 'keepouts')
+    changed = True if params.get('copper_changed') else None
+    capacity = review.limit
+    if before is not None:
+        capacity += before.get('budget', DEFAULT_BUDGET)
+        changed = (changed or before.get('copper_changed', False)
+                   or result['pcb_sha256'] != result['before']['pcb_sha256']
+                   or any(params.get(k) != before.get(k) for k in fields))
+    # The displayed rows are capped. Scheduling must still see later missing evidence.
+    codes = review.codes
+    # Native POURED contours are a cache, even if there is one for every POUR.
+    cached = '_pcb' in review.d and bool(review.d.get('_pours') or review.d.get('fills'))
+    repour = cached or changed or bool(codes & {'missing_fill', 'incomplete_fill'})
+    required = []
+    if repour:
+        required.extend(['native_repour', 'native_readback', 'full_recheck', 'native_drc'])
+    elif schedule.goal == 'acceptance':
+        required.extend(['native_readback', 'native_drc'])
+    for task, triggers in (
+        ('return_path', {'reference_unknown', 'reference_missing', 'reference_unrouted',
+                         'reference_domain', 'split_reference', 'return_via'}),
+        ('thermal', {'connection_unknown', 'direct_connection', 'thermal_spokes', 'narrow_neck'}),
+        ('insulation', {'isolation_bridge', 'isolation_crossing', 'same_name_domains', 'clearance'}),
+    ):
+        if repour or schedule.goal == 'acceptance' or codes & triggers:
+            required.append(task)
+
+    geometry = result['status']
+    if schedule.policy == 'adaptive':
+        if repour:
+            _pending(result, 'native_repour_required', '填充新鲜度未证，需原生重铺、回读、全板复核及 DRC')
+        if schedule.goal == 'acceptance':
+            _pending(result, 'independent_evidence', '几何预检不能证明实际回流、温升、绝缘或原生 DRC')
+
+    # Finish both full-board reviews before spending any remaining steps on a local explanation.
+    cases = [f for f in result['findings'] if f['code'] in ('trace_cut', 'empty_copper')
+             and f.get('other') and review.rows[f['subject']].get('_kind') == 'trace']
+    local_count = 0
+    if cases and schedule.policy == 'adaptive':
+        if schedule.deferred:
+            schedule.deferred.append('local_copper')
+        else:
+            from .copper_graph import _from_review
+            local = result['local_review'] = _from_review(review, result, cases)
+            local_count = len(local['cases'])
+            if local_count < len(cases):
+                schedule.deferred.append('local_copper')
+    if schedule.deferred:
+        reason = '部分复核未完成，保留已发现的反例和待验项'
+    elif repour:
+        reason = '改铜、缺填充或仅有缓存轮廓，需同版原生重铺和独立复核'
+    elif cases:
+        reason = '仅对已定位到单孔的走线疑点追加局部铜路复核'
+    elif required:
+        reason = '按回读疑点或验收目标补充独立证据，几何连通仅限当前模型'
+    else:
+        reason = '已核对所给几何，未发现需单孔复核的走线疑点'
+    plan = schedule.report(reason, capacity=capacity, geometry_steps=result['spent'],
+                           baseline_steps=result.get('before', {}).get('spent', 0),
+                           local_candidates=len(cases), local_cases=local_count,
+                           native_repours=0)
+    plan.update(geometry_status=geometry, copper_changed=changed, native_repour_required=repour,
+                required=required, evidence=dict.fromkeys(
+                    ('native_repour', 'native_drc', 'return_path', 'thermal', 'insulation'), 'UNVERIFIED'))
+    return plan
+
+
+def evaluate(params: dict, *, project=None, adaptive=None) -> dict:
     """Evaluate a complete read-back, optionally rechecking a previous version as well."""
+    schedule = Schedule(adaptive) if adaptive is not None else None
     try:
         require(_validate(params) <= 160000, '审查输入超出预算')
-        result = _review(params, project)
+        result, review = _review(params, project, schedule)
         if 'before' in params:
-            previous = _review(params['before'], project)
+            previous, _ = _review(params['before'], project, schedule, 'before')
             require((previous['source'] == 'json') == (result['source'] == 'json'), '禁止混用工程与演示输入')
             result['before'] = previous
-            result['recheck'] = 'full'
+            result['recheck'] = 'incomplete' if schedule and schedule.deferred else 'full'
             if previous['unknown']:
-                if len(result['unknown']) < 250:
-                    result['unknown'].append(dict(code='baseline_unknown', subject='before',
-                                                  message='基线缺证，前后复验不完整', at=None, layer=None))
-                else:
-                    result['truncated'] = True
-                result['counts']['unknown'] += 1
-                if result['status'] == 'PASS':
-                    result['status'] = 'UNVERIFIED'
+                _pending(result, 'baseline_unknown', '基线缺证，前后复验不完整', 'before')
+        if schedule is not None:
+            result['scheduling'] = _plan_review(params, result, review, schedule)
+            if '_pcb' in review.d and 'local_review' in result:
+                folder = (Path(project).resolve() / review.d['source']).parent
+                require(hardware_ir.inventory(folder) == review.d['_files'], '局部复核期间工程已变化')
     except (ValueError, TypeError, KeyError, IndexError, AttributeError, OSError, OverflowError, GEOSException) as exc:
         result = dict(status='BLOCKED', authorized=False, findings=[], unknown=[
             dict(code='invalid_input', message=str(exc)[:300], subject='input', at=None, layer=None)])
+        if schedule is not None:
+            result['scheduling'] = schedule.report('输入或工程回读无效，无法确定铜审查范围')
     return dict(result, schema='reda.pcb.copper.v1', authorized=False,
                 scope='只读几何和声明工艺预检，未执行原生重铺、DRC、写回或制造放行')
 

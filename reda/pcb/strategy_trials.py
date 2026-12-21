@@ -50,18 +50,24 @@ def optimize(board,r,targets,baseline,*,recheck_local=None):
             if trial>=2 or not candidate:break
             continue
         seen.add(digest)
-        check=audit(copy,r)
-        eligible=(0<len(candidate)<=64 and not check['failures'] and not check['open'] and not misses)
+        scope=r.get('_scope')
         recheck=None
-        if recheck_local is not None and candidate:
-            recheck=recheck_local(board,copy,r,check)
-            if not recheck['consistent']:
-                misses.append('增量复核与全板结果不一致，拒绝候选')
-                eligible=False
+        if scope is not None:
+            check,recheck,reused=scope.check(board,copy,r,candidate,digest,audit,recheck_local)
+        else:
+            check=audit(copy,r)
+            if recheck_local is not None and candidate:
+                recheck=recheck_local(board,copy,r,check)
+        eligible=(0<len(candidate)<=64 and not check['failures'] and not check['open'] and not misses)
+        if recheck is not None and not (recheck['consistent'] or recheck.get('fallback_consistent')):
+            misses.append('增量复核与全板结果不一致，拒绝候选')
+            eligible=False
         trials.append(dict(version=trial+1,engine=r['engine'],operations=len(candidate),issues=misses,eligible=eligible,
                            **summary(check)))
         if recheck:
             trials[-1]['recheck']=recheck
+        if scope is not None:
+            trials[-1].update(audit_reused=reused,attempt=fingerprint(candidate))
         if eligible and (rank(check)<rank(best) or ((targets or clear or r['zones']) and not selected)):
             selected=trial+1
             best,steps=check,candidate

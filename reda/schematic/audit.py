@@ -104,6 +104,9 @@ def audit(folder,ir,intent):
     model=read(folder.parent,folder.name+'/'+folder.name+'.eprj3')
     if model['baseline']['failures'] or any(x['status']!='matched' for x in model['links']):
         raise ValueError('Hardware IR 冲突 '+str(model['baseline'])[:260])
-    return dict(status='pass',scope='engineering_schematic',pages=len(pages),parts=len(parts),
+    result = dict(status='pass',scope='engineering_schematic',pages=len(pages),parts=len(parts),
                 nets=len(ir['nets']),pins=len(intent),pads=count,release='BLOCKED',hardware='UNVERIFIED',
                 pending=model['baseline']['unknown'])
+    if 'reflow' in ir:
+        result['reflow'] = report['reflow']
+    return result

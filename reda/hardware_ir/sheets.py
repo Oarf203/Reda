@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from reda.checks.schematic import on_segment
-from reda.core.digest import fingerprint
+from reda.core.digest import fingerprint, sha
 from . import read,inventory,edit
 from .document import require, number
 from .layout import generate, units
@@ -46,14 +46,32 @@ def run(project,source,snapshot,groups,plan_id=None):
     folder=(project/source).parent
     rev=edit.Revision(folder,model)
     placed=generate(rev,groups)
+    local=isinstance(groups,dict)
+    if local:
+        from .sheet_reflow import verify as review_local
+        details=review_local(folder,model,groups,rev.docs)
+        expected=dict(model['files'])
+        expected.update({name:sha(doc.render()) for name,doc in rev.docs.items()})
+        require(expected!=model['files'],'局部重排没有有效改动')
+        digest=fingerprint(['sheet.local.v1',source,snapshot,groups,placed,expected])
+    else:
+        digest=fingerprint(['sheet.v1',source,snapshot,groups,placed])
     require(inventory(folder)==model['files'],'排版期间源文件变化')
-    digest=fingerprint(['sheet.v1',source,snapshot,groups,placed])
     if plan_id is None:
+        if local:
+            return dict(status='PASS',scope='局部排版计划',id=digest,authorized=False,**placed,**details)
         return dict(status='PASS',scope='排版计划',id=digest,placements=placed,authorized=False)
     require(plan_id==digest,'排版计划已过期')
     def verify(root,after):
+        if local:
+            require(after['intent']==model['intent'] and after['nets']==model['nets'],'局部重排改变网表')
+            require(review_local(root,after,groups)==details,'局部重排引脚或跨页端口回读不符')
+            require(after['files']==expected,'局部重排副本与预览不符')
+            return
         report=check(root,after)
         require(report['status']=='PASS' and model['nets']==after['nets'],'原理图回读失败 '+str(report)[:400])
     receipt=edit._apply(project,source,snapshot,[dict(op='generate_sheets',groups=groups)],(1,2),verify,
                         sheet_plan=True)
+    if local:
+        receipt=dict(receipt,**placed,**details)
     return dict(receipt,board_file=(Path(receipt['source']).parent/model['pcb']).as_posix())

@@ -34,6 +34,14 @@ python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
 
 **打开「动态 → 任务 → 待决定」**。输入一句愿望，先回答最影响方案的几个问题，也可以暂不回答，先查本地参考。比较器件时看整单实付与余料，比较布局时看锁定项与回流缺口。展开当前工程可查看哪些证据已过期。详见 [T 系列使用说明与离线回放](docs/T-CABA.md)。这些结果不会自动改板、下单或放行。
 
+**试用 [V＋W 决策中心](docs/VW-CABA.md)**。选「待决定 · 查证与修复 → 决策中心 · 查证与修复」，点「载入示例 → 只读预览」。无需模型或真实测板。先看建议、预算和必验项，预览不会创建会话。
+
+**[X 系列工程预审](docs/X-PREFLIGHT.md)**：在同一面板选择「工程预审 → 载入示例 → 只读分析」，或从「许愿与参考」带入原话。先看主要风险和优先反问，再决定是否将待查项带入决策中心。不会把几何检查、案例或仿真当作制造验收。
+
+**[Y 系列按需调度与增量复核](docs/Y-ACCEPTANCE.md)**：在「工程预审」选择目标、策略和预算。建议先用「影子调度」对照，再看执行明细、延期与可转交项。未指定策略仍走全量；配对计时未达到默认切换门槛。
+
+点「保存并开始本轮 → 执行下一步」，查看最近回执。示例中有网格点超限，判据 `grid` 从查证转入修复，硬阻断保留。可从「最近会话」重新打开。换用自己的 PCB 时，先核对同版计划，再到安全中心批准「仅一次」。只生成候选副本，原生 DRC 等失效项仍需复验。详见[动作参数、审批与恢复](docs/VW-CABA.md)。
+
 | 任务 | 操作与复核依据 |
 |---|---|
 | 明确需求 | [主代理](docs/AGENT.md)列出待确认项和验收条件。每道工序可单独配置模型，或继承项目配置。 |
@@ -73,11 +81,11 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-**v0.2.1 支持在原位置恢复运行、改名和删除模型配置，还可直接输入 API Key，由 Windows 加密保存。** 保留 S 系列受控仿真和 T 系列工程决策与复核。在「设计工具」查看仿真记录和模型库，在「动态 → 任务 → 待决定」查看关键问题和待补证据。
+**v0.3.0 新增决策中心、工程预审和按需调度。** 在「动态 → 任务 → 待决定」载入示例，无需模型密钥即可试用。保留受控仿真、恢复运行、模型配置管理和 Windows 本机密钥加密保存。
 
-[下载 Reda v0.2.1（Windows x64，49.5 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.2.1/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.2.1) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.2.1/SHA256SUMS.txt)
+[下载 Reda v0.3.0（Windows x64，49.6 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.3.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.3.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.3.0/SHA256SUMS.txt)
 
-SHA-256：`03a847f06658cbc35cf9b83dcc564033dc90876330c4c8f663431945255fdf6f`
+SHA-256：`15e7123ae5458e62e34a43bbd63b7045ddc59fece5d410ef8f79b65a0cbec8d1`（未进行代码签名）
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
@@ -111,6 +119,8 @@ Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模�
 每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
 
 ## 近期更新
+
+v0.3.0 · [V＋W 决策中心](docs/VW-CABA.md)可保存会话、比较候选并核对回执；[X 工程预审](docs/X-PREFLIGHT.md)把风险整理成优先反问；[Y 按需调度](docs/Y-ACCEPTANCE.md)可按目标安排复核，显示复用、延期和待补证据。默认全量，不自动放行。
 
 S-01～S-08 已接入「设计工具 → 仿真记录 / 模型库」。可用 ngspice 运行受控网表，并核对输入变化。未安装引擎时标记为未验证。仿真结果不代替实测。
 

@@ -33,9 +33,20 @@ def summarize(name,result) -> ToolResult:
     if name in ('engineering_sweep','engineering_compare'):
         return {k:v for k,v in result.items() if k!='inputs'}
     if name=='engineering_decide':
+        if result.get('mode')=='knowledge' and 'findings' in result:
+            brief={key:result[key] for key in ('mode','status','scope','authorized','production',
+                   'snapshot','input_digest','summary','selected','questions','stop') if key in result}
+            primary=next((r for r in result['findings'] if r['id']==result.get('selected')),None)
+            if 'scheduling' in result:
+                brief['scheduling']={k:result['scheduling'][k] for k in
+                                     ('goal','policy','reason','stats','next_offset')}
+            if primary:
+                brief['priority']={k:primary[k] for k in ('title','status','risk','reason','next','rules')}
+            return _compact(brief)
         keys = ('mode','status','revision','snapshot','input_digest','stop','next_check','scope',
                 'authorized','production','example','questions','unknown','actions','issues','findings',
-                'queries','candidates','blockers','failures','cost','coverage','cards','gaps')
+                'queries','candidates','blockers','failures','cost','coverage','cards','gaps',
+                'plan','proposals','rejected')
         return _compact({k:result[k][:3] if isinstance(result.get(k),list) else result[k]
                          for k in keys if k in result})
     if name=='engineering_progress':

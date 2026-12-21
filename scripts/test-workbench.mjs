@@ -132,6 +132,72 @@ async function expect(text) {
   console.log('PASS',text);
 }
 const click = selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+
+// Thirteen unconnected inputs produce two pages through the real knowledge bridge.
+async function checkScheduledPreflight(panel, action, shown) {
+  await action('工程预审');
+  const requires=Array.from({length:13},(_,i)=>'SIG'+String(i+1).padStart(2,'0'));
+  const fields={
+    '预审请求 JSON':JSON.stringify({design:{blocks:[{id:'U1',requires}]},experience:{blocks:{power:['U1']}}}),
+    '预审目标':'blocker','调度策略':'adaptive','限定领域':'design','搜索步数':'2','外部调用次数':'0'
+  };
+  await run(`(() => {
+    const box=${panel};
+    for(const [label,value] of Object.entries(${JSON.stringify(fields)})){
+      const field=box.querySelector('[aria-label="'+label+'"]');
+      if(!field || field.disabled)throw Error('预审控件不可用：'+label);
+      field.value=value;
+      field.dispatchEvent(new Event(field.tagName==='SELECT'?'change':'input',{bubbles:true}));
+    }
+  })()`);
+
+  const readPage=async (button,offset)=>{
+    await action(button);
+    await shown('完整预审回执');
+    const summary=await run(`${panel}.querySelector('.knowledge-schedule').textContent`);
+    assert.match(summary,/查阻断 · 按需调度/);
+    assert.ok(summary.includes('本页从第 '+(offset+1)+' 项开始'),summary);
+    await run(`[...${panel}.querySelectorAll('.knowledge-review > details > summary')]
+      .find(s=>s.textContent==='完整预审回执').click()`);
+    const receipt=JSON.parse(await wait('展开预审回执',()=>run(
+      `${panel}.querySelector('.knowledge-review > details[open] > pre')?.textContent`)));
+    assert.equal(receipt.mode,'knowledge');
+    assert.equal(receipt.authorized,false);
+    assert.equal(receipt.production,'BLOCKED');
+    const s=receipt.scheduling;
+    assert.equal(s.goal,'blocker');
+    assert.equal(s.policy,'adaptive');
+    assert.equal(s.limits.steps,2);
+    assert.equal(s.limits.external_calls,0);
+    assert.equal(s.actual_cost.external_calls,0);
+    assert.equal(s.actual_cost.steps,1);
+    assert.deepEqual(s.pending,['domain.experience']);
+    assert.equal(s.offset,offset);
+    assert.equal(s.eligible,requires.length);
+    assert.deepEqual(s.page_ids,receipt.findings.slice(offset,offset+12).map(f=>f.id));
+    return s;
+  };
+
+  const first=await readPage('只读分析',0);
+  const second=await readPage('下一页',12);
+  assert.ok(first.plan_id && first.plan_id===second.plan_id);
+  assert.equal(first.page_ids.length,12);
+  assert.equal(second.page_ids.length,1);
+  assert.equal(new Set([...first.page_ids,...second.page_ids]).size,requires.length);
+  await action('带入决策中心');
+  await shown('已带入提案草稿');
+  const draft=JSON.parse(await run(`${panel}.querySelector('[aria-label="决策请求 JSON"]').value`));
+  assert.equal(draft.mode,'propose');
+  assert.deepEqual(draft.decision.claims.map(c=>c.condition.topic),second.page_ids);
+  const restored=await readPage('返回预审本页',12);
+  assert.equal(restored.plan_id,second.plan_id);
+  assert.deepEqual(restored.page_ids,second.page_ids);
+  assert.deepEqual(await run(`${JSON.stringify(Object.keys(fields))}.map(label=>
+    ${panel}.querySelector('[aria-label="'+label+'"]').value)`),Object.values(fields));
+  assert.deepEqual((await readPage('上一页',0)).page_ids,first.page_ids);
+  console.log('PASS: Y scheduled preflight, focused steps, paged draft and return');
+}
+
 try {
   const port = await wait('WebView2',()=>{
     for (const folder of [join(profile,'EBWebView'),profile]) {
@@ -165,8 +231,8 @@ try {
   const previewDecision = async key=>{
     await run("(()=>{const box="+decisions+",s=box.querySelector('select');s.value="+JSON.stringify(key)+";s.onchange();box.querySelector('button').click()})()");
     await shown('合成示例，非本项目证据');
-    await run(decisions+".querySelectorAll('.record-tools')[1].querySelector('button').click()");
-    await shown('完整结果与版本');
+    await run("[..."+decisions+".querySelectorAll('button')].find(b=>['只读分析','只读预览','更新问题'].includes(b.textContent)).click()");
+    await shown(key==='knowledge'?'完整预审回执':'完整结果与版本');
   };
   await previewDecision('wish');
   await shown('拔线后也要亮');
@@ -187,8 +253,34 @@ try {
   await shown('真实模型 0 / 2');
   await previewDecision('decision');
   await shown('未决负担');
-  await run("(()=>{const s="+decisions+".querySelector('select');s.value='project';s.onchange()})()");
-  await shown('查看工序');
+  await previewDecision('knowledge');
+  await shown('主要风险');
+  await shown('禁止生产放行');
+  await shown('优先反问');
+  await run("[..."+decisions+".querySelectorAll('button')].find(b=>b.textContent==='带入决策中心').click()");
+  await shown('已带入提案草稿');
+  await run("[..."+decisions+".querySelectorAll('button')].find(b=>b.textContent==='只读预览').click()");
+  await shown('主要矛盾');
+  console.log('PASS: X preflight, evidence boundaries and V/W draft preview');
+  await previewDecision('propose');
+  const vwAction = async text => {
+    await shown(text);
+    await run("[..."+decisions+".querySelectorAll('button')].find(b=>b.textContent==="+JSON.stringify(text)+").click()");
+  };
+  await vwAction('保存并开始本轮');
+  await vwAction('暂停本轮');
+  await vwAction('继续本轮');
+  await vwAction('执行下一步');
+  await shown('最近回执');
+  await shown('硬反例 1');
+  console.log('PASS: V/W proposal, pause, resume and actual grid refutation');
+  const showProjectDecisions=async ()=>{
+    await run(`(()=>{const s=${decisions}.querySelector('[aria-label="决策类型"]');s.value='project';s.dispatchEvent(new Event('change'))})()`);
+    await shown('查看工序');
+  };
+  await showProjectDecisions();
+  await checkScheduledPreflight(decisions,vwAction,shown);
+  await showProjectDecisions();
   await run(decisions+".open=false");
   console.log('PASS: decision cards, draft answers, order totals and copper evidence');
   const skillsMenu = async()=>{

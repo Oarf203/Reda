@@ -159,6 +159,16 @@ def compare(project,actor,index,sid):
     return dict(comparison=token,rows=ranked,shortlist=shortlist,gaps=gaps,lessons=snapshot['lessons'])
 
 
+def design_inputs(report):
+    """Keep independent board views apart, including contradictory netlists."""
+    result = []
+    for board in report.get('boards', []):
+        source = board.get('profile_source') or board['file']
+        parts = [analysis.design_part(check, source=source) for check in board['constraints']]
+        result.append(dict(file=board['file'], sha256=board['sha256'], design=dict(parts=parts)))
+    return result
+
+
 def run(project,actor,name,params):
     if isinstance(params,str):
         params = json.loads(params,object_pairs_hook=unique_object)
@@ -180,7 +190,8 @@ def run(project,actor,name,params):
             candidate = index.get('candidate',key)
             files = index.get('files',key,[])
             if name=='reference_inspect':
-                return dict(candidate=candidate,files=files,analysis=index.get('analysis',key,{}))
+                report = index.get('analysis',key,{})
+                return dict(candidate=candidate,files=files,analysis=report,design_inputs=design_inputs(report))
             if name=='reference_fetch':
                 if not files and candidate['source']!='local':
                     resource = '下载 · '+candidate['origin']+' · '+key

@@ -4,7 +4,7 @@ from reda.core.jsonio import parse_json, mapping, store,load_json
 from reda.core.locks import writer
 from reda.ops import driver
 from .semantics import compile_design, port_index
-from . import workflow,layout,native
+from . import workflow,layout,native,reflow
 
 
 def execute(project,name,args):
@@ -28,10 +28,13 @@ def execute(project,name,args):
     else:
         ir=compile_design(content,root)
         pages=layout.groups(ir)
-        port_index(ir,pages)
+        ports=port_index(ir,pages)
         relative='design.json'
         result=dict(pages=pages,nets=len(ir['nets']),parts=len(ir['components']),
                     choices={k:v['chosen']['code'] for k,v in ir['components'].items()})
+        if 'reflow' in ir:
+            _,result['reflow']=reflow.prepare(ir,pages,root/workflow.POINTER)
+            result['ports']={n:v for n,v in ports.items() if len(v['pages'])>1}
     with writer(root):
         path=root/relative
         if security.safe_path(root,relative)!=path:

@@ -11,7 +11,7 @@ from reda.ops import driver
 from reda.hardware_ir import checked,inventory
 from .semantics import compile_design, port_index
 from . import review
-from . import native,layout,audit
+from . import native,layout,audit,reflow
 
 POINTER='native-schematic.json'
 
@@ -41,7 +41,14 @@ def render(root,folder,ir,intent,live,retry):
     frozen=review.freeze(ir,intent)
     pages=layout.groups(ir,12 if retry else 20)
     ports=port_index(ir,pages)
-    planned=[]
+    placement, trace, affected = ir, None, set()
+    order = list(range(len(pages)))
+    if 'reflow' in ir:
+        placement, trace = reflow.prepare(ir, pages, root/POINTER, retry)
+        if trace['mode']=='local':
+            affected = set(trace['affected'])
+        order.sort(key=lambda i: affected.isdisjoint(pages[i]))
+    planned=[None]*len(pages)
     manifest=native.seed(folder,len(pages))
     devices={}
     deferred=[]
@@ -55,14 +62,16 @@ def render(root,folder,ir,intent,live,retry):
             if not result['board']:
                 raise ValueError('未找到工程板卡')
             devices.update(result['devices'])
-        for index,refs in enumerate(pages):
+        for index in order:
+            refs=pages[index]
             def update(phase,**kw):
                 progress(root,phase,page=index+1,total=len(pages),refs=refs,**kw)
             update('placement')
-            parts,boxes=layout.place(ir,refs,devices,220 if retry else 120)
+            local = not affected.isdisjoint(refs)
+            parts,boxes=layout.place(placement,refs,devices,220 if retry else 120,local=local)
             geometry=go('place',page=index,parts=parts)['geometry']
-            routes,nc=layout.route(ir,geometry,boxes,retry)
-            planned.append(review.planned(ir,intent,geometry,boxes,routes,nc,ports))
+            routes,nc=layout.route(ir,geometry,boxes,retry,prefer_short=local)
+            planned[index]=review.planned(ir,intent,geometry,boxes,routes,nc,ports)
             labels=[[net,line[1]] for net,line,visible in routes if visible]
             if live and (nc or labels):
                 deferred.append((index,nc,labels))
@@ -88,6 +97,8 @@ def render(root,folder,ir,intent,live,retry):
     for path in (folder/'sch').rglob('*.esch2'):
         driver.validate(path)
     report=dict(drc=result['drc'],devices=devices,pages=pages,live=live,planned=planned)
+    if trace is not None:
+        report['reflow']=trace
     report['drawing']=review.review(folder,ir,intent,report)
     if report['drawing']['frozen']!=frozen:
         raise ValueError('独立引脚意图发生变化')
@@ -188,7 +199,10 @@ def build(root,mode='source',previous=''):
                         pass  # The staging directory is already excluded from board discovery.
                 repeated=any(a['reason']==reason for a in attempts)
                 attempts.append(dict(name=name,reason=reason))
-                if repeated or not reason.startswith(('图面冲突','网表差异','原理图结构异常')):
+                retryable = ('图面冲突','网表差异','原理图结构异常')
+                if 'reflow' in ir:
+                    retryable += ('锁定器件坐标冲突',)
+                if repeated or not reason.startswith(retryable):
                     break
         progress(root,'failed',attempts=attempts)
         return dict(status='BLOCKED',attempts=attempts,release='BLOCKED',previous=previous)

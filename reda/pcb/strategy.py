@@ -28,7 +28,33 @@ def _date(value):
         return None
 
 
-def _screen(row,r):
+def _process_width(board,r):
+    """Smallest effective search stroke, including both legs of requested pairs."""
+    from .rules import net_width
+    if not r.get('net_widths'):
+        return r['width']
+    from collections import Counter
+    pads=Counter(p.net for p in board.pads() if p.net)
+    wired={c.net for c in board.copper if c.kind!='pad'}
+    requested=set(r['route'] or [n for n,count in pads.items() if count>1 and n not in wired])
+    requested.update(r['reroute'])
+    for pair in r['pairs']:
+        if requested.intersection(pair):
+            requested.update(pair)
+    return min((net_width(r,n) for n in requested),default=r['width'])
+
+
+def _limits(r,src):
+    # Enforce the intersection, never relax a stricter project constraint.
+    limits=dict(r.get('fab_limits',{}))
+    for key in _LIMITS:
+        value=src[key]
+        combine=min if key=='max_aspect' else max
+        limits[key]=combine(limits.get(key,value),value)
+    return limits
+
+
+def _screen(row,r,width):
     from .geometry import rectangle
     layers=row.get('layers')
     missing=[]
@@ -50,7 +76,7 @@ def _screen(row,r):
     if (type(layers) is not int or not 2<=layers<=16 or not isinstance(roles,str)
             or len(roles)!=layers or set(roles)-set('SGP') or 'S' not in roles):
         missing.append('layers/stack')
-    checks={'min_width_mil':r['width'],'min_gap_mil':min(r['clearance'],r.get('trace_gap',r['clearance'])),
+    checks={'min_width_mil':width,'min_gap_mil':min(r['clearance'],r.get('trace_gap',r['clearance'])),
             'min_drill_mil':r['drill'],'min_ring_mil':(r['via']-r['drill'])/2,
             'max_aspect':r['thickness_mm']/(r['drill']*.0254)}
     margins={}
@@ -70,7 +96,7 @@ def _screen(row,r):
                 snapshot=fingerprint(row),spent=0)
 
 
-def _processes(board,r,rows,allowance,targets):
+def _processes(board,r,rows,allowance,targets,*,schedule=None):
     """Keep the board's outer layer IDs. A trial cannot create a new physical stack-up."""
     from .audit import audit
     for src,row in zip(r['strategy'].get('processes',[]),rows):
@@ -100,9 +126,14 @@ def _processes(board,r,rows,allowance,targets):
         if not signals or any(c.kind=='trace' and c.layers[0] not in signals for c in work.copper):
             row.update(status='CONFLICT',conflicts=['现有走线层与候选信号层不兼容'])
             continue
-        opts=dict(r,signal_layers=signals,planes=src.get('planes',r['planes']),copper=src['copper_um']/25.4)
+        opts=dict(r,signal_layers=signals,planes=src.get('planes',r['planes']),
+                  copper=src['copper_um']/25.4,fab_limits=_limits(r,src))
         baseline=audit(work,opts)
+        if schedule:
+            work,opts=schedule.bind(work,opts)
         run=_trial(work,opts,targets,baseline,'astar',allowance,True)
+        if schedule and run['selected']:
+            _independent(work,opts,run,baseline,schedule)
         check=run['result']
         row.update(spent=run['spent'],budget=allowance,vias=check['vias'],length_mil=check['length_mil'])
         issues=[m for v in run['versions'] for m in v['issues']]
@@ -131,7 +162,7 @@ def _processes(board,r,rows,allowance,targets):
 
 def _neighbors(before,after,r):
     """Find the closure of changed copper over both old and new interaction graphs."""
-    from shapely import STRtree
+    from .geometry import CopperIndex
     from .rules import hints
     def group(board):
         by_net=defaultdict(list)
@@ -144,38 +175,55 @@ def _neighbors(before,after,r):
     groups=r['groups']+r['pairs']+hints(r['classes'])
     grounds=[n for n,k in r['classes'].items() if k=='ground']
     high=[n for n,k in r['classes'].items() if k in ('fast','clock','memory')]
-    if grounds:groups=groups+[grounds+high+[n for pair in r['pairs'] for n in pair]]
+    if grounds:groups=groups+[grounds+high+r.get('reference_nets',[])+[n for pair in r['pairs'] for n in pair]]
     for group_names in groups:
         for n in group_names:
             edges[group_names[0]].add(n)
             edges[n].add(group_names[0])
-    for board in (before,after):
-        tree=STRtree([c.shape for c in board.copper])
-        touched=0
-        for i,c in enumerate(board.copper):
-            if i%256==0:security.checkpoint()
-            near=tree.query(c.shape,predicate='dwithin',distance=r['clearance'])
-            touched+=len(near)
-            require(touched<=2000000,'增量复核邻接预算耗尽')
-            for j in near:
-                d=board.copper[int(j)]
-                if c.net!=d.net and set(c.layers)&set(d.layers):edges[c.net].add(d.net)
+    # Electrical loops link every pin of the participating components. The
+    # electrical evaluator itself always sees the whole reconstructed board.
+    for row in r['electrical']:
+        if row.get('refs'):
+            nets={p.net for b in (before,after) for p in b.pads() if p.ref in row['refs'] and p.net}
+            if nets:
+                root=min(nets)
+                edges[root].update(nets)
+                for n in nets:edges[n].add(root)
+    index=before._index or CopperIndex(before)
+    views=((old,index.overlay(before)),(new,index.overlay(after)))
+    distance=max(r['clearance'],r.get('trace_gap',0))
+    touched=0
     queue=list(affected)
     while queue:
         n=queue.pop()
+        security.checkpoint()
+        for by_net,view in views:
+            for c in by_net[n]:
+                for d in view.near(c.shape,distance):
+                    touched+=1
+                    if touched>2000000:return changed,set(r['classes'])
+                    if c.net!=d.net and not set(c.layers).isdisjoint(d.layers):
+                        edges[n].add(d.net)
         for other in edges[n]-affected:
             affected.add(other)
             queue.append(other)
     return changed,affected
 
 
-def recheck_local(before,after,r,full):
+def recheck_local(before,after,r,full,*,previous_rules=None):
     """Re-audit whole affected nets. Reuse only unchanged, disconnected audit partitions."""
     from .audit import audit
     from .electrical import inspect
+    from .router import hpwl
+    from .strategy_trials import rank
+    from .strategy_schedule import rule_key
     all_nets=set(r['classes'])
     changed,affected=_neighbors(before,after,r)
-    if (any(c.net not in all_nets for c in before.copper+after.copper) or before.unknown
+    if ((previous_rules is not None and rule_key(previous_rules)!=rule_key(r))
+            or any(c.net not in all_nets or c.kind not in ('trace','pad','via')
+            for c in before.copper+after.copper) or before.unknown or after.unknown
+            or before.pours or after.pours or before.fills or after.fills
+            or before.physical!=after.physical or before.routable!=after.routable
             or before.keepouts!=after.keepouts or before.layers!=after.layers
             or before.outline!=after.outline or before.rules!=after.rules):
         affected=all_nets
@@ -190,21 +238,27 @@ def recheck_local(before,after,r,full):
                        groups=[g for g in r['groups'] if g[0] in names])
             return audit(view,rules)
         cache=r.get('_unchanged',{})
-        key=tuple(sorted(unchanged))
+        key=(rule_key(r),tuple(sorted(unchanged)))
         if key not in cache:cache[key]=partition(before,unchanged)
         a,b=cache[key],partition(after,affected)
-        metrics={**a['nets'],**b['nets']}
+        merged={**a['nets'],**b['nets']}
+        metrics={n:merged[n] for n in r['classes']}
         errors=set(a['failures']+b['failures'])
         notes=sorted(set(a['unknown']+b['unknown']))
         electrical=inspect(after,r,metrics,errors)
+        holes=sum(v['vias'] for v in metrics.values())
         groups={(g['kind'],tuple(g['nets'])):g for g in a['groups']+b['groups']}
         check=dict(status='FAIL' if errors else 'UNVERIFIED' if notes else 'PASS',
                    failures=sorted(errors),unknown=notes,nets=metrics,electrical=electrical,
+                   length_mil=round(sum(v['length_mil'] for v in metrics.values()),4),
+                   vias=holes,hpwl=hpwl(after,r['classes']),
+                   score=max(0,100-12*len(errors)-3*len(notes)-min(10,holes*.25)),
                    groups=[groups[(kind,tuple(group))] for kind in ('pair','length')
                            for group in r['pairs' if kind=='pair' else 'groups']],
                    open=[n for n in r['classes'] if metrics[n]['islands']>1])
-    keys=('status','failures','open','unknown','nets','groups','electrical')
+    keys=('status','failures','open','unknown','nets','groups','electrical','length_mil','vias','hpwl','score')
     mismatch=[k for k in keys if check[k]!=full[k]]
+    if rank(check)!=rank(full):mismatch.append('rank')
     return dict(changed=sorted(changed),affected=sorted(affected),reused=sorted(unchanged),
                 mode='incremental' if unchanged else 'full',status=check['status'],
                 full_status=full['status'],consistent=not mismatch,mismatch=mismatch)
@@ -249,6 +303,11 @@ def _protection(board,r,targets):
 def _trial(board,r,targets,initial,engine,budget,local):
     from .strategy_trials import optimize,summary
     opts=dict(r,engine=engine,budget=budget,_local=local,_unchanged={},_origins=board.parts)
+    if '_scope' in r:
+        schedule=r['_scope'].schedule
+        schedule.stats['trials']+=1
+        if schedule.disabled:
+            board=replace(board,_index=None)
     try:
         return optimize(board,opts,targets,initial,recheck_local=recheck_local)
     except ValueError as exc:
@@ -280,14 +339,46 @@ def _margin(board,steps,r):
     return round(min(limits)-r['clearance'],5) if limits else None
 
 
-def plan(board,r,targets,initial,blockers):
+def _independent(board,r,run,initial,schedule):
+    """Replay from the input, without sharing copper indices or audit results."""
+    from .audit import audit
+    security.checkpoint()
+    clean=replace(board,_index=None)
+    fresh=audit(_replay(clean,run['steps']),{k:v for k,v in r.items() if k!='_scope'})
+    schedule.stats['independent_audits']+=1
+    if fresh!=run['result']:
+        fields=sorted(k for k in fresh.keys()|run['result'].keys() if fresh.get(k)!=run['result'].get(k))
+        schedule.difference(run['steps'],fields,'replay',r)
+        for v in run['versions']:
+            if v['version']==run['selected']:
+                v['eligible']=False
+                v['issues'].append('独立回放与全板审计不一致，拒绝候选')
+        run.update(selected=0,steps=[],result=initial,recheck=None)
+        return False
+    run['result']=fresh
+    return True
+
+
+def plan(board,r,targets,initial,blockers,*,adaptive=None):
+    """Shared offline and project entry. Caller supplies validated scheduling options."""
+    if adaptive is None:
+        return _plan(board,r,targets,initial,blockers,None)
+    from .strategy_schedule import Schedule
+    schedule=Schedule(adaptive,r['budget'])
+    result=_plan(board,r,targets,initial,blockers,schedule)
+    return schedule.finish(result)
+
+
+def _plan(board,r,targets,initial,blockers,schedule):
     """Plan on independent clones. No operation from a hypothetical stack is publishable."""
     from .router import priority
     from .strategy_trials import rank,summary
+    from .strategy_schedule import jobs,job_name,frontier
     cfg=r['strategy']
     fixed,blocked=_protection(board,r,targets)
     if not cfg.get('restore'):blockers.extend(blocked)
-    rows=[_screen(row,r) for row in cfg.get('processes',[])]
+    width=_process_width(board,r)
+    rows=[_screen(row,r,width) for row in cfg.get('processes',[])]
     result=dict(selected=0,steps=[],result=initial,spent=0,versions=[],engines={},selected_engine=None)
     detail=dict(status='UNVERIFIED',authorized=False,processes=rows,preferred_process=None,
                 fixed=fixed,locked_nets=sorted(n for n in board.locked_nets if n),
@@ -297,21 +388,56 @@ def plan(board,r,targets,initial,blockers):
     if not rows:detail['gaps'].append('缺少板厂与装配厂能力快照及报价')
     if not cfg.get('as_of') and rows:detail['gaps'].append('缺少评估日期 as_of')
     pending=sum(row['status']=='PENDING' for row in rows)
-    count=2*len(r['engines'])+pending
-    allowance=r['budget']//count
+    queue=[(engine,local) for engine in r['engines'] for local in (False,True)]
+    limit=schedule.limit if schedule else r['budget']
+    active=schedule and schedule.active
+    feasible=active and schedule.goal=='feasible'
+    if schedule:
+        report=schedule.report
+        proposed,omitted=jobs(board,r)
+        if schedule.policy=='shadow':
+            report['shadow']=dict(order=[job_name(*job) for job in proposed],skipped=omitted)
+            report['reason']='影子调度，仅记录建议，全量对照裁决'
+        if active and schedule.goal in ('feasible','compare'):
+            queue=proposed
+            report['skipped'].update(omitted)
+            report['reason']='按剩余搜索步动态分配，保留对照结果'
+    count=len(queue)+pending
+    allowance=limit//count
+    if active and schedule.goal in ('feasible','compare') and limit:
+        allowance=max(1,allowance)
     detail['budget_per_trial']=allowance
-    if blockers or cfg.get('restore') or not allowance:
+    inspect_only=active and schedule.goal=='blocker'
+    if blockers or cfg.get('restore') or inspect_only or not allowance:
         if blockers:detail.update(status='BLOCKED',gaps=detail['gaps']+blockers)
+        elif inspect_only and not cfg.get('restore'):
+            if initial['failures']:
+                detail.update(status='BLOCKED')
+                detail['gaps'].extend(initial['failures'])
+                report['counterexample']=initial['failures'][0]
         elif not cfg.get('restore'):
             detail['status']='BUDGET_EXHAUSTED'
             detail['gaps'].append('预算不足以等分给所有对照和工艺试布')
         for row in rows:
             if row['status']=='PENDING':row['status']='NOT_RUN'
+        if schedule:
+            reason=('保护条件阻断' if blockers else '恢复原板' if cfg.get('restore') else
+                    '仅核查基板阻断，未搜索修复' if inspect_only else '搜索预算不足')
+            report['reason']=reason
+            report['skipped'].update({job_name(*job):reason for job in queue})
+            report['skipped'].update({'process:'+row['id']:reason for row in rows if row['status']=='NOT_RUN'})
         detail['gaps'].extend(_gaps(r,initial))
         detail['tradeoffs'].append('保留原板，未生成写入操作')
         return result
-    if pending:
-        detail['preferred_process']=_processes(board,r,rows,allowance,targets)
+    if pending and (feasible or limit<count):
+        for row in rows:
+            if row['status']=='PENDING':
+                row['status']='NOT_RUN'
+                reason='优先试布当前基板' if feasible else '搜索预算不足'
+                row['gaps'].append(reason)
+                report['skipped']['process:'+row['id']]=reason
+    elif pending:
+        detail['preferred_process']=_processes(board,r,rows,allowance,targets,schedule=schedule)
         result['spent']=sum(row['spent'] for row in rows)
     for row in rows:
         detail['gaps'].extend(row['id']+' · '+s for s in row['gaps']+row['conflicts'])
@@ -320,27 +446,60 @@ def plan(board,r,targets,initial,blockers):
     if rows and not detail['preferred_process']:
         detail['gaps'].append('无证据充分且报价可比的优选工艺')
     runs={}
-    for engine in r['engines']:
-        for local in (False,True):
-            security.checkpoint()
-            name=('local_' if local else 'legacy_')+engine
-            run=_trial(board,r,targets,initial,engine,allowance,local)
-            runs[name]=run
-            result['spent']+=run['spent']
-            for version in run['versions']:
-                result['versions'].append(dict(version,trial=name))
-            issues=sorted({m for v in run['versions'] for m in v['issues']})
-            result['engines'][name]=dict(selected=run['selected'],budget=allowance,spent=run['spent'],
-                                          issues=issues,operations=len(run['steps']),
-                                          margin_mil=_margin(board,run['steps'],r) if run['selected'] else None,
-                                          candidate=fingerprint(run['steps']) if run['selected'] else None,
-                                          quality=summary(run['result']),native_drc='UNVERIFIED')
+    if schedule:
+        board,r=schedule.bind(board,r)
+    verified=False
+    for i,(engine,local) in enumerate(queue):
+        name=job_name(engine,local)
+        if active and schedule.goal in ('feasible','compare'):
+            remaining=limit-result['spent']
+            if not remaining or (feasible and verified):
+                report['skipped'][name]='已独立复核可行候选' if verified else '搜索预算耗尽'
+                continue
+            allowance=max(1,remaining//(len(queue)-i))
+        security.checkpoint()
+        run=_trial(board,r,targets,initial,engine,allowance,local)
+        if feasible and run['selected'] and _independent(board,r,run,initial,schedule):
+            if not run['result']['unknown']:
+                verified=True
+                report['reason']='候选已独立复核，停止可行性搜索'
+        runs[name]=run
+        result['spent']+=run['spent']
+        for version in run['versions']:
+            result['versions'].append(dict(version,trial=name))
+        issues=sorted({m for v in run['versions'] for m in v['issues']})
+        result['engines'][name]=dict(selected=run['selected'],budget=allowance,spent=run['spent'],
+                                      issues=issues,operations=len(run['steps']),
+                                      margin_mil=_margin(board,run['steps'],r) if run['selected'] else None,
+                                      candidate=fingerprint(run['steps']) if run['selected'] else None,
+                                      quality=summary(run['result']),native_drc='UNVERIFIED')
     valid=[name for name,run in runs.items() if run['selected']]
+    def order(k):
+        return (rank(runs[k]['result']),len(runs[k]['steps']),-(result['engines'][k]['margin_mil'] or 0))
+    if schedule:
+        if schedule.policy=='shadow':
+            schedule.shadow(runs,proposed,initial,rows)
+        if schedule.goal=='compare':
+            report['frontier']=frontier(runs,result['engines'])
+        # Preserve the original tie order even if a cheap engine ran first.
+        valid.sort(key=lambda k:(r['engines'].index(k.split('_',1)[1]),k.startswith('local_')))
     if valid:
         # Compare only independently audited, complete variants. Retain old engine on ties.
-        winner=min(valid,key=lambda k:(rank(runs[k]['result']),len(runs[k]['steps']),
-                                       -(result['engines'][k]['margin_mil'] or 0)))
+        winner=min(valid,key=order)
         best=runs[winner]
+        if schedule and not feasible and not _independent(board,r,best,initial,schedule):
+            suspect=result['engines'][winner]['candidate']
+            for name,engine in result['engines'].items():
+                if engine['candidate']!=suspect:continue
+                engine.update(selected=0,candidate=None,operations=0,quality=summary(initial),margin_mil=None)
+                engine['issues'].append('独立回放不一致，拒绝候选')
+                for version in result['versions']:
+                    if version['trial']==name and version.get('attempt')==suspect:
+                        version['eligible']=False
+            detail.update(status='BLOCKED')
+            detail['gaps'].extend(['独立回放不一致，保留原板',*_gaps(r,initial)])
+            report.pop('frontier',None)
+            return result
         result.update(selected=best['selected'],steps=best['steps'],result=best['result'],selected_engine=winner)
         detail['recheck']=best['recheck']
         chosen=best['result']
@@ -430,10 +589,13 @@ def _board(data,options):
     return board,r
 
 
-def evaluate(params:dict)->dict:
+def evaluate(params:dict,*,adaptive=None)->dict:
     """Accept JSON only. No paths, project access, authorization or native EDA execution."""
     base=dict(schema='reda.pcb.strategy.v1',status='UNVERIFIED',authorized=False,unit='mil',
               native_drc='UNVERIFIED',tradeoffs=[],gaps=[])
+    if isinstance(adaptive,dict):
+        base['scheduling']=dict(goal=adaptive.get('goal','compare'),policy=adaptive.get('policy','full'),
+                                reason='输入或工具检查失败，未执行搜索',stats=dict(steps=0,spent=0))
     try:
         from .audit import audit
         require(isinstance(params,dict) and not set(params)-{'board','options'} and
@@ -445,7 +607,7 @@ def evaluate(params:dict)->dict:
         baseline=audit(board,r)
         blockers=[]
         if len(r['movable'])>64:blockers.append('超过单轮布局容量')
-        result=plan(board,r,{},baseline,blockers)
+        result=plan(board,r,{},baseline,blockers,adaptive=adaptive)
         after=_replay(board,result['steps'])
         detail=result.pop('strategy')
         report=dict(base,**detail,**result,baseline=baseline,baseline_id=fingerprint(params['board']),

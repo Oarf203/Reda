@@ -10,7 +10,8 @@ from shapely.ops import unary_union,linemerge
 from reda.core import security
 from reda.hardware_ir.edit import require
 from .geometry import Obstacles, point, track, via, rectangle
-from .electrical import preference
+from .electrical import pin_loop_issues, preference
+from .rules import FIXED_ROLES, fabrication_issues, net_width, reference_planes, width_issue
 
 
 def hpwl(board,classes):
@@ -31,6 +32,8 @@ def priority(board,r):
     bottlenecks={p.net for p in pads if p.ref in r['fanout']}
     loops={ref for row in r['electrical'] if row['kind'] in ('loop','bypass') for ref in row['refs']}
     critical={p.net for p in pads if p.ref in loops} | set(r['current_ma'])
+    critical.update(row[key] for row in r['electrical'] if row['kind']=='pin_loop'
+                    for key in ('supply_net','return_net'))
     sensitive={row['net'] for row in r['electrical'] if row['kind'] in ('sense','timing')}
     pairs={n for pair in r['pairs'] for n in pair}
     return {n:0 if n in bottlenecks else 1 if n in critical or kind=='power' else
@@ -38,10 +41,25 @@ def priority(board,r):
             for n,kind in r['classes'].items()}
 
 
+def _referenced_pad(pad,planes,r,dx=0,dy=0):
+    origin=Point(pad.center[0]+dx,pad.center[1]+dy).buffer(net_width(r,pad.net)/2)
+    return any(k in pad.layers and k in planes and planes[k].covers(origin) for k in r['signal_layers'])
+
+
 def placement(board,r,variant,targets):
-    boxes=board.bounds()
-    traces={c.net for c in board.copper if c.kind!='pad'}
     selected=list(dict.fromkeys([*targets,*r['movable']]))
+    if not selected:return []
+    boxes=board.bounds()
+    routed={c.net for c in board.copper if c.kind!='pad'} | board.locked_nets
+    required=set(r.get('reference_nets',()))
+    planes=reference_planes(r) if required else {}
+    fixed=set(board.locked)|set(r['fixed'])
+    fixed.update(k for k,v in (r.get('strategy') or {}).get('roles',{}).items() if v in FIXED_ROLES)
+    fixed.update(p.ref for p in board.pads() if p.net in routed or len(p.layers)>1)
+    # Reject the entire move list before translating even one pad.
+    for ref in selected:
+        require(ref not in fixed and ref in boxes,
+                ref+' 已固定、缺少几何或已有走线，无法移动')
     if variant%2:selected.reverse()
     if r.get('_local'):
         order=priority(board,r)
@@ -54,9 +72,9 @@ def placement(board,r,variant,targets):
     for ref in selected:
         security.checkpoint()
         local=[p for p in board.pads() if p.ref==ref]
+        referenced=[p for p in local if p.net in required]
         nets={p.net for p in local if p.net}
-        require(ref not in board.locked and ref not in r['fixed'] and ref in boxes and not nets&traces,
-                ref+' 已固定、缺少几何或已有走线，无法移动')
+        pitch=max((net_width(r,n) for n in nets),default=r['width'])
         x,y=board.parts[ref]
         neighbors=[p for p in board.pads() if p.ref!=ref and p.net in nets]
         if ref in targets:
@@ -90,11 +108,12 @@ def placement(board,r,variant,targets):
             shape=affinity.translate(boxes[ref],a-x,b-y)
             if not interior.covers(shape) or (not obstacles.is_empty and shape.distance(obstacles)<r['clearance']):continue
             if (a,b)!= (x,y) and (a,b) in board.parts.values():continue
+            if referenced and not all(_referenced_pad(p,planes,r,a-x,b-y) for p in referenced):continue
             cost=sum(math.dist((a,b),p.center)*(.1 if r['classes'][p.net]=='ground' else 1) for p in neighbors)
             # Prefer a free routing channel around the envelope, capped at one track pitch.
             deficit=0
             if r.get('_local') and not obstacles.is_empty:
-                deficit=max(0,2*r['clearance']+r['width']-shape.distance(obstacles))
+                deficit=max(0,2*r['clearance']+pitch-shape.distance(obstacles))
             rank=penalty(a,b),cost+deficit,math.dist((x,y),(a,b)),a,b
             if best is None or rank<best[0]:best=(rank,a,b,shape)
         require(best is not None,ref+' 没有满足板框和避让要求的位置')
@@ -103,6 +122,21 @@ def placement(board,r,variant,targets):
             board.move(ref,a,b)
             moves.append(dict(op='place_components',ref=ref,x=a,y=b))
     return moves
+
+
+class RoutingSpace(Obstacles):
+    """For declared nets the full stroke must stay inside the layer's reference area."""
+    def __init__(self,board,net,r):
+        super().__init__(board,net,r['clearance'])
+        self.planes=None
+        if net in r.get('reference_nets',()):
+            self.planes=r['_planes'] if '_planes' in r else reference_planes(r)
+
+    def clear(self,shape,layers):
+        if self.planes is not None and len(layers)==1:
+            plane=self.planes.get(layers[0])
+            if plane is None or not plane.covers(shape):return False
+        return super().clear(shape,layers)
 
 
 def direct(start,end,layer,free,r):
@@ -121,7 +155,8 @@ def channel(board,net,start,end,r,budget,variant):
     layers=[k for k in r['signal_layers'] if k in start.layers and k in end.layers]
     if not layers or start.center==end.center:return None
     if variant%2:layers.reverse()
-    free=Obstacles(board,net,r['clearance'])
+    free=RoutingSpace(board,net,r)
+    width=net_width(r,net)
     x,y=start.center
     a,b=end.center
     def paths():
@@ -143,7 +178,7 @@ def channel(board,net,start,end,r,budget,variant):
         if budget[0]%32==0:security.checkpoint()
         line=LineString(points)
         if not line.is_simple:continue
-        shape=line.buffer(r['width']/2)
+        shape=line.buffer(width/2)
         for layer in layers:
             if free.clear(shape,(layer,)):
                 return [(*p,layer) for p in points]
@@ -151,8 +186,11 @@ def channel(board,net,start,end,r,budget,variant):
 
 
 def search(board,net,start,end,r,budget,variant):
-    free=Obstacles(board,net,r['clearance'])
+    free=RoutingSpace(board,net,r)
+    if net in r.get('net_widths',{}):r=dict(r,width=net_width(r,net))
     layers=r['signal_layers'][::(-1 if variant%2 else 1)]
+    if free.planes is not None:
+        layers=[k for k in layers if k in free.planes]
     if budget[0]<=0:return None
     budget[0]-=1
     for k in layers:
@@ -220,12 +258,13 @@ def compress(points):
 def emit(board,net,path,r):
     steps=[]
     pts=[]
+    width=net_width(r,net)
     def flush():
         xy=compress(pts)
         if len(xy)<2:return
         require(len(xy)<=256,'单条布线路径超过 256 点')
-        steps.append(dict(op='route_pcb',net=net,layer=layer,points=xy,width=r['width']))
-        board.copper.extend(track(net,layer,a,b,r['width']) for a,b in zip(xy,xy[1:]))
+        steps.append(dict(op='route_pcb',net=net,layer=layer,points=xy,width=width))
+        board.copper.extend(track(net,layer,a,b,width) for a,b in zip(xy,xy[1:]))
     layer=path[0][2]
     for x,y,k in path:
         if layer!=k:
@@ -277,7 +316,8 @@ def paired(board,pads,pair,r,budget):
     dx,dy=end.center[0]-x,end.center[1]-y
     span=math.hypot(dx,dy)
     if span<1e-6 or (dx and dy and not math.isclose(abs(dx),abs(dy),abs_tol=1e-6)):return []
-    pitch=r['width']+r['gap']
+    widths=[net_width(r,n) for n in pair]
+    pitch=sum(widths)/2+r['gap']
     for sign in (1,-1):
         sx,sy=-sign*dy*pitch/span,sign*dx*pitch/span
         offset=[(p.center[0]+sx,p.center[1]+sy) for p in pads[a]]
@@ -285,9 +325,9 @@ def paired(board,pads,pair,r,budget):
                    for order in (pads[b],pads[b][::-1])):continue
         for layer in r['signal_layers']:
             if not all(layer in p.layers for p in pads[a]+pads[b]):continue
-            free=[Obstacles(board,n,r['clearance']) for n in pair]
+            free=[RoutingSpace(board,n,r) for n in pair]
             for paths in parallel_paths(start.center,end.center,offset,pitch,r,budget):
-                shapes=[LineString(path).buffer(r['width']/2) for path in paths]
+                shapes=[LineString(path).buffer(w/2) for path,w in zip(paths,widths)]
                 if shapes[0].distance(shapes[1])<r['clearance']-1e-7:continue
                 if not all(f.clear(s,(layer,)) for f,s in zip(free,shapes)):continue
                 work=board.clone()
@@ -301,6 +341,9 @@ def paired(board,pads,pair,r,budget):
 
 def route(board,r,variant,budget):
     steps,misses=[],[]
+    issues=fabrication_issues(r)+pin_loop_issues(board,r['electrical'])
+    if issues:return [],issues
+    if r.get('reference_nets'):r=dict(r,_planes=reference_planes(r))
     pads=defaultdict(list)
     existing={c.net for c in board.copper if c.kind!='pad'}
     for p in board.pads():
@@ -328,6 +371,20 @@ def route(board,r,variant,budget):
     jobs=pairs+names
     if order:jobs.sort(key=lambda job:min(order[n] for n in job) if isinstance(job,list) else order[job])
     for n in jobs:
+        blocked=[]
+        members=n if isinstance(n,list) else [n]
+        for net in members:
+            width=net_width(r,net)
+            issue=width_issue(board,r,width)
+            if issue:blocked.append(f'{net} {issue} ({width} mil)')
+            if net in r.get('reference_nets',()):
+                layers=set(r['signal_layers']) & r['_planes'].keys()
+                if not layers:blocked.append(net+' 无参考平面证据')
+                elif any(not _referenced_pad(p,r['_planes'],r) for p in pads[net]):
+                    blocked.append(net+' 焊盘出线跨参考平面缺口')
+        if blocked:
+            misses.extend(blocked)
+            continue
         if isinstance(n,list):
             route_pair(n)
             continue
@@ -354,8 +411,8 @@ def route(board,r,variant,budget):
             end=(pin.center[0]+dx,pin.center[1]+dy)
             layer=pin.layers[0]
             require(len(pin.layers)==1 and layer in r['signal_layers'],'扇出需要单面信号焊盘')
-            shape=LineString([pin.center,end]).buffer(r['width']/2)
-            require(Obstacles(work,n,r['clearance']).clear(shape,(layer,)),'扇出路径受阻')
+            shape=LineString([pin.center,end]).buffer(net_width(r,n)/2)
+            require(RoutingSpace(work,n,r).clear(shape,(layer,)),'扇出路径受阻')
             new.extend(emit(work,n,[(*pin.center,layer),(*end,layer)],r))
             pending[i]=replace(pin,center=end)
         latest=pending.pop(0)
@@ -418,24 +475,27 @@ def tune(board,steps,r):
         for n,length in lengths.items():
             extra=max(lengths.values())-length
             if extra<=r['tolerance'] or any(n in pair for pair in r['pairs']):continue
-            free=Obstacles(board,n,r['clearance'])
+            free=RoutingSpace(board,n,r)
+            width=net_width(r,n)
             for step in steps:
                 if step.get('net')!=n or step['op']!='route_pcb' or len(step['points'])!=2:continue
+                # Length tuning cannot repair a stroke searched under another rule.
+                if step['width']!=width:continue
                 a,b=step['points']
                 span=math.dist(a,b)
                 h=extra/(2*(math.sqrt(2)-1))
-                if h*2+r['width']*4>span:continue
+                if h*2+width*4>span:continue
                 u,v=(b[0]-a[0])/span,(b[1]-a[1])/span
                 lead=(span-2*h)/4
                 def offset(t,w):return [a[0]+u*t-v*w,a[1]+v*t+u*w]
                 for side in (1,-1):
                     pts=[a,offset(lead,0),offset(lead+h,h*side),offset(span-lead-h,h*side),offset(span-lead,0),b]
                     layer=step['layer']
-                    if not free.clear(LineString(pts).buffer(r['width']/2),(layer,)):continue
+                    if not free.clear(LineString(pts).buffer(width/2),(layer,)):continue
                     old=next(c for c in board.copper if c.net==n and c.kind=='trace' and
                              c.path==(tuple(a),tuple(b)) and c.layers==(layer,))
                     board.copper.remove(old)
-                    board.copper.extend(track(n,layer,p,q,r['width']) for p,q in zip(pts,pts[1:]))
+                    board.copper.extend(track(n,layer,p,q,width) for p,q in zip(pts,pts[1:]))
                     step['points']=pts
                     break
                 if len(step['points'])>2:break

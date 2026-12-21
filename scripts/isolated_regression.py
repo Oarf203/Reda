@@ -20,7 +20,7 @@ def main(args):
         env['PYTHONPATH'] = os.pathsep.join([str(root/'tests'), str(root), env.get('PYTHONPATH','')])
         if args==['--desktop']:
             env['REDA_PYTHON'] = sys.executable
-            checks = [['node','scripts/test-ui-state.mjs'], [sys.executable,'-B','-m','unittest','test_canvas','test_pcb','test_design','test_synthesis','test_inverter','test_workspace','test_e3_index',
+            checks = [['node','scripts/test-ui-state.mjs'], ['node','scripts/test-decisions.mjs'], [sys.executable,'-B','-m','unittest','test_canvas','test_pcb','test_design','test_synthesis','test_inverter','test_workspace','test_e3_index',
                        'test_application','test_operations','test_library',
                        'test_agent_routing','test_native','test_tool_progress'],
                       *[['node','--check',str(path)] for path in [*sorted((root/'ui').glob('*.js')),

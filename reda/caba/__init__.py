@@ -4,7 +4,11 @@ from reda.core.digest import encode, fingerprint
 
 
 def _module(mode):
-    if mode == 'parts':
+    if mode == 'knowledge':
+        from reda import knowledge as module
+    elif mode == 'propose':
+        from . import proposals as module
+    elif mode == 'parts':
         from reda.hardware_ir import selection as module
     elif mode == 'strategy':
         from reda.pcb import strategy as module
@@ -23,10 +27,10 @@ def _module(mode):
     return module
 
 
-def _board(module, params, project, snapshot):
+def _board(module, params, project, snapshot, **kwargs):
     from reda.hardware_ir import read, read_scope
     with read_scope():
-        result = module.evaluate(params, project=project)
+        result = module.evaluate(params, project=project, **kwargs)
         if snapshot is not None:
             for row in (result, result.get('before', {})):
                 if not row.get('source') or not row.get('snapshot'):
@@ -48,6 +52,13 @@ def evaluate(params, *, project=None, actor='project', snapshot=None):
         body = dict(params)
         mode = body.pop('mode', 'project')
         token = fingerprint(params)
+        kwargs = {}
+        # T study already uses a boolean adaptive flag for low-rank fitting.
+        if 'adaptive' in body and not (mode == 'study' and type(body['adaptive']) is bool):
+            from . import adaptive
+            kwargs['adaptive'] = adaptive.parse(body.pop('adaptive'), mode)
+            if mode == 'study' and 'fit' in body:
+                body['adaptive'] = body.pop('fit')
         if mode == 'project':
             from .project import review
             result = review(project,body,snapshot)
@@ -55,12 +66,16 @@ def evaluate(params, *, project=None, actor='project', snapshot=None):
             module = _module(mode)
             if body.get('example') is True and len(body)==1:
                 return dict(mode=mode, example=module.example(), authorized=False, status='EXAMPLE')
-            if mode == 'wish':
+            if mode == 'knowledge':
+                result = module.evaluate(body,project=project,snapshot=snapshot,**kwargs)
+            elif mode == 'wish':
                 result = module.evaluate(body,project=project,actor=actor)
             elif mode in ('parts','copper'):
-                result = _board(module,body,project,snapshot)
+                result = _board(module,body,project,snapshot,**kwargs)
             else:
-                result = module.evaluate(body)
+                result = module.evaluate(body,**kwargs)
+            if kwargs:
+                adaptive.receipt(result, kwargs['adaptive'])
         response = dict(result, mode=mode, input_digest=token, authorized=False)
         if len(encode(response).encode())>2*1024*1024:
             raise ValueError('回执超过 2 MiB，请减少候选、搜索预算或拆分工况')

@@ -21,8 +21,15 @@ def compile_design(design, root):
         return expand(design, root)
     ir = expand({k:v for k,v in design.items() if k != 'schematic'}, root)
     hints = design['schematic']
-    if not isinstance(hints, dict) or hints.keys() - {'symbols', 'nets'}:
+    if not isinstance(hints, dict) or hints.keys() - {'symbols', 'nets', 'reflow'}:
         raise ValueError('原理图约束格式无效')
+    if 'reflow' in hints:
+        refs = hints['reflow']
+        if (type(refs) is not list or not refs or
+                any(type(r) is not str or r not in ir['components'] for r in refs)
+                or len(set(refs)) != len(refs)):
+            raise ValueError('局部重排需要非空、无重复的已知位号列表')
+        ir['reflow'] = sorted(refs, key=natural)
     symbols, nets = hints.get('symbols', {}), hints.get('nets', {})
     if not isinstance(symbols, dict) or not isinstance(nets, dict):
         raise ValueError('原理图约束缺少对象')
@@ -145,8 +152,13 @@ def port_index(ir, pages):
             if rule.get('drivers'):
                 flow = 'out' if pin in rule['drivers'] else 'in'
             ports[sheet[ref]].append(dict(pin=pin, direction=flow))
-        if len(ports)>1 and rule.get('scope')=='page':
+        scope = rule.get('scope','auto')
+        if scope not in ('auto','page','project'):
+            raise ValueError('标签作用域不明 '+net)
+        if len(ports)>1 and scope=='page':
             raise ValueError('页内网络跨页重名 '+net)
+        if len(ports)>1 and 'reflow' in ir and scope!='project':
+            raise ValueError('跨页端口须明确 project 标签作用域 '+net)
         result[net] = dict(kind=types[net],domain=rule.get('domain', net),
                            scope='project' if len(ports)>1 else rule.get('scope','page').replace('auto','page'),
                            pages=[dict(page=i, endpoints=ports[i]) for i in sorted(ports)])

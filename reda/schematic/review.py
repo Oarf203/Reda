@@ -183,8 +183,14 @@ def readback(path, ir, intent, refs, index, devices):
                          schematic.point(body,'endX','endY')))
     expected = {k:v for k,v in intent.items() if k.split('.')[0] in refs}
     must_label = [n for n,v in index.items() if len(v['pages'])>1 or v['kind'] in ('power','ground')]
-    return dict(check_page(expected,pins,marks,segments,labels,must_label,boxes,directions),
-                page=page['page'],schematic=page['schematic'],positions=positions)
+    result = dict(check_page(expected,pins,marks,segments,labels,must_label,boxes,directions),
+                  page=page['page'],schematic=page['schematic'],positions=positions)
+    if 'reflow' in ir:
+        # The native adapter uses visible project labels as off-sheet ports.
+        # Bind the port index to their saved locations, never to a route hint.
+        result['ports'] = {n:[list(p) for net,p in labels if net==n]
+                           for n in result['islands'] if len(index[n]['pages'])>1}
+    return result
 
 
 def review(folder, ir, intent, report):
@@ -208,6 +214,20 @@ def review(folder, ir, intent, report):
         result.append(data)
     roles,anchors,edges = topology(ir)
     xy = {r:p for row in result for r,p in row['positions'].items()}
+    if 'reflow' in ir:
+        trace = report['reflow']
+        if trace['mode'] not in ('local','full') or trace['requested']!=ir['reflow']:
+            raise ValueError('重排范围记录不符')
+        if trace['mode']=='local':
+            fixed = trace['fixed']
+            affected = set(trace['affected'])
+            locked = {r for r,c in ir['components'].items() if c.get('locked')}
+            if (not set(ir['reflow'])<=affected<=xy.keys() or
+                    fixed.keys()!=((xy.keys()-affected)|locked) or
+                    any(xy.get(r)!=pt for r,pt in fixed.items())):
+                raise ValueError('图面冲突 局部重排改变了保留坐标')
+        if sum(row['pins'] for row in result)!=len(intent):
+            raise ValueError('网表差异 回读未覆盖全部引脚')
     sheet = {ref:i for i,refs in enumerate(pages,1) for ref in refs}
     moved = [ref for ref,c in ir['components'].items() if 'x' in c and xy[ref]!=[c['x'],c['y']]]
     support = {ref:dict(anchor=anchor,role=roles[ref],same_page=sheet[ref]==sheet[anchor],

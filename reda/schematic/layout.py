@@ -62,7 +62,7 @@ def translate(rect,x,y):
     return [x+l,y+b,x+r,y+t]
 
 
-def place(ir,refs,devices,spacing=120):
+def place(ir,refs,devices,spacing=120,*,local=False):
     parts = ir['components']
     roles, anchors, edges = topology(ir)
     shapes, margins, positions, occupied = {}, {}, {}, {}
@@ -132,6 +132,20 @@ def place(ir,refs,devices,spacing=120):
             for sign in ((1,-1) if roles[ref]=='decoupling' else (-1,1)):
                 for dx in (0,w+spacing,-w-spacing):
                     trials.append(((left+right-l-r)/2+dx, top+spacing-b if sign>0 else bottom-spacing-t))
+        elif local:
+            # Keep a short two-terminal link near its fixed peer even when
+            # the existing drawing is far from the default grid origin.
+            for pair in local_nets:
+                if len(pair)!=2 or ref not in pair:
+                    continue
+                peer = pair[1] if pair[0]==ref else pair[0]
+                if peer not in occupied or not parts[peer].get('locked'):
+                    continue
+                left,_,right,_ = occupied[peer]
+                xs = [left-spacing-r,right+spacing-l]
+                if refs.index(peer)<refs.index(ref):
+                    xs.reverse()
+                trials.extend((px,positions[peer][1]) for px in xs)
         for ax,ay in trials:
             # A symbol's bounding box may have fractional edges. Snap generated
             # origins before clearance checks, never the pins or a locked origin.
@@ -226,7 +240,7 @@ def label_box(pt, text):
     return [pt[0],pt[1],pt[0]+6*len(text),pt[1]+9]
 
 
-def route(ir,geometry,boxes,stubs=False):
+def route(ir,geometry,boxes,stubs=False,*,prefer_short=False):
     if not geometry or set(geometry)!=set(boxes):
         raise ValueError('放置后位号不全')
     ends, nc, points = defaultdict(list), [], {}
@@ -316,7 +330,11 @@ def route(ir,geometry,boxes,stubs=False):
             if path and clear(middle,net,set()):
                 cost = sum(distance(u,v) for u,v in zip(path,path[1:]))+40*(len(path)-2)
                 options.append((cost,middle,path))
-        for _,middle,path in sorted(options):
+        for cost,middle,path in sorted(options):
+            # Include exits and bends. Nearby exit points alone can hide a
+            # long detour around another symbol.
+            if prefer_short and cost > limit:
+                break
             if need_label:
                 # Use an interior vertex, never a label on the remote pin itself.
                 if label(b,net):
@@ -340,7 +358,9 @@ def route(ir,geometry,boxes,stubs=False):
                 continue
             score = sum(distance(a,b) for line in tree for a,b in zip(line,line[1:]))
             options.append((score+40*sum(len(line)-2 for line in tree),tree))
-        for _,tree in sorted(options):
+        for cost,tree in sorted(options):
+            if prefer_short and cost > limit*(len(pins)-1):
+                break
             index = None
             if need_label:
                 index = next((i for i,line in enumerate(tree) if label(line[1],net)),None)
@@ -362,7 +382,10 @@ def route(ir,geometry,boxes,stubs=False):
         while remaining:
             local = [remaining.pop(0)]
             if not stubs and len({r for r,_,_ in pins})>1:
-                for pin in remaining.copy():
+                candidates = remaining.copy()
+                if prefer_short:
+                    candidates.sort(key=lambda p:(distance(local[0][2],p[2]),natural(p[0]),p[1]))
+                for pin in candidates:
                     if len(local)<8 and all(distance(pin[2],p[2])<=limit for p in local):
                         local.append(pin)
                         remaining.remove(pin)

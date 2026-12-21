@@ -48,6 +48,37 @@ def matches(query, candidate, extra=''):
     return matched, len(groups)
 
 
+def design_part(check, *, source):
+    """Project a supply_checks row onto design.parts without importing a verdict.
+
+    Keep pin voltages local to the checked ordering code. A board's requested
+    input range, file revision and manual revision are independent facts.
+    """
+    model = check.get('model')
+    rail = dict(source=source)
+    part = dict(ref=check['ref'], supply=rail)
+    if not model:
+        return part
+    part['mpn'] = rail['mpn'] = model
+    pins = check.get('pins', {})
+    if pins and all(pins.values()):
+        rail['pins'] = dict(pins)
+    if 'actual_v' in check:
+        rail['actual_v'] = list(check['actual_v'])
+    if check.get('source') and 'recommended_v' in check:
+        sheet = dict(mpn=model, source=check['source'], recommended_v=list(check['recommended_v']))
+        rule = electrical._builtin(model)
+        if rule and rule['source'] == sheet['source'] and rule['supply_v'] == sheet['recommended_v']:
+            # Only the library's exact, sourced part rule binds these pins.
+            revision = re.match(r'^TI ([A-Z]+[0-9]+[A-Z]+) ', rule['source'])
+            if revision:
+                sheet['revision'] = revision[1]
+            if pins.get(rule['positive']) == 'BAT' and pins.get(rule['negative']) == 'GND':
+                rail['topology'] = 'direct'
+        part['datasheet'] = sheet
+    return part
+
+
 def analyze(index, candidate, files):
     result = dict(boards=[], manuals=[], facts={}, warnings=list(candidate['warnings']),
                   version=fingerprint(files))

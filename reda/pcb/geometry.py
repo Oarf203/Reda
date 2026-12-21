@@ -94,6 +94,8 @@ class Board:
     rules: dict = field(default_factory=dict)
     fills: list = field(default_factory=list)
     keepouts: list = field(default_factory=list)
+    # Only bounded strategy clones carry an index. Source boards stay untouched.
+    _index: object = field(default=None,repr=False,compare=False)
 
     def pads(self):
         return [p for p in self.copper if p.kind=='pad']
@@ -311,15 +313,56 @@ def extract(path,ir):
     return board
 
 
+class CopperIndex:
+    """Immutable base copper. Clones retain the identities of untouched primitives."""
+    def __init__(self,board):
+        self.items=tuple(board.copper)
+        self.ids={id(c) for c in self.items}
+        self.tree=STRtree([c.shape for c in self.items])
+
+    def overlay(self,board):
+        return CopperOverlay(self,board)
+
+
+class CopperOverlay:
+    """Exclude removed shapes and index only additions, including translated pads."""
+    def __init__(self,base,board):
+        self.base=base
+        self.live={id(c) for c in board.copper}
+        self.extra=[c for c in board.copper if id(c) not in base.ids]
+        self.delta=STRtree([c.shape for c in self.extra]) if self.extra else None
+
+    def near(self,shape,distance):
+        for j in self.base.tree.query(shape,predicate='dwithin',distance=distance):
+            c=self.base.items[int(j)]
+            if id(c) in self.live:
+                yield c
+        if self.delta is not None:
+            for j in self.delta.query(shape,predicate='dwithin',distance=distance):
+                yield self.extra[int(j)]
+
+
 class Obstacles:
     def __init__(self,board,net,clearance):
         self.edge=board.outline.buffer(-clearance)
+        self.clearance=clearance
+        self.overlay=None
+        if board._index is not None:
+            self.net=net
+            self.overlay=board._index.overlay(board)
+            self.keepouts=STRtree(board.keepouts)
+            return
         self.solids={}
         for layer in board.layers:
             self.solids[layer]=STRtree(board.keepouts+[c.shape for c in board.copper
                                       if c.net!=net and layer in c.layers])
-        self.clearance=clearance
 
     def clear(self,shape,layers):
+        if self.overlay is not None:
+            distance=self.clearance-1e-7
+            return (self.edge.covers(shape)
+                    and not len(self.keepouts.query(shape,predicate='dwithin',distance=distance))
+                    and not any(c.net!=self.net and not set(layers).isdisjoint(c.layers)
+                                for c in self.overlay.near(shape,distance)))
         return self.edge.covers(shape) and all(not len(self.solids[k].query(
             shape,predicate='dwithin',distance=self.clearance-1e-7)) for k in layers)

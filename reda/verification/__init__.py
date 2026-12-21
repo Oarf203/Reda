@@ -3,17 +3,15 @@ import json
 from pathlib import Path
 import re
 
-from reda import acceptance, skills
-from reda.checks import drc, netlist
-from reda.core import security
-from reda.core.jsonio import _unique_object, load_json
-from reda.hardware_ir import checked, service, read_scope
-from reda.ops.edit_journal import applied
-from reda.references.catalog import Index, fingerprint, sha
-from reda.skills.registry import require
+# Candidate previews import verification.candidate_contracts. Delay the H-05
+# executor, storage and project readers until an actual recheck needs them.
+from reda.core.digest import fingerprint, sha
 
 
 def _record(project,operation):
+    from reda.core import security
+    from reda.ops.edit_journal import applied
+    from reda.skills.registry import require
     require(isinstance(operation,str) and re.fullmatch('[a-f0-9]{32}',operation),'需要 H5 操作编号')
     require((project/'.pipeline').resolve()==project/'.pipeline','项目状态目录不能是链接')
     actor,detail = applied(project,operation)
@@ -22,6 +20,9 @@ def _record(project,operation):
 
 
 def _bind(project,folder,result):
+    from reda import skills
+    from reda.references.catalog import Index
+    from reda.skills.registry import require
     require(result.get('schema')=='reda.skills.v1' and result.get('status')=='pending_verification'
             and result.get('authorized') is False,'仅接受已执行且待复验的 H5 回执')
     actor,detail = _record(project,result['operation_id'])
@@ -50,12 +51,18 @@ def _bind(project,folder,result):
 
 
 def _compare(project,params,receipt):
+    from reda.hardware_ir import service
+    from reda.skills.registry import require
     actual = service.execute(project,'compare_design',dict(source=params['source'],candidate=receipt['source']))
     require(actual['before']==params['snapshot'] and actual['after']==receipt['snapshot'] and
             fingerprint(actual['delta'])==fingerprint(receipt['delta']),'工程或候选副本已变化，旧回执失效')
 
 
 def _pins(project,model):
+    from reda.checks import netlist
+    from reda.core.jsonio import _unique_object
+    from reda.hardware_ir import checked
+    from reda.skills.registry import require
     if not model['enet']:
         return dict(status='UNVERIFIED',reason='缺少独立导出网表')
     path = (project/model['source']).parent/model['enet']
@@ -81,6 +88,10 @@ def _pins(project,model):
 
 
 def _drc(project,path,model):
+    from reda.checks import drc
+    from reda.core.jsonio import load_json
+    from reda.hardware_ir import checked
+    from reda.skills.registry import require
     if not path:
         return dict(status='UNVERIFIED',reason='无本版 PCB DRC 报告')
     file = checked(project,str(path))
@@ -97,7 +108,8 @@ def _drc(project,path,model):
 
 def _simulate(model,criterion,request):
     """Run the fixed 555 template with values from this candidate. A measured period is model evidence only."""
-    from reda import simulation
+    from reda import acceptance, simulation
+    from reda.skills.registry import require
     keys = {'model','vcc','tolerance'}
     require(isinstance(request,dict) and {'model','vcc'}<=set(request)<=keys,'仿真请求只接受 model、vcc、tolerance')
     branches = [b for b in model['branches'] if b['kind']=='timer_rc' and 'period_s' in b.get('nominal',{})]
@@ -128,6 +140,7 @@ def _simulate(model,criterion,request):
 
 
 def _criteria(criteria,model,selected,simulated=None):
+    from reda import acceptance
     rows = []
     for c in criteria['criteria']:
         row = dict(id=c['id'],label=c['label'],target=c['target'],priority=c['priority'],
@@ -150,14 +163,17 @@ def _criteria(criteria,model,selected,simulated=None):
     return rows
 
 
-@read_scope()
 def verify(project,folder,result,*,drc_file=None,check_format=False,propose=False,simulate=None):
+    from reda import skills
+    from reda.core import security
+    from reda.hardware_ir import checked, read_scope, service
+    from reda.skills.registry import require
     project = Path(project).resolve(strict=True)
     active = security.ACTIVE.get()
     if active and Path(active[0]).resolve()!=project:
         raise security.AccessDenied('禁止跨项目复验')
     actor = active[1] if active else 'project'
-    with security.session(project,actor),security.guard(project,actor,'analysis','H6 候选复验'):
+    with read_scope(),security.session(project,actor),security.guard(project,actor,'analysis','H6 候选复验'):
         preview,params = _bind(project,folder,result)
         receipt = result['receipt']
         _compare(project,params,receipt)
@@ -214,6 +230,7 @@ def verify(project,folder,result,*,drc_file=None,check_format=False,propose=Fals
 def recheck(project,folder,result,previous_folder,previous,*,drc_file=None,check_format=False,simulate=None):
     """Bind the two approved operations by regenerating the exact H4 repair review."""
     from .repair import outcome
+    from reda.skills.registry import require
     before = verify(project,previous_folder,previous,propose=True)
     after = verify(project,folder,result,drc_file=drc_file,check_format=check_format,simulate=simulate)
     receipt = result['receipt']

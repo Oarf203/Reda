@@ -58,7 +58,13 @@ def dashboard(action, project='', stage='', artifact=''):
         resource=security.safe_path(directory,artifact).relative_to(directory).as_posix()
     if action=='import_board':
         resource=action+': '+Path(artifact).name
-    with security.guard(directory,actor,security.classify(action),resource,[stage,artifact]):
+    permission = security.classify(action)
+    if action == 'engineering_session':
+        from reda.core.jsonio import parse_json
+        data = parse_json(artifact)
+        if isinstance(data,dict) and data.get('op') in ('get','recent'):
+            permission = 'read'
+    with security.guard(directory,actor,permission,resource,[stage,artifact]):
         return _dashboard(action,project,stage,artifact)
 
 
@@ -206,6 +212,12 @@ def _dashboard(action, project='', stage='', artifact=''):
         return templates.list_all()
     if action == 'stage_audit':
         return stages.catalog.audit(directory, artifact or 100)
+    if action in ('engineering_session','engineering_apply_candidate'):
+        from reda.application.candidate_flow import handle
+        from reda.core.jsonio import parse_json
+        if stage and stage != 'project':
+            raise ValueError('候选操作仅限项目级待决定面板')
+        return handle(directory,parse_json(artifact),apply=action=='engineering_apply_candidate')
     if action == 'engineering_decide':
         from reda.caba import evaluate
         from reda.core.jsonio import parse_json
@@ -263,7 +275,7 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('engineering_decide','sim_plan','sim_run','sim_import_model','save_profile','configure') and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
                 raise ValueError('请求输入超过 512 KiB')

@@ -23,6 +23,8 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    if name=='engineering_session':return 'project'
+    if name=='engineering_apply_candidate':return 'copy'
     action = action_for(name)
     if action is not None:
         return action
@@ -264,8 +266,8 @@ def manage(project,agent,command,args):
             if not row or choice not in ('once','task','project','rejected','revoked'):raise ValueError('审批已过期或无效')
             if choice!='revoked' and (row['state']!='pending' or stopped):raise ValueError('审批已处理或已停止')
             if choice=='task' and not row['task']:raise ValueError('没有关联任务')
-            if choice in ('task','project') and row['action']=='copy' and row['resource'].startswith('H5 '):
-                raise ValueError('技能执行仅限单次授权')
+            if choice in ('task','project') and row['action']=='copy' and row['resource'].startswith(('H5 ', 'VW ')):
+                raise ValueError('技能执行或候选副本仅限单次授权')
             if choice in ('task','project') and row['action'] in ('archive','share','publish'):raise ValueError('此操作仅限单次授权')
             db.execute('UPDATE approvals SET state=?,expires=? WHERE id=?',(choice,now+(2592000 if choice=='project' else 1800),row['id']))
             if choice=='revoked':

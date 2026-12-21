@@ -5,6 +5,8 @@ import json
 import math
 import re
 
+from .review_schedule import Schedule
+
 EPS = 1e-8
 MAX_BODIES = 96
 MAX_PAIRS = 5000
@@ -263,7 +265,7 @@ def _part(p, params, outline, kernel, issue):
     return (ref, box, tol), _port(p, world, tol, issue)
 
 
-def _screen(params, kernel=None):
+def _screen(params, kernel=None, schedule=None):
     token = _json_id(params)
     _require(type(params) is dict and params.get('unit') == 'mm'
              and params.get('schema', 'reda.mechanical.v1') == 'reda.mechanical.v1',
@@ -280,6 +282,8 @@ def _screen(params, kernel=None):
     refs = [_label(p['ref']) for p in parts+obstacles]
     _require(len(set(refs)) == len(refs), '位号重复')
     budget = _budget(params, 'pair_budget', MAX_PAIRS)
+    if schedule is not None and schedule.limit is not None:
+        budget = min(budget, schedule.limit)
     solid_budget = _budget(params, 'solid_budget', MAX_SOLIDS)
     issues = []
     cost = dict(pairs=0, excluded=0, candidates=0, solid_checks=0, sweeps=0)
@@ -365,17 +369,81 @@ def _screen(params, kernel=None):
                 scope='assembly_screening', unit='mm')
 
 
-def _run(params, kernel=None):
+def _run(params, kernel=None, schedule=None):
     try:
-        return _screen(params, kernel)
+        return _screen(params, kernel, schedule)
     except (TypeError, AttributeError, ValueError, KeyError, OverflowError) as exc:
         return dict(status='INVALID', authorized=False,
                     issues=[dict(code='INVALID_INPUT', severity='unknown', detail=str(exc)[:256])])
 
 
-def evaluate(params: dict) -> dict:
-    """Desktop API. Passive JSON only, never load a STEP file or trust a claimed result."""
-    return _run(params)
+def _plan_solids(params, result, schedule):
+    """Plan only unresolved pairs. A binding is never evidence of a loaded solid."""
+    if result['status'] == 'INVALID':
+        return schedule.report('装配输入无效，未申请实体检查')
+    cost, issues = result['cost'], result['issues']
+    schedule.spend(cost['pairs'] + cost['sweeps'])
+    missing = {i['ref'] for i in issues if i['code'] in ('MODEL_MISSING', 'MODEL_BINDING_MISMATCH')}
+    pose = {i['ref'] for i in issues if i['code'] in ('POSE_MISSING', 'TOP_MIRROR', 'BOTTOM_MIRROR')}
+    stale = any(i['code'] == 'STALE_SNAPSHOT' for i in issues)
+    parts = {p['ref'] for p in params['parts']}
+    limit = params.get('solid_budget', MAX_SOLIDS)
+    requests = 0
+    reviews = []
+    unexamined = 0
+    for issue in issues:
+        if issue['code'] == 'PAIR_BUDGET':
+            unexamined = issue['required'] - schedule.used
+            schedule.deferred.append('envelope_pairs')
+        if issue.get('method') != 'envelope':
+            continue
+        a, b = issue['ref'], issue['other']
+        pair = {a, b}
+        if stale:
+            state = 'stale_snapshot'
+        elif pair & missing:
+            state = 'needs_model'
+        elif pair & pose:
+            state = 'needs_pose'
+        elif not pair <= parts:
+            state = 'needs_obstacle_geometry'
+        elif requests >= limit:
+            state = 'deferred'
+            if 'solid_review' not in schedule.deferred:
+                schedule.deferred.append('solid_review')
+        else:
+            requests += 1
+            state = 'requested' if schedule.policy == 'adaptive' else 'would_request'
+        reviews.append(dict(ref=a, other=b, code=issue['code'], state=state))
+        if schedule.policy == 'adaptive':
+            # An overlap of bounding boxes is not a witnessed solid collision.
+            issue['severity'] = 'unknown'
+    if schedule.policy == 'adaptive' and issues and not any(i['severity'] == 'risk' for i in issues):
+        result['status'] = 'UNVERIFIED'
+    if unexamined:
+        reason = '配对预算不足，未查的静态或插拔干涉仍待验'
+    elif stale:
+        reason = '板快照已变化，需重新导出装配数据'
+    elif reviews:
+        reason = '公差包络不能排除干涉，仅对具备模型与姿态的疑点对申请实体复核'
+    else:
+        reason = '静态包络筛查未发现需实体求交的配对，模型覆盖与插拔风险单独保留'
+    plan = schedule.report(reason, capacity=params.get('pair_budget', MAX_PAIRS), **cost,
+                           missing_models=len(missing), would_request=requests,
+                           solid_requests=requests if schedule.policy == 'adaptive' else 0,
+                           unexamined_pairs=unexamined)
+    plan.update(solid_review=reviews, model_gaps=sorted(missing), solid_status='UNVERIFIED')
+    return plan
+
+
+def evaluate(params: dict, *, adaptive=None) -> dict:
+    """Passive JSON only. Optional steps bound static and insertion pairs together."""
+    if adaptive is None:
+        return _run(params)
+    schedule = Schedule(adaptive)
+    result = _run(params, schedule=schedule)
+    result['scheduling'] = _plan_solids(params, result, schedule)
+    return result
 
 
 def example() -> dict:

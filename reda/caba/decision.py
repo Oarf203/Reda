@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 from graphlib import TopologicalSorter
 from reda.core.digest import fingerprint
 
-RESOURCES = ('minutes', 'money', 'delay_s', 'compute', 'tokens')
+RESOURCES = ('minutes', 'money', 'delay_s', 'compute', 'tokens', 'external_calls')
 
 
 def number(value, *, positive=False):
@@ -24,10 +24,16 @@ def indexed(rows):
     return result
 
 
+def resource(key, value):
+    if key == 'external_calls' and type(value) is not int:
+        raise ValueError('外部调用次数须为整数')
+    return number(value)
+
+
 def _cost(values):
     if not isinstance(values, dict) or set(values).difference(RESOURCES):
         raise ValueError('未知成本维度')
-    return {key: number(value) for key, value in values.items()}
+    return {key: resource(key, value) for key, value in values.items()}
 
 
 def stop(state, budget):
@@ -73,7 +79,8 @@ def _schedule(actions, cards, budget, state):
         cost = _cost(action['cost'])
         if not targets & pending:
             continue
-        if action.get('access') != 'read' or action.get('irreversible', False) is not False:
+        if (action.get('access') != 'read' or action.get('irreversible', False) is not False
+                or cost.get('external_calls', 0) or cost.get('money', 0)):
             gated.append(dict(id=key, reason='approval_required'))
         elif any(v and not scales.get(k) and k not in limits for k, v in cost.items()):
             gated.append(dict(id=key, reason='missing_scale' if not limits else 'missing_budget'))

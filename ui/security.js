@@ -106,6 +106,7 @@ async function securityCenter(page='审批',workspace=false){
         const choices=item.state==='pending'?{once:'仅一次',task:'本任务',project:'本项目 30 天',rejected:'拒绝'}:{revoked:'撤销'};
         for(const [choice,label] of Object.entries(choices)){
           if(choice==='task'&&!item.task)continue;
+          if(['task','project'].includes(choice)&&item.action==='copy'&&item.resource?.startsWith('VW '))continue;
           if(['task','project'].includes(choice)&&['archive','share','publish'].includes(item.action))continue;
           el('button',label,buttons).onclick=()=>change('decide',{id:item.id,choice});
         }

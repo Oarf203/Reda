@@ -2,6 +2,8 @@
 import math
 import re
 
+from shapely.ops import unary_union
+
 from reda.core.digest import encode
 from reda.hardware_ir.edit import require, number
 from .geometry import rectangle
@@ -34,7 +36,39 @@ DEFAULTS=dict(width=6,clearance=6,grid=10,iterations=3,budget=20000,via=24,drill
               signal_layers=[],movable=[],fixed=[],route=[],keepouts=[],classes={},groups=[],pairs=[],planes={},
               current_ma={},max_drop_mv=50,return_radius=100,er=4.2,height=5,copper=1.4,
               target=50,diff_target=100,gap=6,tolerance=5,thickness_mm=1.6,
-              heights_mm={},mounts_mm=[],case_margin_mm=2,mechanical=None,strategy=None)
+              heights_mm={},mounts_mm=[],case_margin_mm=2,mechanical=None,strategy=None,
+              net_widths={},reference_nets=[],fab_limits={})
+
+
+FAB_LIMITS=('min_width_mil','max_width_mil','min_gap_mil','min_drill_mil','min_ring_mil','max_aspect')
+
+
+def net_width(r,net):
+    """Requested centerline stroke, in mil. Never silently clamp it to a process limit."""
+    return r.get('net_widths',{}).get(net,r['width'])
+
+
+def reference_planes(r):
+    return {int(k):unary_union([rectangle(a) for a in zones]) for k,zones in r['planes'].items()}
+
+
+def fabrication_issues(r):
+    """Declared process envelope of the chosen routing settings, even before search."""
+    limits=r.get('fab_limits',{})
+    if not limits:return []
+    actual=dict(min_gap_mil=min(r['clearance'],r.get('trace_gap',r['clearance'])),
+                min_drill_mil=r['drill'],min_ring_mil=(r['via']-r['drill'])/2,
+                max_aspect=r['thickness_mm']/(r['drill']*.0254))
+    return [f'工艺 {key} 设计 {v:.6g}，限值 {limits[key]}' for key,v in actual.items()
+            if key in limits and (v>limits[key]+1e-7 if key=='max_aspect' else v<limits[key]-1e-7)]
+
+
+def width_issue(board,r,width):
+    if not board.rules.get('min_width',0)<=width<=board.rules.get('max_width',math.inf):
+        return '线宽超出工程规则'
+    limits=r.get('fab_limits',{})
+    if not limits.get('min_width_mil',0)<=width<=limits.get('max_width_mil',math.inf):
+        return '线宽超出工艺能力'
 
 
 FIXED_ROLES=('connector','switch','heatsink','mount','enclosure')
@@ -59,7 +93,7 @@ def validate_strategy(cfg,ir):
 def validate(raw,ir):
     require(isinstance(raw,dict) and not set(raw)-DEFAULTS.keys(),'未知 PCB 规则')
     r={**DEFAULTS,**raw}
-    electrical.validate(r['electrical'],ir)
+    r['electrical']=electrical.validate(r['electrical'],ir)
     engines=r['engines']
     require(isinstance(engines,list) and 1<=len(engines)<=2 and
             all(k in ('astar','channel') for k in engines) and len(set(engines))==len(engines),
@@ -80,6 +114,15 @@ def validate(raw,ir):
                 and len(set(seq))==len(seq),'未知或重复的网络 / 位号')
     for key in ('route','fixed','movable'):
         names(r[key],nets if key=='route' else parts)
+    names(r['reference_nets'],nets)
+    widths=r['net_widths']
+    require(isinstance(widths,dict),'net_widths 需按网络指定线宽')
+    names(list(widths),nets)
+    require(all(.01<=number(v)<=1000 for v in widths.values()),'逐网线宽超出编辑范围')
+    limits=r['fab_limits']
+    require(isinstance(limits,dict) and not set(limits)-set(FAB_LIMITS)
+            and all(number(v)>0 for v in limits.values())
+            and limits.get('min_width_mil',0)<=limits.get('max_width_mil',math.inf),'工艺能力无效')
     require(not set(r['movable'])&set(r['fixed']),'活动器件与固定器件冲突')
     names(r['reroute'],nets)
     require(type(r['pair_detour']) is bool,'差分绕障选项无效')
@@ -116,6 +159,15 @@ def validate(raw,ir):
     if r['strategy'] is not None:
         if 'engines' not in raw:r['engines']=['astar','channel']
         validate_strategy(r['strategy'],ir)
+    fixed=set(r['fixed'])|{k for k,v in (r['strategy'] or {}).get('roles',{}).items() if v in FIXED_ROLES}
+    if fixed:
+        origins={}
+        for ref in fixed:
+            part=parts[ref]
+            location=part.get('placement') if isinstance(part,dict) else part
+            if isinstance(location,dict):location=(location['x'],location['y'])
+            if location is not None:origins[ref]=tuple(location)
+        r['_fixed_origins']=origins
     return r
 
 
