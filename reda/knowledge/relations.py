@@ -6,6 +6,7 @@ an input to a dependent; bidirectional coupling needs both directed edges.
 from collections import OrderedDict, defaultdict, deque
 from decimal import getcontext
 import json
+from math import copysign
 import re
 from threading import Lock
 from weakref import ref
@@ -114,6 +115,7 @@ _FILE_NAME = re.compile(r'\.(?:eprj3|epcb2|esch2|ecfg|json|pdf|csv|tsv|step|stp|
 def _encode(value):
     """Accept bounded, file-independent JSON trees only, preserving types/order."""
     remaining = _BYTES
+    keys = set()
 
     def safe(item, depth):
         nonlocal remaining
@@ -123,13 +125,27 @@ def _encode(value):
         if type(item) is str:
             remaining -= len(item)
             return (remaining >= 0 and not ('/' in item or '\\' in item
-                    or _FILE_NAME.search(item.strip())))
+                    or ('.' in item and _FILE_NAME.search(item.strip()))))
         if type(item) is dict:
-            return (len(item) <= remaining and
-                    all(type(k) is str and safe(k, depth + 1) and not _FILE_KEY.search(k)
-                        and safe(v, depth + 1) for k, v in item.items()))
+            if len(item) > remaining:
+                return False
+            for k, v in item.items():
+                if type(k) is not str or not safe(k, depth + 1):
+                    return False
+                if k not in keys:
+                    if _FILE_KEY.search(k):
+                        return False
+                    keys.add(k)
+                if not safe(v, depth + 1):
+                    return False
+            return True
         if type(item) is list:
-            return len(item) <= remaining and all(safe(v, depth + 1) for v in item)
+            if len(item) > remaining:
+                return False
+            for v in item:
+                if not safe(v, depth + 1):
+                    return False
+            return True
         if type(item) is int:
             return item.bit_length() <= 256
         return item is None or type(item) in (float, bool)
@@ -187,23 +203,55 @@ def checked(domain, data, evaluator):
 _generations = OrderedDict()
 
 
+def _same_json(value, saved):
+    """Compare against a private, already guarded JSON tree, including order.
+
+    Plain equality conflates booleans, integers, floats and signed zeros.
+    The saved tree bounds traversal even for a malformed new input.
+    """
+    kind = type(saved)
+    if type(value) is not kind:
+        return False
+    if kind is dict:
+        if len(value) != len(saved):
+            return False
+        for (key, item), (old_key, old_item) in zip(value.items(), saved.items()):
+            if type(key) is not str or key != old_key or not _same_json(item, old_item):
+                return False
+        return True
+    if kind is list:
+        if len(value) != len(saved):
+            return False
+        for item, old_item in zip(value, saved):
+            if not _same_json(item, old_item):
+                return False
+        return True
+    if kind is float and saved == 0:
+        return value == 0 and copysign(1, value) == copysign(1, saved)
+    return value == saved
+
+
 class _Tasks:
     def __init__(self, key):
         self.key = key
         with _lock:
             self.previous, self.whole = _generations.get(key, ({}, None))
         self.current = {}
+        self.encoded_rows = {}
         self.stats = dict(hits=0, computed=0, bypassed=0)
         self.size = 0
 
     @staticmethod
     def digest(inputs):
-        raw = _encode(inputs)
-        if raw is None:
+        # Only called by the domain adapters on subsets of the guarded
+        # private snapshot, guarded task results and internal constants.
+        raw = json.dumps(inputs, ensure_ascii=False, allow_nan=False,
+                         separators=(',', ':')).encode()
+        if len(raw) > _BYTES:
             raise ValueError('不缓存未通过保护的任务输入')
         return sha(raw)
 
-    def run(self, kind, inputs, calculate, *args):
+    def run(self, kind, inputs, calculate, *args, with_digest=False):
         """Exact, ordered dependency values include branch selectors and IDs."""
         key = (kind, calculate, self.digest(inputs))
         payload = self.previous.get(key)
@@ -216,30 +264,63 @@ class _Tasks:
         else:
             result = json.loads(payload)
             self.stats['hits'] += 1
+        self._record(key, payload, result)
+        return (result, key[2]) if with_digest else result
+
+    def _record(self, key, payload, result):
         self.current[key] = payload
         self.size += len(payload)
-        return result
+        if type(result) is dict:
+            self.encoded_rows[id(result)] = (result, payload)
 
-    def exact(self, signature, module):
-        """Only a previously validated, byte-identical generation can bypass the task walk."""
-        if not self.whole or signature != self.whole[0]:
+    def match_fields(self, data, adapter):
+        """Check the new private tree against the last validated generation."""
+        saved = self.whole[1] if self.whole and self.whole[0] is adapter else {}
+        self.unchanged = {k for k in data if k in saved and _same_json(data[k], saved[k])}
+        return self.unchanged
+
+    def replay(self, fields, handlers):
+        """Carry over a complete independent group only if every input matches."""
+        if not self.unchanged.issuperset(fields):
+            return None
+        entries = [(key, raw) for key, raw in self.previous.items() if key[0] in handlers]
+        if not entries or any(handlers[key[0]] is not key[1] for key, _ in entries):
+            return None
+        results = []
+        decoded = json.loads(b'[' + b','.join(raw for _, raw in entries) + b']')
+        for (key, raw), result in zip(entries, decoded):
+            self._record(key, raw, result)
+            results.append((key[0], result))
+        self.stats['hits'] += len(entries)
+        return results
+
+    def exact(self, data, module):
+        """Skip projection and encoding only for an exact validated snapshot."""
+        if not self.whole:
+            return None
+        adapter, saved, payload, count = self.whole
+        if adapter is not module._incremental or not _same_json(data, saved):
             return None
         # Retain the same code-identity rule as individual task hits.
         if any(getattr(module, getattr(fn, '__name__', ''), None) is not fn
                for _,fn,_ in self.previous):
             return None
-        _, payload, count = self.whole
         return json.loads(payload), dict(hits=count, computed=0, bypassed=0)
 
-    def publish(self, signature, rows):
+    def publish(self, adapter, saved, input_size, rows):
         # Replace the entire dependency set, including deletions and disabled
         # branches. Never expose partially evaluated or over-budget snapshots.
         if not self.current or self.size > _BYTES:
             raise ValueError('无可缓存的任务或结果超出预算')
-        payload = _encode(rows)
         whole = None
-        if payload and self.size+len(payload) <= _BYTES:
-            whole = (signature, payload, self.stats['hits']+self.stats['computed'])
+        # Reassemble in final display order from individually guarded results.
+        # Missing-group diagnostics and nested overlap rows need their own guard.
+        if self.size + input_size < _BYTES:
+            parts = [self.encoded_rows[id(row)][1] if id(row) in self.encoded_rows
+                     else _encode(row) for row in rows]
+            if all(parts) and self.size + input_size + sum(map(len, parts)) + len(parts) + 1 <= _BYTES:
+                payload = b'[' + b','.join(parts) + b']'
+                whole = (adapter, saved, payload, self.stats['hits'] + self.stats['computed'])
         with _lock:
             _generations[self.key] = (self.current,whole)
             _generations.move_to_end(self.key)
@@ -268,18 +349,21 @@ def incremental(name, data, scope, *, complete=False):
         try:
             if type(data) is not dict:
                 raise ValueError('领域输入需要 JSON 对象')
+            tasks = _Tasks(key)
+            exact = tasks.exact(data, module)
+            if exact is not None:
+                return exact
             # Only power has a schema-specific representation of path IDs.
             projected = module._projection(data) if name == 'power' else data
             raw = _encode(projected)
             if raw is not None:
-                tasks = _Tasks(key)
-                signature = (sha(raw), module._incremental)
-                exact = tasks.exact(signature, module)
-                if exact is not None:
-                    return exact
-                # The fingerprint and computation read the same private snapshot.
-                rows = module._incremental(json.loads(raw), tasks, **options)
-                tasks.publish(signature, rows)
+                # Comparison and computation read the same private snapshot.
+                adapter = module._incremental
+                saved = json.loads(raw)
+                if name == 'power':
+                    saved = module._restore(saved)
+                rows = adapter(saved, tasks, **options)
+                tasks.publish(adapter, saved, len(raw), rows)
                 return rows, tasks.stats
         except ValueError:
             # Validation errors use the original per-field diagnostics.

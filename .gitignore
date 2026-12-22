@@ -24,6 +24,8 @@ config.local.*
 models/
 *.bin
 *.onnx
+*.eext
+easyeda-gateway.zip
 __pycache__/
 .venv/
 node_modules/

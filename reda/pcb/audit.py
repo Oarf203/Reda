@@ -9,6 +9,7 @@ from reda.hardware_ir.edit import require
 from .router import hpwl,single_path
 from .rules import fabrication_issues, hints, reference_planes, width_issue
 from . import electrical
+from .spacing import resolve
 
 
 def audit(board,r):
@@ -32,6 +33,15 @@ def audit(board,r):
     vias=defaultdict(list)
     edges=board.outline.buffer(-r['clearance']+1e-7) if board.outline is not None else None
     checks=0
+    spacing=board.rules.get('spacing')
+    min_gap=limits.get('min_gap_mil',0)
+    radius=max(r['clearance'],r.get('trace_gap',0),min_gap,
+               spacing['max_mil'] if spacing and spacing['resolved'] else 0)
+    explicit=r.get('_explicit_clearance',False)
+    details=[]
+    total=0
+    def copper_type(c):
+        return 'pth' if c.kind=='pad' and len(c.layers)>1 else c.kind
     for i,c in enumerate(copper):
         if i%256==0:security.checkpoint()
         label=c.net or c.ref or str(i)
@@ -52,22 +62,41 @@ def audit(board,r):
                 notes.add(label+' 过孔实际孔径、环宽与厚径比需原生复核')
         if edges is not None and not edges.covers(c.shape):faults.add(label+' 板边净距')
         if any(c.shape.distance(k)<r['clearance']-1e-7 for k in board.keepouts):faults.add(label+' 禁布区')
-        neighbors=tree.query(c.shape,predicate='dwithin',distance=r['clearance'])
+        neighbors=tree.query(c.shape,predicate='dwithin',distance=radius)
         checks+=len(neighbors)
         require(checks<=2000000,'图元过密，超出碰撞检查预算')
         for idx in neighbors:
             j=int(idx)
             if i>=j:continue
             d=copper[j]
-            if not set(c.layers).intersection(d.layers):continue
+            common=set(c.layers).intersection(d.layers)
+            if not common:continue
             dist=c.shape.distance(d.shape)
-            if c.kind==d.kind=='via' and dist<r['clearance']-1e-7:
-                faults.add(label+' 过孔过近')
-            if c.net and c.net==d.net:
+            same=c.net and c.net==d.net
+            if same:
                 if dist<1e-7:parents[root(j)]=root(i)
-            elif dist<(r.get('trace_gap',r['clearance']) if c.kind==d.kind=='trace' else r['clearance'])-1e-7:
+                if c.kind!='via' or d.kind!='via':continue
+            default=r.get('trace_gap',r['clearance']) if c.kind==d.kind=='trace' else r['clearance']
+            kinds=[copper_type(c),copper_type(d)]
+            hit=resolve(spacing,(kinds[0],c.net),(kinds[1],d.net),common,default,
+                        'options' if explicit else 'default',explicit)
+            if min_gap>hit['limit_mil']:
+                hit=dict(limit_mil=min_gap,source='fab_limits',layer=hit['layer'],
+                         resolved=hit['resolved'],design=hit)
+            if not hit['resolved']:
+                notes.add('安全间距未解析，按回退阈值预检')
+            if dist>=hit['limit_mil']-1e-7:continue
+            messages=[]
+            if c.kind==d.kind=='via':
+                messages.append(label+' 过孔过近')
+            if not same:
                 other=d.net or d.ref or str(j)
-                faults.add(' / '.join(sorted((label,other)))+(' 铜箔相交' if dist<1e-7 else ' 净距不足'))
+                messages.append(' / '.join(sorted((label,other)))+(' 铜箔相交' if dist<1e-7 else ' 净距不足'))
+            faults.update(messages)
+            total+=1
+            if len(details)<400:
+                details.append(dict(objects=[i,j],kinds=kinds,nets=[c.net,d.net],failures=messages,
+                                    measured_mil=round(dist,8),**hit))
     opens=[]
     metrics={}
     planes=reference_planes(r)
@@ -152,5 +181,7 @@ def audit(board,r):
     return dict(status='FAIL' if faults else 'UNVERIFIED' if notes else 'PASS',
                 scope='解析铜箔的连通与几何规则、已声明的电气近似检查',
                 failures=sorted(faults),unknown=sorted(notes),open=opens,nets=metrics,groups=groups,
+                spacing=dict(findings=details,count=total,truncated=total>len(details)),
+                fill_evidence=board.fill_evidence,
                 electrical=constraints,
                 length_mil=length,vias=holes,hpwl=hpwl(board,r['classes']),score=score,authorized=False)

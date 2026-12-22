@@ -13,7 +13,7 @@ from . import electrical
 def classify(name):
     n=name.upper()
     if re.fullmatch(r'(?:[ADP]?GND\d*|VSS|GROUND)',n):return 'ground'
-    if re.match(r'^(?:VCC|VDD|VBUS|VOUT|VIN|BAT|VBAT|[0-9]+V[0-9]*)',n):return 'power'
+    if re.match(r'^(?:VCC|VDD|VBUS|VSYS|VOUT|VIN|BAT|VBAT|[0-9]+(?:\.[0-9]+)?V[0-9]*)',n):return 'power'
     if re.search('DDR|DQS|^DQ[0-9]|LPDDR',n):return 'memory'
     if re.search('USB|PCIE|MIPI|LVDS|HDMI|SERDES|SATA|ETH_|^D[+-]$',n):return 'fast'
     if re.search('CLK|CLOCK|XTAL|OSC',n):return 'clock'
@@ -91,8 +91,13 @@ def validate_strategy(cfg,ir):
 
 
 def validate(raw,ir):
-    require(isinstance(raw,dict) and not set(raw)-DEFAULTS.keys(),'未知 PCB 规则')
+    require(isinstance(raw,dict) and not set(raw)-DEFAULTS.keys()-{'solver'},'未知 PCB 规则')
     r={**DEFAULTS,**raw}
+    if 'solver' in raw:
+        from .solver import validate_request
+        validate_request(raw['solver'],ir['components'])
+        if 'strategy' not in raw:r['strategy']={}
+        require(isinstance(r['strategy'],dict),'分级求解需要 strategy 规则')
     r['electrical']=electrical.validate(r['electrical'],ir)
     engines=r['engines']
     require(isinstance(engines,list) and 1<=len(engines)<=2 and

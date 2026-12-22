@@ -17,7 +17,7 @@ fn release_views() {
     if let Some(owner) = CANVAS_OWNER.get() {
         let mut cmd = Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
-        let _ = cmd.args(["-B", "-m", "reda.ops.canvas_bridge"])
+        let _ = cmd.env_remove("REDA_GATEWAY_TOKEN").args(["-B", "-m", "reda.ops.canvas_bridge"])
             .env("REDA_VIEW_OWNER",owner).current_dir(engine_root()).output();
     }
 }
@@ -41,7 +41,7 @@ fn engine_ping(window: tauri::Window) -> Result<serde_json::Value, String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    let output = cmd.args(["-B", "-m", "reda.engine", "--ping"])
+    let output = cmd.env_remove("REDA_GATEWAY_TOKEN").args(["-B", "-m", "reda.engine", "--ping"])
         .current_dir(engine_root())
         .output().map_err(|e| e.to_string())?;
     if !output.status.success() { return Err(String::from_utf8_lossy(&output.stderr).into_owned()); }
@@ -54,10 +54,13 @@ fn engine_ping(window: tauri::Window) -> Result<serde_json::Value, String> {
 #[tauri::command]
 async fn dashboard(action: String, project: String, stage: String, artifact: String) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = if matches!(action.as_str(),"canvas_connect"|"canvas_disconnect"|"canvas_sync"|"canvas_locate"|"canvas_3d") {
+        let _guard = if matches!(action.as_str(),"gateway"|"canvas_connect"|"canvas_disconnect"|"canvas_sync"|"canvas_locate"|"canvas_3d") {
             Some(CANVAS_LOCK.lock().map_err(|e|e.to_string())?)
         } else {None};
         let mut cmd = Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
+        if action != "gateway" {
+            cmd.env_remove("REDA_GATEWAY_TOKEN");
+        }
         if matches!(action.as_str(),"canvas_connect"|"canvas_sessions") {
             cmd.env("REDA_VIEW_OWNER",canvas_owner());
         }
@@ -65,7 +68,7 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
         cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage])
             .current_dir(engine_root());
         // Keep credentials and private engineering inputs off the process command line.
-        let output = if matches!(action.as_str(), "engineering_decide" | "engineering_session" | "engineering_apply_candidate" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure") {
+        let output = if matches!(action.as_str(), "gateway" | "understand" | "engineering_decide" | "engineering_session" | "engineering_apply_candidate" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure") {
             use std::{io::Write, process::Stdio};
             if artifact.len() > 524288 {
                 return Err("请求输入超过 512 KiB，请缩小范围".into());
@@ -91,7 +94,7 @@ async fn ask_stream(project: String, stage: String, artifact: String, updates: t
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd=Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
-        let mut child=cmd.args(["-B","-u","-m","reda.engine.dashboard","ask",&project,&stage,&artifact])
+        let mut child=cmd.env_remove("REDA_GATEWAY_TOKEN").args(["-B","-u","-m","reda.engine.dashboard","ask",&project,&stage,&artifact])
             .env("REDA_STREAM_SCOPE",&stage).env("REDA_TOOL_PROGRESS","1").current_dir(engine_root())
             .stdout(Stdio::piped()).spawn().map_err(|e|e.to_string())?;
         let mut result=serde_json::Value::Null;

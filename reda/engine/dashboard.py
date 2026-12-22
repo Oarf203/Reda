@@ -12,6 +12,16 @@ from reda.core import security
 
 def dashboard(action, project='', stage='', artifact=''):
     root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
+    if action=='gateway':
+        if project or stage:
+            raise ValueError('实时 EDA 只能由桌面只读面板发起')
+        from reda.integrations.live import run
+        return run(root, artifact)
+    if action=='understand':
+        if project or stage:
+            raise ValueError('外部只读分析不能绑定工程或工序')
+        from reda.understanding.desktop import run
+        return run(root,artifact)
     if action in ('activate','configure','save_profile','delete_profile','save_model_scheme'):
         # For model edits project and stage carry names, not filesystem paths.
         with security.guard(root,'project','note',action,[project,stage,artifact]):
@@ -275,7 +285,7 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure') and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
                 raise ValueError('请求输入超过 512 KiB')

@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile
+from z_fab_fixture import write_fabrication
 
 from reda.core import security
 from reda.core.jsonio import store
@@ -39,11 +39,8 @@ class OperationTests(unittest.TestCase):
         store(self.checks/'power.json', dict(rails=[dict(name='VCC',volts=3,capacity_ma=100,loads_ma=[50])]))
         store(self.checks/'footprint.json',dict(parts=[dict(ref='U1',expected='A',actual='A',pins=['1'],pads=['1'])]))
         store(self.checks/'placement.json',dict(pairs=[dict(ref='C1',pin_mm=[0,0],capacitor_mm=[1,0],limit_mm=2)]))
-        store(self.checks/'fabrication.json',dict(gerber='board.zip',bom='bom.tsv',pnp='pnp.xlsx'))
-        with ZipFile(self.project/'board.zip','w') as z:
-            z.writestr('board.gtl','layer')
-        for file in ('bom.tsv','pnp.xlsx'):
-            (self.project/file).write_bytes(b'row')
+        store(self.checks/'fabrication.json',write_fabrication(
+            self.project,gerber='board.zip',bom='bom.tsv',pnp='pnp.xlsx'))
 
     def test_restart_and_invalidation(self):
         self.assertEqual(self.cli('resume-checks')[0],2)

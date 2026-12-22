@@ -81,11 +81,11 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-**v0.3.0 新增决策中心、工程预审和按需调度。** 在「动态 → 任务 → 待决定」载入示例，无需模型密钥即可试用。保留受控仿真、恢复运行、模型配置管理和 Windows 本机密钥加密保存。
+**v0.4.0 新增工程理解、PCB 分级求解和可选的实时 EDA 观察。** 点击「工程理解」选择本机图纸和同版资料；在 PCB 分析中按需选择求解档位；在「工作区设置 → 实时 EDA」连接已有的本机 Gateway V2。无需安装扩展即可继续使用离线分析和原生 CLI。
 
-[下载 Reda v0.3.0（Windows x64，49.6 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.3.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.3.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.3.0/SHA256SUMS.txt)
+[下载 Reda v0.4.0（Windows x64，49.9 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.4.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.4.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.4.0/SHA256SUMS.txt)
 
-SHA-256：`15e7123ae5458e62e34a43bbd63b7045ddc59fece5d410ef8f79b65a0cbec8d1`（未进行代码签名）
+SHA-256：`66d6c1d7a8b911ab54e187b63aa48b09600622d8f4b9f705dabf2ad1e4e890e6`（未进行代码签名）
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
@@ -119,6 +119,8 @@ Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模�
 每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
 
 ## 近期更新
+
+v0.4.0 · [Z 工程理解](docs/Z-UNDERSTANDING.md)只读解析并对照多种工程资料；[AA 分级求解](docs/AA-SOLVER.md)可在 PCB 分析中选择档位、查看拓扑建议和独立回放，再确认是否生成副本。[AB 实时 EDA](docs/AB-GATEWAY.md)可观察当前图页、查询系统库，并按需与本地工程及隔离 CLI 副本核对。真实扩展联调待验；观察不替代正式验收。[RVP-02](docs/RVP-02.md) 是离线故障实验，不是生产设计。
 
 v0.3.0 · [V＋W 决策中心](docs/VW-CABA.md)可保存会话、比较候选并核对回执；[X 工程预审](docs/X-PREFLIGHT.md)把风险整理成优先反问；[Y 按需调度](docs/Y-ACCEPTANCE.md)可按目标安排复核，显示复用、延期和待补证据。默认全量，不自动放行。
 

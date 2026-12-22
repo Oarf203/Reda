@@ -1,5 +1,4 @@
 """G-01–G-02. Evidence-bound hardware model for one design revision."""
-import csv
 import os
 from pathlib import Path
 
@@ -46,24 +45,11 @@ def inventory(root):
 
 
 def _bom(path):
-    with path.open(encoding='utf-8-sig',newline='') as f:
-        table = csv.DictReader(f,delimiter='\t' if path.suffix.lower()=='.tsv' else ',')
-        if not table.fieldnames or len(set(table.fieldnames))!=len(table.fieldnames):
-            raise ValueError('BOM 缺少表头或列名重复')
-        rows = {}
-        for row in table:
-            if None in row or None in row.values():
-                raise ValueError('BOM 列数不一致')
-            values = {k.strip().casefold():v.strip() for k,v in row.items()}
-            refs = values.get('designator') or values.get('ref') or values.get('位号','')
-            for ref in refs.replace('，',',').split(','):
-                ref = ref.strip()
-                if not ref or ref in rows:
-                    raise ValueError('BOM 位号为空或重复')
-                rows[ref] = dict(mpn=values.get('manufacturer part') or values.get('mpn') or values.get('型号',''),
-                                 value=values.get('value') or values.get('参数',''),
-                                 package=values.get('package') or values.get('封装',''),line=table.line_num)
-        return rows
+    """保留旧模型字段，供应商料号和备注与制造商料号分开存放。"""
+    from reda.understanding.fab_tables import read_bom
+    return {row['ref']: dict(mpn=row['mpn'], value=row['value'], package=row['footprint'],
+                              line=row['line'], supplier_part=row['supplier_part'], comment=row['comment'])
+            for row in read_bom(Path(path))['items']}
 
 
 def _unique(files, label):
@@ -219,7 +205,10 @@ def _assemble(root,source,files,standalone):
                 errors.append(ref+' BOM 位号不一致')
                 continue
             for key in ('mpn','value','package'):
-                if parts[ref][key] and components[ref].get(key) and parts[ref][key]!=components[ref][key]:
+                actual = components[ref].get(key)
+                if key == 'package':
+                    actual = components[ref].get('footprint_name') or actual
+                if parts[ref][key] and actual and parts[ref][key]!=actual:
                     errors.append(f'{ref} BOM {key} 不一致')
     for check in circuit.checks:
         if check['status']!='pass':

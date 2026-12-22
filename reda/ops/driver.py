@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import os
 from reda.integrations import lceda
 from pathlib import Path
 import shutil
@@ -33,7 +34,9 @@ def call(*args, timeout=45):
     if not executable:
         raise ValueError('未找到 lceda-pro，请安装嘉立创 EDA 专业版并检查 PATH')
     try:
-        proc = subprocess.run([executable, *map(str, args)], capture_output=True, timeout=timeout)
+        env = os.environ.copy()
+        env.pop('REDA_GATEWAY_TOKEN', None)
+        proc = subprocess.run([executable, *map(str, args)], capture_output=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired as exc:
         raise ValueError(f'{args[0]} timed out; editor execution state unknown') from exc
     try:

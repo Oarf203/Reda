@@ -5,15 +5,15 @@ import json
 import math
 
 from shapely import Point, LineString, Polygon, box, affinity, STRtree
+from shapely.errors import GEOSException
 from shapely.ops import unary_union
 
 from reda.hardware_ir.edit import require, number
 from reda.ops.parse_eprj3 import read_pcb
-
-
-def point(p):
-    require(isinstance(p, (list, tuple)) and len(p)==2, '坐标必须是 [x,y]')
-    return tuple(map(number,p))
+from . import coordinates
+from .coordinates import point, polyline
+from .spacing import read_rules
+from .fill_cache import collect_fills, read_fill
 
 
 def rectangle(values):
@@ -34,9 +34,12 @@ class Copper:
     center: tuple = ()
     path: tuple = ()
     width: float = 0
+    anchor: tuple = ()
+    pad_id: str = ''
 
     def moved(self,dx,dy):
         return replace(self,shape=affinity.translate(self.shape,dx,dy),
+                       anchor=(self.anchor[0]+dx,self.anchor[1]+dy) if self.anchor else (),
                        center=(self.center[0]+dx,self.center[1]+dy))
 
 
@@ -51,32 +54,36 @@ def via(net,xy,size,layers):
     return Copper('via',net,layers,Point(point(xy)).buffer(size/2),center=tuple(xy),width=size)
 
 
-def pad_shape(p,location):
+def pad_shape(p,location,coordinate_profile=None):
+    """pad 路径相对锚点；footprint 路径已有平移，仍绕锚点应用偏移与焊盘角。"""
+    spec=coordinates.profile(coordinate_profile)
     pad=p['defaultPad']
+    require(isinstance(pad,dict),'缺少焊盘定义')
     if pad['padType'] not in ('POLYGON','POLY'):
         require('width' in pad and 'height' in pad,'缺少焊盘尺寸')
     w,h=number(pad.get('width',1)),number(pad.get('height',1))
     require(w>0 and h>0 and not p.get('specialPad'),'异形或分层焊盘')
     form=pad['padType']
+    x,y=number(p['centerX']),number(p['centerY'])
     if form in ('POLYGON','POLY'):
         shape=polygon(pad['path'])
+        if spec and spec['polygon_frame']=='footprint':
+            shape=affinity.translate(shape,-x,-y)
     elif form=='RECT':
         shape=box(-w/2,-h/2,w/2,h/2)
     elif form=='ELLIPSE':
         shape=affinity.scale(Point(0,0).buffer(1),w/2,h/2)
     elif form=='OVAL':
-        x,y=max(w-h,0)/2,max(h-w,0)/2
-        shape=LineString([(-x,-y),(x,y)]).buffer(min(w,h)/2)
+        dx,dy=max(w-h,0)/2,max(h-w,0)/2
+        shape=LineString([(-dx,-dy),(dx,dy)]).buffer(min(w,h)/2)
     else:
         raise ValueError('未知焊盘形状')
-    x,y=number(p['centerX']),number(p['centerY'])
     angle=number(p.get('padAngle',0))
     shape=affinity.translate(shape,number(p.get('padOffsetX',0)),number(p.get('padOffsetY',0)))
     shape=affinity.translate(affinity.rotate(shape,angle,origin=(0,0)),x,y)
-    if location['layerId']==2:
-        shape=affinity.scale(shape,xfact=-1,origin=(0,0))
-    shape=affinity.rotate(shape,location['angle'],origin=(0,0))
-    return affinity.translate(shape,location['x'],location['y'])
+    result=coordinates.place(shape,location,spec)
+    require(result.is_valid and not result.is_empty and result.area>0,'焊盘几何退化')
+    return result
 
 
 @dataclass
@@ -96,6 +103,9 @@ class Board:
     keepouts: list = field(default_factory=list)
     # Only bounded strategy clones carry an index. Source boards stay untouched.
     _index: object = field(default=None,repr=False,compare=False)
+    coordinate_profile: dict = None
+    placements: dict = field(default_factory=dict)
+    fill_evidence: list = field(default_factory=list)
 
     def pads(self):
         return [p for p in self.copper if p.kind=='pad']
@@ -110,40 +120,11 @@ class Board:
         a,b=self.parts[ref]
         self.copper=[p.moved(x-a,y-b) if p.ref==ref else p for p in self.copper]
         self.parts[ref]=(x,y)
+        if ref in self.placements:
+            self.placements[ref]=dict(self.placements[ref],x=x,y=y)
 
     def clone(self):
-        return replace(self,parts=self.parts.copy(),copper=self.copper.copy())
-
-
-def polyline(path):
-    if len(path)==1 and isinstance(path[0],list):path=path[0]
-    require(4<=len(path)<=60000,'轮廓点数量无效')
-    pts=[point(path[:2])]
-    i=2
-    while i<len(path):
-        angle=0
-        if path[i]=='L':i+=1
-        elif path[i]=='ARC':
-            angle=number(path[i+1])
-            require(0<abs(angle)<360,'圆弧角度无效')
-            i+=2
-        x,y=point(path[i:i+2])
-        i+=2
-        if angle:
-            a,b=pts[-1]
-            theta=math.radians(angle)
-            factor=.5/math.tan(theta/2)
-            u,v=(x+a)/2-(y-b)*factor,(y+b)/2+(x-a)*factor
-            radius=math.hypot(a-u,b-v)
-            require(radius>0,'退化圆弧')
-            start=math.atan2(b-v,a-u)
-            count=max(2,math.ceil(abs(theta)*math.sqrt(radius/.008)))
-            require(count<=4096 and len(pts)+count<=80000,'弧段过密')
-            for j in range(1,count):
-                t=start+theta*j/count
-                pts.append((u+radius*math.cos(t),v+radius*math.sin(t)))
-        pts.append((x,y))
-    return pts
+        return replace(self,parts=self.parts.copy(),copper=self.copper.copy(),placements=self.placements.copy())
 
 
 def polygon(path):
@@ -155,61 +136,26 @@ def polygon(path):
     return poly
 
 
-def read_rules(records,board):
-    for key,data in records:
-        if data.get('ruleState')!='DEFAULT':continue
-        _,kind,name=json.loads(key)
-        ctx=data['ruleContext']
-        if kind=='SAFE':
-            rows=ctx['safeSpacing']
-            if len(rows)==1 and ctx.get('isForAll')=='ALL' and rows[0].get('isOpen'):
-                matrix=rows[0]['content']
-                # Only adopt the uniform copper block of the triangular LCEDA table.
-                if len(matrix)>=7 and all(len(matrix[i])==i+1 for i in range(7)):
-                    gaps={number(v) for row in matrix[1:7] for v in row}
-                    gap=number(matrix[0][0])
-                    if len(gaps)==1 and 0<gap<=min(gaps):
-                        board.rules.update(name=name,trace_gap=gap,clearance=min(gaps))
-            if 'clearance' not in board.rules:board.unknown.add('不支持的安全间距矩阵')
-        elif kind=='TRACK':
-            tracks=ctx['track']['content']
-            if len(tracks)==1:
-                board.rules.update(min_width=number(tracks[0]['stroMin']),max_width=number(tracks[0]['stroMax']))
-            else:board.unknown.add('分层线宽规则待核对')
-
-
-def read_fill(items):
-    # LCEDA POURED coordinates use 10 mil units. Keep the cache separate from live copper.
-    shapes=[]
-    for item in items:
-        paths=item['path']
-        if item['fill']:
-            outer,*holes=[polyline(p) for p in paths]
-            poly=Polygon(outer,holes)
-            require(poly.is_valid,'无效覆铜轮廓')
-            shapes.append(poly)
-        else:
-            shapes.extend(LineString(polyline(p)).buffer(number(item['strokeWidth'])/2) for p in paths)
-    return affinity.scale(unary_union(shapes),10,10,origin=(0,0))
-
-
-def extract(path,ir):
-    board=Board()
+def extract(path,ir,*,coordinate_profile=None,spacing_profile=None):
+    spec=coordinates.profile(coordinate_profile)
+    board=Board(coordinate_profile=spec)
     library=defaultdict(dict)
     records=defaultdict(list)
     doc=uid=''
     def collect(head,body,line):
         nonlocal doc,uid
+        require(type(body) is dict,'PCB 记录缺少对象')
         tag=head['type']
         if tag=='DOCHEAD':
             doc,uid=body['docType'],body.get('uuid')
         elif doc=='FOOTPRINT' and tag=='PAD':
             require(head['id'] not in library[uid],'重复封装焊盘')
             library[uid][head['id']]=body
+        elif doc=='PCB' and tag=='POURED':
+            records[tag].append((head.get('id'),body,line))
         elif doc=='PCB':
             records[tag].append((head.get('id'),body))
     read_pcb(path,collect=collect)
-    read_rules(records['RULE'],board)
     board.locked_nets={b.get('netName') for _,b in records['LINE']+records['VIA'] if b.get('locked')}
     require(len(records['LINE'])+len(records['VIA'])+len(ir['pads'])<=40000,'PCB 超出几何分析上限')
     def layer_id(key,body):
@@ -235,6 +181,8 @@ def extract(path,ir):
             board.unknown.add('未确定铜层顺序')
         board.routable=tuple(k for k in board.layers if k in enabled and not enabled[k].get('locked')
                              and enabled[k]['layerType'] in ('TOP','BOTTOM','SIGNAL'))
+    require(len(board.layers)<=32,'板层数量超限')
+    read_rules(records['RULE'],board,spacing_profile,records['RULE_SELECTOR'])
     outlines=[]
     for k,v in records['POLY']:
         if v['layerId']==11:
@@ -255,19 +203,7 @@ def extract(path,ir):
         else:board.unknown.add('多个独立板框')
     else:
         board.unknown.add('需要唯一闭合直线板框')
-    cache={json.loads(k)[1]:v for k,v in records['POURED']}
-    for k,v in records['POUR']:
-        data=dict(net=v.get('netName'),layer=v.get('layerId'),path=v.get('path'),area_mil2=None)
-        board.pours.append(data)
-        if k in cache:
-            try:
-                fill=read_fill(cache[k]['pourFill'])
-                data['area_mil2']=round(fill.area,3)
-                board.fills.append((data['net'],data['layer'],fill))
-            except (ValueError,KeyError,TypeError,IndexError):
-                board.unknown.add('覆铜缓存轮廓无效')
-    if board.pours or records['POURED']:
-        board.unknown.add('覆铜需原生重铺及复验，未计入连接')
+    collect_fills(board,records['POUR'],records['POURED'])
     for _,v in records['PROHIBITEDREGION']:
         board.keepouts.append(polygon(v['path']))
     for k in ('ARC','REGION','FILL','PAD','HOLE','SLOT','SOLIDREGION','CIRCLE','REUSE_BLOCK'):
@@ -287,26 +223,40 @@ def extract(path,ir):
     locked={k for k,v in records['COMPONENT'] if v.get('locked')}
     assigned={(v['ref'],v['pad']):v for v in ir['pads']}
     require(len(assigned)==len(ir['pads']),'重复焊盘映射')
+    pad_count=0
     for ref,c in ir['components'].items():
         loc=c['placement']
-        board.parts[ref]=(loc['x'],loc['y'])
+        board.parts[ref]=point((loc['x'],loc['y']))
+        number(loc['angle'])
         if c['object'] in locked:
             board.locked.add(ref)
         table=library.get(c.get('footprint'))
-        if not table or loc['layerId'] not in (1,2):
+        if type(loc['layerId']) is not int or loc['layerId'] not in (1,2):
             board.unknown.add(ref+' 缺封装或未知器件层')
             continue
+        board.placements[ref]=dict(loc)
+        if loc['layerId']==2 and not spec:
+            board.unknown.add('底面沿用旧版局部 X 取反，未提供来源约定')
+        if not table:
+            board.unknown.add(ref+' 缺封装或未知器件层')
+            continue
+        pad_count+=len(table)
+        require(pad_count<=40000,'实例化焊盘超出预算')
         for key,p in table.items():
             pin=assigned.pop((ref,key),None)
             try:
-                shape=pad_shape(p,loc)
-                layers=board.layers if p['layerId']==12 and p.get('plated') else (p['layerId'],)
-                if loc['layerId']==2 and p['layerId'] in (1,2):layers=(3-p['layerId'],)
+                shape=pad_shape(p,loc,spec)
+                if p['defaultPad']['padType'] in ('POLYGON','POLY') and not spec:
+                    board.unknown.add('异形焊盘沿用锚点相对路径，未提供来源约定')
+                anchor=coordinates.place(Point(p['centerX'],p['centerY']),loc,spec)
+                layer=coordinates.layer(p['layerId'],loc)
+                layers=board.layers if layer==12 and p.get('plated') is True else (layer,)
                 require(set(layers)<=set(board.layers),'焊盘层未知')
                 require(not pin or str(pin['pin'])==str(p['num']),'引脚不匹配')
                 board.copper.append(Copper('pad',pin['net'] if pin else '',layers,shape,ref,
-                                           str(p['num']),tuple(shape.centroid.coords[0])))
-            except (ValueError,TypeError,KeyError):
+                                           str(p['num']),tuple(shape.centroid.coords[0]),
+                                           anchor=(anchor.x,anchor.y),pad_id=key))
+            except (ValueError,TypeError,KeyError,IndexError,OverflowError,GEOSException):
                 board.unknown.add(ref+' 焊盘几何不完整')
     if assigned:
         board.unknown.add('存在未解析的焊盘网络')

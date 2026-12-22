@@ -5,6 +5,27 @@ from math import isfinite
 from . import boundaries, conflicts, decision, memory
 
 
+def conflict_sets(frontier):
+    """Group hard blockers with the same outstanding roots in a V plan.
+
+    Each set describes prerequisites that must *all* be addressed. Unknown
+    roots are not counterexamples. Evidence pairs remain in conflict_pairs.
+    """
+    roots = {key: [] for key in frontier['blockers']}
+    for root, scope in sorted(frontier['impacts'].items()):
+        for key in scope:
+            if key in roots:
+                roots[key].append(root)
+    groups = {}
+    for key, causes in roots.items():
+        groups.setdefault(tuple(causes), []).append(key)
+    repairs = set(frontier['repair'])
+    return [dict(roots=list(group), blockers=sorted(keys),
+                 verify=[k for k in group if k not in repairs],
+                 repair=[k for k in group if k in repairs])
+            for group, keys in sorted(groups.items())]
+
+
 def _budget(budget, state):
     stop = decision.stop(state, budget)
     for row in (state, budget):

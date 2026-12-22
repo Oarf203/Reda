@@ -26,8 +26,14 @@ def load(project,source,snapshot,options):
 
 
 def read_board(folder,model,options):
+    require(isinstance(options,dict),'需要 PCB 选项字典')
+    options=dict(options)
+    spec=options.pop('coordinate_profile',None)
+    spacing=options.pop('spacing_profile',None)
     rules=validate(options,model)
-    board=extract(folder/model['pcb'],model)
+    board=extract(folder/model['pcb'],model,coordinate_profile=spec,spacing_profile=spacing)
+    if 'clearance' in options:
+        rules['_explicit_clearance']=True
     if 'clearance' not in options and 'clearance' in board.rules:
         rules['clearance']=board.rules['clearance']
         rules['trace_gap']=board.rules['trace_gap']
@@ -42,11 +48,14 @@ def read_board(folder,model,options):
 
 
 def preview(board):
-    return dict(outline=list(board.outline.exterior.coords) if board.outline is not None else [],
+    from .ibom import physical
+    return dict(unit='mil',outline=list(board.outline.exterior.coords) if board.outline is not None else [],
+                physical=physical(board),
+                fill_evidence=board.fill_evidence,coordinate_profile=board.coordinate_profile,
                 parts=board.parts,locked=sorted(board.locked),pours=board.pours,rules=board.rules,
                 cutouts=[list(ring.coords) for ring in board.outline.interiors] if board.outline is not None else [],
                 keepouts=[list(zone.bounds) for zone in board.keepouts],
-                pads=[dict(ref=p.ref,pin=p.pin,net=p.net,center=p.center,bounds=list(p.shape.bounds),
+                pads=[dict(ref=p.ref,pin=p.pin,net=p.net,center=p.center,anchor=p.anchor,pad_id=p.pad_id,bounds=list(p.shape.bounds),
                            layers=p.layers) for p in board.pads()],
                 traces=[dict(net=c.net,layer=c.layers[0],points=c.path,width=c.width)
                         for c in board.copper if c.kind=='trace'],
@@ -101,7 +110,11 @@ def review(project,source,snapshot,options):
                 native_drc='UNVERIFIED',authorized=False)
     if r['strategy'] is not None:
         from .strategy import plan
+        if 'solver' in r:
+            r['_aa_parts']=ir['components']
         report.update(plan(board,r,targets,initial,blockers,adaptive=schedule))
+        if 'solver' in report:
+            report['solver']['snapshot']=snapshot
         if schedule is not None:
             from reda.caba.adaptive import receipt
             receipt(report,schedule)
@@ -158,7 +171,10 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None,drc_
     options={} if options is None else options
     if action in ('pcb_ibom','pcb_dfm'):
         from . import dfm,ibom
-        ir,board,_,_=load(project,source,snapshot,{})
+        require(isinstance(options,dict),'需要 PCB 选项字典')
+        options=dict(options)
+        common={k:options.pop(k) for k in ('coordinate_profile','spacing_profile') if k in options}
+        ir,board,_,_=load(project,source,snapshot,common)
         if action=='pcb_ibom':
             return ibom.build(board,ir,source,snapshot)
         report=dfm.check((project/source).parent/ir['pcb'],ir,board,options)
@@ -169,12 +185,19 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None,drc_
             return report
         require(plan_id==report['id'] and report['selected'] and report['steps'],'计划过期或没有可写入的合格候选')
         security.checkpoint()
+        if 'solver' in report:
+            from .assurance import verify
+            _,original,original_rules,_=load(project,source,snapshot,_planning_options(options)[0])
         def verify_candidate(folder,model):
             follow=dict(_planning_options(options)[0])
             if follow.get('mechanical'):
                 follow['mechanical']=dict(follow['mechanical'],snapshot=model['snapshot'],moves={})
             after,r,_=read_board(folder,model,follow)
             require(audit(after,r)==report['result'],'候选回读结果不同，已阻止发布')
+            if 'solver' in report:
+                proof=verify(original,after,original_rules,report['steps'])
+                require(proof['status']!='FAIL' and proof['audit']==report['result'],
+                        '候选回读与保护对象不符，已阻止发布')
         receipt=edit._apply(project,source,snapshot,report['steps'],tuple(report['signal_layers']),
                             verify_candidate)
         board_file=(Path(receipt['source']).parent/report['pcb']).as_posix()

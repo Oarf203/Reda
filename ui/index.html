@@ -3,7 +3,9 @@
 <link rel="stylesheet" href="glass.css">
 <aside><header><strong>Reda</strong><button id="all-projects" title="全部项目、置顶与分组">全部项目</button></header><details id="create-box" class="create-box"><summary>＋ 新建项目</summary><form id="create"><input aria-label="新项目名称" placeholder="新项目名称" required><select id="create-scheme" aria-label="新项目模型方案"><option value="default">默认方案</option><option value="custom" disabled>自定义方案（待配置）</option></select><button title="创建项目文件夹" aria-label="创建项目文件夹">＋</button></form></details><nav id="tree" aria-label="项目与工序"></nav>
 <details id="workspace-settings" class="workspace-settings"><summary>工作区设置</summary>
-<div class="workspace-actions"><button id="security">安全中心</button><button id="models" type="button">模型设置</button><button id="trash">回收站</button><button id="diagnostics" title="断点检查、环境体检、离线评测">诊断</button><label class="wallpaper">壁纸<select id="wallpaper"><option value="glass">液态玻璃</option><option value="pixel">像素风格</option><option value="ark">方舟风格</option></select></label></div></details>
+<div class="workspace-actions"><button id="security">安全中心</button><button id="models" type="button">模型设置</button><button id="trash">回收站</button><button id="diagnostics" title="断点检查、环境体检、离线评测">诊断</button>
+<button id="open-gateway" aria-controls="gateway" title="只读观察本机嘉立创 EDA">实时 EDA</button>
+<label class="wallpaper">壁纸<select id="wallpaper"><option value="glass">液态玻璃</option><option value="pixel">像素风格</option><option value="ark">方舟风格</option></select></label></div></details>
 <div class="workspace-stop"><button id="stop-all" class="danger" title="全局停止 Ctrl+Alt+Esc">停止</button></div></aside>
 <dialog id="manager" aria-labelledby="manager-title"><div class="model-head"><h2 id="manager-title"></h2><button id="manager-close">关闭</button></div>
 <div id="manager-body"></div><p role="alert" id="manager-error"></p></dialog>
@@ -14,7 +16,7 @@
 <link rel="stylesheet" href="boardview.css">
 <link rel="stylesheet" href="layout.css">
 <link rel="stylesheet" href="ark.css">
-<main><div id="project-strip"><div id="open-projects" aria-label="已打开项目"></div><button id="all-jobs" title="所有项目的后台任务">全部任务</button><button id="palette-open" title="搜索并执行命令" aria-keyshortcuts="Control+K">命令 <kbd>Ctrl K</kbd></button></div>
+<main><div id="project-strip"><div id="open-projects" aria-label="已打开项目"></div><button id="open-understanding" aria-controls="understanding">工程理解</button><button id="all-jobs" title="所有项目的后台任务">全部任务</button><button id="palette-open" title="搜索并执行命令" aria-keyshortcuts="Control+K">命令 <kbd>Ctrl K</kbd></button></div>
 <div id="crumb"></div><h1 id="title">项目工作区</h1><p role="status" id="message"></p><section id="content"></section></main>
 <div id="dv-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="browser" aria-label="工程视图宽度" title="拖动调整宽度，双击恢复"></div>
 <aside id="browser">
@@ -116,6 +118,89 @@
   <div id="provider-actions"><button class="primary" id="save-provider">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div>
 </form>
 <p role="alert" id="model-error"></p></dialog>
+<link rel="stylesheet" href="understanding.css">
+<dialog id="understanding" aria-labelledby="uz-title">
+  <header><h2 id="uz-title">工程理解</h2><small>只读 · 不导入项目 · 不联网</small><button id="uz-close">关闭</button></header>
+  <div class="uz-bar">
+    <select id="uz-mode" aria-label="图片类型"><option value="schematic">原理图</option><option value="pcb">PCB 照片</option></select>
+    <label><input id="uz-ocr" type="checkbox">本地 OCR</label>
+    <input id="uz-query" type="search" maxlength="240" aria-label="手册检索词" placeholder="留空解图，输入关键词查手册">
+    <button id="uz-choose" class="primary">选择同版资料…</button>
+  </div>
+  <p id="uz-status" role="status">可多选工程、原理图、BOM、贴片表和制造包。候选不等于工程事实。</p>
+  <div class="uz-bar"><select id="uz-view" aria-label="分析视图">
+    <option value="diagram">原理图</option><option value="pcb">PCB</option><option value="blocks">功能与电源</option>
+    <option value="proof">证据与手册</option><option value="issues">矛盾与待验</option></select>
+    <select id="uz-source" aria-label="观察来源"></select>
+    <select id="uz-page" aria-label="图页或层"></select>
+    <input id="uz-search" type="search" placeholder="筛选位号、引脚或网络" aria-label="筛选工程对象">
+  </div>
+  <div class="uz-grid"><div id="uz-list"></div><div id="uz-content"></div><div id="uz-detail"></div></div>
+</dialog>
+<link rel="stylesheet" href="gateway.css">
+<dialog id="gateway" aria-labelledby="gw-title" aria-describedby="gw-policy">
+  <header><h2 id="gw-title">实时 EDA</h2><span id="gw-state" class="badge">未连接</span><button id="gw-close">关闭</button></header>
+  <p id="gw-policy">仅观察本机嘉立创 EDA，不写入工程，不授权验收通过。断开或关闭即清除本次观察。</p>
+  <div class="gw-row">
+    <label class="gw-inline">本机端口<input id="gw-port" type="number" min="49800" max="49809" value="49800" autocomplete="off" required></label>
+    <label class="gw-inline"><input id="gw-consent" type="checkbox" autocomplete="off">允许本次只读连接</label>
+    <button id="gw-connect" class="primary" disabled>连接</button><button id="gw-disconnect" hidden>断开</button>
+  </div>
+  <small>端口范围 49800–49809。令牌仅通过环境变量 <code>REDA_GATEWAY_TOKEN</code> 提供，请勿在界面输入密钥。</small>
+  <fieldset id="gw-tools" hidden disabled aria-label="只读观察">
+    <small id="gw-scope"></small>
+    <div class="gw-row">
+      <label class="gw-inline">观察内容<select id="gw-action">
+        <optgroup label="工程快照">
+          <option value="pcb">PCB 布局</option><option value="schematic">原理图</option><option value="stackup">叠层</option>
+        </optgroup>
+        <optgroup label="检查与对照">
+          <option value="drc">PCB 规则 · DRC</option><option value="erc">电气规则 · ERC</option>
+          <option value="netlist">网表</option><option value="unrouted">未布通网络</option><option value="crosscheck">与 Reda 工程交叉核对</option>
+        </optgroup>
+        <optgroup label="器件库检索">
+          <option value="devices">器件</option><option value="footprints">封装</option><option value="models3d">3D 模型</option>
+        </optgroup>
+        <optgroup label="画面">
+          <option value="screenshot">画布截图</option><option value="preview3d">3D 预览</option><option value="render">原理图渲染</option>
+        </optgroup>
+      </select></label>
+      <input id="gw-query" type="search" autocomplete="off" spellcheck="false" maxlength="80" aria-label="器件库检索词" placeholder="输入型号或关键词" hidden>
+      <button id="gw-read" class="primary">读取</button>
+    </div>
+    <small id="gw-library" hidden>检索词可能发送到嘉立创系统库。仅输入公开型号或关键词，请勿填写敏感信息。</small>
+    <small id="gw-ratlines" hidden>读取未布通网络会在编辑器中启动飞线计算。</small>
+    <div id="gw-visual" hidden>
+      <label class="gw-inline" id="gw-crop" hidden><input id="gw-local" type="checkbox">只查看局部（相对画布左上角）</label>
+      <div id="gw-region" hidden>
+        <label>左 X (%)<input id="gw-x" type="number" min="0" max="100" step="any" value="0"></label>
+        <label>上 Y (%)<input id="gw-y" type="number" min="0" max="100" step="any" value="0"></label>
+        <label>宽 (%)<input id="gw-w" type="number" min="0" max="100" step="any" value="100"></label>
+        <label>高 (%)<input id="gw-h" type="number" min="0" max="100" step="any" value="100"></label>
+      </div>
+      <small id="gw-view-note">仅在点击“读取”后，扩展可能打开保存对话框、临时预览或激活图页。Reda 不指定保存路径，不自动读取保存文件。内联图片仅临时显示，不保存、不外发。</small>
+      <label class="gw-inline"><input id="gw-view-consent" type="checkbox" autocomplete="off" aria-describedby="gw-view-note">我了解上述影响，允许本次读取画面</label>
+    </div>
+    <div id="gw-cross" hidden>
+      <strong id="gw-project"></strong>
+      <div class="gw-row">
+        <label>工作区板文件<select id="gw-source"></select></label>
+        <button id="gw-refresh">刷新列表</button>
+      </div>
+      <label class="gw-inline"><input id="gw-manifest" type="checkbox">改用对应工程清单（.eprj3）与硬件 IR 摘要</label>
+      <small id="gw-snapshot" role="status"></small>
+      <small>路径与摘要取自当前 Reda 工作区。点击“核对”后，会按需运行本机 CLI，在隔离副本中核对。</small>
+    </div>
+  </fieldset>
+  <p id="gw-status" role="status"></p>
+  <p id="gw-error" role="alert"></p>
+  <div id="gw-result" hidden>
+    <ul id="gw-issues"></ul><p id="gw-next"></p>
+    <img id="gw-image" alt="当前 EDA 观察画面" draggable="false" referrerpolicy="no-referrer" hidden>
+    <dl id="gw-summary"></dl>
+    <details id="gw-details" hidden><summary id="gw-count"></summary><ol id="gw-items"></ol></details>
+  </div>
+</dialog>
 <script src="state.js"></script>
 <script src="decisions.js"></script>
 <script src="app.js"></script>
@@ -133,4 +218,6 @@
 <script src="boardview.js"></script>
 <script src="inspector.js"></script>
 <script src="pcb.js"></script>
-<script src="palette.js"></script></html>
+<script src="palette.js"></script>
+<script src="understanding.js"></script>
+<script src="gateway.js"></script></html>

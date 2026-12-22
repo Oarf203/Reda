@@ -184,9 +184,10 @@ class _Board:
             # Endpoints are checked against the current pads even on a hit.
             # Keep original numeric types and every ordered [x, y, layer].
             route = [ident, net, list(pins), spec['points']]
-            self.routes[ident] = route
-            length, vias = self.tasks.run('geometry', [self.base, route],
-                                          _metrics, points, self.layers)
+            # The same digest covers every ordered point for dependent checks.
+            metrics, self.routes[ident] = self.tasks.run(
+                'geometry', [self.base, route], _metrics, points, self.layers, with_digest=True)
+            length, vias = metrics
         self.cache[ident] = _Path(pins, net, points, length, vias, spec)
         return self.cache[ident]
 
@@ -470,24 +471,28 @@ def _projection(data):
     for row in rows:
         _fields(row, {'path', 'mate', 'kind', 'require_continuity', 'max_stitch_mm',
                       'max_skew_mm', 'source'})
-        spec = row.copy()
-        ident = _route_id(spec.pop('path', None))
+        ident = _route_id(row.get('path'))
         _check(ident in routes, '缺少走线')
         if 'mate' in row:
             _route_id(row['mate'])
         for limit in ('max_skew_mm', 'max_stitch_mm'):
             if limit in row:
                 _check(_num(row[limit]) >= 0, '信号上限无效')
-        signals.append(dict(spec, route=ident))
-    other = {k: v for k, v in data.items() if k not in ('paths', 'signals')}
-    return dict(other, routes=routes, signals=signals)
+        signals.append({('route' if k == 'path' else k): v for k, v in row.items()})
+    return {('routes' if k == 'paths' else k): signals if k == 'signals' else v
+            for k, v in data.items()}
+
+
+def _restore(projected):
+    """Reverse the two guarded key aliases without changing order or adding fields."""
+    if 'signals' in projected:
+        projected['signals'] = [{('path' if k == 'route' else k): v for k, v in row.items()}
+                                for row in projected['signals']]
+    return {('paths' if k == 'routes' else k): v for k, v in projected.items()}
 
 
 def _incremental(data, tasks):
     """Reject untyped or oversized members, including unreferenced geometry."""
-    data['paths'] = data.pop('routes')
-    for signal in data['signals']:
-        signal['path'] = signal.pop('route')
     board = _Board(data)
     _fields(board.stack, {'layers', 'source', 'max_gap_delta_mm', 'max_copper_delta_um'})
     for layer in board.layers.values():

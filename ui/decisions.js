@@ -751,6 +751,24 @@ function engineeringDecisions(parent,project) {
         showData(row,'工艺与余量',p);
       }
       if(v.mode==='strategy'&&v.rollback&&v.placement){
+        if(v.solver){
+          const s=v.solver;
+          const row=card('分级求解 · '+s.status,'试算 '+s.candidates+'/'+s.budget.candidates+
+            ' · 保护检查 '+s.assurance.status+' · 仅供复核，未放行');
+          showData(row,'可信边界与未决项',s.bounds);
+          showData(row,'分项证据',s.assurance);
+          showData(row,'拓扑建议',s.references);
+          showData(row,'后续实验与费用',s.next);
+        }
+        const trial=el('button','分级求解预览',body);
+        trial.onclick=()=>{
+          const data=JSON.parse(input.value);
+          data.options??={};
+          data.options.solver={mode:'auto',...data.options.solver};
+          input.value=JSON.stringify(data,null,2);
+          input.oninput();
+          return submit();
+        };
         const rollback=el('button','预览回到基线',body);
         rollback.onclick=()=>{
           const data=JSON.parse(input.value);

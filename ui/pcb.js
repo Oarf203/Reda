@@ -24,6 +24,10 @@ function pcbWorkbench(project,actor,data,openCandidate){
   input.rows=7;
   input.value=JSON.stringify({width:6,grid:10,iterations:3,signal_layers:[],movable:[],route:[],pairs:[],groups:[],electrical:[]},null,2);
   el('small','electrical 支持隔离区 isolation、中心回路 loop 和采样网络 sense，每条规则须注明 source。',rules);
+  el('small','分级求解只生成候选。可在 solver 中填写 near、groups、cases 等软建议；不得用建议更改锁定或检查规则。',rules);
+  details(rules,'求解选项示例 · 位号须存在于本板',{
+    solver:{mode:'standard',objective:'length',candidates:8,experiments:6,near:[['U1','C1']]}
+  });
   details(rules,'电气布局规则示例 · 请按本板调整',[
     {kind:'isolation',area:[160,75,215,125],source:'示例隔离区'},
     {kind:'loop',refs:['C1','U1'],max_mil:140,source:'示例回路'},
@@ -35,6 +39,9 @@ function pcbWorkbench(project,actor,data,openCandidate){
   engines.add(new Option('按规则 · 默认 A*',''));
   engines.add(new Option('正交通道','channel'));
   engines.add(new Option('对比 A* 与正交通道','both'));
+  const profile=el('select','',analysis);profile.setAttribute('aria-label','求解档位');
+  for(const [key,label] of [['','按当前规则 · 默认原策略'],['auto','分级求解 · 自动'],['light','轻量求解'],
+                          ['standard','标准求解'],['full','完整求解']])profile.add(new Option(label,key));
   const engineName=k=>({astar:'A*',channel:'正交通道'})[k]||k;
   const calc=el('button','重新计算',analysis);calc.className='pcb-recalculate';
   const verify=el('button','离线联合检查',inspect);verify.className='pcb-check';
@@ -129,6 +136,19 @@ function pcbWorkbench(project,actor,data,openCandidate){
     headline.className='pcb-result';
     badge(results,p.result.status,p.result.status,'离线几何计算 · 未经原生 DRC');
     el('small','仅限离线几何分析。原生 DRC、阻抗、仿真及制造放行均待复核。',results);
+    if(p.solver){
+      const s=p.solver;
+      el('strong','分级求解 · '+({light:'轻量',standard:'标准',full:'完整'})[s.mode]+' · '+
+        ({FEASIBLE:'离线模型可行',UNKNOWN:'未决',CHECK_FAILED:'独立检查失败',TIMEOUT:'超时'})[s.status],results);
+      el('p','已试算 '+s.candidates+'/'+s.budget.candidates+' · 搜索步 '+s.spent+'/'+s.budget.steps+
+        ' · 剪枝 '+s.pruned+' · 生产未放行',results);
+      el('p','独立复核：'+s.assurance.status+' · 下一项：'+(s.next.selected||'无预算内实验'),results);
+      for(const row of [...s.assurance.failures,...s.assurance.unknown].slice(0,4))el('p',row,results);
+      details(results,'保护对象与独立回放',s.assurance);
+      details(results,'线长、过孔边界与未决风险',s.bounds);
+      details(results,'拓扑参考与语义建议（未经验证）',{参考:s.references,建议:s.advice});
+      details(results,'冲突与下一步验证计划',s.next);
+    }
     for(const [name,run] of Object.entries(p.engines)){
       const quality=run.quality?metric(run.quality):'未选出完整改进方案';
       el('p',engineName(name)+' · 搜索 '+run.spent+'/'+run.budget+' · '+quality,results);
@@ -158,6 +178,9 @@ function pcbWorkbench(project,actor,data,openCandidate){
     try{
       const own={pcb_drc:undefined,pcb_ibom:{},pcb_dfm:{copper_oz:Number(copper.value)}};
       const options=action in own?own[action]:JSON.parse(input.value);
+      if(options&&profile.value&&['pcb_plan','pcb_apply'].includes(action)){
+        options.solver={...options.solver,mode:profile.value};
+      }
       if(options&&!(action in own)&&engines.value)options.engines=engines.value==='both'?['astar','channel']:['channel'];
       if(options&&!(action in own)&&change.value.trim())options.mechanical=JSON.parse(change.value);
       const args={board:current,options,plan_id};
@@ -212,7 +235,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
     }catch(e){message.textContent=String(e);}
     finally{busy=false;controls();}
   }
-  engines.onchange=rules.oninput=()=>{results.replaceChildren();message.textContent='约束已变化，请重新计算';};
+  profile.onchange=engines.onchange=rules.oninput=()=>{results.replaceChildren();message.textContent='约束已变化，请重新计算';};
   peer.onchange=controls;
   compare.onclick=()=>run('pcb_compare');
   calc.onclick=()=>run('pcb_plan');

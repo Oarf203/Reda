@@ -323,6 +323,14 @@ def _evaluate(data, tasks, complete):
         ('window', 'windows', 'feature', _window, '补齐特征、尺寸区间、方向、加工极限和同版量产推荐值。'),
     ):
         try:
+            if tasks is not None:
+                handlers = {group: check}
+                if group == 'thermal':
+                    handlers['junction'] = _junction
+                previous = tasks.replay((field,), handlers)
+                if previous is not None:
+                    findings.extend(row for kind, row in previous if kind == group)
+                    continue
             for name, item in _rows(data.get(field), key):
                 if tasks is not None:
                     findings.append(_item_task(tasks, group, name, item))
@@ -335,6 +343,30 @@ def _evaluate(data, tasks, complete):
             if tasks is not None and field in data:
                 raise
             findings.append(_missing(group, f'{field}：{exc}', step))
+    _assembly_and_probe(data, tasks, findings)
+    priority = {'refuted': 0, 'conflict': 1, 'unknown': 2, 'advice': 3, 'conditional': 4}
+    findings.sort(key=lambda row: (priority[row['status']], row['id']))
+    if not complete and len(findings) > _MAX_FINDINGS:
+        omitted = len(findings) - _MAX_FINDINGS + 1
+        findings = findings[:_MAX_FINDINGS - 1]
+        findings.append(_missing('input', f'输出预算不足，另有 {omitted} 项未展示，不能据此放行。',
+                                 '按区域或功能分组复核，并保留邻近装配障碍。'))
+    return findings
+
+
+def _assembly_and_probe(data, tasks, findings):
+    if tasks is not None:
+        # Obstacles and contacts are coupled. Missing inputs must still take
+        # the ordinary diagnostic path, never infer coverage from task counts.
+        previous = tasks.replay(('bodies', 'required_nets', 'test_points', 'probe'),
+                                {'height': _height, 'overlap': _envelopes, 'probe': _net_probe})
+        if previous is not None:
+            for kind, result in previous:
+                if kind == 'overlap':
+                    findings.extend(result[1])
+                else:
+                    findings.append(result)
+            return
     try:
         if tasks is not None and 'bodies' in data:
             boxes = _assembly_tasks(tasks, data['bodies'], findings)
@@ -360,14 +392,6 @@ def _evaluate(data, tasks, complete):
         if tasks is not None and 'required_nets' in data:
             raise
         findings.append(_missing('probe', f'测试覆盖：{exc}', '提供必测网络、点表及探针夹具规格。'))
-    priority = {'refuted': 0, 'conflict': 1, 'unknown': 2, 'advice': 3, 'conditional': 4}
-    findings.sort(key=lambda row: (priority[row['status']], row['id']))
-    if not complete and len(findings) > _MAX_FINDINGS:
-        omitted = len(findings) - _MAX_FINDINGS + 1
-        findings = findings[:_MAX_FINDINGS - 1]
-        findings.append(_missing('input', f'输出预算不足，另有 {omitted} 项未展示，不能据此放行。',
-                                 '按区域或功能分组复核，并保留邻近装配障碍。'))
-    return findings
 
 
 def _envelopes(items):
@@ -413,22 +437,26 @@ def _incremental(data, tasks, *, complete=False):
     }
     if not data or data.keys() - fields.keys() - {'probe', 'required_nets'}:
         raise ValueError('仅缓存已知的生产字段')
+    unchanged = tasks.match_fields(data, _incremental)
     for field, allowed in fields.items():
+        if field in unchanged:
+            continue
         items = data.get(field, [])
         if (type(items) is not list or len(items) > _MAX_ROWS
                 or any(type(item) is not dict or item.keys() - allowed for item in items)):
             raise ValueError('生产条目缺失或未识别')
-    if 'probe' in data or data.get('test_points'):
+    if 'probe' not in unchanged and ('probe' in data or data.get('test_points')):
         probe = data.get('probe')
         if type(probe) is not dict or probe.keys() - {'sides', 'tip_mm', 'shaft_mm', 'offset_mm'}:
             raise ValueError('探针字段缺失或未识别')
         _probe_model(probe)
-    for point in data.get('test_points', []):
-        _label(point.get('net'))
-        _label(point.get('ref'))
-        _side(point.get('side'))
-        _coords(point.get('xy_mm'), 2)
-        _num(point.get('exposed_mm'))
+    if 'test_points' not in unchanged:
+        for point in data.get('test_points', []):
+            _label(point.get('net'))
+            _label(point.get('ref'))
+            _side(point.get('side'))
+            _coords(point.get('xy_mm'), 2)
+            _num(point.get('exposed_mm'))
     return _evaluate(data, tasks, complete)
 
 

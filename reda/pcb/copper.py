@@ -11,6 +11,8 @@ from reda.core import security
 from reda.hardware_ir.document import number, require
 from . import dfm
 from .geometry import pad_shape, point, rectangle
+from .coordinates import layer as placed_layer
+from .spacing import resolve
 from .review_schedule import Schedule, StepLimit
 
 from .copper_graph import EPS, PLATED, VIAS, Groups, Item, pieces
@@ -53,6 +55,11 @@ def between(a, b):
     return Point((p.x + q.x) / 2, (p.y + q.y) / 2)
 
 
+def _copper_pair(item):
+    kind = 'via' if item.kind in VIAS else 'pth' if item.kind in PLATED else item.kind
+    return kind, item.net
+
+
 def native(params, project):
     """Use the same snapshot fence and active LCEDA records as pcb_plan and pcb_dfm."""
     from .service import load
@@ -61,19 +68,24 @@ def native(params, project):
         {'pads', 'traces', 'vias', 'holes', 'fills', 'outline', 'layers', 'slots', 'pours'}),
         '工程模式需传 project，不允许覆盖原生几何')
     root = Path(project).resolve()
-    ir, board, _, _ = load(root, source, snapshot, {})
+    common = {k: params[k] for k in ('coordinate_profile', 'spacing_profile') if k in params}
+    ir, board, _, _ = load(root, source, snapshot, common)
+    spec = board.coordinate_profile
     folder = (root / source).parent
     drills = dfm.FootprintDrills()
     lib, _, vias, _ = dfm.extras(folder / ir['pcb'], drills=drills)
-    npth, unresolved = drills.placed(ir['components'])
+    npth, unresolved = drills.placed(ir['components'], spec)
     require(hardware_ir.inventory(folder) == ir['files'], '孔与焊盘读取期间工程已变化')
     data = dict(params, layers=board.layers, outline=board.outline, pads=[], holes=npth, traces=[],
                 fills=[], _unknown=sorted(board.unknown) + unresolved, _pcb=ir['pcb'],
                 _sha=ir['files'][ir['pcb']], _files=ir['files'],
-                _pours=len(board.pours), _keepouts=board.keepouts)
+                _pours=len(board.pours), _keepouts=board.keepouts, _fill_evidence=board.fill_evidence,
+                _spacing=board.rules.get('spacing'), _explicit=set(params.get('rules', {})))
     if 'clearance' in board.rules:
         data['rules'] = {'clearance': board.rules['clearance'], 'trace_gap': board.rules['trace_gap'],
                          **params.get('rules', {})}
+        if 'clearance' in data['_explicit'] and 'trace_gap' not in data['_explicit']:
+            data['rules']['trace_gap'] = data['rules']['clearance']
     for i, (net, layer, shape) in enumerate(board.fills):
         data['fills'].append(dict(id=f'fill:{i}', net=net, layer=layer, _shape=shape))
     for i, t in enumerate(c for c in board.copper if c.kind == 'trace'):
@@ -94,20 +106,20 @@ def native(params, project):
             try:
                 hole = p.get('hole') or {}
                 if number(hole.get('width') or 0) > 0:
-                    shape, short, _, slot = dfm.drill(p, hole, loc)
+                    shape, short, _, slot = dfm.drill(p, hole, loc, spec)
                     require(hole.get('holeType', 'ROUND') in ('ROUND', 'SLOT')
                             and type(p.get('plated')) is bool, '孔型或金属化未知')
                     row = dict(id=ident, kind='npth', net=net, _hole=shape, drill=short)
                     if p['plated']:
                         require(p['layerId'] == 12, '不支持局部镀孔')
-                        row.update(kind='plated_slot' if slot else 'pth', _shape=pad_shape(p, loc))
+                        row.update(kind='plated_slot' if slot else 'pth', _shape=pad_shape(p, loc, spec))
                     data['holes'].append(row)
                 else:
                     layer = p['layerId']
                     require(layer in (1, 2), '缺少通孔实体')
-                    data['pads'].append(dict(id=ident, net=net, _shape=pad_shape(p, loc),
-                                             layer=3-layer if loc['layerId'] == 2 else layer))
-            except (KeyError, ValueError, TypeError, IndexError) as exc:
+                    data['pads'].append(dict(id=ident, net=net, _shape=pad_shape(p, loc, spec),
+                                             layer=placed_layer(layer, loc)))
+            except (KeyError, ValueError, TypeError, IndexError, OverflowError, GEOSException) as exc:
                 data['_unknown'].append(f'{ident} 焊盘或钻孔无法还原 {exc}')
     return data
 
@@ -136,7 +148,12 @@ class Review:
         self.pad_ids = set()
         self.bridges = set()
         self.neck = self.rule('min_neck')
-        self.clearance = self.rule('clearance')
+        self.spacing = data.get('_spacing')
+        self.incomplete_nets = {e['net'] for e in data.get('_fill_evidence', [])
+                                if not e['complete'] and isinstance(e.get('net'), str)}
+        resolved = self.spacing and self.spacing['resolved']
+        self.clearance = 0 if resolved and 'clearance' not in self.rules else self.rule('clearance')
+        self.radius = self.spacing['max_mil'] if resolved else 0
         self.trace_gap = positive(self.rules['trace_gap']) if 'trace_gap' in self.rules else self.clearance
 
     def spend(self, count=1):
@@ -412,7 +429,8 @@ class Review:
                 names[c.net].add(c.domain)
             if c.id in self.bridges:
                 groups.join(vertical.setdefault(c.id, i), i)
-            hits = self.tree.query(c.shape, predicate='dwithin', distance=max(self.clearance, self.trace_gap, pad_gap))
+            hits = self.tree.query(c.shape, predicate='dwithin',
+                                   distance=max(self.clearance, self.trace_gap, pad_gap, self.radius))
             self.spend(len(hits))
             for index in hits:
                 j = int(index)
@@ -421,7 +439,17 @@ class Review:
                     continue
                 distance = c.shape.distance(b.shape)
                 same = c.net and c.domain and c.key == b.key
-                limit = self.trace_gap if c.kind == b.kind == 'trace' else self.clearance
+                traces = c.kind == b.kind == 'trace'
+                limit = self.trace_gap if traces else self.clearance
+                hit = None
+                if self.spacing and not same:
+                    key = 'trace_gap' if traces and 'trace_gap' in self.d['_explicit'] else 'clearance'
+                    hit = resolve(self.spacing, _copper_pair(c), _copper_pair(b), {c.layer}, limit, 'rules',
+                                  key in self.d['_explicit'])
+                    limit = hit['limit_mil']
+                    if not hit['resolved']:
+                        self.note('spacing_unknown', c.id, '间距矩阵缺少适用项', layer=c.layer,
+                                  other=b.id, missing=True)
                 if c.id != b.id and c.id in self.pad_ids and b.id in self.pad_ids and distance + EPS < pad_gap:
                     self.note('pad_gap', c.id, '焊盘间距不足', between(c.shape, b.shape), c.layer,
                               other=b.id, measured=distance, limit=pad_gap)
@@ -435,11 +463,12 @@ class Review:
                     cross = bool(c.domain and b.domain and c.domain != b.domain)
                     self.note('isolation_bridge' if cross else 'short', c.id,
                               '跨电气域误连' if cross else '异网铜接触或网络归属未知',
-                              between(c.shape, b.shape), c.layer, other=b.id,
+                              between(c.shape, b.shape), c.layer, other=b.id, rule_source=hit,
                               missing=not cross and (not c.net or not b.net or c.net == b.net))
                 elif not same and c.net != b.net and distance + EPS < limit:
                     self.note('clearance', c.id, '异网净距不足', between(c.shape, b.shape), c.layer,
-                              other=b.id, measured=distance, limit=limit, missing=not c.net or not b.net)
+                              other=b.id, measured=distance, limit=limit, rule_source=hit,
+                              missing=not c.net or not b.net)
         for net, domains in names.items():
             if len(domains) > 1:
                 self.spend(len(items))
@@ -466,7 +495,7 @@ class Review:
             if net and domain and len(pads[key]) > 1:
                 sample = [items[i].id for i in sorted(pads[key])]
                 self.note('open', net, '同域焊盘未连通', domain=domain, objects=sample[:12],
-                          missing=not any(self.planes.values()))
+                          missing=net in self.incomplete_nets or not any(self.planes.values()))
         self.anchored = {root for group in pads.values() for root in group}
 
     def planes_and_necks(self):
@@ -641,6 +670,8 @@ def _review(params, project, schedule=None, scope='current'):
     allowed = {'source', 'snapshot', 'units', 'before', 'layers', 'outline', 'rules', 'domains', 'object_domains',
                'pads', 'holes', 'vias', 'traces', 'fills', 'slots', 'keepouts', 'isolation', 'electrical',
                'mounts', 'mounts_mm', 'process', 'connections', 'capabilities', 'references', 'ties', 'budget'}
+    if 'source' in params:
+        allowed.update(('coordinate_profile', 'spacing_profile'))
     if schedule is not None:
         allowed.add('copper_changed')
         require(type(params.get('copper_changed', False)) is bool, '改铜标记必须为布尔值')
@@ -653,6 +684,7 @@ def _review(params, project, schedule=None, scope='current'):
     review = Review(data, schedule)
     result = review.run(scope)
     if '_pcb' in data:
+        result.update(fill_evidence=data.get('_fill_evidence', []), coordinate_profile=data.get('coordinate_profile'))
         folder = (Path(project).resolve() / data['source']).parent
         require(hardware_ir.inventory(folder) == data['_files'], '审查期间 PCB 已变化')
     return result, review if schedule is not None and scope == 'current' else None
@@ -686,7 +718,7 @@ def _pending(result, code, message, subject='PCB'):
 def _plan_review(params, result, review, schedule):
     """Keep physical evidence separate from the supplied geometry and its verdict."""
     before = params.get('before')
-    fields = ('source', 'snapshot', 'layers', 'outline', 'pads', 'holes', 'vias', 'traces',
+    fields = ('source', 'snapshot', 'coordinate_profile', 'layers', 'outline', 'pads', 'holes', 'vias', 'traces',
               'fills', 'slots', 'keepouts')
     changed = True if params.get('copper_changed') else None
     capacity = review.limit

@@ -139,7 +139,7 @@ class RoutingSpace(Obstacles):
         return super().clear(shape,layers)
 
 
-def direct(start,end,layer,free,r):
+def _direct_paths(start,end,layer,free,r):
     x,y=start
     a,b=end
     d=min(abs(a-x),abs(b-y))
@@ -147,7 +147,11 @@ def direct(start,end,layer,free,r):
     for middle in ((x+dx,y+dy),(a-dx,b-dy),(x,b),(a,y)):
         pts=list(dict.fromkeys([start,middle,end]))
         if len(pts)>1 and free.clear(LineString(pts).buffer(r['width']/2),(layer,)):
-            return [(*p,layer) for p in pts]
+            yield [(*p,layer) for p in pts]
+
+
+def direct(start,end,layer,free,r):
+    return next(_direct_paths(start,end,layer,free,r),None)
 
 
 def channel(board,net,start,end,r,budget,variant):
@@ -169,11 +173,14 @@ def channel(board,net,start,end,r,budget,variant):
             for v in (min(a,x)-gap,max(a,x)+gap,(a+x)/2-gap,(a+x)/2+gap):
                 yield [(v,y),(v,b)]
     seen=set()
+    price=r.get('_route_price')
+    best=None
+    limit=0
     for middle in paths():
         points=tuple(dict.fromkeys([start.center,*middle,end.center]))
         if points in seen or points[-1]!=end.center:continue
         seen.add(points)
-        if budget[0]<=0:return None
+        if budget[0]<=0 or (best and budget[0]<=limit):break
         budget[0]-=1
         if budget[0]%32==0:security.checkpoint()
         line=LineString(points)
@@ -181,8 +188,13 @@ def channel(board,net,start,end,r,budget,variant):
         shape=line.buffer(width/2)
         for layer in layers:
             if free.clear(shape,(layer,)):
-                return [(*p,layer) for p in points]
-    return None
+                path=[(*p,layer) for p in points]
+                if price is None:return path
+                if best is None:limit=budget[0]-price.lookahead
+                score=line.length+price(path)
+                if best is None or score<best[0]:best=score,path
+                if score<=math.dist(start.center,end.center)+1e-7:return path
+    return best[1] if best else None
 
 
 def search(board,net,start,end,r,budget,variant):
@@ -193,11 +205,21 @@ def search(board,net,start,end,r,budget,variant):
         layers=[k for k in layers if k in free.planes]
     if budget[0]<=0:return None
     budget[0]-=1
+    price=r.get('_route_price')
+    best=None
     for k in layers:
         if k in start.layers and k in end.layers:
-            found=direct(start.center,end.center,k,free,r)
-            if found:return found
+            if price is None:
+                found=direct(start.center,end.center,k,free,r)
+                if found:return found
+            else:
+                for path in _direct_paths(start.center,end.center,k,free,r):
+                    penalty=price(path)
+                    score=sum(math.dist(a,b) for a,b in zip(path,path[1:]))+penalty
+                    if best is None or score<best[0]:best=score,path,penalty
     step=r['grid']
+    if best and best[2]<step:return best[1]
+    limit=max(0,budget[0]-price.lookahead*8) if best else 0
     x,y=start.center
     queue=[]
     cost,prev={},{}
@@ -209,8 +231,9 @@ def search(board,net,start,end,r,budget,variant):
             heapq.heappush(queue,(0,0,key))
     directions=[(1,0),(0,1),(-1,0),(0,-1),(1,1),(-1,1),(-1,-1),(1,-1)]
     def loc(key):return (x+key[0]*step,y+key[1]*step)
-    while queue and budget[0]>0:
-        _,g,key=heapq.heappop(queue)
+    while queue and budget[0]>limit:
+        estimate,g,key=heapq.heappop(queue)
+        if best and estimate>=best[0]:break
         if cost[key]!=g:continue
         budget[0]-=1
         if budget[0]%128==0:security.checkpoint()
@@ -219,6 +242,8 @@ def search(board,net,start,end,r,budget,variant):
         if k in end.layers and math.dist(a,end.center)<=step*1.45:
             tail=direct(a,end.center,k,free,r) if a!=end.center else [(*a,k)]
             if tail:
+                if best and g+sum(math.dist(u,v) for u,v in zip(tail,tail[1:]))+price(tail)>=best[0]:
+                    return best[1]
                 path=[]
                 while prev[key] is not None:
                     key=prev[key]
@@ -233,6 +258,9 @@ def search(board,net,start,end,r,budget,variant):
             turn=prev[key] and (i-prev[key][0],j-prev[key][1])!=(dx,dy)
             score=g+(max(5*step,r['via']*2) if jump else math.dist(a,b))+(step*.35 if turn else 0)
             if score>=cost.get(nxt,math.inf):continue
+            if price is not None:
+                score+=price([(*a,k),(*b,layer)])
+                if score>=cost.get(nxt,math.inf):continue
             if jump:
                 if not free.clear(Point(a).buffer(r['via']/2),board.layers):continue
                 if any(c.kind!='trace' and c.shape.distance(Point(a))<r['via']/2+r['clearance']
@@ -241,7 +269,7 @@ def search(board,net,start,end,r,budget,variant):
             prev[nxt]=key
             cost[nxt]=score
             heapq.heappush(queue,(score+math.dist(b,end.center),score,nxt))
-    return None
+    return best[1] if best else None
 
 
 def compress(points):

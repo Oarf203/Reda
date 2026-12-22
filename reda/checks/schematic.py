@@ -1,4 +1,8 @@
-"""Read-only structural checks for LCEDA folder-format SCH_PAGE records."""
+"""只读 SCH_PAGE 结构核验。默认严格模式保持原判定。
+
+audit/check/inspect 传 mode='tolerant'（或 strict=False）可继续诊断坏记录。
+跳过的内容保留对象及行号，不补画、不补网名，也不能由此证明电气开路。
+"""
 import hashlib
 import json
 import math
@@ -6,6 +10,39 @@ from collections import defaultdict
 from pathlib import Path
 
 from reda.core.jsonio import _unique_object, mapping
+
+
+_MAX_BYTES = 8 * 1024**2
+_MAX_LINES = 25_000
+_MAX_DIAGNOSTICS = 256
+_MAX_CHECKS = 300_000
+
+
+def _is_tolerant(mode, strict):
+    if mode not in ('strict', 'tolerant') or (strict is not None and type(strict) is not bool):
+        raise ValueError('检查模式应为 strict 或 tolerant')
+    if strict is True and mode == 'tolerant':
+        raise ValueError('检查模式冲突')
+    return mode == 'tolerant' or strict is False
+
+
+def _diagnose(issues, code, key, line):
+    if len(issues) < _MAX_DIAGNOSTICS:
+        issues.append(dict(code=code, object=key, line=line))
+    elif len(issues) == _MAX_DIAGNOSTICS:
+        issues.append(dict(code='TRUNCATED', object=None, line=line))
+
+
+def _short(value):
+    if not isinstance(value, str) or len(value) > 512 or not value.isprintable():
+        raise ValueError('无效或过长的标识')
+    return label(value)
+
+
+def _bounded_point(body, x, y):
+    for value in point(body, x, y):
+        if abs(value) > 10**9 or 0 < abs(value) < 10**-9:
+            raise ValueError('坐标越界')
 
 
 def label(value):
@@ -29,43 +66,60 @@ def on_segment(p, a, b):
     return math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dy) <= 1e-6
 
 
-def read_pages(raw, *, collect=None):
+def read_pages(raw, *, collect=None, _diagnostics=None):
     pages = {}
     current = None
-    for number, line in enumerate(raw.decode('utf-8-sig').split('\n'), 1):
-        if not line.strip():
-            continue
+    tolerant = _diagnostics is not None
+    if tolerant:
+        if len(raw) > _MAX_BYTES or raw.count(b'\n') >= _MAX_LINES:
+            raise ValueError('原理图大小或行数超限')
+        lines = raw.split(b'\n')
+    else:
+        lines = raw.decode('utf-8-sig').split('\n')
+    for number, line in enumerate(lines, 1):
+        key = None
         try:
+            if tolerant:
+                if len(line) > 65536:
+                    raise ValueError('记录过长')
+                line = line.decode('utf-8-sig' if number == 1 else 'utf-8')
+            if not line.strip():
+                continue
             head, payload = line.strip().removesuffix('|').split('||', 1)
             header = mapping(json.loads(head, object_pairs_hook=_unique_object), 'header')
             kind = label(header['type'])
             if kind == 'DOCHEAD':
-                doc = mapping(json.loads(payload, object_pairs_hook=_unique_object), 'document')
                 current = None
+                doc = mapping(json.loads(payload, object_pairs_hook=_unique_object), 'document')
                 if collect is not None:
                     collect(header, doc, number)
                 if doc['docType'] == 'SCH_PAGE':
-                    uuid = label(doc['uuid'])
+                    uuid = (_short if tolerant else label)(doc['uuid'])
                     if uuid in pages:
                         raise ValueError('原理图页 UUID 重复')
                     current = pages[uuid] = {}
             elif collect is not None and kind == 'META':
                 collect(header, mapping(json.loads(payload, object_pairs_hook=_unique_object), 'meta'), number)
             elif current is not None and kind in ('COMPONENT','ATTR','WIRE','LINE'):
-                key = label(header['id'])
+                key = (_short if tolerant else label)(header['id'])
                 if key in current:
                     raise ValueError('图元 ID 重复')
                 body = json.loads(payload, object_pairs_hook=_unique_object)
                 if not isinstance(body, dict):
                     raise ValueError('图元内容无效')
                 current[key] = (kind, body, number)
-        except (KeyError, ValueError, TypeError) as exc:
+        except (KeyError, ValueError, TypeError, RecursionError) as exc:
+            if tolerant:
+                _diagnose(_diagnostics, 'INVALID_RECORD', key, number)
+                continue
+            if isinstance(exc, RecursionError):
+                raise
             raise ValueError(f'第 {number} 行：{exc}') from exc
     return pages
 
 
-def read_page(raw, expected):
-    pages = read_pages(raw)
+def read_page(raw, expected, *, _diagnostics=None):
+    pages = read_pages(raw, _diagnostics=_diagnostics)
     if expected is None:
         if len(pages) != 1:
             raise ValueError('需要唯一原理图页，请指定 --page UUID')
@@ -86,7 +140,66 @@ def distinct_units(parts):
             and int(n)>0 for name,_,n in names) and len({int(n) for _,_,n in names})==len(parts))
 
 
-def inspect(records):
+def _usable(records, issues):
+    """容错只隔离无法检查的记录，保留其他图元，限制重复位号和标签的乘积开销。"""
+    out = {}
+    lengths, labels, refs = defaultdict(int), defaultdict(int), defaultdict(int)
+    if type(records) is not dict or len(records) > _MAX_LINES:
+        raise ValueError('记录数超限或输入无效')
+    for key, record in records.items():
+        code, number, ident = 'INVALID_RECORD', None, None
+        try:
+            ident = _short(key)
+            kind, body, line = record
+            if type(line) is not int or not 0 < line <= _MAX_LINES or type(body) is not dict:
+                raise ValueError()
+            number = line
+            if kind == 'LINE':
+                group = _short(body['lineGroup'])
+                code = 'INVALID_POINT'
+                _bounded_point(body, 'startX', 'startY')
+                _bounded_point(body, 'endX', 'endY')
+                lengths[group] += 1
+            elif kind == 'COMPONENT':
+                if 'partId' in body:
+                    _short(body['partId'])
+            elif kind == 'ATTR':
+                attr = _short(body['key'])
+                if attr in ('NET','Designator','Unique ID','Device','Value','Footprint'):
+                    parent = _short(body['parentId'])
+                    value = body.get('value')
+                    if attr == 'NET':
+                        code = 'EMPTY_NET' if value is None or (
+                            isinstance(value, str) and not value.strip()) else 'INVALID_NET'
+                        _short(value)
+                        if type(body.get('valueVisible', True)) is not bool:
+                            raise ValueError('可见性无效')
+                        if body.get('valueVisible') is not False:
+                            code = 'INVALID_POINT'
+                            _bounded_point(body, 'x', 'y')
+                            labels[parent] += 1
+                    elif attr == 'Designator':
+                        refs[_short(value).casefold()] += 1
+                    elif value is not None and value != '':
+                        _short(value)
+            elif kind != 'WIRE':
+                raise ValueError()
+            out[key] = record
+        except (KeyError, ValueError, TypeError, ArithmeticError):
+            _diagnose(issues, code, ident, number)
+    work = sum(n * lengths[k] for k, n in labels.items()) + sum(n*n for n in refs.values())
+    if work > _MAX_CHECKS:
+        raise ValueError('位号分组或标签查线计算量超限')
+    return out
+
+
+def inspect(records, *, mode='strict', strict=None):
+    if _is_tolerant(mode, strict):
+        return _tolerant_report(records, [])
+    return _inspect(records)
+
+
+def _inspect(records, *, tolerant=False):
     wires = {key for key,(kind,_,_) in records.items() if kind=='WIRE'}
     components = {key for key,(kind,_,_) in records.items() if kind=='COMPONENT'}
     segments = defaultdict(list)
@@ -99,6 +212,9 @@ def inspect(records):
             attrs[body['parentId']][body['key']]=body.get('value')
 
     def flag(code, key, **details):
+        if tolerant and len(issues) >= _MAX_DIAGNOSTICS:
+            _diagnose(issues, code, key, records[key][2])
+            return
         issues.append(dict(code=code, object=key, line=records[key][2], **details))
 
     for key,(kind,body,_) in records.items():
@@ -145,26 +261,60 @@ def inspect(records):
     counts = dict(designators=len(refs), wires=len(wires), segments=sum(map(len,segments.values())),
                   labels=len(labels), nets=len(set(names.values())))
     if not issues and not (refs and wires and labels):
+        if tolerant:
+            return dict(status='unverified', counts=counts, issues=[
+                dict(code='INCOMPLETE_PAGE', object=None, line=None)])
         raise ValueError('缺少位号、导线或网络属性，无法完成结构核验')
     return dict(status='fail' if issues else 'pass',counts=counts,issues=issues)
 
 
-def audit(raw, page=None):
+def _tolerant_report(records, issues):
+    try:
+        result = _inspect(_usable(records, issues), tolerant=True)
+    except (ValueError, KeyError, TypeError, ArithmeticError, RecursionError) as exc:
+        return dict(mode='tolerant', status='unverified', error=str(exc), issues=issues)
+    if issues and result['status'] == 'pass':
+        result['status'] = 'unverified'
+    result.update(mode='tolerant', issues=issues + result['issues'])
+    return result
+
+
+def audit(raw, page=None, *, mode='strict', strict=None):
+    if not isinstance(raw, (bytes, bytearray)):
+        return dict(check='schematic', scope='page_structure_only', status='unverified',
+                    error='需要原理图字节串')
+    if (mode == 'tolerant' or strict is False) and len(raw) > _MAX_BYTES:
+        return dict(check='schematic', scope='page_structure_only', mode='tolerant',
+                    status='unverified', issues=[], error='原理图大小超限')
     report = dict(check='schematic',scope='page_structure_only',sha256=hashlib.sha256(raw).hexdigest())
     try:
-        uuid, records = read_page(raw,page)
+        issues = None
+        if _is_tolerant(mode, strict):
+            issues = []
+            report.update(mode='tolerant', issues=issues)
+            if page is not None:
+                _short(page)
+        uuid, records = read_page(raw, page, _diagnostics=issues)
         report['page'] = uuid
-        report.update(inspect(records))
+        report.update(inspect(records) if issues is None else _tolerant_report(records, issues))
     except (ValueError,KeyError,TypeError,ArithmeticError,RecursionError) as exc:
         report.update(status='unverified',error=str(exc))
     return report
 
 
-def check(source, page=None):
+def check(source, page=None, *, mode='strict', strict=None):
     path = Path(source)
     if path.suffix.lower() != '.esch2':
         raise ValueError('请选择 .esch2 原理图文件')
-    report = audit(path.read_bytes(),page)
-    if hashlib.sha256(path.read_bytes()).hexdigest() != report['sha256']:
+    tolerant = _is_tolerant(mode, strict)
+
+    def read():
+        if not tolerant:
+            return path.read_bytes()
+        with path.open('rb') as stream:
+            return stream.read(_MAX_BYTES + 1)
+
+    report = audit(read(), page, mode=mode, strict=strict)
+    if 'sha256' in report and hashlib.sha256(read()).hexdigest() != report['sha256']:
         raise ValueError('检查期间原理图变化，结果已失效')
     return report

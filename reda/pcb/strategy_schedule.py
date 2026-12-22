@@ -11,7 +11,7 @@ from .geometry import CopperIndex
 def rule_key(r):
     # Exclude only search controls and in-memory bookkeeping. Future validated
     # rules (including per-net widths) must participate without an allowlist.
-    ignore={'engine','budget','_local','_origins','_unchanged','_schedule','_scope'}
+    ignore={'engine','budget','_local','_origins','_unchanged','_schedule','_scope','_portfolio'}
     return fingerprint(['pcb.audit.v1','mil','binary64',{k:v for k,v in r.items() if k not in ignore}])
 
 
@@ -103,6 +103,8 @@ class Schedule:
                 name=job_name(engine,local)
                 if done:
                     plan['skipped'][name]='仅查基板' if self.goal=='blocker' else '已有待独立复核候选'
+                elif name not in runs:
+                    plan['skipped'][name]='求解额度不足，未试算'
                 elif runs[name]['selected'] and not runs[name]['result']['unknown']:
                     done=True
             for row in rows:

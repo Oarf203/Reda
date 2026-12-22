@@ -2,9 +2,9 @@ import json
 import subprocess
 import sys
 import unittest
-from zipfile import ZipFile
 
 import test_verification
+from z_fab_fixture import write_fabrication
 from reda import delivery
 from reda.core import security
 from reda.core.jsonio import load_json, store
@@ -65,10 +65,7 @@ class Delivery(Project):
 
     def test_fabrication_evidence(self):
         self.setup_delivery()
-        with ZipFile(self.project/'fab.zip','x') as z:
-            z.writestr('board.gtl',b'fixture')
-        for name in ('bom.csv','pnp.csv'):
-            (self.project/name).write_bytes(name.encode())
+        write_fabrication(self.project)
         data = dict(snapshot=self.report['binding']['snapshot'],gerber=self.attachment('fab.zip'),
                     bom=self.attachment('bom.csv'),pnp=self.attachment('pnp.csv'))
         store(self.project/'fab.json',data)

@@ -26,9 +26,13 @@ def optimize(board,r,targets,baseline,*,recheck_local=None):
     steps=[]
     verification=None
     seen=set()
+    portfolio=r.get('_portfolio')
+    failed=set()
+    equivalent=set()
     budget=[r['budget']]
     for trial in range(r['iterations']):
         security.checkpoint()
+        if portfolio and not portfolio.admit():break
         copy=board.clone()
         clear=[]
         for net in r['reroute']:
@@ -40,13 +44,30 @@ def optimize(board,r,targets,baseline,*,recheck_local=None):
         if r.get('strategy') and 'region' in r['strategy']:
             region=rectangle(r['strategy']['region'])
             copy.keepouts=[*keepouts,copy.outline.difference(region)]
-        moves=placement(copy,r,trial,targets)
-        routes,misses=route(copy,r,trial,budget)
+        if portfolio:
+            moves,routes,misses,log=portfolio.trial(copy,r,trial,targets,budget,failed,equivalent)
+            if log.get('pruned'):continue
+            failed.update(log['routing'].get('failed_nets',()))
+            if misses and not log['routing'].get('failed_nets'):
+                failed.update(n for n in r['classes'] if any(n in m.split(' ')[0].split('/') for m in misses))
+        else:
+            moves=placement(copy,r,trial,targets)
+            routes,misses=route(copy,r,trial,budget)
         tune(copy,routes,r)
         copy.keepouts=keepouts
         candidate=clear+moves+routes
+        orbit=None
+        if portfolio and 'equivalence' in log and not misses:
+            # Once routing has run, the router's traversal order cannot
+            # matter any more. Only merge identical, net-labelled route
+            # sequences on certified equivalent placements within this job.
+            orbit=(log['equivalence']['key'],fingerprint(routes))
+            if orbit in equivalent:
+                portfolio.pruned+=1
+                continue
         digest=fingerprint(candidate)
         if digest in seen:
+            if portfolio and misses and budget[0]>0:continue
             if trial>=2 or not candidate:break
             continue
         seen.add(digest)
@@ -66,11 +87,20 @@ def optimize(board,r,targets,baseline,*,recheck_local=None):
                            **summary(check)))
         if recheck:
             trials[-1]['recheck']=recheck
+        if portfolio:
+            trials[-1]['solver']=log
+            failed.update(check['open'])
+            if eligible and orbit is not None:
+                equivalent.add(orbit)
+                if not routes and 'adapter' not in portfolio.cfg:
+                    equivalent.add(log['equivalence']['order_key'])
         if scope is not None:
             trials[-1].update(audit_reused=reused,attempt=fingerprint(candidate))
-        if eligible and (rank(check)<rank(best) or ((targets or clear or r['zones']) and not selected)):
+        better=(portfolio.rank(check,len(candidate))<portfolio.rank(best,len(steps))
+                if portfolio else rank(check)<rank(best))
+        if eligible and (better or ((targets or clear or r['zones']) and not selected)):
             selected=trial+1
             best,steps=check,candidate
             verification=recheck
-        if not candidate or budget[0]<=0:break
+        if budget[0]<=0 or (not candidate and not (portfolio and misses and r['movable'])):break
     return dict(versions=trials,selected=selected,steps=steps,result=best,spent=r['budget']-budget[0],recheck=verification)

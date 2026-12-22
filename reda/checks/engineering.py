@@ -79,17 +79,18 @@ def local(project, relative):
 
 
 def fabrication(project, data):
-    files = {kind:local(project,data[kind]) for kind in ('gerber','bom','pnp')}
-    if len(set(files.values())) != 3: raise ValueError('expected three distinct files')
-    for kind,path in files.items():
-        size = path.stat().st_size
-        ok = size > 0
-        if kind=='gerber':
-            ok = False
-            if zipfile.is_zipfile(path):
-                with zipfile.ZipFile(path) as archive:
-                    ok = any(i.file_size and i.filename.lower().endswith(('.gbr','.gtl','.gbl','.ger')) for i in archive.infolist())
-        yield dict(kind=kind, bytes=size, sha256=hashlib.sha256(path.read_bytes()).hexdigest(), ok=ok)
+    """P10 只核对本次送检的三份制造资料，不推断原生板或 DRC 已通过。"""
+    from reda.understanding.fabrication import package_details
+
+    files = {}
+    for kind in ('gerber', 'bom', 'pnp'):
+        relative = Path(name(data[kind]))
+        if relative.anchor or '..' in relative.parts or ':' in str(relative):
+            raise ValueError('制造资料必须在项目内')
+        files[kind] = Path(project) / relative
+    if len(set(files.values())) != 3:
+        raise ValueError('需要三个不同的制造文件')
+    yield from package_details(files)
 
 
 REGISTRY = {'P2':voltage,'P3':power,'P5':footprint,'P6':placement,'P10':fabrication}
@@ -138,16 +139,28 @@ def check(project, stage):
     result = dict(check=fn.__name__, source=relative)
     try:
         versions = input_versions(project, stage)
-        path = local(project,relative)
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        details = list(fn(project,load_json(path)))
+        if fn is fabrication:
+            from reda.core.jsonio import parse_json
+            from reda.understanding.fab_io import read_file
+            path = project / relative
+            raw = read_file(path, 65536)
+            digest = hashlib.sha256(raw).hexdigest()
+            details = list(fn(project,parse_json(raw)))
+        else:
+            path = local(project,relative)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            details = list(fn(project,load_json(path)))
         if fn is voltage and versions:
             verify_part_limits(project, stage, versions, details)
-        if digest != hashlib.sha256(path.read_bytes()).hexdigest():
+        current = read_file(path, 65536) if fn is fabrication else path.read_bytes()
+        if digest != hashlib.sha256(current).hexdigest():
             raise ValueError('input changed during check')
         if versions != input_versions(project, stage):
             raise ValueError('检查期间共享输入已变化，请重新检查')
-        return dict(result,status='pass' if all(d['ok'] for d in details) else 'fail',
+        status = 'pass' if all(d['ok'] for d in details) else 'fail'
+        if fn is fabrication and status == 'fail' and not any(d['status']=='fail' for d in details):
+            status = 'unverified'
+        return dict(result,status=status,
                     sha256=digest,details=details,input_versions=versions)
     except (OSError,ValueError,KeyError,TypeError,OverflowError,zipfile.BadZipFile,sqlite3.Error) as exc:
         return dict(result,status='unverified',error=str(exc))

@@ -7,14 +7,16 @@ from collections import defaultdict
 import json
 
 from shapely import Point, LineString, STRtree, affinity, box
+from shapely.errors import GEOSException
 from shapely.ops import nearest_points
 
 from reda.hardware_ir.edit import require, number
 from reda.ops.parse_eprj3 import read_pcb
 from .geometry import pad_shape, polyline
-from .ibom import geometry, _natural
+from .coordinates import layer as placed_layer, place, MM
+from .ibom import geometry, physical, _natural
 
-MIL = 1 / 0.0254  # mil per mm
+MIL = 1 / MM  # mil per mm
 SOURCE = 'https://jlcpcb.com/capabilities/pcb-capabilities'
 FETCHED = '2026-12-17'
 # Millimetres, read from SOURCE on FETCHED. Recheck before ordering: fabs revise these tables.
@@ -110,7 +112,7 @@ class FootprintDrills:
             entries = self.fills[uid]
             entries[key] = None if key in entries else body
 
-    def placed(self, components):
+    def placed(self, components, coordinate_profile=None):
         holes, unknown = [], []
         for ref, part in components.items():
             uid, loc = part.get('footprint'), part.get('placement')
@@ -133,7 +135,7 @@ class FootprintDrills:
                             '未支持的封装孔轮廓')
                     x, y, radius = map(number, path[1:])
                     require(radius > 0, '封装孔半径无效')
-                    center = place(Point(x, y), loc)
+                    center = place(Point(x, y), loc, coordinate_profile)
                     holes.append(dict(id=name, kind='npth', center=[center.x, center.y], drill=2 * radius))
                 except (KeyError, TypeError, ValueError) as exc:
                     unknown.append(f'{name} {exc}')
@@ -165,14 +167,7 @@ def extras(path, *, drills=None):
     return lib, silk, vias, texts
 
 
-def place(shape, loc):
-    if loc['layerId'] == 2:
-        shape = affinity.scale(shape, xfact=-1, origin=(0, 0))
-    shape = affinity.rotate(shape, loc['angle'], origin=(0, 0))
-    return affinity.translate(shape, loc['x'], loc['y'])
-
-
-def drill(p, hole, loc):
+def drill(p, hole, loc, coordinate_profile=None):
     w = number(hole['width'])
     h = number(hole.get('height') or w)
     require(w > 0 and h > 0, '钻孔尺寸无效')
@@ -184,7 +179,7 @@ def drill(p, hole, loc):
         local = Point(0, 0).buffer(min(w, h) / 2)
     local = affinity.rotate(local, number(p.get('padAngle', 0)), origin=(0, 0))
     local = affinity.translate(local, number(p['centerX']), number(p['centerY']))
-    return place(local, loc), min(w, h), max(w, h), slot
+    return place(local, loc, coordinate_profile), min(w, h), max(w, h), slot
 
 
 def label(c):
@@ -202,7 +197,8 @@ def check(path, ir, board, options):
     limits = set(board.unknown)
     drills = FootprintDrills()
     lib, silk, via_records, texts = extras(path, drills=drills)
-    npth, unresolved = drills.placed(ir['components'])
+    spec = board.coordinate_profile
+    npth, unresolved = drills.placed(ir['components'], spec)
     limits.update(unresolved)
     traces = [c for c in board.copper if c.kind == 'trace']
     pads = board.pads()
@@ -292,14 +288,16 @@ def check(path, ir, board, options):
             continue
         for p in table.values():
             hole = p.get('hole')
-            # SMD pads carry a zero-size hole record.
-            if not hole or not number(hole.get('width') or 0) > 0:
-                continue
             name = f'{ref}.{p.get("num")}'
             try:
-                shape, short, long, slot = drill(p, hole, loc)
-                pad = pad_shape(p, loc)
-            except (ValueError, TypeError, KeyError):
+                # SMD pads carry a zero-size hole record.
+                if hole is None or hole == {} or number(hole['width']) == 0:
+                    continue
+                require(hole.get('holeType', 'ROUND') in ('ROUND', 'SLOT')
+                        and type(p.get('plated')) is bool, '钻孔类型或金属化不明')
+                shape, short, long, slot = drill(p, hole, loc, spec)
+                pad = pad_shape(p, loc, spec)
+            except (ValueError, TypeError, KeyError, IndexError, OverflowError, GEOSException):
                 limits.add(ref + ' 钻孔或焊盘几何不完整')
                 continue
             at = shape.centroid.coords[0]
@@ -371,12 +369,13 @@ def check(path, ir, board, options):
                     line = Point(cx, cy).buffer(r).exterior
                 else:
                     line = LineString(polyline(path))
-            except (ValueError, TypeError, KeyError, IndexError):
+                width = number(body.get('width') or 0)
+                shape = place(line.buffer(max(width, .01) / 2), loc, spec)
+                layer = placed_layer(body['layerId'], loc)
+                require(not shape.is_empty, '丝印为空')
+            except (ValueError, TypeError, KeyError, IndexError, OverflowError, GEOSException):
                 unparsed += 1
                 continue
-            width = number(body.get('width') or 0)
-            shape = place(line.buffer(max(width, .01) / 2), loc)
-            layer = body['layerId'] if loc['layerId'] != 2 else 7 - body['layerId']
             side = 'top' if layer == 3 else 'bottom'
             silk_lines += 1
             at = shape.centroid.coords[0]
@@ -430,11 +429,12 @@ def check(path, ir, board, options):
     rows, counts, truncated = found.report()
     fail = sum(c['fail'] for c in counts.values())
     warn = sum(c['warn'] for c in counts.values())
-    status = 'FAIL' if fail else 'UNVERIFIED' if unresolved else 'WARN' if warn else 'PASS'
+    status = 'FAIL' if fail else 'UNVERIFIED' if limits else 'WARN' if warn else 'PASS'
     return dict(schema='reda.pcb.dfm.v1', profile=prof, status=status,
                 fail=fail, warn=warn, findings=rows, counts=counts, truncated=truncated,
                 board=dict(layers=layers, size_mm=[round(s, 2) for s in dims]),
                 checked=dict(traces=len(traces), pads=len(pads), vias=len(via_records), holes=len(holes),
                              silk=silk_lines, texts=text_count),
-                limits=sorted(limits), geometry=geometry(board), authorized=False,
+                limits=sorted(limits), geometry=geometry(board), authorized=False, at_unit='mil',
+                fill_evidence=board.fill_evidence, physical=physical(board),
                 note='DFM 预检只对照工艺能力表检查已建模几何，不是制造放行；下单前以厂家当期工艺能力表和工程确认为准。')

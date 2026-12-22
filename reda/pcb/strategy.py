@@ -132,6 +132,9 @@ def _processes(board,r,rows,allowance,targets,*,schedule=None):
         if schedule:
             work,opts=schedule.bind(work,opts)
         run=_trial(work,opts,targets,baseline,'astar',allowance,True)
+        if r.get('_portfolio') and not run['versions'] and not run['selected']:
+            row.update(status='NOT_RUN',gaps=['无试算结果，不能按空候选选工艺'])
+            continue
         if schedule and run['selected']:
             _independent(work,opts,run,baseline,schedule)
         check=run['result']
@@ -191,7 +194,8 @@ def _neighbors(before,after,r):
                 for n in nets:edges[n].add(root)
     index=before._index or CopperIndex(before)
     views=((old,index.overlay(before)),(new,index.overlay(after)))
-    distance=max(r['clearance'],r.get('trace_gap',0))
+    distance=max(r['clearance'],r.get('trace_gap',0),r.get('fab_limits',{}).get('min_gap_mil',0),
+                 *(b.rules.get('spacing',{}).get('max_mil',0) for b in (before,after)))
     touched=0
     queue=list(affected)
     while queue:
@@ -361,12 +365,19 @@ def _independent(board,r,run,initial,schedule):
 
 def plan(board,r,targets,initial,blockers,*,adaptive=None):
     """Shared offline and project entry. Caller supplies validated scheduling options."""
-    if adaptive is None:
-        return _plan(board,r,targets,initial,blockers,None)
     from .strategy_schedule import Schedule
-    schedule=Schedule(adaptive,r['budget'])
-    result=_plan(board,r,targets,initial,blockers,schedule)
-    return schedule.finish(result)
+    schedule=Schedule(adaptive,r['budget']) if adaptive is not None else None
+    trial_rules=r
+    if 'solver' in r:
+        from .solver import Portfolio
+        portfolio=Portfolio(board,r,targets,adaptive)
+        trial_rules=dict(r,_portfolio=portfolio)
+    result=_plan(board,trial_rules,targets,initial,blockers,schedule)
+    if schedule:
+        result=schedule.finish(result)
+    if 'solver' in r:
+        return portfolio.finish(board,r,result,initial,_replay)
+    return result
 
 
 def _plan(board,r,targets,initial,blockers,schedule):
@@ -402,7 +413,15 @@ def _plan(board,r,targets,initial,blockers,schedule):
             queue=proposed
             report['skipped'].update(omitted)
             report['reason']='按剩余搜索步动态分配，保留对照结果'
-    count=len(queue)+pending
+    portfolio=r.get('_portfolio')
+    if portfolio:
+        # Reserve a real trial for the actual stack before hypothetical stacks.
+        queue.sort(key=lambda job:not job[1])
+        for row in rows:
+            if row['status']=='PENDING' and pending>=portfolio.limit:
+                row.update(status='NOT_RUN',gaps=['候选额度优先保留给实际基板'])
+                pending-=1
+    count=(min(len(queue),portfolio.limit-pending) if portfolio else len(queue))+pending
     allowance=limit//count
     if active and schedule.goal in ('feasible','compare') and limit:
         allowance=max(1,allowance)
@@ -437,7 +456,8 @@ def _plan(board,r,targets,initial,blockers,schedule):
                 row['gaps'].append(reason)
                 report['skipped']['process:'+row['id']]=reason
     elif pending:
-        detail['preferred_process']=_processes(board,r,rows,allowance,targets,schedule=schedule)
+        process_rules=dict(r,iterations=1) if portfolio else r
+        detail['preferred_process']=_processes(board,process_rules,rows,allowance,targets,schedule=schedule)
         result['spent']=sum(row['spent'] for row in rows)
     for row in rows:
         detail['gaps'].extend(row['id']+' · '+s for s in row['gaps']+row['conflicts'])
@@ -458,7 +478,15 @@ def _plan(board,r,targets,initial,blockers,schedule):
                 continue
             allowance=max(1,remaining//(len(queue)-i))
         security.checkpoint()
-        run=_trial(board,r,targets,initial,engine,allowance,local)
+        trial_rules=r
+        if portfolio:
+            available=portfolio.limit-portfolio.count
+            if available<=0 or portfolio.expired:
+                if schedule:report['skipped'][name]='求解额度耗尽'
+                continue
+            quota=max(1,available//(len(queue)-i))
+            trial_rules=dict(r,iterations=min(r['iterations'],quota))
+        run=_trial(board,trial_rules,targets,initial,engine,allowance,local)
         if feasible and run['selected'] and _independent(board,r,run,initial,schedule):
             if not run['result']['unknown']:
                 verified=True
@@ -475,6 +503,9 @@ def _plan(board,r,targets,initial,blockers,schedule):
                                       quality=summary(run['result']),native_drc='UNVERIFIED')
     valid=[name for name,run in runs.items() if run['selected']]
     def order(k):
+        if portfolio:
+            return (portfolio.rank(runs[k]['result'],len(runs[k]['steps'])),
+                    -(result['engines'][k]['margin_mil'] or 0))
         return (rank(runs[k]['result']),len(runs[k]['steps']),-(result['engines'][k]['margin_mil'] or 0))
     if schedule:
         if schedule.policy=='shadow':

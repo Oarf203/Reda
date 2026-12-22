@@ -4,6 +4,38 @@ Geometry comes from the same version-bound read as the PCB plan. It is a picture
 current file, not proof that the assembled board matches.
 """
 import re
+from .coordinates import MM, pose
+from reda.hardware_ir.document import require
+
+
+def physical(board):
+    """原生物理板的毫米视图。完整轮廓不做显示简化，锚点与铜形质心分列。"""
+    remaining = 500000
+
+    def xy(point):
+        return [x * MM for x in point]
+
+    def ring(line):
+        nonlocal remaining
+        remaining -= len(line.coords)
+        require(remaining >= 0, '毫米轮廓输出超出预算')
+        return [xy(p) for p in line.coords]
+
+    outline = board.outline
+    return dict(unit='mm', view='top', coordinate_profile=board.coordinate_profile,
+                status='UNVERIFIED', authorized=False, limits=sorted(board.unknown),
+                outline=ring(outline.exterior) if outline is not None else [],
+                cutouts=[ring(r) for r in outline.interiors] if outline is not None else [],
+                layers=list(board.layers),
+                parts=[dict(ref=ref, native_angle_deg=loc['angle'], **pose(loc, board.coordinate_profile))
+                       for ref, loc in board.placements.items()],
+                pads=[dict(ref=p.ref, pin=p.pin, pad_id=p.pad_id, net=p.net, layers=list(p.layers),
+                           anchor=xy(p.anchor) if p.anchor else None, centroid=xy(p.center),
+                           polygon=ring(p.shape.exterior)) for p in board.pads()],
+                vias=[dict(net=c.net, center=xy(c.center), diameter=c.width * MM)
+                      for c in board.copper if c.kind == 'via'],
+                traces=[dict(net=c.net, layer=c.layers[0], points=[xy(p) for p in c.path], width=c.width * MM)
+                        for c in board.copper if c.kind == 'trace'])
 
 
 def _ring(shape, tolerance=.3):
@@ -21,7 +53,8 @@ def geometry(board, traces=True):
                 cutouts=[[[round(x, 2), round(y, 2)] for x, y in r.coords] for r in outline.interiors]
                 if outline is not None else [],
                 layers=list(board.layers),
-                pads=[dict(ref=p.ref, pin=p.pin, net=p.net, layers=list(p.layers), poly=_ring(p.shape))
+                pads=[dict(ref=p.ref, pin=p.pin, pad_id=p.pad_id, anchor=list(p.anchor),
+                           net=p.net, layers=list(p.layers), poly=_ring(p.shape))
                       for p in board.pads()],
                 vias=[dict(net=c.net, center=list(c.center), diameter=c.width)
                       for c in board.copper if c.kind == 'via'])
@@ -80,7 +113,8 @@ def build(board, ir, source, snapshot):
     placed = parts(board, ir)
     sides = {p['ref']: p['side'] for p in placed}
     rows = groups(ir, sides)
-    return dict(schema='reda.pcb.ibom.v1', source=source, pcb=ir['pcb'], snapshot=snapshot,
+    return dict(schema='reda.pcb.ibom.v1', source=source, pcb=ir['pcb'], snapshot=snapshot, unit='mil',
+                physical=physical(board), fill_evidence=board.fill_evidence,
                 geometry=geometry(board), parts=placed, groups=rows,
                 summary=dict(parts=len(placed), lines=len(rows), top=sum(r['top'] for r in rows),
                              bottom=sum(r['bottom'] for r in rows),

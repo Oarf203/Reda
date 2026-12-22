@@ -99,7 +99,39 @@ const gateway = createServer(async (req,res)=>{
 });
 await new Promise(resolve=>gateway.listen(0,'127.0.0.1',resolve));
 const base=`http://127.0.0.1:${gateway.address().port}/v1`;
+// A synthetic loopback MCP endpoint. Never contact an installed EDA extension.
+let liveTab='fixture-tab';
+const mcpCalls=[];
+const mcp = createServer(async(req,res)=>{
+  if(req.url!=='/mcp'||req.headers.authorization!=='Bearer workbench-test-only'){
+    res.writeHead(403); res.end(); return;
+  }
+  let raw='';
+  for await(const chunk of req)raw+=chunk;
+  const msg=JSON.parse(raw);
+  if(msg.method==='notifications/initialized'){res.writeHead(202);res.end();return;}
+  let result;
+  if(msg.method==='initialize'){
+    result={protocolVersion:'2025-06-18',serverInfo:{name:'easyeda-gateway',version:'1.0.0'},capabilities:{tools:{}}};
+  }else{
+    const {name,arguments:args}=msg.params;
+    mcpCalls.push([name,args.action]);
+    const data={
+      eda_context:{runtime:'desktop',eda:{version:'4.1.128',capabilities:{systemApi:true,saveFile:true}}},
+      eda_project:{ok:true,action:'get_status',warnings:[],project:{uuid:'fixture'},
+        documents:[{uuid:'pcb1',tabId:liveTab,type:'pcb',active:true}]},
+      eda_pcb:{ok:true,action:'get_snapshot',warnings:[],activeDocument:{uuid:'pcb1'},
+        components:[{primitiveId:'u',designator:'U2',x:12,y:20,rotation:0}],componentTotal:1,
+        outlineCount:0,outlines:[],outlineIds:[],counts:{vias:0,tracks:0,pours:0,fills:0}}
+    }[name];
+    result={content:[{type:'text',text:JSON.stringify(data)}]};
+  }
+  res.setHeader('Content-Type','application/json');
+  res.end(JSON.stringify({jsonrpc:'2.0',id:msg.id,result}));
+});
+await new Promise((resolve,reject)=>{mcp.once('error',reject);mcp.listen(49809,'127.0.0.1',resolve);});
 const env = {...process.env,REDA_E2_FIXTURE:'fixture-test-only',NO_PROXY:'127.0.0.1',
+  REDA_GATEWAY_TOKEN:'workbench-test-only',
   REDA_PROJECTS:join(root,'projects'),REDA_CONFIG_HOME:join(root,'settings'),REDA_REFERENCE_ROOTS:library,
   WEBVIEW2_USER_DATA_FOLDER:profile,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0'};
 const exe = resolve(process.argv[2] || 'shell/target/release/reda-shell.exe');
@@ -219,6 +251,20 @@ try {
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
   await wait('工作台加载完成',()=>run(`document.readyState==='complete' && !!document.body`));
   await expect('设计工具');
+  await click('#open-gateway');
+  await run("document.querySelector('#gw-port').value='49809'");
+  await click('#gw-consent');
+  await click('#gw-connect');
+  await wait('Gateway 授权',()=>run("!document.querySelector('#gw-tools').hidden"));
+  await click('#gw-read');
+  await wait('Gateway 观察',()=>run("document.querySelector('#gw-items').textContent.includes('U2')"));
+  assert.equal(await run("document.querySelector('#gateway').textContent.includes('workbench-test-only')"),false);
+  liveTab='other-tab';
+  await click('#gw-read');
+  await wait('Gateway 切页失效',()=>run("document.querySelector('#gw-tools').hidden && !document.querySelector('#gw-items').textContent"));
+  assert.deepEqual(mcpCalls.filter(([tool])=>!['eda_project','eda_context'].includes(tool)),[['eda_pcb','get_snapshot']]);
+  await click('#gw-close');
+  console.log('PASS Gateway MCP · 只读连接、布局快照、切页作废');
   await run(`document.querySelector('#create input').value='临时验证';document.querySelector('#create').requestSubmit()`);
   await expect('架构选型');
   await wait('临时项目已选中',()=>run(`document.querySelector('.lead-row[aria-current=true]') && !!document.querySelector('.chat-composer') && typeof document.querySelector('#workbench-tools').onclick==='function'`));
@@ -770,6 +816,13 @@ with writer(project):
   await click('.pcb-recalculate');
   await expect('正交通道 · 搜索');
   await expect('A* · 搜索');
+  await run(`(()=>{const s=document.querySelector('.pcb-lab [aria-label="求解档位"]');s.value='standard';s.dispatchEvent(new Event('change'));})()`);
+  assert.equal(await run(`!!document.querySelector('.pcb-lab .primary')`),false);
+  await click('.pcb-recalculate');
+  await expect('分级求解 · 标准');
+  await expect('生产未放行');
+  await expect('保护对象与独立回放');
+  await wait('分级求解副本可复核',()=>run(`!!document.querySelector('.pcb-lab .primary')`));
   await click('.pcb-lab .primary');
   await expect('候选副本已回读');
   assert.equal(readFileSync(join(env.REDA_PROJECTS,'临时验证','engineering','routing','pcb','route.epcb2'),'utf8'),source);
@@ -931,6 +984,7 @@ with writer(project):
   throw e;
 } finally {
   gateway.close();
+  mcp.close();
   socket?.close();
   if(app.exitCode===null) execFileSync('powershell.exe',['-NoProfile','-Command',
     `$p=Get-Process -Id ${app.pid}; if(!$p.MainWindowHandle.ToInt64()){$p=Get-CimInstance Win32_Process -Filter 'ParentProcessId=${app.pid}' | Where-Object Name -eq 'reda-shell.exe' | ForEach-Object {Get-Process -Id $_.ProcessId}}; if($p){$null=$p.CloseMainWindow();$null=$p.WaitForExit(5000)}`]);
