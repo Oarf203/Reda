@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
 
-from reda.model import segments
+from reda.model import scheduler, segments
 from .thread_store import connection, install, finish
 from reda import planning
 from reda.core import security
@@ -53,6 +53,12 @@ def parallel(project,tasks,directory,batch=None):
     return submit(project,tasks,directory,enqueue,batch)
 
 
+def schedule_stages(project, tasks, directory, batch=None):
+    """Project tool. Owns the dispatch guard, including for calls outside the agent."""
+    return scheduler.submit(project, tasks, directory, batch, provider=_provider,
+                            reconcile=reconcile, queue=_queue, launch=_launch)
+
+
 def result_page(project,id,offset=0):
     from reda.core.pagination import page
     from reda.core.digest import sha
@@ -70,11 +76,13 @@ def worker_lock(project, task_id):
     return exclusive(project/'.pipeline/locks'/f'{task_id}.lock')
 
 
-def reconcile(db, project):
+def reconcile(db, project, *, members=None):
     # A worker locks before claiming its row. Queued launches get a grace period.
     rows = db.execute('''SELECT id,state,updated FROM jobs JOIN dispatches USING(id)
                          WHERE delivered IS NULL AND state IN ('queued','running')''').fetchall()
     for row in rows:
+        if members is not None and row['id'] not in members:
+            continue
         if row['state']=='queued' and time.time()-row['updated'] < 60:
             continue
         try:
@@ -117,19 +125,53 @@ def _check_binding(project,target,binding):
         raise ValueError('派工计划已变化，需重新规划')
 
 
-def enqueue(project, target, task, retry_of=None, *, binding=None, claim=None):
+def _provider(project, target):
     from reda.model.conversations import handle
-    if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
-        raise ValueError('任务描述无效')
-    from reda.core import security
-    security.checkpoint()
-    epoch=security.control()[0]
-    security.ensure(epoch)
     if stages.read_stage(project,target)['status']=='skipped':
         raise ValueError('已跳过的工序不能接单')
     provider = handle(project,target,'thread',{})['agent']['effective']
     if not provider:
         raise ValueError('请先选择工序模型')
+    return provider
+
+
+def _queue(db, task_id, target, task, provider, epoch, retry_of=None):
+    """The caller holds BEGIN IMMEDIATE across the claim and capacity check."""
+    busy = db.execute('''SELECT target FROM dispatches JOIN jobs USING(id)
+                         WHERE delivered IS NULL''').fetchall()
+    if any(r['target']==target for r in busy) or len(busy)>=4:
+        raise Busy('该工序已有任务或项目达到四个并发任务上限')
+    origin = segments.current(db,'project')['number']
+    db.execute("INSERT INTO dispatches VALUES(?,'project',?,?,?,NULL,NULL)",
+               (task_id,origin,target,task))
+    db.execute("INSERT INTO jobs VALUES(?,'queued',?,?,?)",(task_id,time.time(),retry_of,provider))
+    db.execute('CREATE TABLE IF NOT EXISTS job_epochs(id TEXT PRIMARY KEY, epoch INTEGER)')
+    db.execute('INSERT INTO job_epochs VALUES(?,?)',(task_id,epoch))
+    security.ensure(epoch)
+    return dict(id=task_id,state='queued',target=target)
+
+
+def _launch(db, project, task_id):
+    try:
+        child = subprocess.Popen([sys.executable,'-B','-m','reda.model.jobs',str(project),task_id],
+                         cwd=stages.CARDS.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
+                         env={k:v for k,v in os.environ.items() if k!='REDA_STREAM_SCOPE'})
+        threading.Thread(target=child.wait, daemon=True).start()
+    except OSError as exc:
+        db.execute('BEGIN IMMEDIATE')
+        finish(db, task_id, 'failed', {'answer':str(exc)})
+        db.commit()
+        raise
+
+
+def enqueue(project, target, task, retry_of=None, *, binding=None, claim=None):
+    if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
+        raise ValueError('任务描述无效')
+    security.checkpoint()
+    epoch=security.control()[0]
+    security.ensure(epoch)
+    provider = _provider(project,target)
     task_id = uuid4().hex
     with closing(connection(project)) as db, db:
         install(db)
@@ -146,30 +188,10 @@ def enqueue(project, target, task, retry_of=None, *, binding=None, claim=None):
         if binding:
             _check_binding(project,target,binding)
             db.execute('INSERT INTO job_plans VALUES(?,?,?,?)',(task_id,*binding))
-        busy=db.execute('''SELECT target FROM dispatches JOIN jobs USING(id)
-                           WHERE delivered IS NULL''').fetchall()
-        if any(r['target']==target for r in busy) or len(busy)>=4:
-            raise ValueError('该工序已有任务或项目达到四个并发任务上限')
-        origin=segments.current(db,'project')['number']
-        db.execute("INSERT INTO dispatches VALUES(?,'project',?,?,?,NULL,NULL)",
-                   (task_id,origin,target,task))
-        db.execute("INSERT INTO jobs VALUES(?,'queued',?,?,?)",(task_id,time.time(),retry_of,provider))
-        db.execute('CREATE TABLE IF NOT EXISTS job_epochs(id TEXT PRIMARY KEY, epoch INTEGER)')
-        db.execute('INSERT INTO job_epochs VALUES(?,?)',(task_id,epoch))
-        security.ensure(epoch)
+        job = _queue(db,task_id,target,task,provider,epoch,retry_of)
         db.commit()
-        try:
-            child = subprocess.Popen([sys.executable,'-B','-m','reda.model.jobs',str(project),task_id],
-                             cwd=stages.CARDS.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
-                             env={k:v for k,v in os.environ.items() if k!='REDA_STREAM_SCOPE'})
-            threading.Thread(target=child.wait, daemon=True).start()
-        except OSError as exc:
-            db.execute('BEGIN IMMEDIATE')
-            finish(db, task_id, 'failed', {'answer':str(exc)})
-            db.commit()
-            raise
-    return {'id':task_id,'state':'queued','target':target}
+        _launch(db,project,task_id)
+    return job
 
 
 def run(project, task_id):
@@ -190,7 +212,6 @@ def _run(project, task_id):
         row=db.execute('SELECT target,task,provider FROM jobs JOIN dispatches USING(id) WHERE id=?',(task_id,)).fetchone()
         db.commit()
         try:
-            from reda.core import security
             epoch=db.execute('SELECT epoch FROM job_epochs WHERE id=?',(task_id,)).fetchone()
             if not epoch:raise ValueError('旧任务需要重新派发')
             root_id=task_id
@@ -207,12 +228,31 @@ def _run(project, task_id):
                 if binding:
                     _check_binding(project,row['target'],binding)
                 from .batches import check_inputs
+                from .continuations import background
+                scheduled = scheduler.scheduled(db,task_id)
                 with workspace(project,row['target']) as files:
-                    check_inputs(db,root_id,project,row['target'],files)
-                    handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},job_id=task_id)
+                    snapshot = None
+                    if scheduled:
+                        snapshot = scheduler.snapshot(db,project,task_id,row,files)
+                    else:
+                        check_inputs(db,root_id,project,row['target'],files)
+                    opt = background(project,task_id,row['target'],root_id)
+                    handle(project,row['target'],'ask',{'question':row['task'],'provider':row['provider']},
+                           job_id=task_id,snapshot_task=snapshot,continuation=opt)
         except Exception as exc:
             db.execute('BEGIN IMMEDIATE')
-            finish(db,task_id,'failed',{'answer':str(exc)[:500]})
+            failure = {'answer':str(exc)[:500]}
+            if isinstance(exc,security.ApprovalRequired):
+                failure.update(status='unverified',reason='approval_required')
+            finish(db,task_id,'failed',failure)
+            return
+        if scheduled:
+            try:
+                scheduler.advance(db,project,task_id,_queue,_launch)
+            except (ValueError,OSError):
+                # An input or policy change pauses the graph. Never rewrite the
+                # worker's terminal receipt or refresh its inputs automatically.
+                return
 
 
 def manage(project, action, task_id=''):
@@ -230,6 +270,8 @@ def manage(project, action, task_id=''):
             return {'cancelled':finish(db,task_id,'cancelled',{'answer':'已取消'})}
         if action!='retry_job' or row['state'] not in ('failed','cancelled','interrupted'):
             raise ValueError('该任务不能重试')
+        if scheduler.scheduled(db,task_id):
+            return scheduler.retry(db,project,row,_queue,_launch)
     return enqueue(project,row['target'],row['task'],task_id)
 
 

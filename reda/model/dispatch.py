@@ -58,6 +58,24 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         if name not in allowed or not contracts.in_scope(name,scope):
             raise security.AccessDenied('当前代理或外发范围不允许使用此工具')
         contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
+        if name=='activate_tools':
+            from .activation import activate
+            return activate(project,stage,args,context)
+        if name=='query_detail':
+            with security.guard(project,stage,'read',name,args):
+                return pages.detail(**args)
+        if contracts.TOOLS[name].group=='search':
+            from reda.references import hub
+            if readonly and name=='engineering_search':
+                from reda.core.jsonio import parse_json
+                request = parse_json(args['params'])
+                if not isinstance(request,dict) or {'external','public_query'} & request.keys():
+                    raise security.AccessDenied('后台检索仅允许本地来源')
+            with security.guard(project,stage,security.classify(name),name,args):
+                data = hub.execute(project,stage,name,args['params'])
+                for path,digest in data.get('inputs',{}).items():
+                    snapshot.pin_input(path,digest)
+                return pages.cache(name,data)
         if master and (contracts.TOOLS[name].handler in ('agent','skill') or
                        name in ('workflow_plan','workflow_find')):
             from reda.model import agent_tasks
@@ -96,11 +114,32 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                 queued=enqueue(project,target,task)
                 return {'stage':number,'name':title,'id':queued['id'],'state':'queued'}
             worker = wake(target,task)
+            from reda.model.recall import brief
+            context['shared'] = brief(stage_tools.shared.operate(project,stage),task)
             if worker.get('status')=='unverified':
                 reason = worker.get('reason')
                 code = reason if reason in tool_errors.STOP else 'dispatch_failed'
                 return tool_errors.Failure(code,f'{number} {title} 未完成',stage=number)
-            return {'stage':number,'name':title,'stage_key':target,'provider':worker['provider'],'answer':worker['answer'][:2000]}
+            from . import assertions
+            steps = worker.get('steps',[])
+            # Preserve a bounded finding for the parent chat without nesting the
+            # worker's raw transcript (including code fences) in its answer.
+            drc = next((s for s in reversed(steps) if s['tool']=='check_drc'),None)
+            details = {}
+            if drc and drc['status']=='failed':
+                evidence = drc['result'].get('evidence') or {}
+                if evidence.get('check')=='P8-drc' and evidence.get('status')=='fail':
+                    details['drc'] = dict(total=evidence['totalCount'],
+                                          examples=[v['errorType'][:80] for v in evidence['violations'][:3]])
+            return {'stage':number,'name':title,'stage_key':target,'provider':worker['provider'],
+                    'observed':sorted(assertions.observed(steps)),
+                    'operation_targets':{k:assertions.targets(steps,k) for k in ('读取','保存')},
+                    'check_results':assertions.check_results(steps), **details,
+                    'answer':worker['answer'].split('\n\n执行回执\n')[0][:1200]}
+        if name in ('find_device','find_devices'):
+            if run.deadline-time.monotonic()<1:
+                raise TimeoutError('本轮已无查料时间')
+            return pages.cache(name,stage_tools.execute(project,stage,name,args,deadline=run.deadline))
         if name in ('board_query','read_input','pcb_quality'):
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
         if name=='move_candidate':
@@ -113,6 +152,7 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         elif name in contracts.SHARED and name not in ('lookup_record','shared_status'):
             from reda.model.recall import brief
             view = stage_tools.shared.operate(project,stage)
+            snapshot.dependencies[stage] = stage_tools.shared.input_versions(view,stage)
             context['shared'] = brief(view, str(args.get('key') or args.get('id') or ''))
         return receipt
     except sqlite3.Error:

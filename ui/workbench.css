@@ -41,7 +41,19 @@
 .board-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .board-pair canvas {width:100%;display:block;cursor:crosshair}
 .board-pair textarea {font:12px Consolas,monospace}
-.chat-messages .ref-link {padding:0 2px;font:inherit;line-height:inherit;color:var(--accent);text-decoration:underline;border:0;background:none;box-shadow:none}
+.chat-history {text-align:center}
+.chat-history button,.chat-retry {padding:4px 10px;font-size:12px;color:var(--accent)}
+.chat-history small {display:block}
+.chat-segment-title {display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:var(--muted)}
+.chat-segment-title::before,.chat-segment-title::after {content:"";flex:1;border-top:1px solid var(--line)}
+.chat-receipt {border-left:3px solid var(--accent);padding-left:10px;margin:10px 0}
+.chat-receipt b {font-size:13px}
+.chat-outgoing [role=alert] {color:var(--danger);white-space:pre-wrap;margin:6px 0}
+.chat-segment pre,.chat-outgoing pre {overflow-wrap:anywhere;tab-size:4}
+.chat-options .chat-segment {font-size:13px}
+.chat-options .chat-segment pre {font:inherit;line-height:1.65;margin:4px 0 10px;padding:5px 8px}
+.chat-options .chat-segment .tool-trace pre {max-height:230px;overflow:auto}
+:is(.chat-messages,.chat-options) .ref-link {padding:0 2px;margin:0;font:inherit;line-height:inherit;color:var(--accent);text-decoration:underline;border:0;background:none;box-shadow:none}
 .chat-composer>select {font-size:12px;padding:4px;max-width:45%;margin-right:5px}
 .chat-composer>button {max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .chat-options input[type=checkbox] {width:auto}

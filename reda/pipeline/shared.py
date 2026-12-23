@@ -1,12 +1,34 @@
 """Project contracts, pinned references and rework requests. All mutations are serialized."""
+from contextlib import ExitStack
 import json
 import re
 import sqlite3
-from reda.core.database import session as db_session
 from uuid import uuid4
 
+from reda.core.database import session as db_session
+from reda.pipeline import shared_drafts
 from reda.pipeline.catalog import ids
 
+
+def _facts(heads, changes, refs, stage):
+    """Effective requirements, distinct from both proposals and explicit citations."""
+    facts = {key: dict(row, status='effective', source=row['owner'])
+             for key, row in heads.items()
+             if row['owner'] in ('P0', 'project') or re.match(r'^(?:REQ|需求)(?:$|[_.-]|\d)', key, re.I)}
+    for ref in refs:
+        if ref['stage'] == stage and ref['key'] in facts:
+            facts[ref['key']]['cited_version'] = ref['version']
+    for change in changes:
+        fact = facts.get(change['key'])
+        if not fact:
+            continue
+        if change['status'] == 'proposed' and change['base'] == fact['version']:
+            fact['proposed_count'] = fact.get('proposed_count', 0) + 1
+        if change['status'] in ('review', 'closed') and change['base'] + 1 == fact['version']:
+            fact.update(source=change['origin'], change_id=change['id'], change_status=change['status'])
+        if change['status'] == 'review' and any(s == stage for s, _ in change['pending']):
+            fact['review_required'] = True
+    return facts
 
 
 def text(args, key):
@@ -17,7 +39,7 @@ def text(args, key):
 
 
 def inputs(project, stage):
-    if not (project/'.pipeline/shared.sqlite3').exists():
+    if not shared_drafts.database_path(project).exists():
         return {}, []
     return input_versions(operate(project, stage),stage)
 
@@ -35,10 +57,12 @@ def input_versions(view, stage):
 
 
 def operate(project, stage, action='shared_status', args=None):
+    path = shared_drafts.database_path(project)
     if stage not in (*ids(project), 'project'):
         raise ValueError('未知工序')
     args = args or {}
-    with db_session(project/'.pipeline/shared.sqlite3', timeout=10) as db:
+    export_owner = None
+    with ExitStack() as exports, db_session(path, timeout=10) as db:
         db.row_factory = sqlite3.Row
         db.executescript('''CREATE TABLE IF NOT EXISTS records(key TEXT,version INTEGER,owner TEXT,value TEXT,evidence TEXT,PRIMARY KEY(key,version));
         CREATE TABLE IF NOT EXISTS refs(stage TEXT,key TEXT,version INTEGER,evidence TEXT,PRIMARY KEY(stage,key));
@@ -65,7 +89,14 @@ def operate(project, stage, action='shared_status', args=None):
                 if stage=='project' or stage in (c['origin'],heads[c['key']]['owner']) or any(p[0]==stage for p in c['affected']):
                     c['reviews'] = [dict(r) for r in db.execute('SELECT stage,key,evidence FROM reviews WHERE change_id=?',(c['id'],))]
                     result.append(c);visible.add(c['key'])
-            return dict(untracked_stages=[s for s in ids(project) if s not in {r['stage'] for r in refs} | {v['owner'] for v in heads.values()}] if stage=='project' else [], records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],changes=result,
+            facts = _facts(heads, changes, refs, stage)
+            # Handoffs snapshot records. Discoverability must not pin an input
+            # or create a downstream review dependency without cite_record.
+            visible.update(facts)
+            tracked = {r['stage'] for r in refs} | {r['owner'] for r in heads.values()}
+            return dict(untracked_stages=[s for s in ids(project) if s not in tracked] if stage=='project' else [],
+                        records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],
+                        facts=list(facts.values()), changes=result,
                         dependencies=[r for r in refs if stage=='project' or r['stage']==stage])
         key = args.get('key',''); head=heads.get(key)
         if action == 'lookup_record':
@@ -77,6 +108,7 @@ def operate(project, stage, action='shared_status', args=None):
             if not isinstance(key,str) or not re.fullmatch(r'[\w.-]{1,80}',key) or head:
                 raise ValueError('编号无效或已有版本，请提出变更')
             db.execute('INSERT INTO records VALUES(?,1,?,?,?)',(key,stage,text(args,'value'),text(args,'evidence')))
+            export_owner = stage
             result={'key':key,'version':1}
         elif action in ('cite_record','request_change'):
             if not head or type(args.get('version')) is not int or args['version']!=head['version']:
@@ -99,6 +131,7 @@ def operate(project, stage, action='shared_status', args=None):
                 head=heads[c['key']];key=c['key']
                 if head['version']!=c['base']:raise ValueError('提案依据的版本已过期')
                 db.execute('INSERT INTO records VALUES(?,?,?,?,?)',(key,c['base']+1,head['owner'],c['value'],c['evidence']))
+                export_owner = head['owner']
                 # Traverse only declared dependencies. Each owner reviews its published outputs.
                 queue=[key];seen=set()
                 while queue:
@@ -126,5 +159,7 @@ def operate(project, stage, action='shared_status', args=None):
             if not c or c['status']!='review' or c['origin']!=stage or pending(c):raise ValueError('须由发起工序在复核完成后恢复')
             text(args,'evidence');db.execute("UPDATE changes SET status='closed' WHERE id=?",(c['id'],));result={'id':c['id'],'status':'closed','resume_at':stage}
         else:raise ValueError('未知共享记录操作')
+        if export_owner:
+            result['draft'] = exports.enter_context(shared_drafts.publish(project, db, export_owner, heads))
         db.execute('INSERT INTO events(stage,action,body) VALUES(?,?,?)',(stage,action,json.dumps(dict(args=args,result=result),ensure_ascii=False)))
         return result

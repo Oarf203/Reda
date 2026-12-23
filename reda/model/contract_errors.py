@@ -5,7 +5,7 @@ HINTS = {
     'invalid_arguments':'按工具声明修正参数，不要重复原请求。',
     'unknown_board':'先列出板文件，再用返回的相对路径指定 board_file。',
     'missing_input':'请先补齐工序输入，再重新检查。',
-    'approval_required':'请在安全中心核对操作并审批，批准后重新发起。',
+    'approval_required':'请在安全中心核对操作，批准后选择继续；没有续跑入口时请先核对回执。',
     'access_denied':'请检查工序权限和插件设置，不要改用其他工具绕过限制。',
     'transient_read':'读取暂时失败。请检查文件占用情况，稍后重新查询。',
     'busy':'工程正被占用，请等待当前操作结束。',

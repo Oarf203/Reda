@@ -1,0 +1,11 @@
+{
+  "name": "@archify/code-analysis",
+  "version": "0.1.0-dev.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "description": "Local Archify Core extraction: analysis library only; server, CLI and build tasks omitted."
+}

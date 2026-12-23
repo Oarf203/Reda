@@ -62,17 +62,87 @@ async function browse(path, action='files') {
   const owner=folders.get(project)?.data?.stages.find(s=>here===`stages/${s.id}` || here.startsWith(`stages/${s.id}/`));
   if(owner)el('strong',`${owner.number} ${owner.name}`,list);
   el('small',project+'/'+(here==='.'?'':here),list);
+  if(action==='stage_dir'||here==='.'||here===''){
+    const rows=folders.get(project)?.data?.deliverables||[];
+    for(const item of rows.filter(d=>!owner||d.stage===owner.id)){
+      fileShortcut(list,item);
+    }
+  }
   if(here && here!=='.')el('button','↑ 上一级',list).onclick=()=>browse(here.split('/').slice(0,-1).join('/')).catch(error);
   for(const item of view.items||[]){
     const child=[here==='.'?'':here,item.name].filter(Boolean).join('/');
     el('button',(item.dir?'📁 ':'')+item.name,list).onclick=()=>browse(child).catch(error);
   }
   if(view.text!==undefined)el('pre',view.text+(view.truncated?'\n…':''),list);
-  else if(!view.items.length)el('p','空文件夹',list);
+  else if(!view.items.length)el('p',owner?'暂无其他工序文件':'暂无文件',list);
+}
+function fileShortcut(parent,item){
+  const tag=({draft:'草稿 · 未签核',modified:'手工修改 · 待复核',manual:'已有文件'})[item.status]||'待核对';
+  const versions=Object.entries(item.versions||{}).map(([key,n])=>key+' v'+n);
+  const open=el('button',item.title+' · '+item.path+' · '+tag,parent);
+  open.title=versions.join('、')+' '+(item.sha256||'').slice(0,12);
+  open.onclick=()=>{
+    if(item.preview==='schematic')return schematicPreview(selectedProject,item.stage);
+    switchPanel('files');browse(item.path).catch(error);
+  };
+}
+async function refreshDeliverables(project,reply){
+  if(project!==selectedProject)return;
+  if(reply.reason==='approval_required')error('有任务在等审批，请到安全中心核对后继续。');
+  const folder=folders.get(project);
+  if(!folder?.data)return;
+  const ticket=++folder.fileGeneration;
+  const view=await invoke('view',project);
+  if(ticket!==folder.fileGeneration||project!==selectedProject||folder!==folders.get(project))return;
+  folder.data.files=view.files;
+  folder.data.deliverables=view.deliverables;
+  folder.data.stages=view.stages;
+  folder.fileRevision=ticket;
+  // A just-prepared design may now be drawable. Do not remount the composer
+  // or replace the controls of a check/drawing that is still in progress.
+  const head=$('.stage-head'),stage=view.stages.find(s=>s.id===selectedStage);
+  if(head&&(!selectedStage||stage)&&!head.querySelector('.stage-run:disabled')){
+    const replacement=document.createDocumentFragment();
+    stageHead(replacement,project,selectedStage,folder.data,stage);
+    head.replaceWith(replacement);
+  }
+  showDeliverables(view,selectedStage);
+  if(activeTab==='files')await browse('');
+}
+function showDeliverables(data,stage){
+  const panel=$('#deliverables');
+  if(!panel)return;
+  const items=(data.deliverables||[]).filter(d=>!stage||d.stage===stage);
+  panel.replaceChildren();
+  el('summary',`交付文件 · ${items.length} / 原生工程 · ${data.files.length}`,panel);
+  for(const item of items)fileShortcut(panel,item);
+  if(data.files.length)el('p',data.files.join('\n'),panel);
+  if(!items.length&&!data.files.length)el('p','暂无交付文件。对话和待审提案不会被当作正式成果。',panel);
 }
 $('#jump').disabled=true;
 $('#jump').onclick=()=>browse('','stage_dir').catch(error);
 function error(e) { $('#message').textContent = String(e); }
+function resumeControl(row,project,item) {
+  if(item.state==='pending'){
+    el('small','批准后可从断点继续，不会自动发起请求。',row);
+    return;
+  }
+  const btn=el('button','继续此任务',row);
+  btn.onclick=async()=>{
+    if(btn.disabled||selectedProject!==project)return;
+    btn.disabled=true;
+    const state=el('p','正在核对输入并续跑…',row);
+    try {
+      const result=await invoke('continue_run',project,item.agent,item.id);
+      state.textContent=result.state==='queued'?'只读任务已重新入队':(result.answer||'请查看工序回执').split('\n\n执行回执\n')[0];
+      if(folders.has(project))await load(project);
+      if(project===selectedProject){
+        await browse('');
+        if(result.resumable&&manager.open&&row.isConnected)await securityCenter();
+      }
+    } catch(e){state.textContent=String(e);}
+  };
+}
 function select(project,stage='') {
   const changed=project!==selectedProject;
   if (changed||selectedStage!==stage) workbench.leave();
@@ -92,8 +162,14 @@ function select(project,stage='') {
 }
 async function load(project) {
   const folder=folders.get(project), generation=++folder.generation;
+  const ticket=++folder.fileGeneration;
   const [data,templates]=await Promise.all([invoke('view',project),invoke('stage_templates',project)]);
-  if(folder.generation!==generation)return;
+  if(folder.generation!==generation||folder!==folders.get(project))return;
+  if(folder.fileRevision>ticket){
+    data.files=folder.data.files;
+    data.deliverables=folder.data.deliverables;
+    data.stages=folder.data.stages;
+  }
   folder.data=data;folder.templates=templates;
   folder.children.replaceChildren();
   const lead=el('button','P0　项目主代理',folder.children);
@@ -142,7 +218,7 @@ function addFolder(project) {
   const node=el('details','',$('#tree'));
   const summary=el('summary','',node);
   el('span',project,summary);
-  const folder={node,children:el('div','',node),generation:0,data:null};
+  const folder={node,children:el('div','',node),generation:0,fileGeneration:0,fileRevision:0,data:null};
   folders.set(project,folder);
   node.ontoggle=()=>{if(node.open){
     if(folder.activated){folder.activated=false;return;}
@@ -184,6 +260,42 @@ function showDecisions(data){
     el('span',`${displayStage(data,d.stage)} · ${d.kind} · ${d.owner}\n${d.reason}`,row);
   }
 }
+async function schematicPreview(project,stage){
+  const body=modal('原理图 · 层级与检查');
+  body.textContent='正在从当前工程核对图纸和证据…';
+  try{
+    const view=await invoke('schematic_summary',project,stage);
+    if(!body.isConnected||project!==selectedProject)return;
+    body.replaceChildren();
+    const levels={L0:'功能结构',L1:'逻辑草图',L2:'原生候选 · 待复核',L3:'原生重开与网表核对'};
+    el('h3',view.level?view.level+' · '+levels[view.level]:'还没有可核对的图纸',body);
+    const draft=view.draft||view;
+    if(view.manifest)el('p','原生副本：'+view.manifest,body);
+    if(view.last_failure)el('p','上次未通过：'+view.last_failure,body);
+    for(const gap of view.missing||[])el('p',gap,body);
+    if(draft.svg){
+      el('p',draft.level+' 预审视图 · '+(draft.file||'根据当前输入预览，尚未保存'),body);
+      const img=el('img','',body);
+      img.alt='原理图预审视图';
+      img.style.cssText='max-width:100%;height:auto';
+      // Only the re-rendered, validated graph travels here; never insert SVG as HTML.
+      img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(draft.svg);
+    }
+    el('small','草图不替代独立意图或网表。原生检查也不等于完成 PCB、签核或投板。',body);
+    const save=el('button','从当前输入生成预审草图',body);
+    save.onclick=async()=>{
+      save.disabled=true;
+      try{
+        const result=await invoke('draw_draft',project,stage,'{}');
+        if(!body.isConnected||selectedProject!==project)return;
+        if(!result.file)throw Error((result.missing||[]).join('；'));
+        await refreshDeliverables(project,result);
+        if(!body.isConnected||selectedProject!==project)return;
+        await schematicPreview(project,stage);
+      }catch(e){reportError(e);save.disabled=false;}
+    };
+  }catch(e){if(body.isConnected)reportError(e);}
+}
 function stageHead(center,project,stage,data,s){
   const head=el('section','',center);head.className='stage-head';
   const row=el('div','',head);row.className='stage-row';
@@ -217,6 +329,8 @@ function stageHead(center,project,stage,data,s){
     [s.custom?'删除工序':'停用内置工序',()=>confirmArchive(project,stage,displayStage(data,stage),!s.custom),true]],'更多工序操作');
   const meta=el('p','',head);meta.className='stage-meta';
   if(s.id==='P4' && !s.custom && s.status!=='skipped'){
+    const preview=el('button','分级图纸与缺项',meta);preview.className='link';
+    preview.onclick=()=>schematicPreview(project,stage);
     const draw=el('button','原生绘图',meta);draw.className='link';
     draw.disabled=!s.can_draw;
     draw.title=s.can_draw?'用可见嘉立创画布绘制新副本，保留现有工程':'请先由架构工序提供独立引脚意图、功率工序提供真实器件设计';
@@ -231,7 +345,7 @@ function stageHead(center,project,stage,data,s){
             $('#dv-progress').click();
         },1800);
         const result=await job.finally(()=>clearTimeout(follow));
-        if(result.status!=='pass')throw Error(result.attempts?.at(-1)?.reason||'原生绘制未通过');
+        if(result.status!=='pass')throw Error(result.reason||result.missing?.join('；')||result.attempts?.at(-1)?.reason||'原生绘制未通过');
         const check=await invoke('run',project,stage);
         if(check.status!=='passed')throw Error(check.evidence?.error||'请核对验收证据');
         await load(project);
@@ -303,6 +417,34 @@ function engineeringProgress(parent, project, stage) {
   refresh.onclick=update;
 }
 
+function searchHistory(project,stage){
+  const box=modal('搜索当前代理的全部对话');
+  const form=el('form','',box),field=el('input','',form);
+  field.maxLength=100;field.required=true;field.placeholder='输入关键词，包含历次归档';
+  field.setAttribute('aria-label','对话关键词');
+  el('button','搜索',form);
+  const results=el('div','',box),more=el('button','更早的匹配',box);
+  more.hidden=true;
+  let request=0;
+  async function find(query,before){
+    const ticket=++request;
+    more.hidden=true;
+    if(!before)results.replaceChildren();
+    try{
+      const page=await invoke('archive',project,stage,JSON.stringify({query,before}));
+      if(ticket!==request||!box.isConnected||project!==selectedProject)return;
+      for(const turn of page.turns){
+        el('h3','第 '+turn.segment+' 段 · #'+turn.id,results);
+        showChatTurn(results,turn);
+      }
+      if(!page.turns.length)el('p','没有匹配的对话。',results);
+      more.hidden=!page.before;
+      more.onclick=()=>find(query,page.before);
+    }catch(e){if(ticket===request&&box.isConnected)reportError(e);}
+  }
+  form.onsubmit=e=>{e.preventDefault();find(field.value.trim());};
+  field.focus();
+}
 function render() {
   const center=$('#content');center.replaceChildren();
   const project=selectedProject, stage=selectedStage, data=folders.get(project)?.data;
@@ -317,6 +459,7 @@ function render() {
   stageHead(center,project,stage,data,s);
   const bar=el('div','',center);bar.className='chat-toolbar';
   el('strong',stage?'工序代理':'项目主代理',bar);
+  el('button','搜索对话',bar).onclick=()=>searchHistory(project,stage||'project');
   menu(bar,'技能与插件',[['能力管理',()=>openLibrary(project,stage,'skills')]]);
   const toggle=el('button','代理',bar);toggle.title='代理模型、职责、记忆与会话分段';toggle.setAttribute('aria-expanded','false');
   toggle.className='agent-toggle';
@@ -341,19 +484,26 @@ function render() {
       if(!tasks.isConnected || !tasks.open)return;
       const expanded=new Set([...jobs.querySelectorAll('details[open]')].map(row=>row.dataset.id));
       jobs.replaceChildren();
-      const states={queued:'排队中',running:'运行中',failed:'失败',done:'已完成',interrupted:'已中断',cancelled:'已取消'};
+      const states={queued:'排队中',running:'运行中',failed:'失败',done:'分析结束 · 非工序通过',interrupted:'已中断',cancelled:'已取消'};
       if(!rows.length)el('p','暂无后台任务',jobs);
       for(const job of rows){
         const item=el('details','',jobs);
         item.dataset.id=job.id;
         item.open=expanded.has(job.id);
-        badge(el('summary',displayStage(data,job.target),item),states[job.state]||job.state,job.state,'后台任务');
+        const result=job.result?chatRecord(job.result):null;
+        const waiting=job.state==='failed'&&result?.reason==='approval_required';
+        badge(el('summary',displayStage(data,job.target),item),waiting?'等待审批':states[job.state]||job.state,
+              waiting?'approval_required':job.state,'后台任务');
         el('small',`${job.provider} · ${job.id.slice(0,8)}`,item);
         el('p',job.task,item);
-        if(job.result)el('pre',JSON.parse(job.result).answer,item);
+        if(result)el('pre',result.answer,item);
+        if(waiting){
+          el('button','核对审批与续跑',item).onclick=()=>securityCenter('审批');
+          el('small','优先在审批页继续原任务。仅在没有断点且核对过回执时重新发起。',item);
+        }
         if(job.state==='done')continue;
         const cancel=['queued','running'].includes(job.state);
-        const btn=el('button',cancel?'取消任务':'重试',item);
+        const btn=el('button',cancel?'取消任务':waiting?'作为新尝试重试':'重试',item);
         btn.onclick=async()=>{
           btn.disabled=true;
           try{await invoke(cancel?'cancel_job':'retry_job',project,'',job.id);await updateJobs();}
@@ -375,7 +525,14 @@ function render() {
         if(!stage && change.status==='proposed'){
           const why=el('input','',body);why.placeholder='决定理由';
           for(const [label,accept] of [['采纳','true'],['驳回','false']]){
-            const button=el('button',label,body);button.onclick=async()=>{try{await invoke('decide_change',project,'project',JSON.stringify({id:change.id,accept:accept==='true',reason:why.value}));await showChanges();}catch(e){error(e);}};
+            const button=el('button',label,body);
+            button.onclick=async()=>{
+              button.disabled=true;
+              try{
+                const result=await invoke('decide_change',project,'project',JSON.stringify({id:change.id,accept:accept==='true',reason:why.value}));
+                await Promise.all([showChanges(),refreshDeliverables(project,result)]);
+              }catch(e){error(e);button.disabled=false;}
+            };
           }
         }
       }
@@ -407,8 +564,7 @@ function render() {
     };
     const proof=$('#proof');
     const files=el('details','',proof);files.className='proof-files';
-    el('summary',`工程文件 · ${data.files.length}`,files);
-    el('p',data.files.join('\n')||'暂无工程文件',files);
+    files.id='deliverables';showDeliverables(data,stage);
     for(const item of data.stages.filter(s=>stage?s.id===stage:s.evidence||s.requires)){
       const entry=el('details','',proof);
       badge(el('summary',`${item.number} ${item.name}`,entry),labels[item.status],item.status,item.evidence?'工序检查':'');
@@ -448,9 +604,21 @@ function render() {
 }
 $('#create').onsubmit=async e=>{
   e.preventDefault();const input=e.target.querySelector('input'),name=input.value.trim();
-  try{await invoke('create',name,'',$('#create-scheme').value);addFolder(name).node.open=true;input.value='';$('#create-box').open=false;}catch(e){error(e);}
+  const submit=e.target.querySelector('button');
+  if(submit.disabled)return;
+  submit.disabled=true;
+  try{
+    const request={scheme:$('#create-scheme').value,security:readCreateSecurity()};
+    const reply=await invoke('create',name,'',JSON.stringify(request));
+    addFolder(name).node.open=true;input.value='';$('#create-box').open=false;
+    installCreateSecurity();
+    if(reply.security_error){
+      const body=modal('请核对新项目安全设置');el('p',reply.security_error,body);
+    }
+  }catch(e){error(e);}finally{submit.disabled=false;}
 };
 async function start(){
+  installCreateSecurity();
   const [scheme,projects]=await Promise.all([invoke('model_scheme'),invoke('list')]);
   syncScheme(scheme);
   $('#create-box').open=!projects.length;

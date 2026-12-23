@@ -9,6 +9,8 @@ def main():
     parser = argparse.ArgumentParser(prog='reda.engine')
     parser.add_argument('--ping', action='store_true')
     commands = parser.add_subparsers(dest='command')
+    from reda.engine import archify
+    archify.arguments(commands)
     checks = commands.add_parser('check').add_subparsers(dest='checker', required=True)
     from reda.checks import engineering
     checks_by_name = {fn.__name__: key for key,fn in engineering.REGISTRY.items()}
@@ -81,6 +83,8 @@ def main():
         parser.error('choose either --ping or check')
     try:
         from reda.core import security
+        if args.command=='archify':
+            return archify.execute(args)
         if args.command=='reference':
             from reda.engine.operations import perform
             root = args.project.resolve()

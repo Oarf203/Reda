@@ -40,6 +40,20 @@ def install(db):
         inputs TEXT NOT NULL, PRIMARY KEY(batch,target))''')
 
 
+def batch_name(batch):
+    if batch is None:
+        return uuid4().hex
+    if not isinstance(batch,str) or not re.fullmatch('[A-Za-z0-9_-]{1,64}',batch):
+        raise InvalidArguments('批次名限 1–64 位字母、数字、下划线和短横线')
+    return batch
+
+
+def reserve(db, batch, digest):
+    db.execute('INSERT OR IGNORE INTO job_batches VALUES(?,?)',(batch,digest))
+    if db.execute('SELECT digest FROM job_batches WHERE batch=?',(batch,)).fetchone()[0]!=digest:
+        raise ValueError('同批次目录、任务或输入已变化，请使用新批次')
+
+
 def check_inputs(db, job_id, project, target, files):
     install(db)
     row = db.execute('SELECT inputs FROM batch_members WHERE id=?',(job_id,)).fetchone()
@@ -55,10 +69,7 @@ def submit(project, tasks, directory, enqueue, batch=None):
             or any(k not in directory or not isinstance(t,str) or not 0<len(t.strip())<=8000
                    for k,t in tasks.items())):
         raise InvalidArguments('需要 2 到 4 个不同工序编号和任务')
-    if batch is None:
-        batch = uuid4().hex
-    if not isinstance(batch,str) or not re.fullmatch('[A-Za-z0-9_-]{1,64}',batch):
-        raise InvalidArguments('批次名限 1–64 位字母、数字、下划线和短横线')
+    batch = batch_name(batch)
     items = []
     for number, task in tasks.items():
         key = directory[number][0]
@@ -69,9 +80,7 @@ def submit(project, tasks, directory, enqueue, batch=None):
     with closing(connection(project)) as db, db:
         install(db)
         db.execute('BEGIN IMMEDIATE')
-        db.execute('INSERT OR IGNORE INTO job_batches VALUES(?,?)',(batch,digest))
-        if db.execute('SELECT digest FROM job_batches WHERE batch=?',(batch,)).fetchone()[0]!=digest:
-            raise ValueError('同批次目录、任务或输入已变化，请使用新批次')
+        reserve(db,batch,digest)
     jobs = []
     for item in items:
         key = item['target']

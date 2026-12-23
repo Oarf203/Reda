@@ -9,6 +9,11 @@ from reda.core.arguments import REFERENCE_FIELDS, InvalidArguments, reference_sc
 
 
 TOOLS = {
+    'find_devices': Tool('批量查嘉立创器件，queries 为 1–32 个公开型号、C 号或关键词的 JSON 数组字符串；同一隔离会话，部分失败仅精查缺项。','queries','native',stages=('P1','P2','P3','P4','P5')),
+    'query_detail': Tool('按本轮检索回执的 query_id 续读完整数据，code 可精确指定器件 C 号。offset 为上次 next_offset。无需重新联网或打开编辑器。','query_id code? offset?','search',batch=True,stages=('P0','P1','P2','P3','P4','P5','P9')),
+    'draw_draft': Tool('确定性输出 SVG 预审草图。level 为 auto、L0 功能结构或 L1 逻辑草图。省略 data 读取现有设计和规格；或传 JSON 字符串 {"blocks":["输入","负载"],"links":[["输入","负载"]]} 或 {"pins":{"R1.1":"VIN"}}。不是原生工程或验收网表。','level? data?','P4'),
+    'engineering_search': Tool('工程联合检索。params 为 JSON 字符串，含 query，选填 kind(all/reference/manual/part/module/lesson)、voltage、limit。先查本地；仅显式指定 external(crossref/brave/github) 和独立公开词 public_query 才可申请联网。','params','search',stages=('P0','P1','P2','P3','P4','P5')),
+    'verify_part_evidence': Tool('核对器件手册、封装引脚与本地报价库存。params 为 JSON 字符串，含 mpn 订货号，选填 package、pins、quantity、max_fen、as_of；工程核对须同时给 source、snapshot、ref。','params','search',batch=True,stages=('P1','P2','P3','P4','P5','P9')),
     'find_device': Tool('在隔离会话用嘉立创器件库按立创 C 号或关键词查真实型号、引脚、封装和原生能力。仅发送器件检索词。','query','native',stages=('P1','P2','P3','P4','P5')),
     'record_intent': Tool('独立记录架构要求的真实引脚连接，data 为 JSON 字符串 {"R1.1":"VIN","U1.3":""}，空串为明确 NC。修改需 previous 文件摘要。','data previous?','P2'),
     'prepare_design': Tool('预选并展开工程电路，保存 design.json。data 为 JSON 字符串，例 {"parts":{"R1":{"pins":{"1":"1","2":"2"},"nets":{"1":"VIN","2":"MID"},"limits":{"ohm":[9900,10100]},"candidates":[{"code":"C269742","mpn":"RMC080510K1%N","package":"0805","source":"LCSC","pins":{"1":"1","2":"2"},"ratings":{"ohm":10000}}]}}}。必须给完整电路，单脚网络会拒绝。可用 modules、instances 展开。修改时 previous 为文件摘要。','data previous?','native',stages=('P3','P4')),
@@ -60,11 +65,11 @@ agent_tools.register_hardware()
 for name,(action,fields,description,batch) in agent_tools.TOOLS.items():
     skill = name in SKILL_TOOLS
     TOOLS[name] = Tool(description, fields, 'master', batch=batch, full_only=True,
-                       handler='skill' if skill else 'agent', stages=('*',) if skill else (),
+                       handler='skill' if skill else 'agent', stages=('*',) if skill or name=='activate_tools' else (),
                        action=action)
 
 for name, spec in TOOLS.items():
-    master = spec.group in ('master','memory') or name in ('lookup_record','workflow_plan','workflow_find')
+    master = spec.group in ('master','memory','search') or name in ('lookup_record','workflow_plan','workflow_find')
     TOOLS[name] = replace(spec, master=master, action=security.classify(name))
 
 MASTER = tuple(n for n,t in TOOLS.items() if t.master)
@@ -101,7 +106,7 @@ def in_scope(name,scope):
 
 def available(project,stage,names,scope,readonly):
     eligible = [n for n in names if in_scope(n,scope) and
-                (not readonly or n in BATCH_READS or n.startswith('verify_'))]
+                (not readonly or n in BATCH_READS or n.startswith('verify_') or n=='engineering_search')]
     denied = security.denied_actions(project,stage,{TOOLS[n].action for n in eligible})
     return [n for n in eligible if TOOLS[n].action not in denied]
 
@@ -130,7 +135,13 @@ def parameters(name,inputs=None):
                 field['enum'] = list(inputs)
             if key=='cursor':
                 field.update(minLength=16,maxLength=16)
-            if key=='data' and name in ('record_intent','prepare_design'):
+            if name=='query_detail':
+                field['maxLength']=64
+            elif name=='find_devices':
+                field['maxLength']=4096
+            elif name=='draw_draft' and key=='level':
+                field['enum']=['auto','L0','L1']
+            elif TOOLS[name].group=='search' or key=='data' and name in ('record_intent','prepare_design','draw_draft'):
                 field['maxLength']=64000
             elif key=='mode' and name=='engineering_progress':
                 field['enum']=['research','engineering','manufacturing']

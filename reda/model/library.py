@@ -17,6 +17,9 @@ from reda.skill_engine.runtime import discover, menu, entries
 from reda.skill_engine import metrics, packages, runtime
 
 TOOL_LABELS = {
+    'activate_tools':'按需加载本轮工具','schedule_stages':'按依赖调度工序',
+    'find_devices':'批量查询嘉立创器件','draw_draft':'生成结构或逻辑草图',
+    'engineering_search':'工程联合检索','verify_part_evidence':'器件证据核对','query_detail':'读取本轮检索详情',
     'skill_discover':'推荐匹配技能','skill_read':'读取技能与附件','skill_run':'运行技能数值公式',
     'pcb_quality':'PCB 几何与布线质量','workflow_plan':'需求与验收规划','workflow_find':'项目经验',
     'workflow_preview':'修改预览','workflow_verify':'候选复验','workflow_check':'交付复核',

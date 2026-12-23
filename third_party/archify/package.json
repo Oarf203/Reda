@@ -1,0 +1,16 @@
+{
+  "name": "archify-local-core",
+  "version": "3.4.0-local.1",
+  "description": "Independent local extraction of Archify diagram engines, viewer and optional source analysis",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": { "node": ">=18" },
+  "exports": { ".": "./index.mjs", "./analysis": "./analysis.mjs" },
+  "scripts": {
+    "test": "node --test test/core.test.mjs",
+    "test:browser": "node --test test/browser.test.mjs",
+    "build:viewer": "node scripts/generate-viewer.mjs",
+    "check:viewer": "node scripts/generate-viewer.mjs --check"
+  }
+}

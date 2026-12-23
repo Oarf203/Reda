@@ -4,12 +4,12 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 
 ## 一次请求如何执行
 
-1. 桌面端按项目和工序的稳定标识保存草稿和运行状态。`ui/chat.js` 启动流式请求，`ui/state.js` 按运行实例过滤迟到的事件。切换标签只切换显示范围。
-2. `model/conversations.py` 装配记忆、权限范围和工程快照。`model/orchestrator.py` 驱动推理循环，启动工具前核对可用范围、预算、重复调用和调用编号。
+1. 桌面端按项目和工序的稳定标识保存草稿和运行状态。`ui/chat.js` 即时显示本轮问题并启动流式请求，支持跨段翻阅与搜索；`ui/state.js` 按运行实例过滤迟到的事件。切换标签只切换显示范围。新建项目时 `model/project_security.py` 校验并写入可选的安全预授权。
+2. `model/conversations.py` 装配记忆、权限范围和工程快照。`model/activation.py` 按问题生成本轮工具菜单与短期资源租约；`model/assertions.py` 隔离模型正文与本地回执。`model/orchestrator.py` 驱动推理循环，启动工具前核对可用范围、预算、重复调用和调用编号。
 3. `model/providers.py` 保留原入口。配置校验、备用路由、协议编解码、请求传输和冷却分别由专门模块负责。用量不完整时不能推断整轮费用。
-4. `model/dispatch.py` 分派主代理和工序工具，遵守停用项、审批与只读限制。只有已声明可重试且被本地检查器归类为临时读失败的操作，才能在预算内再试一次。工程写入不得自动重发。
-5. `hardware_ir/facts.py` 将文件摘要、基线、变更和复验绑定到同一快照。工程副本仍须经执行器回读，H-04 审查、H-05 单次授权和 H-06 复验分别生效。快照变化会使依赖它的回执失效。
-6. `model/receipts.py` 输出回执并压缩旧记录。桌面端显示工具进度、任务状态和工程证据。模型回复和工具参数不进入全局进度通知。
+4. `model/dispatch.py` 分派主代理和工序工具，遵守停用项、审批与只读限制。只有已声明可重试且被本地检查器归类为临时读失败的操作，才能在预算内再试一次。工程写入不得自动重发。`model/continuations.py` 保存审批后可继续的单条断点，领取一次后失效，不重放已成功步骤。
+5. `hardware_ir/facts.py` 将文件摘要、基线、变更和复验绑定到同一快照。工程副本仍须经执行器回读，H-04 审查、H-05 单次授权和 H-06 复验分别生效。快照变化会使依赖它的回执失效。`model/scheduler.py` 为多工序只读分析维护项目内 DAG，`pipeline/shared_drafts.py` 只从生效共享记录生成未签核草稿。
+6. `model/receipts.py` 输出回执并压缩旧记录。桌面端显示工具进度、任务状态、交付草稿和工程证据。模型回复和工具参数不进入全局进度通知。`references/hub.py` 与 `schematic/draft.py` 分别提供联合检索/器件核对和 L0/L1 草图，均不授予放行。
 
 ## 维护入口
 
@@ -23,7 +23,8 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 | J-06 硬件工程 | `hardware_ir/document.py`、`layout.py`、`facts.py`、`edit.py` | 区分未知、失败和快照过期。候选发布前后检查源工程与回读结果 |
 | J-07 外部工具 | `integrations/` | 立创会话先验证副本路径。FreeCAD 只交换版本绑定的毫米制数据。ngspice 使用模板。项目版本走独立 Git 索引 |
 | J-08 存储 | `core/database.py`、`model/thread_store.py`、`model/job_inputs.py` | 连接不跨项目复用。旧表由各业务模块初始化。事务异常回滚，关闭连接。后台输入绑定当前任务 |
-| J-09 工作台 | `ui/state.js`、`providers.js`、`chat.js`、`tool-progress.js`、`timeline.js`、`drawing-surface.js` | 保留脚本加载顺序和现有工作台入口。多项目并行时仅更新对应运行实例 |
+| J-09 工作台 | `ui/state.js`、`providers.js`、`chat.js`、`tool-progress.js`、`timeline.js`、`drawing-surface.js`、`decisions.js`、`understanding.js`、`gateway.js` | 保留脚本加载顺序和现有工作台入口。多项目并行时仅更新对应运行实例 |
+| AC-01–17 工作流 | `model/activation.py`、`assertions.py`、`continuations.py`、`project_security.py`、`scheduler.py`、`pipeline/shared_drafts.py`、`references/hub.py`、`part_evidence.py`、`schematic/draft.py` | 工具菜单和草稿不授予权限；续跑只覆盖执行前被拦下的单条调用；共享草稿不冒充签核；L0/L1 草图不是原生工程或验收证据 |
 | J-10 性能和回归 | `scripts/check_architecture.py`、`tests/test_structure.py`、`scripts/test-ui-state.mjs` | 最多缓存 256 组技能元数据分词，不缓存问题、授权、启用状态或验证结论。符号排序先建立位号索引 |
 
 ## 本地验证

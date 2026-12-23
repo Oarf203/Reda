@@ -117,6 +117,23 @@ class References(unittest.TestCase):
                 self.call('select',**args)
             self.assertEqual((root/'borrows.json').read_text(),'manual')
 
+    def test_reference_handoff_preserves_shared_draft(self):
+        from reda.pipeline import shared
+        shared.operate(self.project,'P1','publish_record',dict(key='REF',value='对比草稿',evidence='原始资料'))
+        path = self.project/'refs/refs.md'
+        old = path.read_bytes()
+        sid,cid = self.search()
+        self.call('analyze',id=cid)
+        comparison = self.call('compare',search=sid)['comparison']
+        path.write_bytes(b'manual notes')
+        with self.assertRaisesRegex(ValueError,'人工'):
+            self.call('select',id=cid,comparison=comparison,reason='research')
+        path.write_bytes(old)
+        self.call('select',id=cid,comparison=comparison,reason='research')
+        self.assertNotEqual(path.read_bytes(),old)
+        saved, = (path.parent/'evidence').glob('shared-*.md')
+        self.assertEqual(saved.read_bytes(),old)
+
     def test_supply_conflict(self):
         self.profile.write_text('{"source":"lab","rails_v":{"BAT":[3,4.2]}}')
         sid,cid = self.search()

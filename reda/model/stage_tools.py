@@ -40,13 +40,19 @@ def catalog(stage, project=None, *, unfiltered=False):
     return dict(plugin=rule['kind'],inputs=inputs,tools=names)
 
 
-def execute(project, stage, name, args, *, snapshot=None, pages=None):
+def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None):
     from reda.core import security
     registry.validate(name,args)
     resource=name
     if name=='read_input':
         resource=security.safe_path(project,args.get('file','')).relative_to(project.resolve()).as_posix()
     with security.guard(project,stage,security.classify(name),resource,args):
+        if name=='find_devices' and deadline is not None:
+            import time
+            from reda.schematic.native import find_devices
+            if name not in catalog(stage,project)['tools']:
+                raise security.AccessDenied('此工序未启用批量查料')
+            return find_devices(args['queries'],timeout_s=min(90,deadline-time.monotonic()))
         if snapshot is not None and snapshot.project != project.resolve():
             raise ValueError('工程快照不属于当前项目')
         if pages is None or name not in ('board_query','read_input'):
@@ -74,6 +80,14 @@ def _execute(project,stage,name,args,snapshot):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
+    if name in ('activate_tools','query_detail'):
+        raise registry.InvalidArguments('此工具需要本轮会话')
+    if registry.TOOLS[name].group=='search':
+        from reda.references import hub
+        return hub.execute(project,stage,name,args['params'])
+    if name=='find_devices':
+        from reda.schematic.native import find_devices
+        return find_devices(args['queries'])
     if registry.TOOLS[name].handler == 'skill':
         from reda.skill_engine.runtime import execute as skill
         return skill(project,stage,name,args)
@@ -119,7 +133,7 @@ def _execute(project,stage,name,args,snapshot):
                 return snapshot.query(**args,full=True)
             return workspace.index(project, **args)
         return workspace.move(project,args,snapshot=snapshot)
-    if name in ('find_device','record_intent','prepare_design','draw_native','audit_native'):
+    if name in ('find_device','record_intent','prepare_design','draw_draft','draw_native','audit_native'):
         from reda.schematic.tools import execute as native_execute
         return native_execute(project,name,args)
     if name=='generate_schematic':

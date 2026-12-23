@@ -10,7 +10,9 @@ def install(db):
         stage TEXT, number INTEGER, start_id INTEGER, handoff TEXT,
         covered INTEGER DEFAULT 0, checkpoint TEXT DEFAULT '', PRIMARY KEY(stage,number));
         CREATE TABLE IF NOT EXISTS dispatches(id TEXT PRIMARY KEY, parent TEXT, origin INTEGER,
-        target TEXT, task TEXT, result TEXT, delivered INTEGER);''')
+        target TEXT, task TEXT, result TEXT, delivered INTEGER);
+        CREATE TABLE IF NOT EXISTS resumed_receipts(
+        dispatch_id TEXT PRIMARY KEY, delivered INTEGER NOT NULL, turn_id INTEGER NOT NULL);''')
 
 
 def current(db, stage):
@@ -37,22 +39,73 @@ def compact(db, stage, rows, seg):
     return current(db,stage)
 
 
+def receipts(db,stage,number):
+    items = [dict(row) for row in db.execute('''SELECT id,origin,target,task,result FROM dispatches
+        WHERE parent=? AND delivered=? AND (origin<>delivered OR id IN (SELECT id FROM jobs))
+        ORDER BY rowid''',(stage,number))]
+    # A foreground delegate that stopped for approval has already returned a
+    # denial to its parent. Deliver the final child turn separately, never
+    # rewrite an archived reply or start another model request to summarize it.
+    for row in db.execute('''SELECT d.id,d.origin,d.target,d.task,t.answer,s.data
+            FROM resumed_receipts r JOIN dispatches d ON d.id=r.dispatch_id
+            JOIN turns t ON t.id=r.turn_id AND t.stage=d.target
+            LEFT JOIN turn_tools s ON s.turn_id=t.id
+            WHERE d.parent=? AND r.delivered=? ORDER BY r.turn_id''',(stage,number)):
+        result = dict(answer=row['answer'],steps=json.loads(row['data'] or '[]'))
+        items.append(dict(id=row['id'],origin=row['origin'],target=row['target'],task=row['task'],
+                          result=json.dumps(result,ensure_ascii=False),resumed=True))
+    return items
+
+
+def deliver_resumed(db,identifier,target,task,turn_id):
+    row = db.execute('''SELECT parent FROM dispatches WHERE id=? AND target=? AND task=?
+                        AND parent='project' AND delivered IS NOT NULL''',(identifier,target,task)).fetchone()
+    if row:
+        number = current(db,row[0])['number']
+        db.execute('INSERT OR IGNORE INTO resumed_receipts VALUES(?,?,?)',(identifier,number,turn_id))
+
+
+def search(db,stage,query,before=None):
+    if (not isinstance(query,str) or not 1<=len(query.strip())<=100 or
+            before is not None and (type(before) is not int or not 1<=before<2**63)):
+        raise ValueError('请输入 1–100 字的对话关键词')
+    rows = db.execute('''SELECT t.*,s.data AS steps_json,
+        COALESCE((SELECT MAX(number) FROM segments WHERE stage=t.stage AND start_id<t.id),1) AS segment
+        FROM turns t LEFT JOIN turn_tools s ON t.id=s.turn_id
+        WHERE t.stage=? AND (? IS NULL OR t.id<?)
+        AND (instr(lower(t.question),lower(?)) OR instr(lower(t.answer),lower(?)))
+        ORDER BY t.id DESC LIMIT 21''',(stage,before,before,query.strip(),query.strip()))
+    items = [dict(row) for row in rows]
+    more = items[19]['id'] if len(items)>20 else None
+    for item in items:
+        steps = item.pop('steps_json')
+        if steps:
+            item['steps'] = json.loads(steps)
+    return dict(turns=items[:20],before=more)
+
+
 def operation(db, project, stage, action, args):
     db.execute('BEGIN IMMEDIATE')
     ensure(db,stage)
     seg = current(db,stage)
     if action=='archive':
+        if 'query' in args:
+            return search(db,stage,args['query'],args.get('before'))
         number=args.get('number')
         if type(number) is not int or not 1<=number<seg['number']:raise ValueError('未知归档段')
         boundaries=db.execute('SELECT start_id FROM segments WHERE stage=? AND number IN (?,?) ORDER BY number',(stage,number,number+1)).fetchall()
-        rows=db.execute('''SELECT t.*,s.data AS steps_json FROM turns t LEFT JOIN turn_tools s
-                         ON t.id=s.turn_id WHERE t.stage=? AND t.id>? AND t.id<=? ORDER BY t.id''',
+        rows=db.execute('''SELECT t.*,s.data AS steps_json,u.data AS usage_json FROM turns t
+                         LEFT JOIN turn_tools s ON t.id=s.turn_id LEFT JOIN turn_usage u ON t.id=u.turn_id
+                         WHERE t.stage=? AND t.id>? AND t.id<=? ORDER BY t.id''',
                         (stage,boundaries[0][0],boundaries[1][0]))
         turns = [dict(r) for r in rows]
         for turn in turns:
             data = turn.pop('steps_json')
             if data: turn['steps'] = json.loads(data)
-        return {'number':number,'turns':turns}
+            usage = turn.pop('usage_json')
+            if usage: turn['usage'] = json.loads(usage)
+        archived = db.execute('SELECT * FROM segments WHERE stage=? AND number=?',(stage,number)).fetchone()
+        return dict(number=number,turns=turns,segment=dict(archived),receipts=receipts(db,stage,number))
     rows=[dict(r) for r in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id',(stage,seg['start_id']))]
     last=rows[-1]['id'] if rows else seg['start_id']
     if args.get('number')!=seg['number'] or args.get('last')!=last:raise ValueError('对话已更新，请刷新并核对交接')
@@ -72,7 +125,7 @@ def dispatch(db, parent, origin, target, task, wake):
     task_id=uuid4().hex
     db.execute('INSERT INTO dispatches VALUES(?,?,?,?,?,NULL,NULL)',(task_id,parent,origin,target,task));db.commit()
     try:
-        reply=wake(target,task)
+        reply=wake(target,task,task_id)
     except Exception as exc:
         reply={'provider':'系统','status':'unverified','reason':'dispatch_failed','answer':'派单失败：'+str(exc)}
     db.execute('BEGIN IMMEDIATE')

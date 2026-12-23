@@ -32,7 +32,9 @@ python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
 
 ## 用 Agent 推进设计
 
-**打开「动态 → 任务 → 待决定」**。输入一句愿望，先回答最影响方案的几个问题，也可以暂不回答，先查本地参考。比较器件时看整单实付与余料，比较布局时看锁定项与回流缺口。展开当前工程可查看哪些证据已过期。详见 [T 系列使用说明与离线回放](docs/T-CABA.md)。这些结果不会自动改板、下单或放行。
+**看流程和模块关系**：在项目或工序对话上方点「图解 → 载入本项目工序 → 预览」，无需模型。也可以直接问“用框图说明双探头到风扇的控制路径”。支持导出 SVG、交互式 HTML 和 Excalidraw。详见 [Archify 本地图解与源码分析](docs/ARCHIFY.md)。
+
+**打开「动态 → 任务 → 待决定」**。输入设计需求，先回答影响方案的关键问题，或从已有工程中筛选候选设计。比较器件时看整单实付与余料，比较布局时看锁定项与回流缺口。展开当前工程可查看哪些证据已过期。详见 [T 系列使用说明与离线回放](docs/T-CABA.md)。这些结果不会自动改板、下单或放行。
 
 **试用 [V＋W 决策中心](docs/VW-CABA.md)**。选「待决定 · 查证与修复 → 决策中心 · 查证与修复」，点「载入示例 → 只读预览」。无需模型或真实测板。先看建议、预算和必验项，预览不会创建会话。
 
@@ -81,13 +83,13 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-**v0.4.0 新增工程理解、PCB 分级求解和可选的实时 EDA 观察。** 点击「工程理解」选择本机图纸和同版资料；在 PCB 分析中按需选择求解档位；在「工作区设置 → 实时 EDA」连接已有的本机 Gateway V2。无需安装扩展即可继续使用离线分析和原生 CLI。
+**v0.5.0 新增从对话到工程交付和本地图解。** AC 系列把审批续跑、共享记录草稿、只读调度、批量查料、L1 逻辑草图与缺证提示接入日常工作流；「图解」可在对话和本地 CLI 渲染流程、架构、时序等图型并导出。真实模型、嘉立创编辑器与现场联测仍未执行。
 
-[下载 Reda v0.4.0（Windows x64，49.9 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.4.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.4.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.4.0/SHA256SUMS.txt)
+[下载 Reda v0.5.0（Windows x64，87.4 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.5.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.5.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.5.0/SHA256SUMS.txt)
 
-SHA-256：`66d6c1d7a8b911ab54e187b63aa48b09600622d8f4b9f705dabf2ad1e4e890e6`（未进行代码签名）
+SHA-256：`c977dd8cfa2e31134d85fef92adad3b6bf18749612c47cef1f6420effa545dcc`（未进行代码签名）
 
-双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
+双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 与 Node 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
 在「工作区设置 → 壁纸」切换外观。下图均来自新版工作台的 BREATH-555-R3 示例，点击可查看大图。
 
@@ -119,6 +121,8 @@ Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模�
 每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
 
 ## 近期更新
+
+v0.5.0 · [AC 从对话到工程交付](docs/AC-WORKFLOW.md)增加策略差量保存、创建时可选授权、审批后续跑、共享记录草稿、跨段历史搜索、工序依赖调度、批量查料与器件证据核对、L0/L1 分级草图、原生复验及普通用户全流程回归（AC-18，脚本化模型）。[Archify 本地图解](docs/ARCHIFY.md)可在对话和本地 CLI 渲染流程、架构、时序等图型，并分析源码依赖。离线回归可运行 `scripts/isolated_regression.py discover -s tests -p 'test_ac*.py'`；真实模型、嘉立创编辑器、源码分析和现场联测尚未执行。
 
 v0.4.0 · [Z 工程理解](docs/Z-UNDERSTANDING.md)只读解析并对照多种工程资料；[AA 分级求解](docs/AA-SOLVER.md)可在 PCB 分析中选择档位、查看拓扑建议和独立回放，再确认是否生成副本。[AB 实时 EDA](docs/AB-GATEWAY.md)可观察当前图页、查询系统库，并按需与本地工程及隔离 CLI 副本核对。真实扩展联调待验；观察不替代正式验收。[RVP-02](docs/RVP-02.md) 是离线故障实验，不是生产设计。
 
@@ -152,4 +156,4 @@ python -B -X utf8 scripts/isolated_regression.py --all
 
 ## 许可证
 
-[MIT](LICENSE)
+Reda 自有代码使用 [MIT](LICENSE)。随附的 [Archify 核心及第三方组件](third_party/archify/README.md) 保留各自的许可证与声明。

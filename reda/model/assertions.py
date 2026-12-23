@@ -1,0 +1,120 @@
+"""Keep provider text separate from locally observed tool outcomes."""
+import re
+
+# Never execute XML-like text or try to repair a mixed prose/tool response.
+PROTOCOL = re.compile(
+    r'[|｜]+\s*(?:DSML|tool[▁_ ]calls?|function[▁_ ]calls?)|'
+    r'<\s*/?\s*(?:tool_calls?|function_calls?|invoke|tool_use|function=)\b|'
+    r'\{\s*"(?:tool|tool_calls|function_call)"\s*:',re.I)
+
+# Conservative UI guardrails for common ungrounded completion claims. The
+# authority for status is ALWAYS the typed local receipt, never this parser.
+DONE = (r'(?<!未)(?:已(?:经)?|成功|刚刚|我(?:刚才)?(?=把|将\S+?写入了|保存了|写入了|读取了|读到|画好|画完|派了))'
+        r'(?:(?!建议|计划|准备|需要|尚未|不能|没有|请先)[^。！？\n；]){0,28}?')
+CLAIMS = {
+    '保存': DONE+r'(?:保存|写入|存入|发布|落盘|导出|存档)|(?:保存|写入|发布|导出)成功|\b(?:I (?:have )?saved|saved to disk)\b',
+    '读取': DONE+r'(?:读取|读过|读了|读到|打开了|查阅了|回读)|(?:读取|回读)成功|\bI (?:have )?read\b',
+    '绘图': DONE+r'(?:绘制|画好|画完|生成[了好]?(?:原理图|原生工程|PCB))',
+    '检查': DONE+r'(?:验证通过|通过(?:了)?(?:检查|验证|DRC|ERC|验收)|核验通过)|(?:DRC|ERC|网表检查|验收|检查)\s*(?:已)?(?:全部)?通过',
+    '派工': DONE+r'(?:派工|派单|委派|下发任务|安排工序)',
+}
+READS = {'read_input','file_read','board_query','draft_read','sim_read','lookup_record',
+         'evidence_read','shared_status','reference_inspect','skill_read','audit_native'}
+WRITES = {'publish_record','draft_edit','draft_repair','prepare_design','record_intent','reference_select',
+          'workflow_materialize','workflow_export','save_lesson','draw_native','draw_draft','generate_schematic'}
+CHECKS = {'check_netlist','check_review','check_drc','audit_native','workflow_verify','hardware_verify_design'}
+CHECK_NAMES = {'check_drc':'DRC','check_netlist':'网表','check_review':'评审'}
+
+
+def check_results(steps):
+    """Keep each checker separate. An unrelated pass cannot clear a failed DRC."""
+    checks = {}
+    for step in steps:
+        name, data = step['tool'], step['result']
+        status = str(step['status']).lower()
+        if name=='delegate' and status=='completed':
+            checks.update(data.get('check_results',{}))
+        if name in CHECK_NAMES:
+            checks[CHECK_NAMES[name]] = status in ('pass','passed')
+        if name in ('draw_native','audit_native'):
+            passed = status in ('pass','passed') and data.get('level')=='L3'
+            for key,label in (('schematic_drc','原理图DRC'),('netlist','网表')):
+                checks[label] = passed and key in data.get('checks',[])
+    return checks
+
+
+def targets(steps,key):
+    found = set()
+    for step in steps:
+        if key not in observed([step]):
+            continue
+        if step['tool']=='delegate':
+            found.update(step['result'].get('operation_targets',{}).get(key,[]))
+        else:
+            found.update(step.get('targets',[]))
+    return sorted(found)
+
+
+def observed(steps):
+    result = set()
+    for step in steps:
+        name, status = step['tool'], str(step['status']).lower()
+        if (name=='draw_draft' and status=='unverified' and step['result'].get('file')
+                and step['result'].get('sha256')):
+            result.update(('保存','绘图'))
+        if status not in ('completed','passed','pass','ok','queued','done','draft','saved','existing'):
+            continue
+        data = step['result']
+        if name=='delegate':
+            result.update(data.get('observed',[]))
+        if name.startswith('delegate') or name=='schedule_stages':
+            result.add('派工')
+        if name in READS:
+            result.add('读取')
+        if name in WRITES:
+            result.add('保存')
+        if name in ('draw_native','draw_draft','generate_schematic'):
+            result.add('绘图')
+        if status in ('passed','pass') and (name in CHECKS or name.startswith('verify_')):
+            result.add('检查')
+    if any(check_results(steps).values()):
+        result.add('检查')
+    return result
+
+
+def verify(result, steps):
+    result['observed'] = sorted(observed(steps))
+    if result.get('status')=='unverified':
+        return
+    answer = result['answer']
+    if PROTOCOL.search(answer):
+        result.update(status='unverified',reason='protocol_mismatch',
+                      answer='模型把工具指令当作文字返回，未执行这条指令。请切换到原生函数调用，或让模型仅返回约定的 JSON。')
+        return
+    missing = [key for key,pattern in CLAIMS.items()
+               if key not in result['observed'] and re.search(pattern,answer,re.I)]
+    # One successful action cannot vouch for a different named record or file.
+    for key in ('读取','保存'):
+        if key not in result['observed']:
+            continue
+        confirmed = targets(steps,key)
+        for line in re.split(r'[。！？\n；]',answer):
+            if not re.search(CLAIMS[key],line,re.I):
+                continue
+            claimed = re.findall(r'[\w./-]+\.(?:json|md|csv|eprj3|net|pdf|txt|svg)|\bP\d+-[A-Z0-9_-]+',line,re.ASCII|re.I)
+            if any(t not in confirmed for t in claimed):
+                missing.append(key)
+                break
+    if '检查' in result['observed']:
+        checks = check_results(steps)
+        for line in re.split(r'[。！？\n；]',answer):
+            if not re.search(CLAIMS['检查'],line,re.I):
+                continue
+            names = re.findall(r'(?:原理图|PCB)?DRC|ERC|网表|评审',re.sub(r'\s+','',line.upper()))
+            if (any(not checks.get(name.removeprefix('PCB')) for name in names)
+                    or not names and False in checks.values()):
+                missing.append('检查')
+                break
+    if missing:
+        result.update(status='unverified',reason='missing_receipt',
+                      answer='未找到对应的成功回执，不能确认以下操作已完成：'+'、'.join(missing)+'。请核对执行记录或读取目标后再继续。')

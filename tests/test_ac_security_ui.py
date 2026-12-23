@@ -1,0 +1,89 @@
+"""Run the security script with a small offline DOM and a fake dashboard."""
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+
+
+@unittest.skipUnless(shutil.which('node'),'requires Node.js')
+class SecurityForm(unittest.TestCase):
+    def test_consent_reset_impact_preview_and_resume_hook(self):
+        script = Path(__file__).resolve().parents[1]/'ui/security.js'
+        harness = r"""
+const assert=require('node:assert/strict');
+const window={addEventListener(){}}, manager={open:true}, folders=new Map();
+const selectedProject='fixture',selectedStage='P4',displayStage=(_,key)=>key;
+function el(tag,textContent,parentElement){
+  const node={tag,textContent,parentElement,children:[],style:{},isConnected:true,
+    classList:{toggle(){}},before(){},setAttribute(){},replaceChildren(){this.children=[];},
+    querySelectorAll(tag){return all(this).filter(c=>c.tag===tag);}};
+  if(parentElement)parentElement.children.push(node);
+  return node;
+}
+const all=node=>[node,...node.children.flatMap(all)];
+const root=el('body',''), add=id=>Object.assign(el('div','',root),{id});
+const $=selector=>all(root).find(node=>node.id===selector.slice(1));
+const box=add('create-security');
+add('security');add('stop-all');
+const config={profiles:{
+  local:{model:'offline',base_url:'http://localhost:8000/v1'},
+  one:{model:'model-1',base_url:'https://one.invalid/v1',binding:'first',data_scope:'stage',key_env:'IGNORE'},
+  two:{model:'model-2',base_url:'https://two.invalid/v1',protocol:'responses',data_scope:'question'}
+}};
+const error=reportError=e=>{throw e;};
+let body, resumed=[], issued=[];
+const modal=()=>body=el('section','',root);
+const resumeControl=(row,project,item)=>resumed.push([row,project,item.id]);
+const view={stopped:false,policies:[],levels:{},approvals:[
+  {id:'1',agent:'P4',state:'pending',digest:'one',resource:'H5 test',action:'copy',once_only:true,task:'job'},
+  {id:'2',agent:'P3',state:'once',digest:'two',resource:'model',action:'cloud',resumable:true}
+]};
+async function invoke(operation,project,stage,raw){
+  issued.push(operation);
+  if(operation==='security_view')return view;
+  if(operation==='security_policy_preview')return {changed:JSON.parse(raw).mode!=='standard',affected:3};
+  throw Error('unexpected write');
+}
+"""
+        checks = r"""
+async function check(){
+  installCreateSecurity();
+  const defaults={mode:'standard',drafts:false,cloud:null};
+  assert.deepEqual(readCreateSecurity(),defaults);
+  const model=$('#create-cloud-model'), mode=$('#create-security-mode');
+  const drafts=$('#create-drafts'),confirm=$('#create-cloud-confirm');
+  assert.deepEqual(model.children.map(n=>n.value),['','one','two']);
+  model.value='one';model.onchange();
+  assert.deepEqual(readCreateSecurity(),defaults);
+  drafts.checked=confirm.checked=true;confirm.onchange();
+  assert.deepEqual(readCreateSecurity(),{mode:'standard',drafts:true,cloud:{
+    name:'one',model:'model-1',base_url:'https://one.invalid/v1',protocol:'chat',binding:'first',data_scope:'stage'}});
+  const description=all(box).map(n=>n.textContent).join(' ');
+  for(const label of ['主代理','工序','30 天','费用','one.invalid','工序上下文'])assert(description.includes(label));
+  model.value='two';model.onchange();
+  assert.equal(readCreateSecurity().cloud,null);
+  confirm.checked=true;mode.value='read';mode.onchange();
+  assert.deepEqual(readCreateSecurity(),{...defaults,mode:'read'});
+  assert(drafts.disabled);
+  installCreateSecurity(box,{profiles:{}});
+  assert.deepEqual(readCreateSecurity(),defaults);
+  assert($('#create-cloud-model').disabled);
+  await securityCenter('审批');
+  const rows=body.children.filter(n=>n.tag==='section');
+  assert.deepEqual(resumed,[[rows[1],'fixture','2']]);
+  assert.deepEqual(rows[0].querySelectorAll('button').map(b=>b.textContent),['仅一次','拒绝']);
+  await securityCenter('策略');
+  await Promise.resolve();
+  const save=all(body).find(n=>n.textContent==='保存策略');
+  assert(save.disabled);
+  const policy=body.querySelectorAll('select').find(n=>n.ariaLabel==='安全模式');
+  policy.value='read';policy.onchange();await Promise.resolve();
+  assert.equal(save.disabled,false);
+  assert(all(body).some(n=>n.textContent.includes('3 项')));
+  assert(issued.every(op=>['security_view','security_policy_preview'].includes(op)));
+}
+check().catch(e=>{console.error(e);process.exitCode=1;});
+"""
+        result = subprocess.run(['node','-'],input=harness+script.read_text(encoding='utf8')+checks,
+                                encoding='utf8',capture_output=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stderr)

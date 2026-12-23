@@ -8,6 +8,7 @@ class WorkspaceManager {
     this.activity=new Map();
     this.citations=new Map();
     this.composers=new Map();
+    this.chatSessions=new Map();
     this.checkedSessions=new Set();
     this.scope=()=>threadKey(selectedProject,selectedStage);
     designEvents.addEventListener('progress',({detail})=>{
@@ -52,7 +53,7 @@ class WorkspaceManager {
       this.open=this.open.filter(p=>p!==selectedProject);
       this.notices.delete(selectedProject);
       this.activity.delete(selectedProject);
-      for(const map of [drafts,this.citations,this.composers]){
+      for(const map of [drafts,this.citations,this.composers,this.chatSessions]){
         for(const key of map.keys())if(JSON.parse(key)[0]===selectedProject)map.delete(key);
       }
     }
@@ -229,6 +230,11 @@ class WorkspaceManager {
     }
     if(!list.childElementCount)el('p','没有匹配项目',list);
   }
+  // Keep unsynchronised replies and legacy segment receipts out of saved layout preferences.
+  chatSession(key){
+    if(!this.chatSessions.has(key))this.chatSessions.set(key,{receipts:new Map()});
+    return this.chatSessions.get(key);
+  }
   bindComposer(key,question,composer){
     const holder=document.createElement('div');holder.className='citation';composer.prepend(holder);
     this.composers.clear();
@@ -238,12 +244,12 @@ class WorkspaceManager {
       if(!ref)return;
       el('span',`引用 ${ref.ref} · ${ref.snapshot.slice(0,8)}`,holder);
       const remove=el('button','×',holder);remove.title='移除器件引用';
-      remove.onclick=()=>{this.citations.delete(key);paint();};
+      remove.onclick=()=>{if(remove.isConnected&&this.citations.get(key)===ref){this.citations.delete(key);paint();}};
     };
     this.composers.set(key,()=>{paint();question.focus();});
     paint();
     return {request:()=>this.citations.has(key)?{drawing:this.citations.get(key)}:{},sent:item=>{
-      if(item&&item===this.citations.get(key)){this.citations.delete(key);paint();this.composers.get(key)?.();}
+      if(item&&item===this.citations.get(key)){this.citations.delete(key);paint();}
     }};
   }
   quote(item){
@@ -251,19 +257,24 @@ class WorkspaceManager {
     this.citations.set(key,item);
     this.composers.get(key)?.();
   }
-  answer(node,turn){
+  answer(node,turn,rich=true){
+    const key=this.scope();
     const results=(turn.steps||[]).filter(step=>step.tool==='board_query'&&step.status!=='stale');
     const boards=new Map();
     for(const step of results)for(const board of step.result?.boards||[]){
       if(board.file&&board.snapshot)boards.set(board.file+'#'+board.snapshot,board);
     }
     const board=boards.size===1?[...boards.values()][0]:null;
-    for(const text of turn.answer.split(/(\b[A-Za-z]{1,6}\d{1,6}(?:\.\d+)?\b)/g)){
-      if(!/^[A-Za-z]{1,6}\d{1,6}(?:\.\d+)?$/.test(text)){node.append(text);continue;}
-      const link=el('button',text,node);link.className='ref-link';
-      link.title=board?'定位到本轮工程快照':'在当前工程查找';
-      link.onclick=()=>drawingTools.locate(text,board);
-    }
+    const appendText=(target,value)=>{
+      for(const text of readableChatText(value).split(/(\b[A-Za-z]{1,6}\d{1,6}(?:\.\d+)?\b)/g)){
+        if(!/^[A-Za-z]{1,6}\d{1,6}(?:\.\d+)?$/.test(text)){target.append(text);continue;}
+        const link=el('button',text,target);link.className='ref-link';
+        link.title=board?'定位到本轮工程快照':'在当前工程查找';
+        link.onclick=()=>{if(link.isConnected&&this.scope()===key)drawingTools.locate(text,board);};
+      }
+    };
+    if(rich&&typeof archify!=='undefined')archify.answer(node,turn.answer,key,appendText);
+    else appendText(node,turn.answer);
   }
   follow(key,steps){
     if(this.scope()!==key||!this.state().follow||(manager.open&&!manager.classList.contains('sheet'))||!document.body.classList.contains('docked'))return;

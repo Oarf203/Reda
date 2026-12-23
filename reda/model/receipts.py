@@ -70,7 +70,7 @@ def _compact(value):
     if len(raw)<=2200:
         return value
     summary = dict(truncated=True)
-    for key in ('evidence_id','status','authorized','snapshot','revision','request','plan_id','id','state','next_offset'):
+    for key in ('query_id','evidence_id','status','authorized','snapshot','revision','request','plan_id','id','state','next_offset','batch','partial','timed_out','reason','level','file'):
         if isinstance(value,dict) and key in value and len(json.dumps(value[key],ensure_ascii=False))<=105:
             summary[key] = value[key]
     summary['excerpt'] = raw[:1850]
@@ -81,6 +81,9 @@ def _compact(value):
 
 def _brief(step):
     value = step['result']
+    if isinstance(value,dict) and value.get('query_id') and len(json.dumps(value,ensure_ascii=False))>700:
+        return dict(abridged=True,**{k:value[k] for k in ('query_id','status','partial','reason','untrusted',
+                    'snapshot','next_offset','authorized','unique','timed_out') if k in value})
     if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>700:
         keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',
                 'batch','next_check','trial_review','production','sample')
@@ -156,6 +159,14 @@ def record_step(project, stage, snapshot, updates, receipts, name, args, outcome
     record(project,stage,'tool',dict(name=name,position=position,batch=batch,**metadata))
     compact = _compact(receipt)
     step = dict(tool=name,result=compact,**metadata)
+    targets = [args[k] for k in ('file','key','path') if isinstance(args.get(k),str)]
+    if isinstance(receipt,dict):
+        for target in (receipt.get('file'),(receipt.get('draft') or {}).get('path')
+                       if isinstance(receipt.get('draft'),dict) else None):
+            if isinstance(target,str) and target not in targets:
+                targets.append(target)
+    if targets and not failure:
+        step['targets'] = targets
     if name=='read_input' and status=='completed':
         step['file'] = receipt['file']
     if name=='board_query' and isinstance(args.get('query'),str):
