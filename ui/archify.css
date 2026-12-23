@@ -1,0 +1,43 @@
+.archify,.chat-table {
+  margin:7px 0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  border:1px solid var(--line);border-radius:var(--radius-m);background:#ffffff75;
+}
+.archify {padding:8px 10px;font-size:13px;line-height:1.5}
+.archify[aria-busy=true] {cursor:progress}
+.archify>small {display:block;margin-top:4px}
+.archify-bar {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.archify-bar b {min-width:0;flex:1 1 4em;overflow-wrap:anywhere}
+.archify :is(button,select),.archify-dialog button {font-size:12px;margin:0;padding:4px 9px}
+.archify :is([role=status],[role=alert]):not(:empty) {margin-top:6px;user-select:text;color:var(--accent-strong)}
+.archify [role=alert]:not(:empty) {color:var(--danger)}
+.archify details {margin:5px 0 0;font-size:12px}
+.archify summary {width:fit-content;color:var(--muted)}
+.archify details button {margin-top:5px}
+.archify code {display:block;max-height:12em;overflow:auto;white-space:pre-wrap;user-select:text;margin-top:5px}
+.archify-picture:not(:empty) {margin-top:8px}
+.archify-picture img,.archify-frame img {display:block;margin:auto;background:white}
+.archify-picture img {max-width:100%;max-height:34vh;object-fit:contain}
+.archify-dialog {
+  color:var(--ink);font:14px/1.5 'Segoe UI','Microsoft YaHei UI',sans-serif;
+  padding:16px;width:min(680px,94vw);max-height:92vh;overflow:auto;white-space:normal;text-align:left;
+}
+.archify-dialog::backdrop {background:#142a394d}
+.archify-dialog>.archify-bar:first-child {margin-bottom:10px;font-size:16px}
+.archify-editor>small {display:block;margin:6px 0}
+.archify-editor textarea {
+  display:block;width:100%;height:clamp(9em,28vh,22em);resize:vertical;margin:0;
+  font:13px/1.45 Consolas,monospace;tab-size:2;white-space:pre-wrap;
+}
+.archify-editor .archify {margin-bottom:0}
+.archify-view {width:94vw}
+.archify-view output {min-width:4em;font-size:12px;text-align:center}
+.archify-frame {margin-top:10px;overflow:auto;max-height:calc(90vh - 130px);background:white}
+.archify-frame img {max-width:none;height:auto}
+.chat-table {overflow:auto;font-size:13px;line-height:1.5}
+.chat-table table {width:100%;border-collapse:collapse;text-align:left}
+.chat-table :is(th,td) {padding:5px 9px;vertical-align:top;min-width:5em;white-space:pre-wrap}
+.chat-table th {text-align:left;background:var(--accent-soft)}
+.chat-table td {border-top:1px solid var(--line)}
+.chat-table [data-align=center] {text-align:center}
+.chat-table [data-align=right] {text-align:right}
+#manager-body article.chat-turn:has(.archify,.chat-table) {display:block}

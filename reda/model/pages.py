@@ -30,9 +30,72 @@ def _prefix(text,room):
 
 
 class Pages:
-    def __init__(self):
+    def __init__(self,queries=None):
         self.entries = {}
         self.lock = Lock()
+        self.queries = dict(queries or {})
+
+    def checkpoint(self):
+        """Keep only the most recent bounded lookups through a user approval."""
+        remaining = 1024**2
+        saved = {}
+        with self.lock:
+            for key,data in reversed(self.queries.items()):
+                size = len(_json(data).encode())
+                if size<=remaining:
+                    saved[key] = data
+                    remaining -= size
+        return dict(reversed(saved.items()))
+
+    def cache(self,name,data):
+        """Bounded per-turn results. Detailed pin geometry is read by code, not re-queried."""
+        raw = _json(data)
+        if len(raw)<=1900:
+            return data
+        body = raw.encode()
+        if len(body)>2**20:
+            return dict(truncated=True,reason='结果超过缓存上限，请缩小查询范围',authorized=False)
+        key = hashlib.sha256(name.encode()+b'\0'+body).hexdigest()
+        with self.lock:
+            self.queries.pop(key,None)
+            if len(self.queries)>=6:
+                self.queries.pop(next(iter(self.queries)))
+            self.queries[key] = data
+        result = dict(query_id=key,truncated=True,untrusted=True,authorized=False,
+                      detail='用 query_detail 按 query_id 续读，可指定 code')
+        if name=='find_devices':
+            result.update({k:data[k] for k in ('requested','unique','partial','timed_out')})
+            result['conflicts'] = data['conflicts'][:8]
+            result['conflict_count'] = len(data['conflicts'])
+            result['results']=[]
+            for item in data['results']:
+                row = dict(query=item['query'],status=item['status'],codes=item['codes'][:3])
+                if len(item['codes'])>3:
+                    row['more_codes']=True
+                if len(_json(result))+len(_json(row))>2000:
+                    result['omitted']=data['unique']-len(result['results'])
+                    break
+                result['results'].append(row)
+        else:
+            result.update({k:data[k] for k in ('status','reason','mpn','limited','partial') if k in data})
+            result['excerpt']=_prefix(raw,LIMIT-len(_json(result))-24)
+        return result
+
+    def detail(self,query_id,code='',offset=0):
+        from reda.core.pagination import page
+        with self.lock:
+            data = self.queries.get(query_id)
+        if not data:
+            raise InvalidArguments('查询不在本轮缓存内，已释放或过期')
+        if code:
+            data = data.get('devices',{}).get(code)
+            if not data:
+                raise InvalidArguments('此批次没有这个器件')
+        raw = _json(data)
+        if offset>=len(raw):
+            raise InvalidArguments('偏移超出结果范围')
+        return dict(query_id=query_id,code=code,untrusted=True,authorized=False,
+                    **page(raw,hashlib.sha256(raw.encode()).hexdigest(),offset))
 
     def issue(self,source,*state):
         key = secrets.token_hex(8)

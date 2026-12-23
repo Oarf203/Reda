@@ -68,7 +68,7 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
         cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage])
             .current_dir(engine_root());
         // Keep credentials and private engineering inputs off the process command line.
-        let output = if matches!(action.as_str(), "gateway" | "understand" | "engineering_decide" | "engineering_session" | "engineering_apply_candidate" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure") {
+        let output = if matches!(action.as_str(), "gateway" | "understand" | "engineering_decide" | "engineering_session" | "engineering_apply_candidate" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure" | "archify_preview" | "archify_export") {
             use std::{io::Write, process::Stdio};
             if artifact.len() > 524288 {
                 return Err("请求输入超过 512 KiB，请缩小范围".into());

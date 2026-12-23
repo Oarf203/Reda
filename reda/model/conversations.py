@@ -17,9 +17,7 @@ def snapshot(db, stage):
     turns = [dict(row) for row in db.execute('''SELECT t.*,u.data AS usage_json,s.data AS steps_json
              FROM turns t LEFT JOIN turn_usage u ON t.id=u.turn_id
              LEFT JOIN turn_tools s ON t.id=s.turn_id WHERE t.stage=? AND t.id>? ORDER BY t.id''', (stage,segment['start_id']))]
-    receipts = [dict(row) for row in db.execute('''SELECT id,origin,target,task,result FROM dispatches
-        WHERE parent=? AND delivered=? AND (origin<>delivered OR id IN (SELECT id FROM jobs))
-        ORDER BY rowid''',(stage,segment['number']))]
+    receipts = segments.receipts(db,stage,segment['number'])
     for turn in turns:
         usage = turn.pop('usage_json')
         if usage: turn['usage'] = json.loads(usage)
@@ -30,19 +28,19 @@ def snapshot(db, stage):
                 sections=SECTIONS)
 
 
-def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
+def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None, continuation=None, dispatch_id=None):
     if action=='ask':
         from reda.core.security import session, ACTIVE
         from reda.ops.workspace import EngineeringSnapshot
         from reda.skill_engine.runtime import invocation
         direct = not (job_id or snapshot_task or ACTIVE.get())
         with invocation(payload.get('question') if direct else ''), session(project,stage,'' if ACTIVE.get() else job_id or ''):
-            return _handle(project,stage,action,payload,job_id=job_id,
+            return _handle(project,stage,action,payload,job_id=job_id,continuation=continuation,dispatch_id=dispatch_id,
                            snapshot_task=snapshot_task or EngineeringSnapshot(project))
     return _handle(project,stage,action,payload,job_id=job_id)
 
 
-def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None):
+def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None, continuation=None, dispatch_id=None):
     master = stage == 'project'
     if master:
         from reda.pipeline.progress import reviewed_states
@@ -107,12 +105,27 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
                 break
             history[0:0] = pair
         context = {k:state[k] for k in ('id','status','requires','evidence') if k in state}
+        import os
+        context['_stream_requested'] = bool(os.environ.get('REDA_STREAM_SCOPE'))
         from reda.pipeline import shared
         from reda.model import recall
         question = payload['question']
+        if continuation:
+            last = previous['turns'][-1]['id'] if previous['turns'] else seg['start_id']
+            if continuation['last']!=last or continuation['segment']!=seg['number']:
+                raise ValueError('对话已更新，不能重放')
+            history = continuation['history']
+            for path,digest in continuation['sources'].items():
+                snapshot_task.pin_input(path,digest)
+            if continuation['boards'] is not None:
+                if sorted(snapshot_task.board_files())!=continuation['boards']:
+                    raise ValueError('续跑板文件清单已变化')
+                snapshot_task.all_boards = True
+            snapshot_task.validate()
         view = shared.operate(project, stage)
         snapshot_task.dependencies.setdefault(stage,shared.input_versions(view,stage))
-        context['shared'] = recall.brief(view, question)
+        versions_at_handoff = json.loads(seg['handoff'])['versions'] if seg['handoff'] else None
+        context['shared'] = recall.brief(view,question,versions_at_handoff)
         through = max(seg['covered'], seg['start_id'])
         if through:
             context['history_hits'] = recall.history_hits(db, stage, question, through)
@@ -139,6 +152,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
             if job_id or not isinstance(target,str) or target not in config['profiles']:
                 raise ValueError('单次模型配置无效')
             route = target
+        if continuation and route!=continuation['route']:
+            raise ValueError('绑定模型已变化，请重新发起')
         from reda.core.security import denied_actions
         if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
                 not denied_actions(project,stage,{'read'},include_approval=True)):
@@ -157,6 +172,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
             from reda.ops.workbench import citation
             context['drawing'] = citation(snapshot_task,payload['drawing'])
             snapshot_task.validate()
+        paused = {}
         def infer(current, guide):
             import time
             started=time.monotonic()
@@ -177,16 +193,24 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
 
         def wake(target, task):
             return segments.dispatch(db, stage, seg['number'], target, task,
-                                     lambda target, task: handle(project, target, 'ask', {'question': task},
-                                                                snapshot_task=snapshot_task))
+                                     lambda target, task, identifier: handle(project, target, 'ask', {'question': task},
+                                                                snapshot_task=snapshot_task,dispatch_id=identifier))
         from reda.core.security import checkpoint
         checkpoint()
 
         result = orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id),
+                                      question=question,pause=paused,
+                                      resume=continuation['frame'] if continuation else None,
                                       profile=config.get('profiles',{}).get(route),snapshot=snapshot_task)
         checkpoint()
         db.execute('BEGIN IMMEDIATE')
         if job_id:
+            blockers = [s['tool'] for s in result.get('steps',[]) if s.get('code') in
+                        ('missing_input','snapshot_changed','write_failed') or
+                        str(s['status']).lower() in ('blocked','stale','fail','failed')]
+            if blockers and result.get('status')!='unverified':
+                result.update(status='unverified',reason='missing_evidence',
+                              answer='只读分析缺少有效输入或检查未通过：'+'、'.join(blockers)+'。\n'+result['answer'])
             state = 'failed' if result.get('status')=='unverified' else 'done'
             if not finish(db,job_id,state,result):
                 return {'cancelled':True}
@@ -205,4 +229,18 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None)
             db.execute('INSERT INTO turn_tools VALUES(?,?)',(turn.lastrowid,json.dumps(result['steps'])))
         if result.get('usage'):
             db.execute('INSERT INTO turn_usage VALUES(?,?)',(turn.lastrowid,json.dumps(result['usage'])))
+        if continuation and continuation.get('dispatch') and not job_id:
+            dispatch_id = continuation['dispatch']
+            if result.get('reason')!='approval_required':
+                segments.deliver_resumed(db,dispatch_id,stage,question,turn.lastrowid)
+        if paused and not rotated:
+            from . import continuations
+            import sqlite3
+            try:
+                if continuations.save(project,stage,paused,snapshot_task,route,payload,history,
+                                      seg['number'],turn.lastrowid,job_id,dispatch_id):
+                    result['resumable'] = True
+            except (OSError,ValueError,sqlite3.Error):
+                # The denial and all earlier receipts still belong in history.
+                result['resumable'] = False
         return result

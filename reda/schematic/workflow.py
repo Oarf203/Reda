@@ -1,9 +1,11 @@
 """Build immutable attempts, accepting a revision only after independent disk readback."""
+import re
 import time
 import shutil
 from pathlib import Path
 from uuid import uuid4
 from reda.core import security
+from reda.core.digest import fingerprint,sha
 from reda.core.jsonio import parse_json,load_json,store,mapping
 from reda.core.locks import writer
 from reda.pipeline.prerequisites import upstream
@@ -11,7 +13,7 @@ from reda.ops import driver
 from reda.hardware_ir import checked,inventory
 from .semantics import compile_design, port_index
 from . import review
-from . import native,layout,audit,reflow
+from . import native,layout,audit,reflow,draft
 
 POINTER='native-schematic.json'
 
@@ -24,7 +26,6 @@ def load_inputs(root):
         if path.stat().st_size>2**20:
             raise ValueError('输入超过 1 MiB')
         raw=path.read_bytes()
-        from reda.core.digest import sha
         hashes[k]=sha(raw)
         values.append(mapping(parse_json(raw.decode('utf-8-sig')),k))
     return compile_design(values[0],root),values[1],hashes
@@ -51,17 +52,24 @@ def render(root,folder,ir,intent,live,retry):
     planned=[None]*len(pages)
     manifest=native.seed(folder,len(pages))
     devices={}
+    unavailable=[]
     deferred=[]
     codes=sorted({v['chosen']['code'] for v in ir['components'].values()})
     with native.editor(manifest,live) as go:
         for i in range(0,len(codes),16):
             result=go('devices',codes=codes[i:i+16])
-            for k in ('library','source','export','pcb',*(['canvas'] if live else [])):
-                if result['missing'][k]:
+            for k in ('library','source',*(['canvas'] if live else [])):
+                if result['missing'][k]!=[]:
                     raise ValueError('缺少原生接口 '+str(result['missing'][k]))
-            if not result['board']:
-                raise ValueError('未找到工程板卡')
+            for k in ('export','pcb'):
+                if result['missing'].get(k)!=[]:
+                    unavailable.append(k+' '+str(result['missing'].get(k)))
+            if result.get('board') is not True:
+                unavailable.append('工程板卡')
             devices.update(result['devices'])
+        missing=sorted(set(codes)-devices.keys())
+        if missing:
+            raise ValueError('器件库缺少真实料号 '+','.join(missing[:8]))
         for index in order:
             refs=pages[index]
             def update(phase,**kw):
@@ -86,37 +94,50 @@ def render(root,folder,ir,intent,live,retry):
             for index,nc,labels in deferred:
                 for j in range(0,max(len(nc),len(labels)),50):
                     go('wire',page=index,nc=nc[j:j+50],labels=labels[j:j+50])
+    # Keep a closed candidate independently diagnosable even if the next session
+    # cannot open. Never synthesize an export or default an absent DRC to [].
+    report=dict(devices=devices,pages=pages,live=live,planned=planned)
+    if trace is not None:
+        report['reflow']=trace
+    store(folder/'physical-ir.json',ir)
+    store(folder/'report.json',report)
+    if unavailable:
+        raise ValueError('缺少原生检查接口 '+'、'.join(unavailable))
     progress(root,'reopen')
     with native.editor(manifest) as go:
         result=go('export')
+        if not isinstance(result.get('enet'),str) or not result['enet'].strip():
+            raise ValueError('重开后缺少导出网表 ENET')
+        raw=result['enet'].encode('utf8')
+        (folder/'actual.json').write_bytes(raw)
+        if not isinstance(result.get('drc'),list):
+            raise ValueError('重开后缺少原理图 DRC 结果')
+        report.update(drc=result['drc'],reopen=dict(enet_sha256=sha(raw),
+                      intent_sha256=frozen['intent_sha256']))
+        store(folder/'report.json',report)
         enet=parse_json(result['enet'])
-        actual=audit.verify_net(ir,enet,intent,result['drc'])
+        actual=audit.verify_net(ir,enet,intent,result['drc'],devices)
         progress(root,'pcb',count=len(actual))
         if sorted(go('sync')['refs'])!=sorted(actual):
             raise ValueError('PCB 导入位号不全')
     for path in (folder/'sch').rglob('*.esch2'):
         driver.validate(path)
-    report=dict(drc=result['drc'],devices=devices,pages=pages,live=live,planned=planned)
-    if trace is not None:
-        report['reflow']=trace
     report['drawing']=review.review(folder,ir,intent,report)
     if report['drawing']['frozen']!=frozen:
         raise ValueError('独立引脚意图发生变化')
     store(folder/'report.json',report)
-    (folder/'actual.json').write_bytes(result['enet'].encode('utf8'))
     (folder/'parts.csv').write_bytes(audit.manifest_csv(actual))
-    store(folder/'physical-ir.json',ir)
     return audit.audit(folder,ir,intent)
 
 
-def inspect(root):
+def inspect(root,*,allow_candidate=False):
+    """Stage checks require L3. Read-only views may also describe an intact L2."""
     root=Path(root).resolve()
     try:
         marker=checked(root,POINTER)
         start=driver.sha(marker)
         data=load_json(marker)
         name=data['name']
-        import re
         if not re.fullmatch(r'G-[0-9a-f]{16}',name):
             raise ValueError('工程编号无效')
         rel='engineering/'+name+'/'
@@ -125,21 +146,101 @@ def inspect(root):
         ir,intent,inputs=load_inputs(root)
         if data['files']!=files or data['inputs']!=inputs or data['upstream']!=upstream(root):
             raise ValueError('当前设计或上游版本已变化，需重新生成')
-        check=audit.audit(folder,ir,intent)
-        if files!=inventory(folder) or start!=driver.sha(marker):
+        try:
+            check=audit.audit(folder,ir,intent)
+        except (security.AccessDenied,security.ApprovalRequired):
+            raise
+        except draft.ERRORS as exc:
+            if not allow_candidate or load_json(folder/'physical-ir.json')!=ir:
+                raise
+            parts=audit.native_parts(folder,ir,load_json(folder/'report.json'))
+            reason=str(exc)[:320]
+            check=dict(parts,status='BLOCKED',checks=['devices'],reason=reason,
+                       missing=[reason,'重新生成并检查后才能登记工序'],**draft.GUARDS)
+        if (files!=inventory(folder) or start!=driver.sha(marker) or inputs!=load_inputs(root)[2]
+                or data['upstream']!=upstream(root)):
             raise ValueError('检查期间工程变化')
         artifacts={rel+k:v for k,v in files.items()}
         artifacts.update(inputs)
         artifacts[POINTER]=start
-        return dict(check,artifacts=artifacts,bom=rel+'parts.csv',manifest=rel+name+'.eprj3')
-    except (KeyError,TypeError,AttributeError,IndexError) as exc:
+        if check['status']=='pass':
+            check['bom']=rel+'parts.csv'
+        return dict(check,artifacts=artifacts,manifest=rel+name+'.eprj3')
+    except (KeyError,TypeError,AttributeError,IndexError,RecursionError,OverflowError) as exc:
         raise ValueError('原生工程证据不完整 '+str(exc)) from exc
+
+
+def preflight(root):
+    """Report missing prerequisites together, without opening an editor."""
+    gaps=[]
+    if not (root/'design.json').is_file():
+        gaps.append('用 prepare_design 补齐 design.json 中的真实料号、封装、引脚和网络')
+    if not any((root/k).is_file() for k in ('engineering-intent.json','intent.json')):
+        gaps.append('用 record_intent 独立记录逐脚意图 engineering-intent.json，禁止从网表反推')
+    if not gaps:
+        try:
+            ir,intent,inputs=load_inputs(root)
+            review.freeze(ir,intent)
+        except (security.AccessDenied,security.ApprovalRequired):
+            raise
+        except draft.ERRORS as exc:
+            gaps.append('核对 prepare_design 的设计和 record_intent 的独立引脚意图 · '+str(exc)[:320])
+    try:
+        parents=upstream(root)
+    except (security.AccessDenied,security.ApprovalRequired):
+        raise
+    except draft.ERRORS as exc:
+        gaps.append('请先验收上游工序 · '+str(exc)[:240])
+    return (None if gaps else (ir,intent,inputs,parents)),gaps
+
+
+def candidate(root,name,ir):
+    """Only a quarantined, still readable native drawing can support L2."""
+    if not re.fullmatch(r'G-[0-9a-f]{16}',name):
+        raise ValueError('候选编号无效')
+    folder=root/'.pipeline/native-attempts'/name
+    if not folder.exists():
+        folder=root/'native-attempts'/name
+    if folder.resolve()!=folder or not folder.is_dir():
+        raise ValueError('候选目录无效')
+    files=inventory(folder)
+    if load_json(folder/'physical-ir.json')!=ir:
+        raise ValueError('候选与当前设计不符')
+    result=audit.native_parts(folder,ir,load_json(folder/'report.json'))
+    if files!=inventory(folder):
+        raise ValueError('检查期间候选变化')
+    return dict(result,candidate=name,candidate_sha256=fingerprint(files),checks=['devices'])
+
+
+def next_action(reason):
+    if '独立引脚意图差异' in reason or reason.startswith('用 record_intent'):
+        return 'record_intent'
+    if 'prepare_design' in reason or '器件库' in reason:
+        return 'prepare_design'
+    if '上游' in reason:
+        return 'engineering_progress'
+    return 'draw_native'
+
+
+def blocked(root,attempts,previous,gaps,native_copy=None,**binding):
+    security.checkpoint()
+    view=native_copy or draft.preview(root)
+    view.pop('svg',None)
+    reason=gaps[0]
+    info=dict(view,status='BLOCKED',requested='L3',reason=reason,
+              missing=gaps+view.get('missing',[]),next=next_action(reason),
+              attempts=attempts,previous=previous,**draft.GUARDS)
+    if (root/'.pipeline').is_dir():
+        progress(root,'failed',**info,**binding)
+    return info
 
 
 def build(root,mode='source',previous=''):
     root=Path(root).resolve()
     if mode not in ('source','canvas'):
         raise ValueError('需要 source 或 canvas')
+    if (root/'.pipeline/locks/write.lock').resolve()!=root/'.pipeline/locks/write.lock':
+        raise ValueError('绘图状态目录无效')
     with writer(root):
         base=root/'engineering'
         pointer=root/POINTER
@@ -150,9 +251,12 @@ def build(root,mode='source',previous=''):
             return driver.sha(pointer) if pointer.exists() else ''
         if current()!=previous:
             raise ValueError('当前版本已变化，先检查并传入 previous 哈希 '+current())
-        parents=upstream(root)
-        ir,intent,inputs=load_inputs(root)
+        ready,gaps=preflight(root)
+        if not ready:
+            return blocked(root,[],previous,gaps)
+        ir,intent,inputs,parents=ready
         attempts=[]
+        native_copy=None
         started=time.monotonic()
         for i in range(2):
             if i and time.monotonic()-started>180:
@@ -165,6 +269,8 @@ def build(root,mode='source',previous=''):
             try:
                 check=render(root,folder,ir,intent,mode=='canvas',bool(i))
                 security.checkpoint()
+                if check.get('status')!='pass':
+                    raise ValueError('原生复核未通过')
                 if parents!=upstream(root) or inputs!=load_inputs(root)[2] or previous!=current():
                     raise ValueError('绘图期间输入变化')
                 files=inventory(folder)
@@ -185,10 +291,10 @@ def build(root,mode='source',previous=''):
                 progress(root,'verified',board='engineering/'+name+'/pcb/PCB1.epcb2',**check)
                 return dict(check,manifest='engineering/'+name+'/'+name+'.eprj3',
                             revision=current(),next='check_netlist',attempts=attempts)
-            except security.AccessDenied:
+            except (security.AccessDenied,security.ApprovalRequired):
                 progress(root,'failed')
                 raise
-            except (ValueError,OSError,TypeError,KeyError,IndexError) as exc:
+            except draft.ERRORS as exc:
                 reason=str(exc)[:480]
                 failed=root/'.pipeline/native-attempts'/name
                 if folder.is_dir() and failed.resolve()==failed and not failed.exists():
@@ -199,10 +305,20 @@ def build(root,mode='source',previous=''):
                         pass  # The staging directory is already excluded from board discovery.
                 repeated=any(a['reason']==reason for a in attempts)
                 attempts.append(dict(name=name,reason=reason))
+                try:
+                    native_copy=candidate(root,name,ir)
+                except (security.AccessDenied,security.ApprovalRequired):
+                    raise
+                except draft.ERRORS:
+                    pass  # Failed before the device identities could be read back.
                 retryable = ('图面冲突','网表差异','原理图结构异常')
                 if 'reflow' in ir:
                     retryable += ('锁定器件坐标冲突',)
                 if repeated or not reason.startswith(retryable):
                     break
-        progress(root,'failed',attempts=attempts)
-        return dict(status='BLOCKED',attempts=attempts,release='BLOCKED',previous=previous)
+        ready,gaps=preflight(root)
+        if not ready or ready[2:]!=(inputs,parents) or current()!=previous:
+            return blocked(root,attempts,previous,gaps or ['绘图期间输入变化，请核对版本后重试'])
+        return blocked(root,attempts,previous,[attempts[-1]['reason'],
+                       '修正后重新绘制并重开检查网表、DRC、图面和 PCB 焊盘'],native_copy,
+                       inputs=inputs,upstream=parents)

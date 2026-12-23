@@ -1,4 +1,6 @@
 const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',
+  activate_tools:'加载本轮专用工具',schedule_stages:'按依赖调度工序',find_devices:'批量查料',
+  draw_draft:'绘制预审草图',engineering_search:'工程联合检索',verify_part_evidence:'器件证据核查',query_detail:'读取本轮检索详情',
   find_lessons:'检索经验',memory_search:'检索记忆',delegate:'派工',delegate_background:'后台派工',move_candidate:'移动副本器件',
   find_device:'查询真实符号与封装',record_intent:'登记独立验收意图',prepare_design:'展开电路并匹配参数',
   draw_native:'原生绘图、重开验证与 PCB 同步',audit_native:'复核物料和焊盘',
@@ -7,8 +9,8 @@ const traceToolNames={board_query:'工程查询',read_input:'读取输入',looku
 const toolStates={error:'失败',completed:'完成',pass:'通过',passed:'通过',fail:'未通过',failed:'未通过',unverified:'证据不足',queued:'已排队',no_match:'无匹配',select_board:'需指定板文件',stale:'快照已失效',
   invalid_arguments:'参数待修正',unknown_board:'未找到指定板',missing_input:'缺少输入',approval_required:'等待审批',access_denied:'未获授权',transient_read:'暂时无法读取',busy:'工程占用中',
   snapshot_changed:'快照已失效',reconcile_pending:'副本待核对',write_failed:'写入未确认',dispatch_failed:'派工未完成'};
-const needsReview=s=>['error','fail','failed','unverified','select_board','stale'].includes(s.status);
-const toolLabel=s=>toolStates[s.status==='stale'?'stale':s.code]||toolStates[s.status]||s.status;
+const needsReview=s=>['error','fail','failed','unverified','select_board','stale','blocked','partial'].includes(String(s.status).toLowerCase());
+const toolLabel=s=>toolStates[s.status==='stale'?'stale':s.code]||toolStates[String(s.status).toLowerCase()]||s.status;
 
 function showLiveTools(box,run) {
   const steps=Array.from(run.steps.values()).sort((a,b)=>a.number-b.number);

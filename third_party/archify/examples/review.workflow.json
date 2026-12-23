@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "原理图草稿如何进入评审",
+    "locale": "zh-CN",
+    "output": "review.html",
+    "quality_profile": "showcase",
+    "visual_preset": "blueprint",
+    "animation": "trace",
+    "legend": { "entries": {
+      "frontend": { "label": "设计输入" },
+      "backend": { "label": "自动检查" },
+      "external": { "label": "工程师" },
+      "security": { "label": "待处理" }
+    } }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "design", "label": "评审流程" },
+    { "id": "hold", "label": "例外处理", "variant": "exception" }
+  ],
+  "mainPath": ["draft", "compare", "erc", "review"],
+  "nodes": [
+    { "id": "draft", "lane": "design", "type": "frontend", "label": "原理图草稿", "sublabel": "记录版本与来源" },
+    { "id": "compare", "lane": "design", "type": "backend", "label": "核对网表", "sublabel": "对照预期连接" },
+    { "id": "erc", "lane": "design", "type": "backend", "label": "电气规则检查", "sublabel": "运行 ERC" },
+    { "id": "review", "lane": "design", "type": "external", "label": "人工评审", "sublabel": "核对设计意图" },
+    { "id": "diff", "lane": "hold", "type": "security", "label": "检查连接差异", "sublabel": "定位引脚和网络" },
+    { "id": "issue", "lane": "hold", "type": "security", "label": "复核违规项", "sublabel": "记录修改理由" }
+  ],
+  "edges": [
+    { "id": "submit", "from": "draft", "to": "compare" },
+    { "id": "match", "from": "compare", "to": "erc", "label": "一致", "variant": "emphasis" },
+    { "id": "pass", "from": "erc", "to": "review", "label": "通过", "variant": "emphasis" },
+    { "id": "mismatch", "from": "compare", "to": "diff", "label": "不一致", "role": "error", "variant": "security" },
+    { "id": "fail", "from": "erc", "to": "issue", "label": "未通过", "role": "error", "variant": "security" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "如何复查", "items": ["修改连接后，从新版本的草稿重新核对网表。"] },
+    { "dot": "amber", "title": "验证范围", "items": ["这是流程示例，并未对真实电路运行 ERC。"] }
+  ]
+}

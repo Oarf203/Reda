@@ -19,11 +19,13 @@
 
 「工作区设置 → 安全中心」管理全局、项目和当前代理的策略、审批及最近 100 条操作记录。审批通过后重新执行原操作。单次审批绑定具体请求指纹，任务授权限同一后台任务的重试链，项目授权限当前代理和请求资源。停止按钮或窗口内 Ctrl+Alt+Esc 使旧任务授权失效。点击原位置或安全中心的「恢复运行」并确认后可重新发起任务，不自动重试。已发出的网络请求无法撤回。策略变更可能中断其他在途调用。
 
+AC 系列起，保存策略前可先预览差异与受影响授权，等价策略不重置审批，只有受影响的授权会失效。新建项目时可单独勾选「允许常规项目草稿」（30 天、限本项目主代理和创建时已有工序）或选择已配置的云端模型并确认外发范围，两项默认均不选。审批通过后，带断点的请求可在安全中心点「继续此任务」续跑同一任务；续跑绑定项目、代理、任务、模型、输入与审批，领取一次后失效，不重放已成功步骤。
+
 模型配置可选仅问题、工序上下文或完整历史范围。仅问题模式不执行工具。工序模式包含当前证据、角色、选中的旧版指令及允许的工具返回值，排除历史问答和旧交接。技能包推荐、读取和计算工具仅在完整范围下可用。权限控制覆盖应用已接入的入口，请勿把凭据写入问题、记忆或工程证据。
 
 ## 工作台操作
 
-- 左栏顶部「全部项目」管理置顶与分组，「＋ 新建项目」展开后填写名称和模型方案。「工作区设置」收纳安全中心、模型设置、回收站、诊断和壁纸。「停止」固定在左栏底部。
+- 左栏顶部「全部项目」管理置顶与分组，「＋ 新建项目」展开后填写名称和模型方案，并可选新项目安全选项（常规草稿预授权或指定云端模型授权）。「工作区设置」收纳安全中心、模型设置、回收站、诊断、实时 EDA 和壁纸。「停止」固定在左栏底部。
 - 中栏工序头显示当前工序状态、上一/下一工序和「运行 Pn」。项目主代理的工序头显示通过进度、「决策台账」和「检查报告」。
 - 选择项目主代理或某道工序，打开「技能与插件 → 能力管理」。技能页统一列出内置指令、自建指令、文件扩展和技能包，支持搜索、预览、自测、风险提示、调用记录与反馈、版本激活/对比/回退/卸载、失效版本迁移、选择性导入和删除自建指令；每个代理最多勾选四项，保存时可复制到其他代理。
 - 「能力管理 → 插件」按当前代理列出内置工具，按只读、写入、检查、流程分组并显示说明；取消勾选后保存即可停用。后台分析仍受只读限制，此处不加载外部可执行插件。
@@ -31,6 +33,7 @@
 - 「代理」弹层设置代理模型、职责、记忆和会话分段。
 - 左栏「＋ 新建工序」可选模板，表单显示模板默认技能与停用插件。所有工序可从工序头「⋯」菜单或右键编辑名称、模板与位置；自定义工序可删除，内置工序确认后可停用，并在「工作区设置 → 回收站」恢复。内置工序内部键保留且不复用，编号随当前工序序列重排；有输出或检查记录的工序只能归档，不能彻底删除。
 - 右栏页签为「文件」「证据」「动态」。「动态」合并后台任务、共享需求与变更和最近运行记录，可按类别筛选。
+- 对话发送后立即显示本轮问题并释放输入框，不等模型响应；断流或历史同步失败时先核对消息，不自动重发。「查看更早消息」可跨段翻阅，「搜索对话」在当前项目、当前代理内跨段查找。检查报告可查看各工序的交付草稿（`spec.md`、`refs/refs.md`、`arch.md`、`power.md`、`parts.csv` 等）及版本、路径，手工修改的文件标为待复核；草稿不是原生网表或签核。原理图面板可预览并保存 L0/L1 分级草图。
 - 右栏「设计工具」打开工程工具窗口，按设计（设计流程、参考检索、工程索引）、记录（时间线）和诊断（断点检查、环境体检、离线评测）分组。「动态 → 运行记录 → 完整时间线」和「工作区设置 → 诊断」直接打开对应页。
 - 工程视图停靠时，BOM、电路拓扑、对比与复用和 PCB 布局布线以面板覆盖对话栏，工程视图仍可操作，Esc 关闭。工程视图未停靠时改为弹窗。
 - 检查结果标记包含状态和来源，例如「离线几何计算」「离线联合检查」「立创原生复验」「立创原生 DRC」「副本回读」。副本回读或单项通过不代表整板验收。
@@ -43,7 +46,7 @@
 | 所在目录 | 相对路径 | 内容 |
 |---|---|---|
 | 用户配置 | `providers.json`、`project-model-scheme.json`、`model-health.sqlite3` | 模型配置与环境变量名或 Windows 当前用户加密的密钥、新建项目的模型方案、端点冷却与恢复记录。请勿分享配置文件。 |
-| 用户配置 | `security.sqlite3` | 策略、审批指纹、停止状态和审计记录。 |
+| 用户配置 | `security.sqlite3` | 策略、审批指纹、停止状态、审计记录，以及短期续跑断点和重试帧。 |
 | 用户配置 | `skills.json`、`skills/*.json` | 界面新建的短指令和用户手动放入的旧版 JSON 技能。 |
 | 用户配置 | `skill-engine.sqlite3` | 外部技能快照、激活版本、切换历史、管理变更审计、读取与计算记录、人工反馈。内置硬件技能随源码提供。 |
 | 用户配置 | `skill-defaults.json`、`capability-presets.json` | 新项目默认技能与插件开关、可复用的能力组合预设。 |
@@ -56,7 +59,7 @@
 | 项目内 `.pipeline/` | `P*.json`、`catalog.sqlite3`、`archived.json` | 工序状态、自定义工序与内置工序位置/停用覆盖、项目回收站标记。 |
 | 项目内 `.pipeline/` | `stage-audit.jsonl` | 工序新建、编辑、移动、停用、恢复与彻底删除记录。 |
 | 项目内 `.pipeline/` | `extensions.json`、`library-audit.jsonl` | 按代理保存已选技能及停用工具，技能包选择绑定根技能和全部依赖的摘要；管理操作记录追加到审计日志。 |
-| 项目内 `.pipeline/` | `conversations.sqlite3`、`shared.sqlite3`、`ledger.jsonl` | 对话、代理、后台任务与记忆，共享记录和变更，以及决定台账。 |
+| 项目内 `.pipeline/` | `conversations.sqlite3`、`shared.sqlite3`、`ledger.jsonl` | 对话、代理、后台任务与记忆，共享记录、变更与交付草稿清单，以及决定台账。 |
 | 项目内 `.pipeline/` | `operations.db`、`checkpoints.json`、`boards/` | 运行时间线和模型用量、专业检查的复用条件、板级索引缓存。 |
 | 项目内 `.pipeline/` | `edit-journal.sqlite3`、`version-policy.sqlite3`、`versions.git` | 副本写入和待对账记录、版本策略、本地 Git 快照。 |
 
@@ -74,7 +77,8 @@
 | `scripts/PortableLauncher.cs` | 按内置包哈希释放运行时并启动桌面程序。 |
 | `scripts/RedaPCB.FCMacro` | 在 FreeCAD 中按交换文件建板，或导出当前 Reda 文档的机械调整。 |
 | `scripts/build-icon.py` | 用带 librsvg 的 ffmpeg 渲染图标 SVG，再用 Pillow 打包多尺寸 `icon.ico`。找不到 ffmpeg 时设置 `REDA_FFMPEG`。 |
-| `scripts/build-portable.py` | 校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例和桌面程序。 |
+| `scripts/build-portable.py` | 校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
+| `third_party/archify/` | Archify 3.4.0 本地核心与溯源清单；构建时按 `UPSTREAM.json` 校验，保留上游许可证、NOTICE 和第三方声明。 |
 | `scripts/m0-recycle-test.ps1` | 连续启动并关闭窗口，验证引擎就绪和子进程退出。 |
 | `shell/.gitignore` | 忽略 Rust 构建和生成目录。 |
 | `shell/Cargo.lock` | 锁定 Rust 依赖的具体版本。 |
@@ -92,10 +96,10 @@
 | 文件 | 用途 |
 |---|---|
 | `ui/index.html` | 三栏页面骨架、工程视图、模型与管理弹窗、样式和脚本加载顺序。 |
-| `ui/app.js` | 工作台启动、项目树与工序切换、证据与动态页、菜单及快捷键。 |
+| `ui/app.js` | 工作台启动、项目树与工序切换、证据与动态页、交付草稿快捷入口、分级草图预览、菜单及快捷键。 |
 | `ui/state.js` | 按项目与稳定工序键保存草稿和当前请求，过滤过期消息，发布设计进度事件。 |
 | `ui/providers.js` | 编辑模型、接口参数和工序分配方案，展示健康状态。 |
-| `ui/chat.js` | 处理代理选择、记忆、历史会话、流式问答和视图引用。 |
+| `ui/chat.js` | 处理代理选择、记忆、历史会话、跨段翻阅与搜索、即时发送状态、断流恢复、流式问答和视图引用；新建项目安全选项表单。 |
 | `ui/tool-progress.js` | 渲染工具实时进度、重试状态、耗时与历史回执。 |
 | `ui/timeline.js` | 展示项目及工序时间线、用量汇总和待核对的工程副本。 |
 | `ui/drawing-surface.js` | 处理画布图像、缩放与选取、分栏拖动和最大化。 |
@@ -103,10 +107,17 @@
 | `ui/boardview.css` | 板图、交互式装配表与制造预检结果的样式。 |
 | `ui/versions.js` | 版本保留方式、历史预览、差异与恢复。 |
 | `ui/library.js` | 能力管理弹窗（技能、插件、预设、记录页签）、停靠分析面板、技能选择与版本操作、预览自测、反馈、插件开关、默认值与预设、删除确认与回收站。 |
-| `ui/security.js` | 安全中心的审批、策略和记录，全局停止及 Ctrl+Alt+Esc。 |
+| `ui/security.js` | 安全中心的审批、策略差异预览与保存、待续跑任务、记录，全局停止及 Ctrl+Alt+Esc。 |
 | `ui/operations.js` | 组织设计流程、逆变器波形和工况、参考检索、工程索引、时间线、断点检查、环境体检与离线评测。 |
 | `ui/canvas.js` | 组织工程文档导航、选中项和联动会话，核对画布同步版本。 |
 | `ui/workbench.js` | 多项目标签、全部项目、全部任务、模型分配与费用，器件引用、回答中的位号回链和查询跟随。 |
+| `ui/decisions.js` | 「待决定 · 查证与修复」面板：工程预审、决策中心、许愿与参考、器件与订单、层叠与布线、铺铜与装配等只读预览入口。 |
+| `ui/understanding.js` | 「工程理解」弹窗：选择本机图纸与资料，查看只读解析、对照结果与未验证项。 |
+| `ui/understanding.css` | 工程理解弹窗与报告样式。 |
+| `ui/gateway.js` | 「工作区设置 → 实时 EDA」连接对话框：本机端口与令牌授权、观察、系统库检索和局部视图；连接不跨弹窗保留。 |
+| `ui/gateway.css` | 实时 EDA 连接对话框和观察视图样式。 |
+| `ui/archify.js` | 对话图解卡片、本地预览与导出；只接收 workflow 和 architecture，不开放脚本、文件路径或源码分析。 |
+| `ui/archify.css` | 图解卡片、预览弹窗和导出菜单样式。 |
 | `ui/inspector.js` | BOM 与替代料核对、交互式装配图入口、电路拓扑、工程对比、模块匹配与组合、立创查看会话管理。 |
 | `ui/pcb.js` | PCB 布局布线工作台：重算、版本比较与差异图、交互式装配图、联合检查、原生 DRC 与 DFM 预检、原理图重排和 FreeCAD 导出，结果带来源标记。 |
 | `ui/palette.js` | Ctrl+K 命令面板，按当前项目、工序和工程视图状态生成命令。 |
@@ -148,13 +159,16 @@
 | `reda/core/locks.py` | 跨进程工程写锁和任务存活锁。 |
 | `reda/core/security.py` | 识别动作等级，检查项目路径、代理权限和审批指纹，处理撤权、停止与审计。 |
 | `reda/engine/__main__.py` | `python -m reda.engine` 命令行入口。 |
-| `reda/engine/dashboard.py` | 校验项目范围和操作权限，分派桌面请求，区分技能预览、反馈查询与设置写入。 |
-| `reda/engine/files.py` | 文件栏目录跳转、预览及内部目录过滤。 |
+| `reda/engine/dashboard.py` | 校验项目范围和操作权限，分派桌面请求，区分技能预览、反馈查询、续跑、分级草图与设置写入。 |
+| `reda/engine/files.py` | 文件栏目录跳转、预览、链接路径校验，以及交付草稿与分级草图索引。 |
 | `reda/engine/operations.py` | 记录工具调用与模型用量，提供时间线、环境诊断、项目索引、离线评测和断点复查。 |
 | `reda/engine/recycle.py` | 标记删除项目、自定义工序与内置工序停用，列出回收站和原位恢复。 |
 | `reda/pipeline/templates.py` | 内置与用户工序模板：规则、默认技能、默认停用插件和技能匹配标签。 |
 | `reda/engine/schematic_eval.py` | 在内存中构造原理图变体，检查结构错误能否被识别。 |
 | `reda/engine/versions.py` | 独立 Git 库、保存、比较和恢复到新目录。 |
+| `reda/engine/archify.py` | 本地图解 CLI：validate、render、check 和源码依赖分析，只处理用户显式指定的可信输入。 |
+| `reda/integrations/archify.py` | 桌面图解的有界调用：限定 Node 环境、临时目录、超时和输出大小，不注册为模型工具。 |
+| `reda/integrations/archify.mjs` | 从标准输入接收图结构并导出 SVG、HTML 或 Excalidraw 的 Node 工作进程。 |
 | `reda/ops/board_diff.py` | 比较器件增删、位置和引脚网络。 |
 | `reda/ops/driver.py` | 官方 CLI 调用、超时、工程副本和失败恢复。 |
 | `reda/ops/move.js` | 在 EDA 编辑器中定位唯一位号并保存坐标修改。 |
@@ -189,6 +203,11 @@
 | `reda/ops/canvas_bridge.py` | 管理 Reda 创建的立创查看会话和临时副本，核对文档版本及会话归属后同步或关闭。 |
 | `reda/ops/canvas_bridge.js` | 在立创编辑器内选择文档与图元，读取选区、渲染图像和原理图整页。 |
 | `reda/ops/workbench.py` | 校验对话中的工程引用，支持多项目对照、器件查询与复用计划。 |
+| `reda/ops/schematic_generation.py` | 用本地逻辑符号绘制可编辑的立创原理图草案，不伪造 ENET。 |
+| `reda/ops/export_schematic.js` | 在编辑器中只读导出原理图 ENET；未保存、空白或无关文档不作为来源。 |
+| `reda/acceptance/rvp02.py` | RVP-02 合成离线故障实验，不是发布门槛。 |
+| `reda/application/candidate_flow.py` | 桌面端 CABA 会话：提案、声明与审批相互独立。 |
+| `reda/application/candidate_tools.py` | V/W 宿主适配：只提供已登记、非写入的检查与预览。 |
 
 ## 代理与工序
 
@@ -198,6 +217,11 @@
 | `reda/model/agent_tasks.py` | 校验并执行有依赖的分析步骤，保存断点与证据，按原始回执生成工作流文件。 |
 | `reda/model/agent_tools.py` | 登记主代理工具，转发工作流、硬件服务、技能调用、检索和草稿操作。 |
 | `reda/model/agent_workspace.py` | 限定工程文本读取范围，管理代理草稿版本和回退，解释数值表达式。 |
+| `reda/model/activation.py` | AC-03 按任务生成本轮工具菜单，管理短期资源租约；菜单不授予权限。 |
+| `reda/model/assertions.py` | AC-05/10 区分模型正文与本地回执，识别混写工具指令，并对常见完成声明做提示性核对。 |
+| `reda/model/continuations.py` | AC-04 审批后短期续跑断点与重试帧，绑定项目、代理、任务、模型、输入和审批。 |
+| `reda/model/project_security.py` | AC-02 新建项目时的常规草稿预授权与指定云端模型授权，校验外发范围。 |
+| `reda/model/scheduler.py` | AC-11 工序只读分析 DAG：按依赖分层、并行分支、复用有效结果和失效传播。 |
 | `reda/model/conversations.py` | 选择代理与模型，组装记忆和技能推荐，区分用户手动调用与派工消息，保存对话和用量。 |
 | `reda/model/health.py` | 跨进程记录模型端点的失败冷却、试探请求和恢复状态。 |
 | `reda/model/jobs.py` | 后台只读任务排队、计划派工、并行分析、结果查询、取消、重试与恢复。 |
@@ -229,9 +253,11 @@
 | `reda/pipeline/dashboard.py` | 旧版桌面命令兼容入口。 |
 | `reda/pipeline/lessons.py` | 从已闭环变更保存和检索跨项目经验。 |
 | `reda/pipeline/progress.py` | 按当前工序目录复核工程证据、签认、前置阻断与审查缺项。 |
+| `reda/pipeline/prerequisites.py` | 核对原理图之前各工序的验收状态与产物摘要，防止上游变更后沿用旧结果。 |
 | `reda/pipeline/rules.py` | 解释验收规则、复核人工签认和哈希。 |
 | `reda/pipeline/shared.py` | 共享记录、版本引用、变更申请和影响传播。 |
 | `reda/pipeline/stages.py` | 初始化工序、检查前置、更新状态与中断恢复。 |
+| `reda/pipeline/shared_drafts.py` | AC-06 从生效共享记录生成未签核交付草稿，保护人工编辑并拒绝覆盖受保护文件。 |
 
 ## 技能引擎 N-01–N-10
 
@@ -317,6 +343,9 @@
 | `reda/references/changes.py` | 将 F-06 交接材料编为 H-04 可读取的拟议变更清单。 |
 | `reda/references/service.py` | 为桌面、命令行和工序代理提供检索、检查、快照、分析、比较及选择入口。 |
 | `reda/references/research.py` | 使用公开关键词查询 Crossref 或 Brave，返回资料线索，不自动访问结果链接。 |
+| `reda/references/hub.py` | AC-13/14 `engineering_search` 与 `verify_part_evidence` 工序入口，先查本地再按显式授权外查。 |
+| `reda/references/keywords.py` | 批量查料与显式外部检索共用的公开检索词校验。 |
+| `reda/references/part_evidence.py` | AC-14 按完整订货号复核手册、封装引脚、同版工程证据及报价库存，不签发批准。 |
 
 ## 统一硬件模型与模块组合
 
@@ -337,6 +366,15 @@
 | `reda/hardware_ir/document.py` | 编辑原生文档记录，保留未变行、删除标记和库数据。 |
 | `reda/hardware_ir/facts.py` | 统一硬件证据摘要、基线状态、版本差异和快照复验。 |
 | `reda/hardware_ir/layout.py` | 读取符号引脚，按位号优先级排版并生成原理图连线。 |
+| `reda/hardware_ir/expansion.py` | 把有界层次展开到物理引脚，不查阅独立接线意图。 |
+| `reda/hardware_ir/part_repair.py` | W-09 针对已安装器件的只读供电反例，范围限定在单个 T 版本。 |
+| `reda/hardware_ir/selection.py` | 只读、证据绑定的器件选型与有界整单比较。 |
+| `reda/hardware_ir/sheet_reflow.py` | 可选的既有图纸重排，按分组与网络范围编辑并回读。 |
+| `reda/hardware_ir/symbol_units.py` | 从内嵌库读取符号几何，供两条放置路径共用。 |
+| `reda/verification/candidate_contracts.py` | 宿主验证策略：提案只能指定对象，不能指定验证器。 |
+| `reda/generation/composition.py` | 在已限定范围内组合候选，不执行或记录全局历史。 |
+| `reda/generation/proposer.py` | 把模型输出限定为对归一化目标的选择，不生成新指令。 |
+| `reda/generation/plugins/plans.py` | 领域建议插件，计算值仅用于预览的相对估计。 |
 
 ## PCB 布局布线与机械协同
 
@@ -360,6 +398,24 @@
 | `reda/pcb/dfm.py` | 依照工艺配置对已解析的铜箔、孔和板边等几何做制造预检。 |
 | `reda/pcb/diff.py` | 结构化比较 PCB 版本，标注器件和几何差异。 |
 | `reda/pcb/ibom.py` | 将物料、器件位置和焊盘几何关联为交互式装配视图。 |
+| `reda/pcb/coordinates.py` | 封装局部坐标到顶视板坐标的统一换算，不按碰撞猜测镜像轴。 |
+| `reda/pcb/spacing.py` | 内部 mil 的安全间距下三角表，不按数值反推对象顺序。 |
+| `reda/pcb/copper.py` | 按层解析覆铜与孔位的只读复核，距离单位为 mil。 |
+| `reda/pcb/copper_graph.py` | 层几何与单孔连通图，不访问项目。 |
+| `reda/pcb/local_copper.py` | T 系列钻孔裁切走线的只读见证。 |
+| `reda/pcb/fill_cache.py` | 重铺缓存的有效性检查，只有完整唯一匹配的整组可作预检。 |
+| `reda/pcb/assembly.py` | 毫米制只读装配筛选，不访问 CAD 或文件。 |
+| `reda/pcb/review_schedule.py` | 两个只读 PCB 复核器的单次调用调度。 |
+| `reda/pcb/strategy.py` | 离线叠层、布局与布线试验，只有 service.run 可发布副本。 |
+| `reda/pcb/strategy_schedule.py` | 单次策略计划，不缓存项目状态、审批、原生检查或回执。 |
+| `reda/pcb/strategy_trials.py` | 项目计划与离线策略比较共用的有界 PCB 试验。 |
+| `reda/pcb/solver.py` | AA 逐预览 PCB 求解契约，JSON 不含模型、插件路径或授权。 |
+| `reda/pcb/solver_registry.py` | 受信任、绑定上下文的求解器适配器，不是命令或插件加载器。 |
+| `reda/pcb/solver_evidence.py` | 求解回执绑定范围，求解成功不代表实物就绪。 |
+| `reda/pcb/equivalence.py` | AA-11–14 单次 PCB 搜索的布局置换轨道，在布线前识别。 |
+| `reda/pcb/hierarchical.py` | AA-15–19 粗聚类与有界联合布局。 |
+| `reda/pcb/negotiation.py` | AA-20–24 试板上协商布线。 |
+| `reda/pcb/assurance.py` | AA-29–31 对已解析 Board 模型的独立只读检查。 |
 
 ## 单相逆变器 M-01–M-10
 
@@ -372,6 +428,115 @@
 | `reda/inverter/spice.py` | 生成独立 LC 求解用的网表，交叉核对内部桥压波形的滤波结果。 |
 | `reda/inverter/firmware.py` | 生成便携的控制参考代码，定时器配置和硬件保护仍由目标平台实现。 |
 | `reda/inverter/measure.py` | 根据实测有功功率和真有效值记录独立复核效率与负载调整率。 |
+
+## 原理图生成与分级草图
+
+| 文件 | 用途 |
+|---|---|
+| `reda/schematic/__init__.py` | 原生原理图候选入口，与逻辑草图和制造签认分开。 |
+| `reda/schematic/native.py` | O-02/O-03 在新建的 Reda 所属工作区中调用原生编辑器，不接受模型提供的 JS 或会话 ID。 |
+| `reda/schematic/native.js` | 在编辑器内执行原生原理图绘制与回读。 |
+| `reda/schematic/layout.py` | 在原生编辑器坐标内做语义分页与有界正交布线。 |
+| `reda/schematic/semantics.py` | 为原生渲染器提供有界语义提示，不从提示推导接线。 |
+| `reda/schematic/review.py` | 不调用编辑器的独立物理端点与已保存图纸检查。 |
+| `reda/schematic/reflow.py` | 可选的本地放置重排，旧图只提供坐标不提供判定。 |
+| `reda/schematic/audit.py` | 从磁盘回读 EDA 输出，工具回执或 BOM 签名都不证明连通。 |
+| `reda/schematic/workflow.py` | 构建不可变尝试，只有独立磁盘回读通过后才接受修订。 |
+| `reda/schematic/tools.py` | 工序面向的小型 API，所有编辑限于当前项目。 |
+| `reda/schematic/diagram.py` | AC-15 为未验证草稿生成静态 SVG，用户文本只作为转义文本。 |
+| `reda/schematic/draft.py` | AC-15 项目内 L0/L1 分级草图：预览与保存，不生成 ENET、不写签核记录。 |
+
+## 工程理解 Z-01–Z-32
+
+| 文件 | 用途 |
+|---|---|
+| `reda/understanding/__init__.py` | 只读工程理解入口，候选数据不是设计或回执。 |
+| `reda/understanding/__main__.py` | 本地诊断入口，JSON 输出到标准输出，不改写项目。 |
+| `reda/understanding/service.py` | Z 系列单次只读分析，来源标识由宿主掌握，不写工程。 |
+| `reda/understanding/sources.py` | 来源标识、文件预算、ENET 适配与同版表示核对。 |
+| `reda/understanding/desktop.py` | 桌面文件选择由宿主打开，WebView 不能提供外部路径。 |
+| `reda/understanding/native.py` | Z01–03 原生档案只读提取，返回可 JSON 序列化的候选记录。 |
+| `reda/understanding/native_common.py` | 原生只读提取的共同边界与单次调用限额。 |
+| `reda/understanding/native_io.py` | 只读本地普通文件及 ZIP 中指定数据流，不按清单路径打开文件。 |
+| `reda/understanding/native_lceda.py` | 嘉立创原生文档的器件、焊盘锚点与直线提取，PCB 统一为顶视 mm。 |
+| `reda/understanding/native_kicad.py` | 只读 KiCad 文本 S 表达式，不加载外部符号库、子页或模型。 |
+| `reda/understanding/native_records.py` | 将两代嘉立创记录整理为按文档隔离的图元表。 |
+| `reda/understanding/topology.py` | Z13–16 从输入几何与标识重建电气连接，不证明布线或电气合格。 |
+| `reda/understanding/topo_geometry.py` | 拓扑内部几何，按页扫描、整数判定相交。 |
+| `reda/understanding/topo_netlist.py` | Z15 以物理引脚为键比对两份独立标量网表。 |
+| `reda/understanding/vector.py` | Z09–12 本地矢量原理图候选提取入口。 |
+| `reda/understanding/vector_pdf.py` | 在限时子进程中从内存读取 PDF。 |
+| `reda/understanding/vector_svg.py` | 只读 SVG 子集，支持局部 use、仿射变换与内联样式。 |
+| `reda/understanding/vector_geometry.py` | PDF 与 SVG 共用的页内坐标和图元，不推断电气连接。 |
+| `reda/understanding/vector_classify.py` | Z10–11 图元分类、点线接触与交叉证据。 |
+| `reda/understanding/vector_bind.py` | Z12 按页绑定位号、参数、引脚与标签。 |
+| `reda/understanding/raster.py` | Z25–28 单页栅格输入，只读本地图片。 |
+| `reda/understanding/raster_input.py` | 栅格图片边界、坐标校验与候选容器。 |
+| `reda/understanding/raster_geometry.py` | 栅格几何：将连续墨迹横竖线压成中心线。 |
+| `reda/understanding/raster_ocr.py` | 离线小字符集 OCR，使用 Pillow 内置字体，不运行外部引擎。 |
+| `reda/understanding/raster_sina.py` | Z26 离线 SINA 类候选接口。 |
+| `reda/understanding/fabrication.py` | Z06/07 制造资料只读交叉核对。 |
+| `reda/understanding/fab_io.py` | 制造输入只读边界，对原文件、归档、展开量与表格分别限额。 |
+| `reda/understanding/fab_cam.py` | Z07 双面板制造证据：绝对坐标绘图、闪绘锚点与 Excellon 孔位。 |
+| `reda/understanding/fab_tables.py` | Z06 表格按列名与坐标语义对齐，不按扩展名推断分隔符。 |
+| `reda/understanding/fab_probe.py` | 飞针锚点与原生板数据，坐标统一为顶视绝对 mm。 |
+| `reda/understanding/semantics.py` | Z17–20/24 有界结构模式与物理路径假设，不产出引脚事实。 |
+| `reda/understanding/manual.py` | Z21–23 本地手册检索，命中只是定位线索。 |
+| `reda/understanding/governance.py` | 只读投影到 V 的冲突前沿，不产生回执、编辑或审批。 |
+
+## 工程决策与候选生成 T/V/W/Y/AA
+
+| 文件 | 用途 |
+|---|---|
+| `reda/caba/__init__.py` | 有界、咨询性工程决策入口，不授权写入或放行。 |
+| `reda/caba/decision.py` | T-01/02 可重放有限单元与工况判定，不给出区间外壳或放行结论。 |
+| `reda/caba/wish.py` | T-03/04 可复用问题键与有界离线参考发现。 |
+| `reda/caba/conflicts.py` | 依赖前沿与来自 T 评审的当前反例。 |
+| `reda/caba/receipts.py` | 解释受信任的 T 回执，不执行、不授权。 |
+| `reda/caba/project.py` | T-16 重新读取当前产物，不提升导入结论。 |
+| `reda/caba/study.py` | T-17 可选 rank-one 交叉采样，仅用于排序。 |
+| `reda/caba/proposals.py` | V/W 有界候选预览，提案不是执行授权。 |
+| `reda/caba/planner.py` | V 咨询调度器：为单步排序候选，不执行。 |
+| `reda/caba/memory.py` | 纯回执重放，方法键、上下文摘要与花费由宿主掌握。 |
+| `reda/caba/ledger.py` | 项目内 CABA 会话，仅宿主提供载荷与回执。 |
+| `reda/caba/boundaries.py` | 显式条件模型的闭区间诊断。 |
+| `reda/caba/adaptive.py` | Y-01/03 仅 JSON 策略，不接受调用方提供的结果或权限。 |
+| `reda/caba/study_schedule.py` | Y-14 离线搜索预算与冻结 R10 模型回放。 |
+| `reda/caba/horizon.py` | AA-25..28 可选离线单单元实验规划。 |
+| `reda/generation/__init__.py` | 咨询性候选生成，访问与验证由宿主掌握。 |
+| `reda/generation/catalog.py` | 目标与提案共用的封闭语义动作词表。 |
+| `reda/generation/contracts.py` | 咨询生成 JSON 边界，拒绝多余字段。 |
+| `reda/generation/orchestrator.py` | 由受信任的进程内纯函数生成有界确定性预览。 |
+| `reda/generation/proposer.py` | 将模型输出限定为归一化目标上的选择。 |
+| `reda/generation/registry.py` | 只允许访问打包的分发器，不加载外部命令或插件。 |
+| `reda/generation/schematic.py` | 为固定分页布局提供只读分组提示。 |
+| `reda/generation/plugins/plans.py` | 领域建议插件，计算值仅为预览估计。 |
+
+## 工程知识与预审 X-01–X-24
+
+| 文件 | 用途 |
+|---|---|
+| `reda/knowledge/__init__.py` | X 工程预审入口，输入为声明而非受信任回执。 |
+| `reda/knowledge/board.py` | 按指定修订只读导入设计，不复用结果缓存。 |
+| `reda/knowledge/design.py` | X-06..11 有界离线设计评审，不授予批准。 |
+| `reda/knowledge/relations.py` | X-05/20 有向工程依赖与进程内纯检查复用。 |
+| `reda/knowledge/experience.py` | X-03/04/21/22 对不可信 JSON 案例库的有界只读评审。 |
+| `reda/knowledge/power.py` | X-12..15 对声明 PCB 路径的有界只读检查，不是 SI/PI 证明。 |
+| `reda/knowledge/production.py` | X-16/17 热、装配、工艺与治具的有界筛选。 |
+| `reda/knowledge/priorities.py` | X-18/19 受限比较与单条建议下一步，不授予批准。 |
+| `reda/knowledge/rules.py` | 评审主题规则，不等同于 66 项无条件 DRC 检查。 |
+| `reda/knowledge/schedule.py` | Y-02/04 在花费可支配预览步骤前冻结工作清单。 |
+
+## 实时 EDA 观察 AB-01–AB-18
+
+| 文件 | 用途 |
+|---|---|
+| `reda/integrations/gateway.py` | 面向 Run API Gateway 2.0.1 的只读 MCP 传输。 |
+| `reda/integrations/gateway_view.py` | Gateway 2.0.1 视图契约及纯内存预览，图片可解码不等于已验证。 |
+| `reda/integrations/gateway_data.py` | 对解包后的 Gateway v2 观察做有界投影，不是发布证据。 |
+| `reda/integrations/gateway_compare.py` | AB-16 独立读取隔离原生副本做交叉核对，不把实时板标为已验证。 |
+| `reda/integrations/gateway_compare.js` | 仅在私有立创副本上运行的交叉核对辅助脚本。 |
+| `reda/integrations/live.py` | AB 可选、仅观察的桥接，不接受模型端点、原始脚本或编辑器写入。 |
 
 ## 工序模板
 
@@ -405,6 +570,18 @@
 | `scripts/tool_scenarios.py` | 构造隔离项目和模拟模型提议，调用实际注册表、分派器与证据读取器。 |
 | `scripts/profile_workflow.py` | 在合成工程上采集 H-06、H-07、H-08 的耗时与关键调用次数。 |
 | `scripts/test-native-canvas.ps1` | 启用立创原生画布测试，对照运行前后的样板窗口，可选桌面联测。 |
+| `scripts/aa_acceptance.py` | AA 分级求解与独立回放的离线验收脚本。 |
+| `scripts/aa_faults.py` | 生成 RVP-02 合成故障输入。 |
+| `scripts/ab_acceptance.py` | AB 实时观察离线协议、桌面与原生副本验收，可选真实桥接检查。 |
+| `scripts/rvp02.py` | RVP-02 离线故障实验入口。 |
+| `scripts/t_external.py`、`scripts/t_replay.py`、`scripts/t_repour.js` | T 系列外部验收、离线回放与器件重放辅助。 |
+| `scripts/vw_acceptance.py`、`scripts/x_acceptance.py`、`scripts/y_acceptance.py`、`scripts/y_benchmark.py`、`scripts/z_acceptance.py` | V/W、X、Y、Z 各系列验收与基准脚本。 |
+| `scripts/check-native.py` | 检查原生编辑器与工具链可用性。 |
+| `scripts/test-chat.mjs` | 离线检查对话发送状态、跨段历史、搜索与草稿保护等界面逻辑。 |
+| `scripts/test-decisions.mjs` | 检查「待决定 · 查证与修复」面板脚本。 |
+| `scripts/test-gateway.mjs` | 检查实时 EDA 对话框的授权、视图与失效处理。 |
+| `scripts/test-understanding.mjs` | 检查工程理解弹窗的解析与对照流程。 |
+| `scripts/test-archify-ui.mjs` | 离线检查对话图解卡片、预览与导出流程。 |
 | `tests/benchmark-v1.json` | 工程基准的输入情景与逐项预期。 |
 | `tests/baseline-v1.json` | 工程基准的历史结果、套件摘要和误放行记录。 |
 | `tests/tool-cases-v1.json` | 工具基准的场景编号与预期行为。 |
@@ -420,6 +597,22 @@
 | `scripts/q_replay.py` | 离线回放 BREATH-555 R3 和 INV48-CN R10 验证记录与反例。 |
 | `scripts/test-ui-state.mjs` | 无需 WebView 即可验证多项目并发与迟到消息隔离。 |
 | `scripts/test-workbench.mjs` | 在隔离的 WebView2 工作台验证技能预览与启停、项目切换、工程视图、设计工具、主题和模型交互。 |
+| `tests/test_ac_workflow.py` | AC-01–05/10/17：审批续跑、工具协议、回执核对与预算沿用。 |
+| `tests/test_ac_security.py` | AC-01/02：策略差量保存、创建时授权与外发范围校验。 |
+| `tests/test_ac_security_ui.py` | AC 安全中心界面脚本的离线 DOM 检查。 |
+| `tests/test_ac_scheduler.py` | AC-11：工序只读分析 DAG、并行、复用与失效传播。 |
+| `tests/test_ac_devices.py` | AC-12：批量查料会话、参数与清理（模拟 CLI）。 |
+| `tests/test_ac_reference_hub.py` | AC-13/14：工程联合检索与器件证据核对。 |
+| `tests/test_ac_shared_drafts.py` | AC-06/07/17：共享记录、交付草稿与增量上下文。 |
+| `tests/test_ac15_16_schematic.py` | AC-15/16：L0/L1 草图与 L2/L3 原生复验（离线合成数据）。 |
+| `tests/test_ac18_user_flow.py` | AC-18：普通用户对话全流程回归，以脚本化模型和临时工程继续 RVP-02。 |
+| `tests/test_archify.py` | 图解按需提示、输入校验、运行时隔离、预览与导出边界、源码分析与便携包清单。 |
+| `tests/test_aa_*.py` | AA 分级求解：保证、等价、分层布局、协商布线、性能、参考、RVP-02 与集成。 |
+| `tests/test_ab_*.py` | AB 实时观察：网关传输、数据投影、视图、离线端到端与真实桥接条件测试。 |
+| `tests/test_z_*.py` | Z 工程理解：原生提取、矢量/栅格、拓扑、制造资料、焊盘与几何证据。 |
+| `tests/test_t_*.py`、`tests/test_v_*.py`、`tests/test_w_*.py`、`tests/test_x_*.py`、`tests/test_y_*.py` | T 工程决策、V/W 决策中心、X 预审、Y 按需调度各专项测试。 |
+| `tests/test_stages.py` | 工序模板、增删改移、回收站与默认能力。 |
+| `tests/test_schematic_generation.py`、`tests/test_g_design.py` | 原生原理图生成与设计服务测试。 |
 | `tests/test_acceptance.py` | 需求到判据的覆盖、上下限、测量数据和来源追溯。 |
 | `tests/test_adapters.py` | 协议转换、缓存用量、截断回复和回退处理。 |
 | `tests/test_agent_eval.py` | 离线评分、模型缺失时的阻断，以及从修改建议到复验的证据交接。 |
@@ -526,6 +719,17 @@
 | `docs/AGENT.md` | 主代理、分析计划、证据与草稿、并行派工和模型评测的使用说明。 |
 | `docs/Q-AUTOMATION.md` | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | `docs/AGENT-ROADMAP.md` | 从派工到验收的改进建议、实施顺序和回归场景。 |
+| `docs/AC-WORKFLOW.md` | AC-01–AC-18 从对话到工程交付：安全选项、续跑、共享草稿、调度、检索、分级草图、普通用户全流程与隔离检查。 |
+| `docs/ARCHIFY.md` | 本地图解与源码分析：对话卡片、CLI 用法、分析范围、预览与导出的证据边界。 |
+| `docs/AA-SOLVER.md` | AA 分级 PCB 求解：档位、求解器注册、拓扑建议、独立回放与边界。 |
+| `docs/AB-GATEWAY.md` | AB 实时 EDA 观察：本机 Gateway V2 连接、只读快照、视图与交叉核对。 |
+| `docs/RVP-02.md` | RVP-02 离线故障实验，不是生产设计或发布门槛。 |
+| `docs/T-CABA.md`、`docs/T-PARTS.md`、`docs/T-SCHEMATIC.md`、`docs/T-COPPER.md`、`docs/T-ASSEMBLY.md`、`docs/T-STRATEGY.md`、`docs/T-EXTERNAL.md` | T 系列待决定面板、器件、原理图、铺铜、装配、策略与外部验收说明。 |
+| `docs/VW-CABA.md`、`docs/VW-ACCEPTANCE.md` | V/W 决策中心操作、验收边界与回放命令。 |
+| `docs/X-PREFLIGHT.md` | X 工程预审：风险、优先反问与证据缺口。 |
+| `docs/Y-PLAN.md`、`docs/Y-PROPOSAL.md`、`docs/Y-REFERENCES.md`、`docs/Y-ACCEPTANCE.md` | Y 按需调度与增量复核的计划、提案、参考和验收记录。 |
+| `docs/Z-UNDERSTANDING.md` | Z 工程理解：多来源只读解析、对照范围与证据边界。 |
+| `docs/LITZ.md` | Litz 固件仿真接入提案，含 ESP32-C3 改线实验、接口差异与复跑步骤。 |
 | `docs/ARCHITECTURE-BASELINE.md` | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
 | `docs/ARCHITECTURE.md` | 本轮架构分工、调用路径、兼容边界和离线回归命令。 |
 | `docs/ENGINEERING-VIEW.md` | 工程视图、多项目管理、图纸引用和立创原生画布联动。 |

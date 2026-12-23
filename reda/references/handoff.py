@@ -145,6 +145,13 @@ def publish(project,index,snapshot,key,reason):
             raise ValueError('规格已变化，请重新对比')
         root = project/'refs'
         previous = index.get('published','refs',{})
+        if 'refs.md' not in previous and (root/'refs.md').is_file():
+            from reda.pipeline.shared_drafts import managed_bytes
+            draft = managed_bytes(project,'P1','refs/refs.md')
+            if draft is not None:
+                # Keep the exact generated note as evidence; never replace manual edits.
+                previous = dict(previous,**{'refs.md':sha(draft)})
+                payload['evidence/shared-'+sha(draft)+'.md'] = draft
         for name in payload:
             path = root/name
             if security.safe_path(project,path) != path:
@@ -166,6 +173,8 @@ def publish(project,index,snapshot,key,reason):
                     path = root/name
                     backup = temp/(sha(name.encode())+'.old')
                     if path.exists():
+                        if sha(path.read_bytes())!=previous.get(name):
+                            raise ValueError(f'交接期间文件已变化，已保留 refs/{name}')
                         os.replace(path,backup)
                     replaced.append((path,backup))
                     os.replace(temp/name,path)

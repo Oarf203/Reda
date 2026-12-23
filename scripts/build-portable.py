@@ -1,6 +1,7 @@
 """Build dist/Reda.exe on Windows with Rust, Python and .NET Framework 4.5+."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -15,7 +16,31 @@ URL = 'https://www.python.org/ftp/python/3.13.9/python-3.13.9-embed-amd64.zip'
 SHA = '91d828c2da3a029b41699e918674a0cb379c02cf20dab9c501306885f837402a'
 
 
-def build(out):
+def add_archify(archive, node_dir=None):
+    """Ship the pinned local runtime, never its tests, workspace caches or a venv."""
+    base = ROOT/'third_party/archify'
+    manifest = json.loads((base/'UPSTREAM.json').read_text(encoding='utf8'))
+    for name, record in manifest['files'].items():
+        if not name.startswith('archify/') or name.startswith('archify/examples/'):
+            continue
+        file = base/name
+        if file.resolve() != file or not file.is_relative_to(base/'archify'):
+            raise ValueError('Invalid Archify runtime path: ' + name)
+        data = file.read_bytes()
+        if hashlib.sha256(data).hexdigest() != record['sha256']:
+            raise ValueError('Archify runtime checksum mismatch: ' + name)
+        archive.writestr(file.relative_to(ROOT).as_posix(), data)
+    for name in ('index.mjs','cli.mjs','analysis.mjs','package.json','UPSTREAM.json','README.md'):
+        archive.write(base/name, (base/name).relative_to(ROOT))
+    bridge = Path('reda/integrations/archify.mjs')
+    archive.write(ROOT/bridge, bridge)
+    if node_dir:
+        # Opt-in only: use the supplied Windows distribution, not an arbitrary PATH binary.
+        for name in ('node.exe', 'LICENSE'):
+            archive.write(node_dir/name, 'runtime/node/'+name)
+
+
+def build(out, node_dir=None):
     home = Path(os.environ.get('CARGO_HOME') or Path.home()/'.cargo')
     cargo = shutil.which('cargo') or home/'bin/cargo.exe'
     # Remap paths in Rust diagnostics, including dependency sources under Cargo home.
@@ -68,6 +93,7 @@ def build(out):
                 for file in sorted((ROOT/folder).rglob(pattern)):
                     archive.write(file,file.relative_to(ROOT))
             archive.write(ROOT/'reda/checks/ocr.ps1', 'reda/checks/ocr.ps1')
+            add_archify(archive, node_dir)
             for sample in ('pins.enet.json','intent.json','pcb-drc-pass.json','pcb-drc-fail.json','r3.topology.json'):
                 relative = Path('examples/breath555') / sample
                 archive.write(ROOT/relative, relative)
@@ -88,4 +114,6 @@ def build(out):
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, default=ROOT/'dist/Reda.exe')
-    build(parser.parse_args().output)
+    parser.add_argument('--node-dir', type=Path, help='optional extracted Windows Node.js directory with node.exe and LICENSE')
+    args = parser.parse_args()
+    build(args.output, args.node_dir)

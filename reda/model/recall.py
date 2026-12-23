@@ -6,21 +6,115 @@ from reda.core.text import terms
 from reda.pipeline import shared
 
 
+FACT_BUDGET = 2200
+_CRITICAL = re.compile(
+    r'禁止|不得|必须|严禁|安全|保护|待确认|不可超|绝对最大|'
+    r'\b(?:must|never|shall|safety|critical)\b', re.I)
+_CONSTRAINT = re.compile(
+    _CRITICAL.pattern + r'|至少|不超过|上限|下限|限流|[≤≥]|\blimit\b|'
+    r'\d\s*(?:[mkµμu]?[vaw]|[kmg]?hz|mah|mm|°c|℃|%|伏|安|瓦|毫安)(?![a-z])', re.I)
+
+
+def _encode(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+
+def _exact(key, wanted, question):
+    return bool(key and (key in wanted or re.search(
+        r'(?<![a-z0-9_.-])' + re.escape(key) + r'(?![a-z0-9_.-])', question.casefold())))
+
+
+def _excerpt(text, wanted, limit):
+    if len(text) <= limit:
+        return text
+    # Keep the matching clause even when the important value is late in a note.
+    folded = text.casefold()
+    hit = max(wanted & terms(text), key=lambda t: (len(t), t), default='')
+    constraint = _CRITICAL.search(text) or _CONSTRAINT.search(text)
+    pos = folded.find(hit) if hit else constraint.start() if constraint else 0
+    start = min(max(0, pos - limit // 3), len(text) - limit)
+    if start:
+        return '…' + text[start:start+limit] + ('…' if start+limit < len(text) else '')
+    return text[:limit*2//3] + '…' + text[-(limit//3):]
+
+
+def _fit_facts(facts, budget):
+    """Remove entire rows, never a JSON prefix without its version and state."""
+    result = dict(facts, items=[], omitted=facts['total'])
+    for item in facts['items']:
+        trial = dict(result, items=[*result['items'], item], omitted=result['omitted'] - 1)
+        if len(_encode(trial)) > budget:
+            if result['items']:
+                break
+            # A small window or escaped control characters can expand a
+            # single row. Preserve its locator and status before the text.
+            short = dict(item, truncated=True)
+            for width in (120, 60, 24):
+                short['value'] = _excerpt(item['value'], set(), width)
+                short['evidence'] = _excerpt(item['evidence'], set(), width // 2)
+                trial['items'] = [short]
+                if len(_encode(trial)) <= budget:
+                    break
+            else:
+                break
+        result = trial
+    return result
+
+
+def fact_context(view, question='', versions=None):
+    """Rank live requirements against an optional handoff {record key: version}."""
+    rows = view.get('facts', [])
+    wanted = terms(question)
+
+    def changed(row):
+        return versions is not None and versions.get(row['key']) != row['version']
+
+    def priority(row):
+        key = row['key'].casefold()
+        body = row['value'] + ' ' + row['evidence']
+        content = key + ' ' + row['value']
+        return (_exact(key, wanted, question), bool(row.get('review_required')), changed(row),
+                len(wanted & terms(body)), bool(_CRITICAL.search(content)),
+                bool(_CONSTRAINT.search(content)), row['version'])
+
+    def compact(row):
+        item = dict(row)
+        if changed(row):
+            item['previous_version'] = versions.get(row['key'])
+        for name, limit in (('value', 240), ('evidence', 80)):
+            if len(row[name]) > limit:
+                item[name] = _excerpt(row[name], wanted, limit)
+                item['truncated'] = True
+        return item
+
+    ordered = sorted(reversed(rows), key=priority, reverse=True)
+    # Keep a safety constraint alongside a large batch of routine revisions.
+    critical = next((r for r in ordered if _CRITICAL.search(r['key'] + ' ' + r['value'])), None)
+    if critical and critical not in ordered[:2]:
+        ordered.remove(critical)
+        ordered.insert(1, critical)
+    facts = dict(total=len(rows), items=(compact(row) for row in ordered))
+    if versions is not None:
+        facts['updated_count'] = sum(map(changed, rows))
+    return _fit_facts(facts, FACT_BUDGET)
+
+
 def ranked(rows, query):
     wanted = terms(query)
     def score(row):
         key = str(row.get('key', '')).casefold()
-        exact = bool(key and (key in wanted or re.search(r'(?<![a-z0-9_.-])'+re.escape(key)+r'(?![a-z0-9_.-])',query.casefold())))
+        exact = _exact(key, wanted, query)
         return exact, len(wanted & terms(json.dumps(row, ensure_ascii=False)))
     return sorted(rows, key=score, reverse=True)
 
 
-def brief(view, question):
+def brief(view, question, versions=None):
     records = ranked(reversed(view['records']), question)
     changes = ranked(reversed(view['changes']), question)
     active = [c for c in changes if c['status'] in ('proposed','review')]
     chosen = changes[:1] + [c for c in active if c not in changes[:1]][:2]
-    return {'record_count':len(records), 'open_change_count':len(active),
+    return {**({'facts':fact_context(view, question, versions)} if view.get('facts') else {}),
+            'record_count':len(records), 'open_change_count':len(active),
             'records':[{'key':r['key'],'version':r['version'],'owner':r['owner'],
                         'value':r['value'][:180],'evidence':r.get('evidence','')[:80]} for r in records[:5]],
             'changes':[{'id':c['id'],'key':c['key'],'status':c['status'],'base':c['base'],
@@ -71,8 +165,7 @@ def encode_context(context, limit=10000):
     if limit < 2:
         raise ValueError('JSON context needs at least two characters')
     packed = {}
-    def encode(value):
-        return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+    encode = _encode
     def fit(value, budget):
         raw = encode(value)
         if len(raw) <= budget:
@@ -86,11 +179,21 @@ def encode_context(context, limit=10000):
                 hi = mid - 1
         return {'excerpt':raw[:lo], 'truncated':True}
 
-    budgets = {'id':32,'project':120,'status':36,'requires':150,'progress':350,
+    budgets = {'id':32,'project':120,'status':36,'facts':FACT_BUDGET,'requires':150,'progress':350,
                'evidence':1050,'receipts':1350,'handoff':1100,'shared':1900,
                'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
                'checkpoint':550,'history_hits':420,'suggested_skills':480}
     values = dict(context)
+    if isinstance(values.get('shared'), dict) and 'facts' in values['shared']:
+        # The regular brief (including tool refreshes) also works on its own.
+        values['shared'] = dict(values['shared'])
+        values.setdefault('facts', values['shared'].pop('facts'))
+    if isinstance(values.get('facts'), dict) and values['facts'].get('items'):
+        # Don't spend the shared budget repeating the same effective values.
+        if isinstance(values.get('shared'), dict) and isinstance(values['shared'].get('records'), list):
+            shown = {(r['key'], r['version']) for r in values['facts']['items']}
+            values['shared'] = dict(values['shared'], records=[
+                r for r in values['shared']['records'] if (r.get('key'), r.get('version')) not in shown])
     receipts = values.get('receipts')
     if isinstance(receipts,list) and receipts and isinstance(receipts[0],dict):
         # Keep whole tool pages. An escaped JSON prefix may cut off the continuation.
@@ -109,21 +212,32 @@ def encode_context(context, limit=10000):
         if isinstance(values.get(field),dict):
             value = values[field]
             values[field] = {**{k:value[k] for k in first if k in value}, **value}
-    if isinstance(values.get('shared'),dict) and len(encode(values['shared']))>budgets['shared']:
-        shared_values = values['shared']
-        values['shared'] = {
-            'records':fit(shared_values.get('records',[]), 850),
-            'changes':fit(shared_values.get('changes',[]), 850),
-            'record_count':shared_values.get('record_count'),
-            'open_change_count':shared_values.get('open_change_count'),
-        }
     # Reserve each section before redistributing spare room to the largest evidence.
     for key, budget in budgets.items():
         if key in values:
-            candidate = {**packed, key:fit(values[key],budget)}
+            room = limit - len(encode({**packed, key:None})) + len('null')
+            if key == 'shared' and isinstance(values[key], dict):
+                # Even with a whole receipt page, keep active change status
+                # and counts alongside the independently budgeted facts.
+                value = values[key]
+                available = min(budget, room)
+                if len(encode(value)) > available:
+                    summary = {k:value.get(k) for k in ('record_count', 'open_change_count')}
+                    summary.update(changes=[], records=[])
+                    space = available - len(encode(summary))
+                    summary['changes'] = fit(value.get('changes', []), min(850, max(0, space-120)))
+                    summary['records'] = fit(value.get('records', []), max(0, available-len(encode(summary))))
+                    values[key] = summary
+            if key == 'facts' and isinstance(values[key], dict) and 'total' in values[key]:
+                section = _fit_facts(values[key], min(room, budget))
+            else:
+                section = fit(values[key],budget)
+            candidate = {**packed, key:section}
             if len(encode(candidate)) <= limit:
                 packed = candidate
     for key in packed:
+        if key == 'facts':
+            continue
         room = limit - len(encode(packed)) + len(encode(packed[key]))
         packed[key] = fit(values[key],room)
     return encode(packed)

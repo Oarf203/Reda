@@ -3,13 +3,17 @@ import csv
 import io
 from reda.checks import netlist,schematic
 from reda.ops import evidence
+from reda.core.digest import sha
 from reda.core.jsonio import load_json
 from reda.components import verify_device
+from reda.hardware_ir.document import Document
+from reda.hardware_ir.symbol_units import units
 from . import review
 
 
 def verify_board(board,intent,parts):
-    if not parts or set(board['components'])!=set(parts) or len(board['parts'])!=len(parts):
+    if (not parts or set(board['components'])!=set(parts)
+            or sorted(p['ref'] for p in board['parts'])!=sorted(parts)):
         raise ValueError('PCB 位号或数量不匹配')
     for row in board['parts']:
         ref=row['ref']
@@ -40,7 +44,7 @@ def manifest_csv(parts):
     return output.getvalue().encode('utf8')
 
 
-def verify_net(ir, enet, intent, drc):
+def verify_net(ir, enet, intent, drc, devices=None):
     review.freeze(ir,intent)
     result=netlist.compare(enet,intent)
     if result['status']!='pass':
@@ -62,6 +66,12 @@ def verify_net(ir, enet, intent, drc):
         chosen=part['chosen']
         if (chosen['code'],chosen['mpn'],chosen['package'])!=(p['Supplier Part'],p['Manufacturer Part'],p['Supplier Footprint']):
             raise ValueError('导出物料变化 '+ref)
+        if devices is not None:
+            device=devices[chosen['code']]
+            verify_device(chosen,device)
+            for key in ('Device','Symbol','Footprint'):
+                if p[key]!=device[key.lower()]:
+                    raise ValueError('网表与器件库身份不符 '+ref+' '+key)
         for n,pin in c['pinInfoMap'].items():
             if str(pin.get('number',n))!=n or str(pin.get('props',{}).get('Pin Number',n))!=n:
                 raise ValueError('物理引脚编号不符 '+ref+'.'+n)
@@ -72,28 +82,57 @@ def verify_net(ir, enet, intent, drc):
     return actual
 
 
+def native_parts(folder,ir,report,parts=None):
+    """L2 is limited to persisted instances and their library pins, even if ENET failed."""
+    sheets = load_json(folder/(folder.name+'.eprj3'))['profile']['sheets']
+    pages = sorted((folder/'sch').rglob('*.esch2'))
+    if not pages or len(pages)!=len(sheets) or len(pages)!=len(report['pages']):
+        raise ValueError('原生图页缺失')
+    refs,instances,seen = set(),set(),set()
+    for path in pages:
+        page, = evidence.parse(path)
+        if page['page'] in seen or sheets[page['page']]['title']!=path.stem:
+            raise ValueError('原生图页与清单不符')
+        seen.add(page['page'])
+        doc = Document(path.read_bytes(),'SCH_PAGE')
+        symbols = {a['parentId']:a['value'] for _,a in doc.all('ATTR') if a['key']=='Symbol'}
+        if set(symbols)!={p['object'] for p in page['parts']} or set(symbols)!=set(dict(doc.all('COMPONENT'))):
+            raise ValueError('原生符号归属不明')
+        for item,key,_,pins in units(path,doc,page):
+            ref = item['ref']
+            chosen = ir['components'][ref]['chosen']
+            device = report['devices'][chosen['code']]
+            verify_device(chosen,device)
+            expected = dict(supplier_part=chosen['code'],mpn=chosen['mpn'],package=chosen['package'],
+                            device=device['device'],footprint=device['footprint'])
+            if parts is not None:
+                expected.update(parts[ref])
+            if (ref in refs or not item.get('instance') or item['instance'] in instances
+                    or symbols[key]!=device['symbol'] or any(item.get(k)!=v for k,v in expected.items())
+                    or sorted(pin[0] for pin in pins)!=sorted(ref+'.'+n for n in chosen['pins'])):
+                raise ValueError('原理图器件来源或引脚不一致 '+ref)
+            refs.add(ref)
+            instances.add(item['instance'])
+    if refs!=ir['components'].keys():
+        raise ValueError('原理图与预选位号不一致')
+    return dict(level='L2',scope='native_candidate',pages=len(pages),parts=len(refs))
+
+
 def audit(folder,ir,intent):
     if load_json(folder/'physical-ir.json')!=ir:
         raise ValueError('器件或模块版本变化')
     enet=load_json(folder/'actual.json')
     report=load_json(folder/'report.json')
-    parts=verify_net(ir,enet,intent,report['drc'])
-    for ref,v in ir['components'].items():
-        verify_device(v['chosen'],report['devices'][v['chosen']['code']])
+    if report.get('reopen')!=dict(enet_sha256=sha((folder/'actual.json').read_bytes()),
+                                  intent_sha256=review.freeze(ir,intent)['intent_sha256']):
+        raise ValueError('缺少同版重开网表证据，请重新生成并检查')
+    parts=verify_net(ir,enet,intent,report['drc'],report['devices'])
+    native_parts(folder,ir,report,parts)
     pages=sorted((folder/'sch').rglob('*.esch2'))
-    refs=[]
     for path in pages:
         result=schematic.check(path)
         if result['status']!='pass':
             raise ValueError('原理图结构异常 '+str(result)[:300])
-        for page in evidence.parse(path):
-            for item in page['parts']:
-                ref=item['ref']
-                if ref not in parts or any(item.get(k)!=v for k,v in parts[ref].items()):
-                    raise ValueError('原理图器件来源不一致 '+ref)
-                refs.append(ref)
-    if sorted(refs)!=sorted(parts):
-        raise ValueError('原理图与网表位号不一致')
     if report.get('drawing')!=review.review(folder,ir,intent,report):
         raise ValueError('原理图独立复核缺失或变化')
     board=evidence.parse(folder/'pcb/PCB1.epcb2')
@@ -104,9 +143,11 @@ def audit(folder,ir,intent):
     model=read(folder.parent,folder.name+'/'+folder.name+'.eprj3')
     if model['baseline']['failures'] or any(x['status']!='matched' for x in model['links']):
         raise ValueError('Hardware IR 冲突 '+str(model['baseline'])[:260])
-    result = dict(status='pass',scope='engineering_schematic',pages=len(pages),parts=len(parts),
+    result = dict(status='pass',scope='engineering_schematic',level='L3',pages=len(pages),parts=len(parts),
                 nets=len(ir['nets']),pins=len(intent),pads=count,release='BLOCKED',hardware='UNVERIFIED',
-                pending=model['baseline']['unknown'])
+                pending=model['baseline']['unknown'],authorized=False,review='PENDING',
+                checks=['devices','reopen','netlist','schematic_drc','readback','bom','pcb_pads'],
+                missing=['运行 check_netlist 登记工序，另需人工核对并签认当前版本的物料与封装'])
     if 'reflow' in ir:
         result['reflow'] = report['reflow']
     return result

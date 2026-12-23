@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reda</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="glass.css">
-<aside><header><strong>Reda</strong><button id="all-projects" title="全部项目、置顶与分组">全部项目</button></header><details id="create-box" class="create-box"><summary>＋ 新建项目</summary><form id="create"><input aria-label="新项目名称" placeholder="新项目名称" required><select id="create-scheme" aria-label="新项目模型方案"><option value="default">默认方案</option><option value="custom" disabled>自定义方案（待配置）</option></select><button title="创建项目文件夹" aria-label="创建项目文件夹">＋</button></form></details><nav id="tree" aria-label="项目与工序"></nav>
+<aside><header><strong>Reda</strong><button id="all-projects" title="全部项目、置顶与分组">全部项目</button></header><details id="create-box" class="create-box"><summary>＋ 新建项目</summary><form id="create"><input aria-label="新项目名称" placeholder="新项目名称" required><select id="create-scheme" aria-label="新项目模型方案"><option value="default">默认方案</option><option value="custom" disabled>自定义方案（待配置）</option></select><button title="创建项目文件夹" aria-label="创建项目文件夹">＋</button><div id="create-security"></div></form></details><nav id="tree" aria-label="项目与工序"></nav>
 <details id="workspace-settings" class="workspace-settings"><summary>工作区设置</summary>
 <div class="workspace-actions"><button id="security">安全中心</button><button id="models" type="button">模型设置</button><button id="trash">回收站</button><button id="diagnostics" title="断点检查、环境体检、离线评测">诊断</button>
 <button id="open-gateway" aria-controls="gateway" title="只读观察本机嘉立创 EDA">实时 EDA</button>
@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="boardview.css">
 <link rel="stylesheet" href="layout.css">
 <link rel="stylesheet" href="ark.css">
+<link rel="stylesheet" href="archify.css">
 <main><div id="project-strip"><div id="open-projects" aria-label="已打开项目"></div><button id="open-understanding" aria-controls="understanding">工程理解</button><button id="all-jobs" title="所有项目的后台任务">全部任务</button><button id="palette-open" title="搜索并执行命令" aria-keyshortcuts="Control+K">命令 <kbd>Ctrl K</kbd></button></div>
 <div id="crumb"></div><h1 id="title">项目工作区</h1><p role="status" id="message"></p><section id="content"></section></main>
 <div id="dv-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="browser" aria-label="工程视图宽度" title="拖动调整宽度，双击恢复"></div>
@@ -206,6 +207,7 @@
 <script src="app.js"></script>
 <script src="providers.js"></script>
 <script src="tool-progress.js"></script>
+<script src="archify.js"></script>
 <script src="chat.js"></script>
 <script src="versions.js"></script>
 <script src="library.js"></script>

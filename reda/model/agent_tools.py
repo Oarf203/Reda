@@ -47,6 +47,9 @@ def execute(project,actor,name,args,snapshot,directory):
     if active and (security.key(active[0])!=security.key(project) or active[1]!=actor):
         raise security.AccessDenied('代理身份不匹配')
     with security.session(project,actor):
+        if name=='schedule_stages':
+            from reda.model.jobs import schedule_stages
+            return schedule_stages(project,args['tasks'],directory,args.get('batch'))
         if name.startswith(('workflow_','hardware_')):
             try:
                 params = workspace.parse_json(args['params']) if 'params' in args else args

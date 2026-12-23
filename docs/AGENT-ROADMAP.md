@@ -1,5 +1,7 @@
 # Reda Agent 优化提案
 
+**固件与接线验证**　[查看 Litz 接入提案与对照实验](LITZ.md)。在 Reda v0.4.0 的仿真与决策流程上，建议增加固件断言和波形复验。独立 CLI 实验已复现「结构检查通过、固件启动、LED 未亮」的接线故障。
+
 以主分支 `a69d570` 为评审基线。以下内容是改进建议，现有功能见[主代理指南](AGENT.md)和[架构说明](ARCHITECTURE.md)。
 
 建议先修正评测误判和证据过期问题，再改善跨工序派工。判断这轮优化是否有效，可以从一个问题开始。用户收到「任务完成」时，能否核实哪一步完成了、依据是哪一版工程、还有什么条件阻止交付？
@@ -75,8 +77,8 @@
 
 | 运行方式 | 结果 |
 |---|---|
-| `python -B -X utf8 scripts/check_architecture.py` | 扫描 164 个模块、694 条依赖，通过 |
-| `python -B -X utf8 scripts/isolated_regression.py --all` | 464 项单元测试中 460 项通过、4 项跳过。工具评测 40/40，工程评测 20/20 |
+| `python -B -X utf8 scripts/check_architecture.py` | 2026-12-23 复测扫描 293 个模块、1232 条依赖，通过 |
+| `python -B -X utf8 scripts/isolated_regression.py --all` | 提案基线为 464 项单元测试中 460 项通过、4 项跳过；后续回归总数见 [T 系列使用说明](T-CABA.md) |
 | `python -B -X utf8 -m scripts.agent_eval` | 4/4，脚本化模型 |
 | `python -B -X utf8 -m scripts.agent_eval --skills` | 18/18，技能检索、附件读取与计算 |
 | `node scripts/test-ui-state.mjs` | 界面流式事件隔离通过 |

@@ -42,6 +42,9 @@ def route(profiles, send, name, question, context, history, memory, instructions
         try:
             result = send(other, backup, question, context, history, memory, instructions)
         except ValueError as backup_error:
+            from reda.core import security
+            if isinstance(backup_error,(security.ApprovalRequired,security.AccessDenied)):
+                raise
             raise ValueError(f'{name}：{exc}；备用 {other}：{backup_error}') from backup_error
         result.update(fallback_from=name, fallback_reason=str(exc))
         return result

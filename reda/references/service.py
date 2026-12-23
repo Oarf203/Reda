@@ -20,6 +20,22 @@ def parse_voltage(text):
     return electrical._interval([float(match[1]),float(match[2] or match[1])])
 
 
+def github_candidates(project, actor, keyword, warnings):
+    """The same approval boundary for explicit and fallback repository searches."""
+    if not re.fullmatch(r'[\w+ -]{1,80}',keyword) or not keyword.strip():
+        raise ValueError('GitHub 仅接受公开关键词，请勿填写路径、链接、密钥或项目内容')
+    rows = []
+    with security.guard(project,actor,'cloud','GitHub · '+keyword,keyword):
+        try:
+            rows.extend(sources.github(keyword,warnings))
+        except (security.ApprovalRequired,security.AccessDenied):
+            raise
+        except (OSError,ValueError,AttributeError,KeyError,TypeError,RecursionError) as exc:
+            security.checkpoint()
+            warnings.append('GitHub · '+str(exc)[:180])
+    return rows
+
+
 def search(project, actor, index, query, voltage='', github='', link='', similar=''):
     query = query.strip()
     if not query or len(query)>160:
@@ -34,18 +50,9 @@ def search(project, actor, index, query, voltage='', github='', link='', similar
     if not link:
         pool.extend(local(project,index,warnings))
         if github:
-            if not re.fullmatch(r'[\w+ -]{1,80}',github) or not github.strip():
-                raise ValueError('GitHub 仅接受公开关键词，请勿填写路径、链接、密钥或项目内容')
-            with security.guard(project,actor,'cloud','GitHub · '+github,github):
-                try:
-                    for remote in sources.github(github,warnings):
-                        pool.append(remote)
-                        online.add(remote['id'])
-                except (security.ApprovalRequired,security.AccessDenied):
-                    raise
-                except (OSError,ValueError,AttributeError,KeyError,TypeError,RecursionError) as exc:
-                    security.checkpoint()
-                    warnings.append('GitHub · '+str(exc)[:180])
+            for remote in github_candidates(project,actor,github,warnings):
+                pool.append(remote)
+                online.add(remote['id'])
         pool.extend(c for c in index.candidates() if c['source']!='local')
     return _rank_pool(project,index,pool,query,voltage,warnings,anchor,similar,link,online)
 

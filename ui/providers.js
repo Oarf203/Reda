@@ -214,6 +214,7 @@ schemeForm.onsubmit=async e=>{
   });
 };
 function showProviders() {
+  if(typeof installCreateSecurity==='function'&&$('#create-security'))installCreateSecurity();
   clearProviderKey();
   editingProfile = '';
   hideProviderDelete();

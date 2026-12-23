@@ -1,9 +1,21 @@
 """Encode the permitted context, request authorization and decode one reply."""
 import json
 import os
+import re
 from urllib import error, parse, request
 
 from reda.core.http import NoRedirect
+
+
+def _diagram_hint(question):
+    # An answer format, not a capability to execute a tool or to edit a design.
+    if not re.search(r'图解|框图|架构图|结构图|流程图|模块图|功能图|archify|flowchart|block diagram', question, re.I):
+        return ''
+    return ('\n如需图解，只在最终答复用单独的 archify 代码块给出 JSON 草稿，不是工具调用、原理图或验收证据。'
+            'type 用 workflow（流程）或 architecture（框图），标题必填，最多 32 节点、64 条边；'
+            'id 为唯一的英文字母开头短标识，标签用简短单行纯文本，不含尖括号。示例：\n'
+            '```archify\n{"type":"architecture","title":"供电路径","nodes":[{"id":"a","label":"输入"},'
+            '{"id":"b","label":"负载","note":"待核实"}],"edges":[{"from":"a","to":"b","label":"供电"}]}\n```')
 
 
 def _ask(name, profile, question, context, history, memory, instructions):
@@ -30,6 +42,8 @@ def _ask(name, profile, question, context, history, memory, instructions):
         context={k:v for k,v in context.items() if k not in
                  ('history_hits','handoff','checkpoint','late_receipts','suggested_skills')}
         payload['messages']=[payload['messages'][0],{'role':'user','content':encode_context(context)+'\n'+question}]
+    if not context.get('_probe'):
+        payload['messages'][0]['content'] += _diagram_hint(question)
     tools = []
     batch = False
     use_native = profile['tool_mode']=='native' and scope!='question'
@@ -45,7 +59,7 @@ def _ask(name, profile, question, context, history, memory, instructions):
     if len(key)>=8 and any(key in json.dumps(msg,ensure_ascii=False) for msg in payload['messages']):
         raise ValueError('消息包含当前模型凭据')
     from reda.model import streaming
-    if (os.environ.get('REDA_STREAM_SCOPE') or context.get('_probe')) and profile['stream']:
+    if (context.get('_stream_requested',bool(os.environ.get('REDA_STREAM_SCOPE'))) or context.get('_probe')) and profile['stream']:
         payload['stream'] = True
         if profile['protocol']=='chat':
             payload['stream_options'] = {'include_usage':True}

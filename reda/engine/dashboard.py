@@ -27,9 +27,19 @@ def dashboard(action, project='', stage='', artifact=''):
         with security.guard(root,'project','note',action,[project,stage,artifact]):
             return _dashboard(action,project,stage,artifact)
     directory=(root/project).resolve()
+    if action=='continue_run':
+        if (not project or directory.parent!=root or directory.name!=project or recycle.hidden(directory)
+                or stage not in ('project',*stages.catalog.ids(directory))):
+            raise ValueError('无效的续跑项目或工序')
+        from reda.model.continuations import resume
+        from reda.model import jobs, conversations
+        return resume(directory,stage,artifact,retry=jobs.manage,handle=conversations.handle)
     if action.startswith('security_'):
         if project and (directory.parent!=root or directory.name!=project):raise ValueError('无效项目')
         result=security.manage(directory, stage or 'project',action,json.loads(artifact or '{}'))
+        if project and action=='security_view':
+            from reda.model.continuations import annotate
+            annotate(directory,result['approvals'])
         if action=='security_stop' and root.is_dir():
             from reda.model.jobs import stop_all
             for folder in root.iterdir():
@@ -53,12 +63,25 @@ def dashboard(action, project='', stage='', artifact=''):
             return result
     if not project or directory.parent!=root or directory.name!=project:raise ValueError('无效项目')
     actor=stage if stage and action!='add_stage' else 'project'
-    if action=='draw_native':
+    if action in ('archify_preview','archify_export'):
+        from reda.integrations.archify import desktop
+        if (not (directory/'.pipeline/P0.json').is_file() or recycle.hidden(directory)
+                or actor not in ('project',*stages.catalog.ids(directory))):
+            raise ValueError('无效的图解项目或工序')
+        return desktop(directory,actor,action,artifact)
+    if action in ('draw_native','draw_draft','schematic_summary'):
         if stage!='P4' or not (directory/'.pipeline/P4.json').is_file():
             raise ValueError('仅原理图工序可绘制工程副本')
+        if recycle.hidden(directory) or stages.read_stage(directory,stage)['status']=='skipped':
+            raise ValueError('工序不可用')
         from reda.model.stage_tools import execute
         from reda.core.jsonio import parse_json
-        with security.session(directory,stage):
+        if action=='schematic_summary':
+            from reda.schematic.tools import summary
+            with security.guard(directory,stage,'read',action):
+                return summary(directory)
+        from reda.model.activation import lease
+        with security.session(directory,stage),lease(directory,action):
             return execute(directory,stage,action,parse_json(artifact))
     if action=='create':
         with security.guard(root,'project','project','create: '+project,artifact):
@@ -190,6 +213,20 @@ def _dashboard(action, project='', stage='', artifact=''):
         return handle(directory, stage, action, json.loads(artifact) if artifact else {})
     if action == 'create':
         from reda.model import schemes
+        if artifact.lstrip().startswith('{'):
+            from reda.core.jsonio import parse_json
+            from reda.model.project_security import validate_project_security, initialize_project_security
+            data = parse_json(artifact)
+            if not isinstance(data,dict) or set(data)!={'scheme','security'} or security.ACTIVE.get():
+                raise ValueError('请核对新项目模型方案和安全选项')
+            options = validate_project_security(data['security'])
+            result = schemes.create(directory,data['scheme'])
+            try:
+                result['security'] = initialize_project_security(directory,options)
+            except (OSError,ValueError) as exc:
+                # Never destroy an initialized project to undo an optional grant.
+                result['security_error']='项目已创建，安全选项未应用，请先在安全中心核对：'+str(exc)
+            return result
         return schemes.create(directory, artifact or 'default')
     if action == 'add_stage':
         options = json.loads(stage) if stage else {}
@@ -260,7 +297,9 @@ def _dashboard(action, project='', stage='', artifact=''):
                     next((k for k in state.get('artifacts',{}) if k.endswith('/parts.csv')),'parts.csv'),'reviews/P5.json']
                 state['rule']=dict(state['rule'],files=files)
         ledger = directory / '.pipeline/ledger.jsonl'
-        return dict(stages=states, files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')
+        from reda.engine.files import deliverable_index
+        return dict(stages=states,deliverables=deliverable_index(directory),
+                    files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')
                     if f.relative_to(directory).parts[0] not in ('.pipeline','native-attempts')),
                     decisions=[json.loads(line) for line in ledger.read_text(encoding='utf8').splitlines() if line.strip()])
     if action in ('version_status','version_mode','version_save','version_files','version_preview','version_diff','version_restore'):
@@ -285,7 +324,7 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure') and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
                 raise ValueError('请求输入超过 512 KiB')

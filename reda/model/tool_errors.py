@@ -15,7 +15,10 @@ def classify(name,exc):
     if isinstance(exc,SnapshotChanged):
         return Failure('snapshot_changed',str(exc))
     if isinstance(exc,security.ApprovalRequired):
-        return Failure('approval_required',str(exc))
+        failure = Failure('approval_required',str(exc))
+        # Not part of model-visible JSON. Only a local denial can pause a run.
+        failure.approval_id = getattr(exc,'approval_id',None)
+        return failure
     if isinstance(exc,security.AccessDenied):
         return Failure('access_denied',str(exc))
     if isinstance(exc,tool_registry.InvalidArguments):

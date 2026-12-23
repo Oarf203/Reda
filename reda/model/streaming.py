@@ -45,7 +45,11 @@ def _emitter(scope):
         if not isinstance(piece, str):
             raise ValueError('流式文本格式无效')
         if visible is None and piece.strip():
-            visible = not piece.lstrip().startswith(('{','`'))
+            visible = not piece.lstrip().startswith(('{','`','<','｜','|'))
+        # A marker may be split across frames or follow ordinary prose. Keep
+        # the suffix for final protocol/receipt checks, not the live preview.
+        if visible and any(mark in piece for mark in ('<','｜','|','{')):
+            visible = False
         if piece and visible and scope and os.environ.get('REDA_STREAM_SCOPE') == scope:
             print(json.dumps({'delta':piece}), flush=True)
     return emit

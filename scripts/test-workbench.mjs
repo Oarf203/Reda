@@ -54,6 +54,14 @@ const gateway = createServer(async (req,res)=>{
   const request = probes.at(-1).body;
   const probe = request.tools?.some(t=>t.name==='reda_probe');
   const content = request.messages.at(-1).content;
+  if(typeof content==='string' && content.includes('请用框图表示采样路径')){
+    const diagram={type:'architecture',title:'采样路径',nodes:[{id:'ntc',label:'探头'},{id:'adc',label:'采集'}],
+      edges:[{from:'ntc',to:'adc',label:'输入'}]};
+    const text=['工作台离线示例','| 模块 | 状态 |','| --- | --- |','| 采集 | 待核对 |',
+      '```archify',JSON.stringify(diagram),'```'].join('\n');
+    res.end(JSON.stringify({stop_reason:'end_turn',content:[{type:'text',text}],usage:{input_tokens:12,output_tokens:4}}));
+    return;
+  }
   if(holdReply && Array.isArray(content) && content[0]?.type==='tool_result') {
     const release=holdReply;
     holdReply=null;
@@ -249,7 +257,8 @@ try {
     pending.delete(id);
   };
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
-  await wait('工作台加载完成',()=>run(`document.readyState==='complete' && !!document.body`));
+  // Initial render emits reda-selection and would invalidate a fixture dialog opened too early.
+  await wait('工作台加载完成',()=>run(`document.readyState==='complete' && !!workbench.interval`));
   await expect('设计工具');
   await click('#open-gateway');
   await run("document.querySelector('#gw-port').value='49809'");
@@ -269,6 +278,25 @@ try {
   await expect('架构选型');
   await wait('临时项目已选中',()=>run(`document.querySelector('.lead-row[aria-current=true]') && !!document.querySelector('.chat-composer') && typeof document.querySelector('#workbench-tools').onclick==='function'`));
   assert.equal(await run(`!!document.querySelector('.stage-head meter') && document.querySelector('.chat-toolbar .agent-toggle')?.textContent`),'代理');
+  // Use the same chat toolbar, IPC stdin channel and project as the user.
+  const diagramButton = text => run(`[...document.querySelectorAll('.chat-toolbar button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);
+  await diagramButton('图解');
+  await diagramButton('载入本项目工序');
+  assert.equal(await run(`JSON.parse(document.querySelector('.archify-editor textarea').value).nodes.length`),13);
+  await diagramButton('预览');
+  await wait('工序图预览',async()=>{
+    const error=await run(`document.querySelector('.archify [role=alert]')?.textContent`);
+    if(error)throw Error(error);
+    return run(`document.querySelector('.archify-picture img')?.naturalWidth>0`);
+  });
+  await diagramButton('放大查看');
+  assert.ok(await run(`document.querySelector('.archify-view').open`));
+  await click('.archify-view button');
+  await diagramButton('导出');
+  const svgPath = await wait('导出工序图',()=>run(`document.querySelector('.archify [role=status]').textContent.match(/diagrams\\/workflow-[a-f0-9]+\\.svg/)?.[0]`));
+  assert.match(readFileSync(join(env.REDA_PROJECTS,'临时验证',svgPath),'utf8'),/需求规格/);
+  await click('.archify-editor button');
+  console.log('PASS: Archify local stage snapshot, SVG preview, zoom and export');
   // Decision previews use the real stdin bridge, but no provider, EDA or board writes.
   await run("document.querySelector('#tasks .decisions').open=true");
   const decisions = "document.querySelector('#tasks .decisions')";
@@ -787,6 +815,17 @@ with writer(project):
   if(process.argv[10])writeFileSync(process.argv[10],Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
   assert.equal(readFileSync(pcb,'utf8'),original);
   console.log('PASS: protocol switch, original unchanged, layout pages:',pages.length);
+  await wait('工序对话可用',()=>run(`!!document.querySelector('.chat-composer button:not(:disabled)')`));
+  await run(`document.querySelector('.chat-composer textarea').value='请用框图表示采样路径'`);
+  await click('.chat-composer button');
+  await wait('图解和表格已同步到历史',()=>run(`!!document.querySelector('.chat-turn .archify') &&
+    document.querySelector('.chat-turn .chat-table td')?.textContent==='采集'`));
+  assert.ok(probes.at(-1).body.system.includes('```archify'));
+  const beforePreview=probes.length;
+  await click('.chat-turn .archify .primary');
+  await wait('聊天框图可见',()=>run(`document.querySelector('.chat-turn .archify-picture img')?.naturalWidth>0`));
+  assert.equal(probes.length,beforePreview);
+  console.log('PASS: loopback reply, Markdown table, local architecture preview without model retries');
   const sample=join(root,'routing');
   mkdirSync(join(sample,'pcb'),{recursive:true});
   const routing=join(sample,'routing.eprj3');
