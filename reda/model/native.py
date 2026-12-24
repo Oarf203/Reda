@@ -5,6 +5,10 @@ from reda.core.jsonio import _unique_object
 from reda.model import tool_registry as registry
 
 
+class BatchOverflow(ValueError):
+    """A complete response exceeded the advertised width. No call was accepted."""
+
+
 def definitions(names, descriptions, *, inputs=None):
     result = []
     for name in sorted(set(names)):
@@ -15,8 +19,10 @@ def definitions(names, descriptions, *, inputs=None):
 
 
 def parse_batch(calls, tools, limit, *, allow_read_correction=False):
-    if not isinstance(calls,list) or not 1 <= len(calls) <= min(limit,registry.MAX_BATCH):
+    if not isinstance(calls,list) or not calls:
         raise ValueError('工具数量超过本次允许上限，整批未执行')
+    if len(calls)>min(limit,registry.MAX_BATCH):
+        raise BatchOverflow('工具数量超过本次允许上限，整批未执行')
     defer = allow_read_correction and len(calls)==1
     parsed = [parse([call],tools,defer_read_validation=defer) for call in calls]
     if len({call['id'] for call in calls}) != len(calls):

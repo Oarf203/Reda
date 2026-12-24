@@ -3,9 +3,9 @@ import re
 
 # Never execute XML-like text or try to repair a mixed prose/tool response.
 PROTOCOL = re.compile(
-    r'[|｜]+\s*(?:DSML|tool[▁_ ]calls?|function[▁_ ]calls?)|'
-    r'<\s*/?\s*(?:tool_calls?|function_calls?|invoke|tool_use|function=)\b|'
-    r'\{\s*"(?:tool|tool_calls|function_call)"\s*:',re.I)
+    r'[|｜]\s*(?:DSML|tool[▁_ ]calls?|function[▁_ ]calls?)|'
+    r'<\s*/?\s*(?:tool|tool_calls?|function_calls?|invoke|tool_use|function)\b|'
+    r'[{,]\s*"(?:tool|tool_calls|function_call)"\s*:',re.I)
 
 # Conservative UI guardrails for common ungrounded completion claims. The
 # authority for status is ALWAYS the typed local receipt, never this parser.
@@ -24,6 +24,16 @@ WRITES = {'publish_record','draft_edit','draft_repair','prepare_design','record_
           'workflow_materialize','workflow_export','save_lesson','draw_native','draw_draft','generate_schematic'}
 CHECKS = {'check_netlist','check_review','check_drc','audit_native','workflow_verify','hardware_verify_design'}
 CHECK_NAMES = {'check_drc':'DRC','check_netlist':'网表','check_review':'评审'}
+
+
+def _claims_only(text):
+    # Ignore a negated operation or a future prerequisite, not its whole sentence:
+    # “已停止派工，但 DRC 已通过” must still require a DRC receipt.
+    text = re.sub(r'(?:停止|暂停|取消|不再|未再|没有再|尚未|无需|不继续)\s*(?:继续|重新|任何|新的)?\s*'
+                  r'(?:派工|派单|委派|下发任务|安排工序)', '—',text)
+    return re.sub(r'(?:等待|待|需先|不能视为|不代表|不等于|并非|未能|尚未|没有|未)\s*'
+                  r'(?:通过(?:了)?(?:检查|验证|DRC|ERC|验收)|(?:DRC|ERC|网表检查|验收|检查)\s*(?:全部)?通过)'
+                  r'|(?:DRC|ERC|网表检查|验收|检查)\s*通过(?:后才|后再|方可|才能)', '—',text,flags=re.I)
 
 
 def check_results(steps):
@@ -91,6 +101,7 @@ def verify(result, steps):
         result.update(status='unverified',reason='protocol_mismatch',
                       answer='模型把工具指令当作文字返回，未执行这条指令。请切换到原生函数调用，或让模型仅返回约定的 JSON。')
         return
+    answer = _claims_only(answer)
     missing = [key for key,pattern in CLAIMS.items()
                if key not in result['observed'] and re.search(pattern,answer,re.I)]
     # One successful action cannot vouch for a different named record or file.
@@ -116,5 +127,8 @@ def verify(result, steps):
                 missing.append('检查')
                 break
     if missing:
+        blockers = [CHECK_NAMES[s['tool']]+'：'+('前置受阻' if s['status']=='blocked' else '未通过')
+                    for s in steps if s['tool'] in CHECK_NAMES and s['status'] in ('failed','blocked')]
+        hint = (' 本轮检查回执：'+'、'.join(blockers)+'。') if blockers else ''
         result.update(status='unverified',reason='missing_receipt',
-                      answer='未找到对应的成功回执，不能确认以下操作已完成：'+'、'.join(missing)+'。请核对执行记录或读取目标后再继续。')
+                      answer='未找到对应的成功回执，不能确认以下操作已完成：'+'、'.join(missing)+'。'+hint+'请核对执行记录或读取目标后再继续。')

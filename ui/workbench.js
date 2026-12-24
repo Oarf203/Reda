@@ -1,3 +1,6 @@
+const jobLabels={queued:'排队中',running:'运行中',failed:'分析失败',done:'分析完成 · 非工序通过',
+  interrupted:'已中断',cancelled:'已取消',approval_required:'等待审批',ready_to_resume:'已批准 · 待续跑',
+  rejected:'审批已拒绝',expired:'审批已失效'};
 // The stage key stays immutable across renumbering. Store only view preferences on disk.
 class WorkspaceManager {
   constructor(){
@@ -132,7 +135,7 @@ class WorkspaceManager {
         const before=this.activity.get(name)?.jobs||[];
         const done=data.jobs.find(j=>!['running','queued'].includes(j.state)&&
           before.some(prior=>prior.id===j.id&&prior.state!==j.state));
-        if(done)this.notices.set(name,`${done.target} · ${done.state}`);
+        if(done)this.notices.set(name,`${done.target} · ${jobLabels[done.state]||done.state}`);
         this.activity.set(name,data);
       } catch(e){this.activity.set(name,{error:String(e)});}
       finally{this.pending.delete(name);}
@@ -189,10 +192,15 @@ class WorkspaceManager {
         if(!data.jobs.length)el('small','暂无后台派工',row);
         for(const job of data.jobs){
           const task=el('div','',row);
-          el('button',`${job.target} · ${job.provider} · ${job.state}`,task).onclick=()=>this.go(name,job.target);
+          el('button',`${displayStage(folders.get(name).data,job.target)} · ${job.provider} · ${jobLabels[job.state]||job.state}`,task).onclick=()=>this.go(name,job.target);
           el('span',job.task,task);
-          if(job.state!=='done'){
-            const cancel=['running','queued'].includes(job.state);
+          const waiting=['approval_required','ready_to_resume'].includes(job.state);
+          if(waiting)el('button','核对审批与续跑',task).onclick=()=>{
+            this.go(name,job.target);
+            if(selectedProject===name)securityCenter('审批');
+          };
+          if(!['done','rejected','expired'].includes(job.state)){
+            const cancel=waiting||['running','queued'].includes(job.state);
             const btn=el('button',cancel?'取消':'重试',task);
             btn.onclick=async()=>{
               btn.disabled=true;
@@ -206,8 +214,8 @@ class WorkspaceManager {
         agents.ontoggle=async()=>{
           if(!agents.open||agents.childElementCount>1)return;
           try {
-            const project=await invoke('view',name);
-            for(const s of [{id:'project',name:'主代理'},...project.stages]){
+            const stages=await invoke('stage_list',name);
+            for(const s of [{id:'project',name:'主代理'},...stages]){
               const field=el('label',s.name,agents), dropdown=el('select','',field);
               dropdown.add(new Option(s.id==='project'?'全局默认':'跟随主代理',''));
               for(const profile of Object.keys(config.profiles))dropdown.add(new Option(profile,profile));

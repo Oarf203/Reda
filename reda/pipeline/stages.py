@@ -36,16 +36,29 @@ def card_for(project, stage, root=None):
     return card
 
 
-def card_hash(project, stage, root):
+def card_hash(project, stage, root, *, card=None):
+    if card is None:
+        card = card_for(project, stage, root)
     if stage in IDS:
         path = root / f'{stage}.json'
-        if load_json(path)['requires'] == card_for(project,stage,root)['requires']:
+        if load_json(path)['requires'] == card['requires']:
             return hashlib.sha256(path.read_bytes()).hexdigest()
-    return hashlib.sha256(json.dumps(card_for(project, stage, root), sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(card, sort_keys=True).encode()).hexdigest()
 
 
-def read_stage(project, stage):
-    if stage not in catalog.ids(project):
+def card_snapshot(project):
+    custom = catalog.custom(project)
+    order = catalog.ordered(custom, catalog.overrides(project))
+    cards = {}
+    for i, key in enumerate(order):
+        card = card_for(None, key) if key in IDS else custom[key]
+        card['requires'] = list(order[max(0,i-1):i])
+        cards[key] = card
+    return cards
+
+
+def read_stage(project, stage, *, cards=None):
+    if stage not in (cards if cards is not None else catalog.ids(project)):
         raise ValueError('unknown stage')
     path = project / '.pipeline' / f'{stage}.json'
     if stage not in IDS and not path.exists():
@@ -167,6 +180,8 @@ def _run(project, stage, cards=None):
     native=stage in IDS[4:] and (project/'native-schematic.json').exists()
     if not native and state.get('native_revision'):
         return dict(state,status='blocked',requires=['原生工程版本记录缺失'])
+    from reda.pipeline import evidence
+    parents, cache = [], {}
     # Follow skipped stages through to their own prerequisites.
     def blockers(current, seen):
         if current in seen or current not in catalog.ids(project):
@@ -179,15 +194,13 @@ def _run(project, stage, cards=None):
                 missing.append(dep)
             else:
                 missing.extend(blockers(dep, seen | {current}))
-                if parent['status'] == 'passed':
-                    template_hash = card_hash(project,dep,card_root)
-                    try:
-                        artifacts_current = all(hashlib.sha256((project / name).read_bytes()).hexdigest() == digest
-                                      for name, digest in parent['artifacts'].items())
-                    except OSError:
-                        artifacts_current = False
-                    if not artifacts_current or parent['template_sha256'] != template_hash:
+                if not missing and parent['status'] == 'passed':
+                    descriptor = card_for(project, dep, card_root)
+                    digest = card_hash(project,dep,card_root,card=descriptor)
+                    checked = evidence.check_evidence(project, parent, descriptor, cache, parents, digest)
+                    if checked['verification'] != 'PASS':
                         missing.append(dep)
+                parents.append(parent)
         return missing
     from reda.pipeline.shared import inputs
     versions, unresolved = inputs(project, stage)
@@ -206,7 +219,8 @@ def _run(project, stage, cards=None):
     generated = not native and stage=='P4' and card['rule']['kind']=='netlist' and (
         state.get('generated_schematic') or 'schematic-source.json' in state.get('artifacts',{})
         or (project/'schematic-source.json').exists())
-    state = {'id': stage, 'status': 'running', 'template_sha256': card_hash(project,stage,card_root)}
+    state = {'id': stage, 'status': 'running', 'template_sha256': card_hash(project,stage,card_root,card=card),
+             'upstream_revision': evidence.upstream_revision(parents)}
     if generated:
         state['generated_schematic']=True
         state['scope']='logical_draft'
@@ -228,11 +242,19 @@ def _run(project, stage, cards=None):
             path = (project / name).resolve()
             if not path.is_relative_to(project.resolve()):
                 raise ValueError('artifact outside project')
+            if stage in IDS[:4] and card['rule']['kind']=='review' and not path.is_file():
+                if name==names[1]:
+                    raise ValueError(f'缺少 {name}：请在本工序点「人工评审」，核对 {names[0]} 并签认当前版本。')
+                raise ValueError(f'缺少 {name}：请先准备本工序文档，再由评审人核对。')
             state['artifacts'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
             paths.append(path)
         if generated:
             state['artifacts'].update(_generated_sources(project,state['artifacts']['schematic.net']))
         result = proof if native and stage=='P4' else evaluate(card['rule'], paths)
+        if stage in IDS[:4] and card['rule']['kind']=='review':
+            review = load_json(paths[1])
+            if 'upstream_revision' in review and review['upstream_revision'] != state['upstream_revision']:
+                raise ValueError('上游验收版本已变化，请重新人工评审')
         if native and stage=='P5':
             if load_json(paths[1]).get('native_revision')!=state['native_revision']:
                 raise ValueError('物料签认需要绑定当前工程版本 native_revision')

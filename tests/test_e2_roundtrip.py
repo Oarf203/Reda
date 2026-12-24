@@ -137,10 +137,20 @@ class RoundtripTests(unittest.TestCase):
         for bad in (write,dict(other,id='a'),dict(other,name='delegate'),dict(other,input=dict(query=1))):
             self.respond(dict(stop_reason='tool_use',content=[read,bad]))
             with self.assertRaises(ValueError): self.ask()
-        for options in (dict(batch_reads=False),dict(batch_reads=True,max_tools=1)):
-            self.configure('messages',**options)
-            self.respond(dict(stop_reason='tool_use',content=[read,other]))
-            with self.assertRaises(ValueError): self.ask()
+        self.configure('messages',batch_reads=False)
+        too_many = dict(stop_reason='tool_use',content=[read,other])
+        self.respond(too_many,too_many)
+        failed = self.ask()
+        self.assertEqual(failed['reason'],'protocol_mismatch')
+        self.assertNotIn('steps',failed)
+        self.assertFalse(self.server.replies)
+        self.configure('messages',batch_reads=True,max_tools=1)
+        before = len(self.server.received)
+        self.respond(too_many)
+        stopped = self.ask()
+        self.assertEqual(stopped['reason'],'budget_limit')
+        self.assertNotIn('steps',stopped)
+        self.assertEqual(len(self.server.received),before+1)
         self.assertFalse(any(e['kind']=='tool' for e in dashboard('timeline','sample')['events']))
 
     def test_responses_round_trip(self):

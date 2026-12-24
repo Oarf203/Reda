@@ -108,7 +108,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         import os
         context['_stream_requested'] = bool(os.environ.get('REDA_STREAM_SCOPE'))
         from reda.pipeline import shared
-        from reda.model import recall
+        from reda.model import recall, drawing_context
         question = payload['question']
         if continuation:
             last = previous['turns'][-1]['id'] if previous['turns'] else seg['start_id']
@@ -117,6 +117,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             history = continuation['history']
             for path,digest in continuation['sources'].items():
                 snapshot_task.pin_input(path,digest)
+            for key,version in continuation.get('record_heads',{}).items():
+                snapshot_task.pin_record(key,version)
             if continuation['boards'] is not None:
                 if sorted(snapshot_task.board_files())!=continuation['boards']:
                     raise ValueError('续跑板文件清单已变化')
@@ -155,11 +157,27 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         if continuation and route!=continuation['route']:
             raise ValueError('绑定模型已变化，请重新发起')
         from reda.core.security import denied_actions
+        track_drawing = (stage in ('project','P4','P5') and not job_id and
+                         config.get('profiles',{}).get(route,{}).get('data_scope')!='question' and
+                         not denied_actions(project,stage,{'read'},include_approval=True))
+        if track_drawing:
+            head = drawing_context.refresh(project,context)
+            if continuation and continuation['frame']['context'].get('current_draft')!=head:
+                raise ValueError('草图已变化，请重新核对后发起任务')
+            instructions += '\ncurrent_draft 仅指当前索引已回读的草图；旧对话和文件搜索命中不能代表最新版。草图不是原生工程或放行依据。'
+        if context['shared'].get('record_index'):
+            instructions += '\nrecord_index 为省略的共享记录 [编号,当前版本,内部工序键]；先按编号 lookup_record 核对，非正式采纳。内部键不能作为派工显示编号。'
+        if stage in stages.IDS[:4]:
+            instructions += '\n保存的文档只是草稿。签认缺失时引导用户在本工序点「人工评审」，不可代签或反复执行同一检查。'
         if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
                 not denied_actions(project,stage,{'read'},include_approval=True)):
             from reda.model.library import discover,preferences
             from reda.skill_engine.runtime import enabled
             disabled = preferences(project,stage)['disabled']
+            if 'memory_search' not in disabled:
+                parts = recall.part_history(db,stage,question)
+                if parts:
+                    context['part_history'] = parts
             if 'skill_discover' not in disabled:
                 matches = discover(project,stage,question)['matches']
                 if matches:
@@ -181,6 +199,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 if not row or row[0]!='running':
                     raise ValueError('任务已停止')
             from reda.engine.operations import record, record_request
+            if track_drawing:
+                drawing_context.refresh(project,current)
             try:
                 reply=providers.ask(route, payload['question'], current, history, selected_memory,
                                     instructions + '\n' + role + '\n' + guide)
@@ -189,6 +209,9 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 raise
             rates = config.get('profiles', {}).get(reply['provider'], {})
             record_request(project, stage, reply, rates, round((time.monotonic()-started)*1000))
+            if track_drawing and current.get('current_draft')!=drawing_context.refresh(project,current):
+                return dict(provider=reply['provider'],model=reply['model'],status='unverified',
+                            reason='snapshot_changed',answer='推理期间草图已改变，已停止本次调用，请重新核对。')
             return reply
 
         def wake(target, task):
@@ -203,6 +226,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                                       resume=continuation['frame'] if continuation else None,
                                       profile=config.get('profiles',{}).get(route),snapshot=snapshot_task)
         checkpoint()
+        if track_drawing:
+            drawing_context.verify(result,drawing_context.refresh(project,context))
         db.execute('BEGIN IMMEDIATE')
         if job_id:
             blockers = [s['tool'] for s in result.get('steps',[]) if s.get('code') in
@@ -212,7 +237,9 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 result.update(status='unverified',reason='missing_evidence',
                               answer='只读分析缺少有效输入或检查未通过：'+'、'.join(blockers)+'。\n'+result['answer'])
             state = 'failed' if result.get('status')=='unverified' else 'done'
-            if not finish(db,job_id,state,result):
+            if result.get('reason')=='approval_required':
+                state = 'approval_required'
+            if not finish(db,job_id,state,result,approval_id=paused.get('id')):
                 return {'cancelled':True}
         latest = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
         rotated = segments.current(db,stage)['number'] != seg['number']

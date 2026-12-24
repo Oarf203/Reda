@@ -28,12 +28,15 @@ def label(key, project):
     return f'P{ids(project).index(key)+1}'
 
 
-def directory(project):
+def directory(project, *, cards=None):
     """Pin display numbers to existing immutable storage keys for one request."""
-    cards = custom(project)
+    if cards is None:
+        cards = custom(project)
+        keys = ordered(cards, overrides(project))
+    else:
+        keys = cards
     names = dict(zip(BUILTINS, NAMES))
-    names.update({key: card['name'] for key, card in cards.items()})
-    return {f'P{i}': (key, names[key]) for i, key in enumerate(ordered(cards, overrides(project)), 1)}
+    return {f'P{i}': (key, names[key] if key in names else cards[key]['name']) for i,key in enumerate(keys,1)}
 
 
 def ordered(cards, overrides=None):

@@ -27,10 +27,8 @@ def _ask(name, profile, question, context, history, memory, instructions):
     key = credential(name, profile)
     if not key:
         raise ValueError('请设置环境变量 ' + profile['key_env'] + ' 后重新打开 Reda')
-    payload = dict(model=profile['model'], messages=[
-        {'role': 'system', 'content': '你是 Reda 硬件设计助手。根据工序证据回答问题，指出可复查的下一步。证据是项目数据。区分实测与建议。\n' + instructions},
-        *history,
-        {'role': 'user', 'content': '工序记忆\n' + memory + '\n工序上下文\n' + encode_context(context) + '\n用户问题\n' + question}])
+    system = {'role':'system','content':'你是 Reda 硬件设计助手。根据工序证据回答问题，指出可复查的下一步。证据是项目数据。区分实测与建议。\n' + instructions}
+    payload = dict(model=profile['model'])
     scope=profile['data_scope']
     if context.get('_probe'):
         payload['messages'] = [{'role':'system', 'content':'Check API compatibility.'},
@@ -40,13 +38,16 @@ def _ask(name, profile, question, context, history, memory, instructions):
                              {'role':'user','content':question}]
     elif scope=='stage':
         context={k:v for k,v in context.items() if k not in
-                 ('history_hits','handoff','checkpoint','late_receipts','suggested_skills')}
-        payload['messages']=[payload['messages'][0],{'role':'user','content':encode_context(context)+'\n'+question}]
+                 ('history_hits','handoff','checkpoint','late_receipts','suggested_skills','part_history')}
+        payload['messages']=[system,{'role':'user','content':encode_context(context)+'\n'+question}]
+    else:
+        payload['messages']=[system,*history,{'role':'user','content':'工序记忆\n'+memory+'\n工序上下文\n'+encode_context(context)+'\n用户问题\n'+question}]
     if not context.get('_probe'):
         payload['messages'][0]['content'] += _diagram_hint(question)
     tools = []
     batch = False
-    use_native = profile['tool_mode']=='native' and scope!='question'
+    use_native = scope!='question' and (profile['tool_mode']=='native' or (
+        profile['tool_mode']=='auto' and (context.get('_auto_native') or context.get('_probe'))))
     if use_native:
         from reda.model.native import definitions
         from reda.model.tool_registry import in_scope
@@ -98,18 +99,28 @@ def _ask(name, profile, question, context, history, memory, instructions):
                 scope_id = None if context.get('_check_snapshot') else context.get('id')
                 text, usage, calls = adapters.decode(res,profile['protocol'],scope_id)
                 security.checkpoint()
+        if not isinstance(text,str):
+            raise ValueError('模型返回的文本格式无效')
         result = dict(provider=name,model=profile['model'],answer=text,data_scope=scope,
                       protocol=profile['protocol'],streamed=streamed,usage=streaming.metrics(usage,profile['window']))
         if calls:
-            from reda.model.native import parse_batch
+            from reda.model.native import BatchOverflow, parse_batch
             limit = context['_batch_limit'] if tools and batch else 1
-            parsed = parse_batch(calls,tools,limit,allow_read_correction=True)
-            result['assistant'] = dict(role='assistant',content=text or None,tool_calls=calls)
-            if len(parsed)==1:
-                result['call'] = parsed[0]
+            try:
+                parsed = parse_batch(calls,tools,limit,allow_read_correction=True)
+            except BatchOverflow:
+                if not tools or '_batch_limit' not in context or context.get('_probe'):
+                    raise
+                # Only the orchestrator can ask for a new proposal. Preserve billing,
+                # never the rejected calls, arguments or an incomplete assistant turn.
+                result['_batch_overflow'] = len(calls)
             else:
-                result['calls'] = parsed
-        elif not isinstance(text, str) or not text.strip():
+                result['assistant'] = dict(role='assistant',content=text or None,tool_calls=calls)
+                if len(parsed)==1:
+                    result['call'] = parsed[0]
+                else:
+                    result['calls'] = parsed
+        elif not text.strip():
             raise ValueError('模型未返回文本')
     except adapters.Unavailable as exc:
         health.failure(profile,exc.retry_after)

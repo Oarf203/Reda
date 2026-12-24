@@ -81,7 +81,7 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             from reda.model import agent_tasks
             if name.startswith('task_'):
                 def invoke(tool, params):
-                    budget.attempts += 1
+                    budget.consume(reserved=1)
                     return execute(run, tool, params, scope, allowed=allowed, spec=spec,
                                    snapshot=snapshot, pages=pages, directory=directory,
                                    wake=wake, budget=budget, context=context)
@@ -96,9 +96,11 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         if name == 'memory_search':
             from reda.model.recall import retrieve
             return retrieve(project, stage, args)
-        if name == 'lookup_record' and master:
-            from reda.pipeline.shared import operate
-            return operate(project, stage, name, args)
+        if name == 'lookup_record':
+            record = (stage_tools.shared.operate(project,stage,name,args) if master else
+                      stage_tools.execute(project,stage,name,args))
+            snapshot.pin_record(record['key'],record['current_version'])
+            return record
         if master:
             number, task = args.get('stage'), args.get('task')
             if name not in ('delegate','delegate_background') or not isinstance(number, str) or number not in directory or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
@@ -112,7 +114,7 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             if name=='delegate_background':
                 from reda.model.jobs import enqueue
                 queued=enqueue(project,target,task)
-                return {'stage':number,'name':title,'id':queued['id'],'state':'queued'}
+                return dict(queued,stage=number,name=title)
             worker = wake(target,task)
             from reda.model.recall import brief
             context['shared'] = brief(stage_tools.shared.operate(project,stage),task)
@@ -139,6 +141,13 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         if name in ('find_device','find_devices'):
             if run.deadline-time.monotonic()<1:
                 raise TimeoutError('本轮已无查料时间')
+            if name=='find_devices':
+                from .part_queries import lookup
+                def search(params):
+                    return stage_tools.execute(project,stage,name,params,deadline=run.deadline)
+                history = pages.device_history() if ('query_detail' in allowed and
+                          'query_detail' not in preferences(project,stage)['disabled']) else {}
+                return pages.cache(name,lookup(project,stage,args,history,search))
             return pages.cache(name,stage_tools.execute(project,stage,name,args,deadline=run.deadline))
         if name in ('board_query','read_input','pcb_quality'):
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
@@ -161,19 +170,18 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         return tool_errors.classify(name,error)
 
 
-def retry_read(outcome, budget, reserved, deadline, current, updates, number, attempt, name, args):
+def retry_read(outcome, budget, reserved, current, updates, number, attempt, name, args):
     receipt,elapsed = outcome
     attempts = 1
-    budget.attempts += 1
-    # Reserve one attempt for every remaining call in this batch.
+    budget.consume(reserved=reserved)
     if (isinstance(receipt,tool_errors.Failure) and receipt['code']=='transient_read'
-            and budget.limit-budget.attempts > reserved and time.monotonic()<deadline):
+            and budget.remaining > reserved and time.monotonic()<budget.deadline):
         security.checkpoint()
         if not current():
             return None
         retry_start = time.monotonic()
-        if retry_start<deadline:
-            budget.attempts += 1
+        if retry_start<budget.deadline:
+            budget.consume(reserved=reserved)
             attempts += 1
             updates.emit(number,'retrying',attempts=attempts)
             receipt = attempt(name,args)

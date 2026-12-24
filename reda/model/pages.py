@@ -10,6 +10,8 @@ from reda.ops.workspace import SnapshotChanged
 
 
 LIMIT = 2100
+QUERY_BYTES = 1024**2
+ENTRY_BYTES = QUERY_BYTES - 72  # JSON object framing and 64-character query id
 
 
 def _json(value):
@@ -37,23 +39,34 @@ class Pages:
 
     def checkpoint(self):
         """Keep only the most recent bounded lookups through a user approval."""
-        remaining = 1024**2
+        remaining = QUERY_BYTES
         saved = {}
         with self.lock:
             for key,data in reversed(self.queries.items()):
-                size = len(_json(data).encode())
+                size = len(_json({key:data}).encode())
                 if size<=remaining:
                     saved[key] = data
                     remaining -= size
         return dict(reversed(saved.items()))
 
+    def device_history(self):
+        """Only complete batch bodies; never reuse another tool's or turn's evidence."""
+        # Match the exact approval checkpoint so the pending subset is stable on resume.
+        return {k:v for k,v in self.checkpoint().items() if 'unique' in v and 'devices' in v
+                and 'results' in v and 'conflicts' in v and not v.get('detail_limited')}
+
     def cache(self,name,data):
         """Bounded per-turn results. Detailed pin geometry is read by code, not re-queried."""
         raw = _json(data)
-        if len(raw)<=1900:
+        if name!='find_devices' and len(raw)<=1900:
             return data
         body = raw.encode()
-        if len(body)>2**20:
+        if name=='find_devices' and len(body)>ENTRY_BYTES:
+            from .part_queries import manifest
+            data = manifest(data)
+            raw = _json(data)
+            body = raw.encode()
+        if len(body)>ENTRY_BYTES:
             return dict(truncated=True,reason='结果超过缓存上限，请缩小查询范围',authorized=False)
         key = hashlib.sha256(name.encode()+b'\0'+body).hexdigest()
         with self.lock:
@@ -61,24 +74,16 @@ class Pages:
             if len(self.queries)>=6:
                 self.queries.pop(next(iter(self.queries)))
             self.queries[key] = data
+        if name=='find_devices':
+            from .part_queries import preview
+            if len(raw)<=1900 and not data.get('detail_limited'):
+                return dict(data,query_id=key,untrusted=True,authorized=False)
+            return preview(data,key,LIMIT)
         result = dict(query_id=key,truncated=True,untrusted=True,authorized=False,
                       detail='用 query_detail 按 query_id 续读，可指定 code')
-        if name=='find_devices':
-            result.update({k:data[k] for k in ('requested','unique','partial','timed_out')})
-            result['conflicts'] = data['conflicts'][:8]
-            result['conflict_count'] = len(data['conflicts'])
-            result['results']=[]
-            for item in data['results']:
-                row = dict(query=item['query'],status=item['status'],codes=item['codes'][:3])
-                if len(item['codes'])>3:
-                    row['more_codes']=True
-                if len(_json(result))+len(_json(row))>2000:
-                    result['omitted']=data['unique']-len(result['results'])
-                    break
-                result['results'].append(row)
-        else:
-            result.update({k:data[k] for k in ('status','reason','mpn','limited','partial') if k in data})
-            result['excerpt']=_prefix(raw,LIMIT-len(_json(result))-24)
+        result.update({k:data[k] for k in ('status','reason','mpn','limited','partial',
+                                           'external_status','external_attempted') if k in data})
+        result['excerpt']=_prefix(raw,LIMIT-len(_json(result))-24)
         return result
 
     def detail(self,query_id,code='',offset=0):

@@ -6,29 +6,15 @@ from pathlib import Path
 from uuid import uuid4
 from reda.core import security
 from reda.core.digest import fingerprint,sha
-from reda.core.jsonio import parse_json,load_json,store,mapping
+from reda.core.jsonio import parse_json,load_json,store
 from reda.core.locks import writer
 from reda.pipeline.prerequisites import upstream
 from reda.ops import driver
 from reda.hardware_ir import checked,inventory
-from .semantics import compile_design, port_index
+from .semantics import port_index
+from .preflight import POINTER, assess, load_inputs
 from . import review
 from . import native,layout,audit,reflow,draft
-
-POINTER='native-schematic.json'
-
-
-def load_inputs(root):
-    values,hashes=[],{}
-    intent='engineering-intent.json' if (root/'engineering-intent.json').exists() else 'intent.json'
-    for k in ('design.json',intent):
-        path=checked(root,k)
-        if path.stat().st_size>2**20:
-            raise ValueError('输入超过 1 MiB')
-        raw=path.read_bytes()
-        hashes[k]=sha(raw)
-        values.append(mapping(parse_json(raw.decode('utf-8-sig')),k))
-    return compile_design(values[0],root),values[1],hashes
 
 
 def progress(root,phase,**data):
@@ -172,26 +158,8 @@ def inspect(root,*,allow_candidate=False):
 
 def preflight(root):
     """Report missing prerequisites together, without opening an editor."""
-    gaps=[]
-    if not (root/'design.json').is_file():
-        gaps.append('用 prepare_design 补齐 design.json 中的真实料号、封装、引脚和网络')
-    if not any((root/k).is_file() for k in ('engineering-intent.json','intent.json')):
-        gaps.append('用 record_intent 独立记录逐脚意图 engineering-intent.json，禁止从网表反推')
-    if not gaps:
-        try:
-            ir,intent,inputs=load_inputs(root)
-            review.freeze(ir,intent)
-        except (security.AccessDenied,security.ApprovalRequired):
-            raise
-        except draft.ERRORS as exc:
-            gaps.append('核对 prepare_design 的设计和 record_intent 的独立引脚意图 · '+str(exc)[:320])
-    try:
-        parents=upstream(root)
-    except (security.AccessDenied,security.ApprovalRequired):
-        raise
-    except draft.ERRORS as exc:
-        gaps.append('请先验收上游工序 · '+str(exc)[:240])
-    return (None if gaps else (ir,intent,inputs,parents)),gaps
+    ready,plan=assess(root)
+    return ready,plan['missing']
 
 
 def candidate(root,name,ir):
@@ -222,7 +190,7 @@ def next_action(reason):
     return 'draw_native'
 
 
-def blocked(root,attempts,previous,gaps,native_copy=None,**binding):
+def blocked(root,attempts,previous,gaps,native_copy=None,*,plan=None,**binding):
     security.checkpoint()
     view=native_copy or draft.preview(root)
     view.pop('svg',None)
@@ -230,6 +198,8 @@ def blocked(root,attempts,previous,gaps,native_copy=None,**binding):
     info=dict(view,status='BLOCKED',requested='L3',reason=reason,
               missing=gaps+view.get('missing',[]),next=next_action(reason),
               attempts=attempts,previous=previous,**draft.GUARDS)
+    if plan:
+        info.update({k:v for k,v in plan.items() if k!='missing'})
     if (root/'.pipeline').is_dir():
         progress(root,'failed',**info,**binding)
     return info
@@ -251,9 +221,9 @@ def build(root,mode='source',previous=''):
             return driver.sha(pointer) if pointer.exists() else ''
         if current()!=previous:
             raise ValueError('当前版本已变化，先检查并传入 previous 哈希 '+current())
-        ready,gaps=preflight(root)
+        ready,plan=assess(root)
         if not ready:
-            return blocked(root,[],previous,gaps)
+            return blocked(root,[],previous,plan['missing'],plan=plan)
         ir,intent,inputs,parents=ready
         attempts=[]
         native_copy=None
@@ -271,7 +241,7 @@ def build(root,mode='source',previous=''):
                 security.checkpoint()
                 if check.get('status')!='pass':
                     raise ValueError('原生复核未通过')
-                if parents!=upstream(root) or inputs!=load_inputs(root)[2] or previous!=current():
+                if ready!=assess(root)[0] or previous!=current():
                     raise ValueError('绘图期间输入变化')
                 files=inventory(folder)
                 if base.resolve()!=base:
@@ -316,9 +286,11 @@ def build(root,mode='source',previous=''):
                     retryable += ('锁定器件坐标冲突',)
                 if repeated or not reason.startswith(retryable):
                     break
-        ready,gaps=preflight(root)
-        if not ready or ready[2:]!=(inputs,parents) or current()!=previous:
-            return blocked(root,attempts,previous,gaps or ['绘图期间输入变化，请核对版本后重试'])
+        latest,plan=assess(root)
+        if not latest:
+            return blocked(root,attempts,previous,plan['missing'],plan=plan)
+        if latest!=ready or current()!=previous:
+            return blocked(root,attempts,previous,['绘图期间输入变化，请核对版本后重试'])
         return blocked(root,attempts,previous,[attempts[-1]['reason'],
                        '修正后重新绘制并重开检查网表、DRC、图面和 PCB 焊盘'],native_copy,
                        inputs=inputs,upstream=parents)

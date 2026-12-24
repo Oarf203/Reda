@@ -135,7 +135,11 @@ def _execute(project,stage,name,args,snapshot):
         return workspace.move(project,args,snapshot=snapshot)
     if name in ('find_device','record_intent','prepare_design','draw_draft','draw_native','audit_native'):
         from reda.schematic.tools import execute as native_execute
-        return native_execute(project,name,args)
+        result=native_execute(project,name,args)
+        if name=='prepare_design' and stage=='P4':
+            from reda.schematic.preflight import assess, guide
+            return guide(result,assess(project.resolve())[1])
+        return result
     if name=='generate_schematic':
         from reda.ops.schematic_generation import generate
         return generate(project,args['wiring'])
@@ -157,7 +161,11 @@ def _execute(project,stage,name,args,snapshot):
     if registry.TOOLS[name].group!='check':
         raise ValueError('缺少工序工具执行入口')
     state = stages.run(project, stage)
-    return {key:state[key] for key in ('id','status','requires','evidence') if key in state}
+    result={key:state[key] for key in ('id','status','requires','evidence') if key in state}
+    if stage=='P4' and name=='check_netlist' and state['status'] in ('blocked','failed'):
+        from reda.schematic.preflight import assess, guide
+        return guide(result,assess(project.resolve())[1])
+    return result
 
 
 def request_from(answer):

@@ -36,6 +36,12 @@ def dashboard(action, project='', stage='', artifact=''):
         return resume(directory,stage,artifact,retry=jobs.manage,handle=conversations.handle)
     if action.startswith('security_'):
         if project and (directory.parent!=root or directory.name!=project):raise ValueError('无效项目')
+        if action in ('security_grant_preview','security_grant'):
+            from reda.core.jsonio import parse_json
+            from reda.model.project_security import project_grants
+            if not project or recycle.hidden(directory):
+                raise ValueError('请先选择有效项目')
+            return project_grants(directory,action,parse_json(artifact or '{}'))
         result=security.manage(directory, stage or 'project',action,json.loads(artifact or '{}'))
         if project and action=='security_view':
             from reda.model.continuations import annotate
@@ -140,6 +146,25 @@ def _dashboard(action, project='', stage='', artifact=''):
         return result
     if recycle.hidden(directory):
         raise ValueError('项目已移入回收站')
+    if action == 'stage_list':
+        return [dict(id=key, name=name, number=number)
+                for number,(key,name) in stages.catalog.directory(directory).items()]
+    if action == 'decision_page':
+        from reda.engine.project_view import decision_page
+        return decision_page(directory, artifact)
+    if action in ('view','deliverables'):
+        from reda.engine.project_view import overview
+        return overview(directory, known_revision=artifact if action=='deliverables' else '')
+    if action == 'stage_templates':
+        from reda.pipeline import templates
+        return templates.list_all()
+    if action in ('review_preview','review_submit'):
+        from reda.pipeline import human_review
+        from reda.core.jsonio import parse_json
+        if action=='review_preview':
+            return human_review.preview(directory,stage)
+        with security.guard(directory,stage,'project',action,artifact):
+            return human_review.submit(directory,stage,parse_json(artifact))
     if action in ('design_model','reuse_plan','reuse_save','workbench_status',
                   'module_register','module_list','parts_review','synthesis_plan','synthesis_publish',
                   'engineering_check','engineering_native','schematic_plan','schematic_apply',
@@ -254,9 +279,6 @@ def _dashboard(action, project='', stage='', artifact=''):
         return card
     if action == 'purge_stage':
         return stages.catalog.purge(directory, stage)
-    if action == 'stage_templates':
-        from reda.pipeline import templates
-        return templates.list_all()
     if action == 'stage_audit':
         return stages.catalog.audit(directory, artifact or 100)
     if action in ('engineering_session','engineering_apply_candidate'):
@@ -275,33 +297,6 @@ def _dashboard(action, project='', stage='', artifact=''):
     if action == 'engineering_progress':
         from reda.pipeline.progress import report
         return report(directory,artifact or 'engineering')
-    if action == 'view':
-        from reda.pipeline.progress import reviewed_states
-        states = reviewed_states(directory)
-        for state in states:
-            card = stages.card_for(directory,state['id'])
-            state['custom'] = state['id'] not in stages.IDS
-            state['name'] = card['name'] if state['custom'] else stages.catalog.NAMES[stages.IDS.index(state['id'])]
-            state['number'] = stages.catalog.label(state['id'],directory)
-            state['rule'] = card['rule']
-            state['template'] = card.get('template') or (stages.catalog.BUILTIN_KEYS.get(state['id']) if state['id'] in stages.catalog.BUILTIN_KEYS else 'review')
-            if state['id']=='P4':
-                marker=directory/'native-schematic.json'
-                state['can_draw']=(directory/'design.json').is_file() and any(
-                    (directory/k).is_file() for k in ('engineering-intent.json','intent.json'))
-                if marker.resolve()==marker and marker.is_file():
-                    from reda.ops.driver import sha
-                    state['current_revision']=sha(marker)
-            if state.get('native_revision') and state['id'] in ('P4','P5'):
-                files=['design.json','native-schematic.json'] if state['id']=='P4' else [
-                    next((k for k in state.get('artifacts',{}) if k.endswith('/parts.csv')),'parts.csv'),'reviews/P5.json']
-                state['rule']=dict(state['rule'],files=files)
-        ledger = directory / '.pipeline/ledger.jsonl'
-        from reda.engine.files import deliverable_index
-        return dict(stages=states,deliverables=deliverable_index(directory),
-                    files=sorted(str(f.relative_to(directory)) for f in directory.rglob('*.eprj3')
-                    if f.relative_to(directory).parts[0] not in ('.pipeline','native-attempts')),
-                    decisions=[json.loads(line) for line in ledger.read_text(encoding='utf8').splitlines() if line.strip()])
     if action in ('version_status','version_mode','version_save','version_files','version_preview','version_diff','version_restore'):
         from reda.engine.versions import manage
         return manage(directory, action, json.loads(artifact) if artifact else {})
@@ -324,7 +319,7 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export') and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export','security_grant','review_submit') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
                 raise ValueError('请求输入超过 512 KiB')

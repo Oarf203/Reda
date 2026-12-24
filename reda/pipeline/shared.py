@@ -44,6 +44,18 @@ def inputs(project, stage):
     return input_versions(operate(project, stage),stage)
 
 
+def heads_current(project, expected):
+    """Check only the keys actually opened by the agent; discovery isn't a citation."""
+    if not expected:
+        return True
+    try:
+        with db_session(shared_drafts.database_path(project), readonly=True) as db:
+            return all(db.execute('SELECT max(version) FROM records WHERE key=?',(key,)).fetchone()[0]==version
+                       for key,version in expected.items())
+    except sqlite3.Error:
+        return False
+
+
 def input_versions(view, stage):
     versions = {r['key']:r['version'] for r in view['dependencies']}
     heads = {r['key']:r['version'] for r in view['records']}
@@ -96,6 +108,10 @@ def operate(project, stage, action='shared_status', args=None):
             tracked = {r['stage'] for r in refs} | {r['owner'] for r in heads.values()}
             return dict(untracked_stages=[s for s in ids(project) if s not in tracked] if stage=='project' else [],
                         records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],
+                        # lookup_record already accepts any shared key. Advertise locators, not other
+                        # agents' transcripts, proposed values or implicit downstream dependencies.
+                        discoverable=[dict(key=k,version=v['version'],owner=v['owner'])
+                                      for k,v in heads.items() if stage!='project' and v['owner']!=stage and k not in visible],
                         facts=list(facts.values()), changes=result,
                         dependencies=[r for r in refs if stage=='project' or r['stage']==stage])
         key = args.get('key',''); head=heads.get(key)
@@ -103,7 +119,7 @@ def operate(project, stage, action='shared_status', args=None):
             if not head: raise ValueError('未知记录')
             row = db.execute('SELECT * FROM records WHERE key=? AND version=?',(key,args.get('version',head['version']))).fetchone()
             if not row: raise ValueError('未知版本')
-            return dict(row)
+            return dict(row,current_version=head['version'],historical=row['version']!=head['version'])
         if action == 'publish_record':
             if not isinstance(key,str) or not re.fullmatch(r'[\w.-]{1,80}',key) or head:
                 raise ValueError('编号无效或已有版本，请提出变更')
