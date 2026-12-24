@@ -8,7 +8,18 @@ from reda.core.digest import policy_digest
 from reda.core.preferences import preferences
 from reda.pipeline import stages, shared
 from . import providers, segments
-from .thread_store import connection
+from .thread_store import RETRYABLE, connection
+
+
+class ExpiredContinuation(ValueError):
+    """An approved retry must not fall back to a fresh model call."""
+
+
+def available(db, identifier):
+    # A long-lived grant may still be valid when its short checkpoint expired.
+    return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='continuations'").fetchone()
+                and db.execute('SELECT 1 FROM continuations WHERE id=? AND expires>?',
+                               (identifier,int(time.time()))).fetchone())
 
 
 def _install(db):
@@ -58,7 +69,8 @@ def save(project, stage, paused, snapshot, route, payload, history, segment, las
     snapshot.validate()
     body = json.dumps(dict(stage=stage,ancestors=active[4],task=active[3],route=route,
                       model_digest=_route_digest(route),inputs=_inputs(project,stage),
-                      sources=snapshot.sources,boards=sorted(snapshot.files) if snapshot.all_boards else None,
+                      sources=snapshot.sources,record_heads=snapshot.record_heads,
+                      boards=sorted(snapshot.files) if snapshot.all_boards else None,
                       payload={k:payload[k] for k in ('question','provider','once','drawing') if k in payload},
                       segment=segment,last=last,history=history,frame=frame,job=job_id,dispatch=dispatch_id),
                       ensure_ascii=False,allow_nan=False)
@@ -111,6 +123,10 @@ def resume(project,stage,identifier,*,retry,handle):
                 raise ValueError('对话已有新消息或换段，请先核对已执行步骤')
         if _inputs(project,stage)!=state['inputs'] or _route_digest(state['route'])!=state['model_digest']:
             raise ValueError('工序输入或模型已变化，不能沿用旧审批续跑')
+        if not state['job'] and stage in ('project','P4','P5') and 'current_draft' in state['frame']['context']:
+            from reda.schematic import draft
+            if state['frame']['context']['current_draft']!=draft.head(project):
+                raise ValueError('草图已变化，不能沿用旧审批续跑')
         snapshot = EngineeringSnapshot(project)
         for file,digest in state['sources'].items():
             snapshot.pin_input(file,digest)
@@ -124,19 +140,38 @@ def resume(project,stage,identifier,*,retry,handle):
         security.checkpoint()
         # Claim before any side effects; never automatically unlock after an
         # ambiguous failure. The original gate still consumes the actual grant.
-        with security.database() as db:
-            if raw!=_get(db,project,stage,identifier):
-                raise ValueError('任务已变化')
-            if state['job']:
-                db.execute("""INSERT OR REPLACE INTO retry_frames SELECT ?,id,expires,body
-                              FROM continuations WHERE id=?""",(state['job'],identifier))
-            db.execute('DELETE FROM continuations WHERE id=?',(identifier,))
-            security.log(db,security.key(project),stage,'continue_run',identifier,'claimed')
+        def claim():
+            with security.database() as db:
+                if raw!=_get(db,project,stage,identifier):
+                    raise ValueError('任务已变化')
+                if state['job']:
+                    db.execute("""INSERT OR REPLACE INTO retry_frames SELECT ?,id,expires,body
+                                  FROM continuations WHERE id=?""",(state['job'],identifier))
+                db.execute('DELETE FROM continuations WHERE id=?',(identifier,))
+                security.log(db,security.key(project),stage,'continue_run',identifier,'claimed')
         if state['job']:
-            return retry(project,'retry_job',state['job'])
+            # The queue owns the project write transaction. A busy queue or
+            # stale dependency must not consume the one available checkpoint.
+            return retry(project,'retry_job',state['job'],resume=(identifier,claim))
+        claim()
         with security.guard(project,stage,'analysis','ask',[stage,identifier]):
             return handle(project,stage,'ask',state['payload'],snapshot_task=snapshot,
                           continuation=state)
+
+
+def cancel_background(project,stage,root_id,identifier):
+    """Discard only the exact local pause. Never revoke a wider project grant."""
+    with security.database() as db:
+        _install(db)
+        rows = db.execute("""SELECT c.id,c.body FROM continuations c JOIN approvals a USING(id)
+                           WHERE a.project=? AND a.agent=? AND a.task=?""",
+                          (security.key(project),stage,root_id)).fetchall()
+        for row in rows:
+            if json.loads(row['body']).get('job')!=identifier:
+                continue
+            db.execute('DELETE FROM continuations WHERE id=?',(row['id'],))
+            db.execute("UPDATE approvals SET state='cancelled' WHERE id=? AND state IN ('pending','once')",(row['id'],))
+            security.log(db,security.key(project),stage,'cancel_job',row['id'],'cancelled')
 
 
 def background(project,identifier,stage,root_id):
@@ -144,20 +179,26 @@ def background(project,identifier,stage,root_id):
     if root_id==identifier:
         return None
     with closing(connection(project)) as db:
-        job = db.execute("""SELECT retry_of,task,provider FROM jobs JOIN dispatches USING(id)
-                            WHERE id=? AND state='running' AND target=?""",(identifier,stage)).fetchone()
+        job = db.execute("""SELECT j.retry_of,d.task,j.provider,parent.state AS previous,p.approval
+                            FROM jobs j JOIN dispatches d USING(id) LEFT JOIN jobs parent ON parent.id=j.retry_of
+                            LEFT JOIN job_pauses p ON p.id=parent.id
+                            WHERE j.id=? AND j.state='running' AND d.target=?""",(identifier,stage)).fetchone()
     if not job:
         raise ValueError('重试任务已取消或不匹配')
+    if job['previous']!='resumed':
+        if job['previous'] not in RETRYABLE:
+            raise ExpiredContinuation('原任务不可重试')
+        return None
     with security.database() as db:
         _install(db)
         row = db.execute("""SELECT r.body,a.state,a.epoch,a.expires FROM retry_frames r
                            JOIN approvals a ON a.id=r.id WHERE r.original=? AND a.project=?
-                           AND a.agent=? AND a.task=?""",
-                         (job['retry_of'],security.key(project),stage,root_id)).fetchone()
+                           AND a.agent=? AND a.task=? AND r.id=?""",
+                         (job['retry_of'],security.key(project),stage,root_id,job['approval'])).fetchone()
         if not row:
-            return None
+            raise ExpiredContinuation('续跑断点已失效，不能从头重复执行')
         if row['state'] not in ('once','task','project') or row['expires']<=time.time():
-            raise ValueError('续跑授权已失效')
+            raise ExpiredContinuation('续跑授权已失效')
         state = json.loads(row['body'])
         db.execute("DELETE FROM retry_frames WHERE original=?",(job['retry_of'],))
     security.ensure(row['epoch'])

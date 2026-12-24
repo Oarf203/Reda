@@ -246,7 +246,7 @@ class SchedulerTests(unittest.TestCase):
             return self.reply
         self.ask.side_effect = gated
         self.submit()
-        blocked = self.run_target('P1','failed')
+        blocked = self.run_target('P1','approval_required')
         self.run_target('P2')
         self.assertEqual(self.submit()['items'][0]['status'],'approval_required')
         self.assertEqual(self.start.call_count,2)

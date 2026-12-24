@@ -29,11 +29,16 @@ def _manifest(project):
         return result
 
 
-def deliverable_index(project):
+def deliverable_index(project, *, states=None):
     """Index existing drafts and template outputs, without creating or approving them."""
+    from reda.pipeline.progress import reviewed_states
     project = Path(project).resolve()
     manifest = _manifest(project)
-    names = dict(directory(project).values())
+    if states is None:
+        states = reviewed_states(project) if (project/'.pipeline/P0.json').is_file() else []
+    checks = {s['id']: s for s in states}
+    names = ({s['id']:s['name'] for s in states} if states and all('name' in s for s in states)
+             else dict(directory(project).values()))
     names['project'] = '项目'
     result = []
     for stage in dict.fromkeys([*names, *manifest]):
@@ -52,12 +57,10 @@ def deliverable_index(project):
         if stage=='P4':
             outputs.extend(('design.json','native-schematic.json'))
         for relative in dict.fromkeys((primary, alternate, *outputs)):
-            if relative.startswith('reviews/'):
+            if relative.startswith('reviews/') or not (project/relative).is_file():
                 continue
             try:
                 file = checked_path(project, relative)
-                if not file.is_file():
-                    continue
                 with file.open('rb') as stream:
                     digest = hashlib.file_digest(stream, 'sha256').hexdigest()
                 size = file.stat().st_size
@@ -68,8 +71,14 @@ def deliverable_index(project):
                 status = 'draft' if expected == digest else 'modified'
                 if stage=='P1' and relative=='refs/refs.md' and status=='modified' and (project/'refs/selected.json').is_file():
                     status = 'manual'
+            row = checks.get(stage, {})
+            recorded = row.get('artifacts', {}).get(relative)
+            verification = 'unverified'
+            if recorded and (row.get('evidence') or {}).get('status') == 'pass':
+                current = row.get('engineering', {}).get('verification') == 'PASS' and recorded == digest
+                verification = 'current' if current else 'stale'
             result.append(dict(stage=stage, title=names.get(stage, stage), name=file.name,
-                               path=relative, bytes=size, sha256=digest, status=status,
+                               path=relative, bytes=size, sha256=digest, status=status, verification=verification,
                                alternate=relative == alternate, versions=versions if status == 'draft' else {}))
     if 'P4' in names:
         from reda.schematic import draft
@@ -79,7 +88,7 @@ def deliverable_index(project):
                 file = checked_path(project,drawing['file'])
                 result.append(dict(stage='P4',title=drawing['level']+' 预审图',name=file.name,
                                    path=drawing['file'],bytes=file.stat().st_size,sha256=drawing['sha256'],
-                                   status='draft',alternate=False,versions={},preview='schematic'))
+                                   status='draft',verification='unverified',alternate=False,versions={},preview='schematic'))
         except draft.ERRORS:
             # The schematic panel explains a stale/damaged drawing. Never offer
             # a direct image shortcut for a file without a verified source.

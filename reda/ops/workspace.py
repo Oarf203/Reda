@@ -196,6 +196,7 @@ class EngineeringSnapshot:
         self.groups = {}
         self.sources = {}
         self.dependencies = {}
+        self.record_heads = {}
         self.stale = False
 
     def _load(self, key):
@@ -275,9 +276,13 @@ class EngineeringSnapshot:
         if self.sources.setdefault(key,digest) != digest:
             self.stale = True
 
+    def pin_record(self, key, version):
+        if self.record_heads.setdefault(key,version)!=version:
+            self.stale = True
+
     @property
     def active(self):
-        return self.all_boards or bool(self.boards) or bool(self.sources)
+        return self.all_boards or bool(self.boards) or bool(self.sources) or bool(self.record_heads)
 
     def _current(self):
         from reda.pipeline import shared
@@ -296,7 +301,8 @@ class EngineeringSnapshot:
         for key,digest in self.sources.items():
             if driver.sha(_checked(project,project/key)) != digest:
                 return False
-        return all(shared.inputs(project,stage)==versions for stage,versions in self.dependencies.items())
+        return (shared.heads_current(project,self.record_heads) and
+                all(shared.inputs(project,stage)==versions for stage,versions in self.dependencies.items()))
 
     def validate(self):
         if not self.active:

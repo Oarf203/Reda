@@ -70,9 +70,15 @@ def _compact(value):
     if len(raw)<=2200:
         return value
     summary = dict(truncated=True)
-    for key in ('query_id','evidence_id','status','authorized','snapshot','revision','request','plan_id','id','state','next_offset','batch','partial','timed_out','reason','level','file'):
-        if isinstance(value,dict) and key in value and len(json.dumps(value[key],ensure_ascii=False))<=105:
+    for key in ('query_id','evidence_id','status','authorized','snapshot','revision','sha256','scope','request','plan_id','id','state','next_offset','batch','partial','timed_out','reason','level','file','untrusted','next_check','production','release','next'):
+        if not isinstance(value,dict) or key not in value or len(json.dumps(value[key],ensure_ascii=False))>105:
+            continue
+        if len(json.dumps({**summary,key:value[key]},ensure_ascii=False))<=1700:
             summary[key] = value[key]
+    if isinstance(value,dict):
+        counts = {k:len(value[k]) for k in ('failures','issues','missing','changed','blockers','candidates','results') if isinstance(value.get(k),list)}
+        if counts:
+            summary['counts'] = counts
     summary['excerpt'] = raw[:1850]
     while len(json.dumps(summary,ensure_ascii=False))>2200:
         summary['excerpt'] = summary['excerpt'][:len(summary['excerpt'])*9//10]
@@ -82,11 +88,15 @@ def _compact(value):
 def _brief(step):
     value = step['result']
     if isinstance(value,dict) and value.get('query_id') and len(json.dumps(value,ensure_ascii=False))>700:
+        if step['tool']=='find_devices' and 'results' in value:
+            from .part_queries import preview
+            return preview(value,value['query_id'],700)
         return dict(abridged=True,**{k:value[k] for k in ('query_id','status','partial','reason','untrusted',
-                    'snapshot','next_offset','authorized','unique','timed_out') if k in value})
+                    'snapshot','revision','sha256','next_offset','authorized','unique','timed_out','external_status',
+                    'external_attempted','counts','release','production','unresolved','detail_limited') if k in value})
     if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>700:
         keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',
-                'batch','next_check','trial_review','production','sample')
+                'batch','next_check','trial_review','production','sample','counts','release','reason','untrusted')
         return dict(abridged=True,**{k:value[k] for k in keys if k in value})
     if (step['tool'] not in ('read_input','board_query') or step['status']!='completed'
             or 'fragment' in value or len(json.dumps(value,ensure_ascii=False))<800):
@@ -125,7 +135,7 @@ def _model_wire(wire,steps):
             if batches>=2:
                 brief = _brief(steps[index])
                 if brief is not steps[index]['result']:
-                    output[i] = dict(message,content=json.dumps(brief,ensure_ascii=False))
+                    output[i] = dict(message,content=json.dumps(brief,ensure_ascii=False,separators=(',',':')))
     return output
 
 
@@ -187,7 +197,7 @@ def current(snapshot, receipts, updates, result, project, stage):
         return True
     except SnapshotChanged as error:
         for number,step in enumerate(receipts,1):
-            if (step['tool'] in ('board_query','read_input','pcb_quality','delegate','file_read','file_search',
+            if (step['tool'] in ('board_query','read_input','lookup_record','pcb_quality','delegate','file_read','file_search',
                                    'hardware_inspect_hardware','hardware_verify_design','task_plan','task_resume',
                                    'engineering_progress','engineering_decide','hardware_system_check','hardware_engineering_check',
                                    'hardware_screen_parts','hardware_module_plan','hardware_pcb_plan',

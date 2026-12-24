@@ -195,6 +195,21 @@ def current(root):
     return result
 
 
+def head(root):
+    """Small, byte-checked current view, never an SVG or a search match from history."""
+    try:
+        saved = current(root.resolve())
+    except (security.AccessDenied, security.ApprovalRequired):
+        raise
+    except ERRORS:
+        return dict(status='BLOCKED', reason='草图或来源已变化，请重新绘制', **GUARDS)
+    if not saved:
+        return None
+    keys = ('level','status','source','sha256','file','pins','nets','dangling','nc',
+            'blocks','links','authorized','release')
+    return {key:saved[key] for key in keys if key in saved}
+
+
 def preview(root):
     """Read-only projection for the dashboard and failed native attempts."""
     try:
@@ -238,5 +253,11 @@ def draw(project, level='auto', data=None):
                 raise ValueError('草图或输入已变化')
             security.checkpoint()
             marker.parent.mkdir(exist_ok=True)
+            if 'pins' not in graph:
+                previous = head(root)
+                if previous and previous.get('level')=='L1':
+                    # A separate block diagram may be useful. It cannot supersede a pin map.
+                    return dict(result,current=False,retained=previous['sha256'],
+                                note='已另存功能图，当前接线草图仍为 L1')
             store(marker,dict(graph=graph,source=source,input_sha256=digest,sha256=result['sha256']))
         return result

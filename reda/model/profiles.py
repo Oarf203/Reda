@@ -80,7 +80,7 @@ def profile_fields(profile):
     scope=profile.get('data_scope','full')
     if scope not in ('question','stage','full'):raise ValueError('无效的数据范围')
     mode = profile.get('tool_mode','text')
-    if mode not in ('text','native'): raise ValueError('未知工具协议')
+    if mode not in ('text','native','auto'): raise ValueError('未知工具协议')
     limits = {}
     for field, default, low, high in [('max_tools',12,1,64),('max_seconds',300,1,3600),('max_tokens_total',0,0,10000000)]:
         raw = profile.get(field)

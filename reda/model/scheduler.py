@@ -15,7 +15,7 @@ from reda.core.jsonio import parse_json
 from reda.core.locks import Busy
 from reda.core.preferences import preferences
 from reda.model import batches
-from reda.model.thread_store import connection
+from reda.model.thread_store import ACTIVE, connection
 from reda.ops.workspace import EngineeringSnapshot, SnapshotChanged
 from reda.pipeline import shared, stages
 
@@ -127,6 +127,8 @@ def _sources_current(project, row):
         return False
     sources = json.loads(row['sources'])
     snapshot = EngineeringSnapshot(project)
+    for key,version in sources.get('records',{}).items():
+        snapshot.pin_record(key,version)
     for name,digest in sources['files'].items():
         if security.safe_path(project,name)!=project.resolve()/name:
             return False
@@ -170,7 +172,8 @@ class _Snapshot(EngineeringSnapshot):
             raise SnapshotChanged() from exc
         # Save any additional sources read by board_query before the conversation
         # commits 'done', so a simultaneous resubmit never sees an unpinned result.
-        pins = json.dumps(dict(files=self.sources,boards=sorted(self.files) if self.all_boards else None))
+        pins = json.dumps(dict(files=self.sources,records=self.record_heads,
+                               boards=sorted(self.files) if self.all_boards else None))
         if pins != self.saved:
             with self.db:
                 self.db.execute('UPDATE stage_attempts SET sources=? WHERE id=?',
@@ -194,11 +197,6 @@ def snapshot(db, project, identifier, job, files):
     return result
 
 
-def _approval(row):
-    return (row['state']=='failed' and
-            json.loads(row['result'] or '{}').get('reason')=='approval_required')
-
-
 def _prepare(db, project, batch, graph, versions, tasks, providers, epoch):
     prior = _members(db,batch)
     invalid = set()
@@ -208,14 +206,14 @@ def _prepare(db, project, batch, graph, versions, tasks, providers, epoch):
             stale = row['inputs']!=versions[key] or not invalid.isdisjoint(node['parents'])
             if row['state']=='done':
                 stale = stale or row['delivered'] is None or not _sources_current(project,row)
-            if row['state'] in ('queued','running'):
+            if row['state'] in ACTIVE:
                 if stale:
                     raise Busy('旧版分析尚在执行，请等待完成或取消后重新调度')
                 if row['epoch']!=epoch:
                     with security.session(project,key):
                         security.ensure(row['epoch'])
                 continue
-            if not stale and (row['state'] in ('done','cancelled') or _approval(row)):
+            if row['state'] in ('cancelled','rejected','expired') or (not stale and row['state']=='done'):
                 continue
             if row['state'] is None:
                 # No dispatch has used this reservation. Refresh it in place
@@ -244,8 +242,7 @@ def _dispatch(db, project, batch, graph, members, queue, launch):
             state = row['state']
             if state=='done':
                 done.add(key)
-            status = 'approval_required' if _approval(row) else state
-            item.update(id=row['id'],state=state,status=status,reused=True)
+            item.update(id=row['id'],state=state,status=state,reused=True)
             jobs.append(dict(id=row['id'],target=key,state=state,reused=True))
             continue
         try:
@@ -266,7 +263,8 @@ def _dispatch(db, project, batch, graph, members, queue, launch):
             item.update(status='failed',state='failed',reason=str(exc)[:200])
             job['state'] = 'failed'
     active = any(r['status'] in ('queued','running') for r in items)
-    blocked = any(r['status'] in ('blocked','failed','approval_required','cancelled','interrupted')
+    blocked = any(r['status'] in ('blocked','failed','approval_required','ready_to_resume',
+                                  'rejected','expired','cancelled','interrupted')
                   for r in items)
     if blocked:
         state = 'partial' if active or done else 'blocked'
@@ -318,8 +316,7 @@ def submit(project, tasks, directory, batch, *, provider, reconcile, queue, laun
                 raise ValueError('工序目录已变化，请刷新后重新调度')
             batches.reserve(db,batch,_digest(directory,tasks))
             ids = {r[0] for r in db.execute('SELECT id FROM batch_members WHERE batch=?',(batch,))}
-            if ids:
-                reconcile(db,project,members=ids)
+            reconcile(db,project,members=ids)
             members = _prepare(db,project,batch,graph,versions,tasks,providers,epoch)
             return _dispatch(db,project,batch,graph,members,queue,launch)
 

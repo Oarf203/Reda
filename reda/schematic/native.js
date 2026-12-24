@@ -1,5 +1,6 @@
 // Installed adapter. The caller supplies data only.
 const a=__CLI__.args, wait=ms=>new Promise(r=>setTimeout(r,ms));
+const lookupUntil=a.action==='lookup'&&a.lookupBudgetMs ? Date.now()+a.lookupBudgetMs : Infinity;
 const checked=r=>{if(!r?.ok)throw Error(JSON.stringify(r?.error||r));return r.value};
 const control=eda.dmt_EditorControl;
 let project,sch,page,tab;
@@ -48,11 +49,16 @@ if(a.action==='lookup'||a.action==='devices'){
   const codes=a.codes||(/^C[0-9]+$/.test(a.query)?[a.query]:
     (await eda.lib_Device.search(a.query,undefined,undefined,undefined,8,1)).map(d=>d.otherProperty?.['Supplier Part']).filter(Boolean));
   const devices={};
+  let limited=false,attempted=false;
   for(const code of new Set(codes)){
+    // No racing/cancelling LCEDA calls. Yield the verified prefix while
+    // the editor is still usable for the next authorized search term.
+    if(attempted && Date.now()>=lookupUntil){limited=true;break;}
+    attempted=true;
     const dev=await device(await eda.lib_Device.getByLcscIds(code));
     if(dev && dev.code===code)devices[code]=dev;
   }
-  return {devices,missing,board:(await eda.dmt_Pcb.getAllPcbsInfo()).some(b=>b.uuid===a.pcb)};
+  return {devices,missing,...(limited?{limited}:{}),board:(await eda.dmt_Pcb.getAllPcbsInfo()).some(b=>b.uuid===a.pcb)};
 }
 if(a.action==='frame' && a.live){
   await open(a.page);

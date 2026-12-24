@@ -8,7 +8,8 @@ EN = dict(breathing='breathing LED', led='LED', blink='blinking LED', usb_c='USB
           inverter='inverter', full_bridge='full bridge', unipolar_spwm='unipolar SPWM',
           digital_pi='digital PI', charging='charger', lithium='Li-ion',
           temperature_humidity='temperature humidity', oled='OLED', loss_budget='power loss',
-          bluetooth='Bluetooth', wifi='Wi-Fi', wireless='wireless', low_power='low power')
+          bluetooth='Bluetooth', wifi='Wi-Fi', wireless='wireless', low_power='low power',
+          fan='fan', ntc='NTC thermistor')
 TOPOLOGIES = {'full_bridge','unipolar_spwm','digital_pi'}
 DEFER = {'不确定','不知道','以后决定','待定','暂不回答','跳过'}
 
@@ -33,7 +34,8 @@ def _questions(raw, answers):
         ask('function', pending['function'], '决定检索方向和必要模块')
     if (fields.get('usb_c',{}).get('value') and not {'runtime_h','capacity_mah'} & fields.keys()
             and not re.search('只接线|仅插电|拔线后|拔掉.*[亮灭]|无需续航', raw['source']['text'])):
-        ask('runtime', '只接线使用，还是拔线后也要亮？若要续航，电源由什么提供？',
+        run = '亮' if any(fields.get(k,{}).get('value') for k in ('led','breathing','blink')) else '工作'
+        ask('runtime', f'只接线使用，还是拔线后也要{run}？若要续航，电源由什么提供？',
             '决定是否考虑储能、充电和保护')
     if 'isolation' in pending:
         ask('isolation', pending['isolation'], '限制拓扑、供电域与安全间距')

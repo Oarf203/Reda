@@ -20,11 +20,13 @@ PROJECT_TTL = 30 * 86400
 ONCE_ONLY = frozenset(('copy','restore','archive','share','publish'))
 
 
-READ = {'files','view','evidence','archive','thread','shared_status','jobs','library','version_files','version_preview','version_status','version_diff','lookup_record','read_input','memory_search','stage_templates','stage_audit','sim_status','sim_read','sim_models'}
+READ = {'files','view','stage_list','decision_page','deliverables','evidence','archive','thread','shared_status','jobs','library','version_files','version_preview','version_status','version_diff','lookup_record','read_input','memory_search','stage_templates','stage_audit','sim_status','sim_read','sim_models'}
 WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','library_save':'note','stage_dir':'project','add_stage':'project','edit_stage':'project','purge_stage':'archive','sim_plan':'analysis','sim_run':'project','sim_import_model':'project','sim_remove_model':'archive','create':'project','archive_item':'archive','restore_item':'restore','decide_change':'archive','version_mode':'snapshot','version_save':'snapshot','version_restore':'restore','run':'check','retry_job':'dispatch','delegate':'dispatch','delegate_background':'dispatch','publish_record':'project','cite_record':'project','request_change':'note','review_output':'check','resume_change':'check','find_lessons':'share','save_lesson':'share','ask':'analysis'}
 
 
 def classify(name):
+    if name=='review_preview':return 'read'
+    if name=='review_submit':return 'check'
     if name=='archify_preview':return 'analysis'
     if name=='archify_export':return 'project'
     if name in ('engineering_session','draw_draft'):return 'project'
@@ -93,6 +95,7 @@ def database():
         CREATE TABLE IF NOT EXISTS approvals(id TEXT PRIMARY KEY,project TEXT,agent TEXT,action TEXT,resource TEXT,
             digest TEXT,task TEXT,state TEXT,expires INTEGER,epoch INTEGER);
         CREATE TABLE IF NOT EXISTS approval_agents(approval TEXT,agent TEXT,PRIMARY KEY(approval,agent));
+        CREATE TABLE IF NOT EXISTS approval_links(approval TEXT PRIMARY KEY,grant_id TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at INTEGER,project TEXT,agent TEXT,action TEXT,resource TEXT,outcome TEXT);''')
         db.execute('BEGIN IMMEDIATE')
         yield db
@@ -275,7 +278,7 @@ def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
                         SELECT 1 FROM approval_agents WHERE approval=approvals.id AND agent=?)))
                 AND ((? AND (state='project' OR (state='task' AND task=? AND task!='')))
                 OR (state IN ('once','pending','rejected') AND digest=? AND task=?))
-                ORDER BY state='rejected' DESC,state='project' DESC,state='task' DESC,rowid DESC LIMIT 1''',
+                ORDER BY state='rejected' DESC,state='once' DESC,state='project' DESC,state='task' DESC,rowid DESC LIMIT 1''',
                 (project,action,resource,current,now,agent,agent,not _once_only(action,resource),task,digest,task)).fetchone()
             if not row:
                 approval_id = uuid4().hex
@@ -385,7 +388,10 @@ def manage(project,agent,command,args):
         epoch,stopped=db.execute('SELECT epoch,stopped FROM control').fetchone()
         if command=='security_view':
             def rows(sql,params):return [dict(r) for r in db.execute(sql,params)]
-            approvals=rows("SELECT * FROM approvals WHERE project=? AND expires>? AND epoch=? AND state IN ('pending','once','task','project') ORDER BY rowid DESC",(path,now,epoch))
+            approvals=rows("""SELECT a.*,l.grant_id AS covered_by FROM approvals a
+                LEFT JOIN approval_links l ON l.approval=a.id
+                WHERE a.project=? AND a.expires>? AND a.epoch=? AND a.state IN ('pending','once','task','project')
+                ORDER BY a.rowid DESC""",(path,now,epoch))
             for item in approvals:
                 item['once_only']=_once_only(item['action'],item['resource'])
                 if item['agent']=='*':
@@ -407,6 +413,9 @@ def manage(project,agent,command,args):
                 raise ValueError('仅可撤销生效中的授权')
             db.execute('UPDATE approvals SET state=?,expires=? WHERE id=?',(choice,now+(PROJECT_TTL if choice=='project' else 1800),row['id']))
             if choice=='revoked':
+                # An approved continuation must never outlive its project grant.
+                db.execute("""UPDATE approvals SET state='revoked' WHERE state='once' AND id IN (
+                              SELECT approval FROM approval_links WHERE grant_id=?)""",(row['id'],))
                 _advance(db,epoch,now)
             outcome=choice
         elif command in ('security_stop','security_resume'):

@@ -258,7 +258,7 @@ try {
   };
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
   // Initial render emits reda-selection and would invalidate a fixture dialog opened too early.
-  await wait('工作台加载完成',()=>run(`document.readyState==='complete' && !!workbench.interval`));
+  await wait('工作台加载完成',()=>run(`document.readyState==='complete' && typeof workbench!=='undefined' && !!workbench.interval`));
   await expect('设计工具');
   await click('#open-gateway');
   await run("document.querySelector('#gw-port').value='49809'");
@@ -278,6 +278,26 @@ try {
   await expect('架构选型');
   await wait('临时项目已选中',()=>run(`document.querySelector('.lead-row[aria-current=true]') && !!document.querySelector('.chat-composer') && typeof document.querySelector('#workbench-tools').onclick==='function'`));
   assert.equal(await run(`!!document.querySelector('.stage-head meter') && document.querySelector('.chat-toolbar .agent-toggle')?.textContent`),'代理');
+  assert.ok(await run(`invoke('stage_list',selectedProject)===invoke('stage_list',selectedProject)`));
+  await run(`window.aeRefresh='';window.aeComposer=document.querySelector('.chat-composer');refreshDeliverables(selectedProject,{}).then(()=>window.aeRefresh='ok',e=>window.aeRefresh=String(e));void 0`);
+  await wait('交付文件增量刷新',()=>run(`window.aeRefresh`));
+  assert.equal(await run('window.aeRefresh'),'ok');
+  assert.ok(await run(`window.aeComposer===document.querySelector('.chat-composer')`));
+  const journal=join(env.REDA_PROJECTS,'临时验证','.pipeline','ledger.jsonl');
+  writeFileSync(journal,Array.from({length:51},(_,i)=>JSON.stringify({stage:'P0',kind:'selection',owner:'fixture',reason:'记录-'+i})).join('\n'));
+  await run(`[...document.querySelectorAll('.stage-head button')].find(b=>b.textContent==='决策台账').click()`);
+  await wait('最近 50 条决策',()=>run(`document.querySelectorAll('#manager-body article').length===50`));
+  assert.ok(await run(`document.querySelector('#manager-body article').textContent.endsWith('记录-50')`));
+  await click('#manager-body button');
+  await wait('最后一页',()=>run(`document.querySelectorAll('#manager-body article').length===51 && document.querySelector('#manager-body button').hidden`));
+  await click('#manager-close');
+  writeFileSync(journal,'');
+  await click('button[data-stage="P4"]');
+  await wait('绘图预检',()=>run(`document.querySelector('.stage-head details')?.textContent.includes('design.json')`));
+  assert.ok(await run(`[...document.querySelectorAll('.stage-head button')].find(b=>b.textContent==='原生绘图').disabled`));
+  await click('.lead-row');
+  await wait('主代理恢复',()=>run(`!!document.querySelector('.stage-head meter') && !!document.querySelector('.chat-toolbar .agent-toggle')`));
+  console.log('PASS AE decision pagination and drawing blockers');
   // Use the same chat toolbar, IPC stdin channel and project as the user.
   const diagramButton = text => run(`[...document.querySelectorAll('.chat-toolbar button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);
   await diagramButton('图解');
@@ -944,6 +964,54 @@ with writer(project):
     assert.deepEqual(JSON.parse(readFileSync(path,'utf8')),{active:'',profiles:{}});
     await click('#dismiss');
     console.log('PASS: Windows local credential via stdin, retained on rename, loopback probe, confirmed deletion');
+  }
+  if (env.REDA_CANVAS_DESKTOP!=='1') {
+    // Isolated test-only project. No model can provide the reviewer's confirmation.
+    const reviewProject='评审测试';
+    await run(`document.querySelector('#create input').value='评审测试';document.querySelector('#create').requestSubmit()`);
+    await wait('创建评审测试',()=>run("selectedProject==='评审测试' && !!folders.get(selectedProject)?.data"));
+    const path=join(env.REDA_PROJECTS,reviewProject);
+    writeFileSync(join(path,'spec.md'),'测试夹具：双探头温控风扇');
+    await run("select('评审测试','P0')");
+    await wait('人工评审入口',()=>run("!!document.querySelector('.stage-meta .link')"));
+    await click('.stage-meta .link');
+    await expect('测试夹具：双探头温控风扇');
+    const confirmReview="#manager-body section > button";
+    assert.equal(await run(`document.querySelector('${confirmReview}').disabled`),true);
+    assert.equal(existsSync(join(path,'reviews','P0.json')),false);
+    await run(`(()=>{const name=document.querySelector('#manager-body input[aria-label="评审人姓名"]');
+      name.value='离线测试夹具';name.oninput()})()`);
+    await click('#manager-body input[type=checkbox]');
+    await click(confirmReview);
+    await expect('本工序检查通过');
+    const signed=JSON.parse(readFileSync(join(path,'reviews','P0.json'),'utf8'));
+    assert.equal(signed.reviewer,'离线测试夹具');
+    assert.equal(signed.approved,true);
+    assert.equal(existsSync(join(path,'reviews','P1.json')),false);
+    await click('#manager-close');
+    console.log('PASS: desktop explicit document review and same-version check via stdin');
+    // An existing project can opt in without creating a new one or editing policy.
+    const beforeGrant=probes.length;
+    await click('#security');
+    await expect('项目限时授权');
+    await click('#manager-body details summary');
+    await expect('确认项目授权');
+    const grantButton='#manager-body details[open] button';
+    const grantBoxes='#manager-body details[open] input[type=checkbox]';
+    assert.equal(await run(`document.querySelector('${grantButton}').disabled`),true);
+    assert.equal(await run(`document.querySelectorAll('${grantBoxes}:checked').length`),0);
+    await click(grantBoxes);
+    await run(`(()=>{const ttl=document.querySelector('[aria-label="项目授权期限"]');
+      ttl.value='1';ttl.onchange()})()`);
+    await expect('有效 1 天');
+    assert.equal(await run(`document.querySelector('${grantButton}').disabled`),true);
+    await run(`document.querySelectorAll('${grantBoxes}')[1].click()`);
+    await click(grantButton);
+    await expect('项目授权 · ');
+    assert.equal(await run("document.querySelectorAll('#manager-body section h3').length"),5);
+    assert.equal(probes.length,beforeGrant);
+    await click('#manager-close');
+    console.log('PASS: explicit one-day draft grant for existing project, no external calls');
   }
   if (env.REDA_CANVAS_DESKTOP==='1') {
     const real=resolve('projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');

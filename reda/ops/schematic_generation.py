@@ -230,19 +230,20 @@ def receipt(info,check):
     return dict(status='generated',next='check_netlist',**summary)
 
 
+def _blocked(root,missing):
+    # Never reinterpret wiring as physical pins or spend a legacy copy grant on draw_native.
+    from reda.schematic.draft import GUARDS
+    from reda.schematic.preflight import assess, guide
+    result=guide(dict(status='BLOCKED',scope='logical_draft',missing=missing,**GUARDS),assess(root)[1])
+    result['reason']='旧工具仅生成逻辑草案，未执行绘图 · '+result['missing'][0]
+    return result
+
+
 def generate(project,wiring):
     from reda.checks import netlist
-    from reda.pipeline import stages
+    from reda.pipeline.prerequisites import upstream
     root=Path(project).resolve(strict=True)
     with writer(root):
-        order=stages.catalog.ids(root)
-        for parent in order[:order.index('P4')]:
-            state=stages.read_stage(root,parent)
-            if state['status']=='skipped':
-                continue
-            if (state['status']!='passed' or state.get('template_sha256')!=stages.card_hash(root,parent,stages.CARDS)
-                    or any(security.safe_path(root,k)!=root/k or driver.sha(root/k)!=v for k,v in state['artifacts'].items())):
-                raise ValueError('请先验收上游工序')
         plan=root/'schematic-parts.json'
         intent=root/'intent.json'
         dest=root/'schematic.net'
@@ -251,10 +252,17 @@ def generate(project,wiring):
         for path in (base,plan,intent,dest,evidence):
             if security.safe_path(root,path)!=path:
                 raise ValueError('禁止链接路径')
+        missing=['旧逻辑草案缺 '+p.name for p in (plan,intent) if not p.is_file()]
+        if missing:
+            return _blocked(root,missing)
+        try:
+            parents=upstream(root)
+        except (security.AccessDenied,security.ApprovalRequired):
+            raise
+        except (ValueError,OSError) as exc:
+            return _blocked(root,['请先验收上游工序 · '+str(exc)[:160]])
         if dest.exists() or evidence.exists():
             raise ValueError('已存在网表或来源记录，请在新设计副本中绘制')
-        if not plan.is_file() or not intent.is_file():
-            raise ValueError('请先准备逻辑器件表 schematic-parts.json 和独立 intent.json')
         initial={p.name:driver.sha(p) for p in (plan,intent)}
         parts=load_json(plan)
         folder=base/('P5-'+ident())
@@ -266,7 +274,8 @@ def generate(project,wiring):
         driver.validate(source)
         native=export_native(manifest,report['page'])
         security.checkpoint()
-        if driver.sha(source)!=report['sha256'] or any(driver.sha(root/f)!=digest for f,digest in initial.items()):
+        if (parents!=upstream(root) or driver.sha(source)!=report['sha256']
+                or any(driver.sha(root/f)!=digest for f,digest in initial.items())):
             raise ValueError('原理图或输入在导出期间改变，请复核副本')
         candidate=folder/'export.net'
         candidate.write_bytes(native['enet'].encode('utf8'))

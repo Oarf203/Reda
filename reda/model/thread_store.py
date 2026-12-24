@@ -37,12 +37,46 @@ def install(db):
         retry_of TEXT, provider TEXT NOT NULL)''')
     db.execute('''CREATE TABLE IF NOT EXISTS job_plans(
         id TEXT PRIMARY KEY, folder TEXT, plan_task TEXT, plan_sha256 TEXT)''')
+    db.execute('CREATE INDEX IF NOT EXISTS jobs_retry ON jobs(retry_of)')
+    # Only a correlation key. Permission and replay frames stay outside the project.
+    db.execute('CREATE TABLE IF NOT EXISTS job_pauses(id TEXT PRIMARY KEY, approval TEXT)')
 
 
-def finish(db, task_id, status, result):
-    destination = segments.current(db, 'project')['number']
-    changed = db.execute('UPDATE dispatches SET delivered=?,result=? WHERE id=? AND delivered IS NULL',
-                         (destination, json.dumps(result, ensure_ascii=False), task_id))
-    if changed.rowcount:
-        db.execute('UPDATE jobs SET state=?,updated=? WHERE id=?', (status,time.time(),task_id))
-    return bool(changed.rowcount)
+WAITING = ('approval_required', 'ready_to_resume')
+ACTIVE = ('queued', 'running', *WAITING)
+RETRYABLE = ('failed', 'cancelled', 'interrupted')
+_PREDECESSORS = {
+    'running': ('queued',),
+    'done': ('running',),
+    'failed': ('queued', 'running'),
+    'interrupted': ('queued', 'running'),
+    'cancelled': ACTIVE,
+    'approval_required': ('running', 'ready_to_resume'),
+    'ready_to_resume': ('approval_required',),
+    'resumed': ('ready_to_resume',),
+    'rejected': WAITING,
+    'expired': ('running', *WAITING),
+}
+
+
+def transition(db, task_id, status, *, receipt=False):
+    previous = _PREDECESSORS[status]
+    if receipt and status == 'approval_required':
+        previous = ('running',)
+    params = ','.join('?' for _ in previous)
+    sql = f'UPDATE jobs SET state=?,updated=? WHERE id=? AND state IN ({params})'
+    if receipt:
+        sql += ' AND EXISTS (SELECT 1 FROM dispatches d WHERE d.id=jobs.id AND d.delivered IS NULL)'
+    return bool(db.execute(sql, (status, time.time(), task_id, *previous)).rowcount)
+
+
+def finish(db, task_id, status, result, *, approval_id=None):
+    if not transition(db, task_id, status, receipt=True):
+        return False
+    waiting = status == 'approval_required'
+    destination = None if waiting else segments.current(db, 'project')['number']
+    db.execute('UPDATE dispatches SET delivered=?,result=? WHERE id=?',
+               (destination, json.dumps(result, ensure_ascii=False), task_id))
+    if waiting:
+        db.execute('INSERT OR REPLACE INTO job_pauses VALUES(?,?)',(task_id,approval_id))
+    return True

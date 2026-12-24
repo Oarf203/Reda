@@ -26,7 +26,7 @@ TOOLS = {
                         'board_file','pcb',batch=True,stages=('P6','P7','P8','P9')),
     'delegate': Tool('按 stage_directory 显示编号派工，等待工序答复。','stage task','master',full_only=True),
     'delegate_background': Tool('将只读分析入队，任务编号不代表完成。','stage task','master',full_only=True),
-    'memory_search': Tool('检索历史，不代表当前版本。kind 选 records、changes、notes 或 turns；仅 turns 支持消息 id。offset 从 0 开始。',
+    'memory_search': Tool('records 跨工序搜索项目生效记录，按 ref 用 lookup_record 核对。changes、notes、turns 只查本代理可见历史；仅 turns 支持消息 id。offset 从 0 开始。',
                           'kind query? offset? id?','memory',batch=True,full_only=True),
     'read_input': Tool('读取本工序登记的 UTF-8 输入。续读保持 file 不变，cursor 取 next.excerpt。','file cursor?',batch=True,retry_read=True),
     'board_query': Tool('按位号、PCB 引脚 U2.3、网络、型号、料号或封装精确查询。留空看拓扑概览，按位号或网络查支路和引脚证据，用 U1.2 -> GND 查同网或电阻路径。多板时用返回的相对路径 board_file 指定板。仅 matched 确认实例，标签不证明引脚连通，拓扑推断不证明铜箔导通和实际波形。按需续读时保持原参数，cursor 取 next 中对应字段的值；fragment 为单条 JSON 分片。',

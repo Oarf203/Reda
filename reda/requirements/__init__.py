@@ -14,7 +14,9 @@ FEATURES = {
     'breathing': ('呼吸灯', r'呼吸灯|渐变调光|breathing\s*led'),
     'blink': ('闪烁', r'闪烁|闪灯|blinking\s*led'),
     'usb_c': ('Type-C', r'(?:usb\s*[-‑]?\s*)?(?:type\s*[-‑]?\s*c|usb\s*[-‑]?\s*c)(?![a-z])'),
-    'charging': ('充电', r'充电(?!电流|电压)|充锂电池|charger'),
+    'charging': ('充电', r'充电(?!电流|电压|头|宝|器\s*(?:给.*供电|供电|作电源|当电源|作为电源))|充锂电池|charger(?!\s*供电)'),
+    'fan': ('风扇', r'风扇|\bfans?\b'),
+    'ntc': ('NTC', r'(?<![a-z0-9])NTC(?![a-z])|负温度系数热敏电阻'),
     'lithium': ('锂电池', r'锂(?:离子|聚合物)?电池|锂电(?!池)|li-ion'),
     'led': ('LED', r'LED(?![a-z])|发光二极管'),
     'temperature_humidity': ('温湿度', r'温湿度|温度和湿度'),
@@ -220,8 +222,11 @@ def parse(text):
         ask('power_boundary','确认辅助电源计入方式及效率测试条件。')
         ask('isolation','确认隔离、保护与耐压要求。')
         ask('controller','确认 MCU、反馈量和控制周期。')
-    if not any(has(k) for k in ('breathing','blink','temperature_humidity','led','charging','oled','inverter')):
+    if not any(has(k) for k in ('breathing','blink','temperature_humidity','led','charging','oled','inverter','fan')):
         ask('function','产品的主要功能和工作模式是什么？')
+    if has('fan'):
+        ask('fan_rating','风扇是几线的？额定电压、最大电流或具体型号是什么？')
+        ask('fan_fault','控制器异常或测温信号失效时，风扇应怎样工作？')
     if has('breathing'):
         if not has('period_s'): ask('period_s','一次完整呼吸需要多少秒？')
         elif fields['period_s']['operator']=='approx': ask('period_tolerance','呼吸周期允许偏差多少？')

@@ -5,6 +5,7 @@ from reda.core import security
 from reda.core.jsonio import parse_json, mapping, store,load_json
 from reda.core.locks import writer
 from reda.ops import driver
+from .preflight import assess, guide
 from .semantics import compile_design, port_index
 from . import workflow,layout,native,reflow,draft
 
@@ -15,23 +16,14 @@ def _audit(root):
     return dict(result,revision=revision,next='check_netlist' if result['status']=='pass' else 'draw_native')
 
 
-def _guide(result,ready,gaps):
-    if ready:
-        result['next']='draw_native'
-    elif gaps:
-        result['next']=workflow.next_action(gaps[0])
-        result['missing']=[*gaps,*result['missing']]
-    return dict(result,can_draw=bool(ready))
-
-
 def summary(project):
     """Dashboard projection. Derive levels from current files, never from progress flags."""
     root=Path(project).resolve(strict=True)
     view=draft.preview(root)
     status=root/'.pipeline/drawing.json'
-    ready,gaps=workflow.preflight(root)
+    ready,plan=assess(root)
     marker=root/workflow.POINTER
-    result=_guide(dict(view),ready,gaps)
+    result=guide(view,plan)
     if marker.exists():
         try:
             verified=_audit(root)
@@ -41,7 +33,10 @@ def summary(project):
             result.update(status='BLOCKED',reason=str(exc)[:320])
             result['missing'].insert(0,'当前工程复核失败 · '+result['reason'])
         else:
-            result=dict(verified,can_draw=bool(ready),draft=view)
+            if verified['level']=='L3':
+                result=dict(verified,can_draw=bool(ready),draft=view)
+            else:
+                result=guide(dict(verified,draft=view),plan)
     try:
         if status.resolve()==status and status.is_file() and status.stat().st_size<=64000:
             row=load_json(status)
@@ -52,9 +47,9 @@ def summary(project):
                 if 'candidate' in row and result.get('level')!='L3':
                     copy=workflow.candidate(root,row['candidate'],ready[0])
                     if copy['candidate_sha256']==row['candidate_sha256']:
-                        result=dict(copy,can_draw=True,draft=view,reason=failure,last_failure=failure,missing=[
+                        result=guide(dict(copy,draft=view,reason=failure,last_failure=failure,missing=[
                                     '仅保留原生器件候选，修正后重新绘图并检查'],status='BLOCKED',
-                                    next='draw_native',**draft.GUARDS)
+                                    **draft.GUARDS),plan)
     except (security.AccessDenied,security.ApprovalRequired):
         raise
     except draft.ERRORS:
@@ -68,8 +63,8 @@ def execute(project,name,args):
         return native.lookup(args['query'])
     if name=='draw_draft':
         result=draft.draw(root,**args)
-        if result.get('source')=='design.json':
-            return _guide(result,*workflow.preflight(root))
+        if result.get('level')=='L1':
+            return guide(result,assess(root)[1])
         return result
     if name=='draw_native':
         return workflow.build(root,**args)
@@ -78,8 +73,8 @@ def execute(project,name,args):
         result.pop('svg',None)
         result.pop('draft',None)
         if result['level'] not in ('L2','L3'):
-            result.update(status='BLOCKED',reason=result.get('reason') or
-                          result.get('last_failure') or '缺少可复核的同版原生工程')
+            reason='输入已就绪，尚无可复核的同版原生工程' if result['can_draw'] else result['missing'][0]
+            result.update(status='BLOCKED',reason=result.get('reason') or result.get('last_failure') or reason)
         return result
     if name not in ('record_intent','prepare_design'):
         raise ValueError('未知绘图工具')
@@ -105,7 +100,14 @@ def execute(project,name,args):
             raise ValueError('输入路径无效')
         if path.exists():
             old=driver.sha(path)
-            if load_json(path)==content:
+            try:
+                same=load_json(path)==content
+            except (security.AccessDenied,security.ApprovalRequired):
+                raise
+            except (ValueError,RecursionError):
+                # Malformed input may be repaired only via the same digest + byte backup gate.
+                same=False
+            if same:
                 return dict(result,file=relative,revision=old)
             if old!=args.get('previous'):
                 raise ValueError('先核对已有文件，previous 需要当前摘要 '+old)

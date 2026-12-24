@@ -98,11 +98,10 @@ def editor(path, visible=False, *, deadline=None):
 
 
 def lookup(query):
-    if not isinstance(query,str) or not 1<=len(query.strip())<=80:
-        raise ValueError('输入料号或器件关键词')
+    query = public_term(query)
     with tempfile.TemporaryDirectory(prefix='Reda-G-') as tmp:
         with editor(seed(Path(tmp).resolve())) as invoke:
-            return invoke('lookup',query=query.strip())
+            return invoke('lookup',query=query)
 
 
 def _queries(queries):
@@ -135,6 +134,27 @@ def _devices(reply, query):
     return devices
 
 
+def _batch(count, terms, results, devices, conflicts, stop_reason=''):
+    """Quarantine inconsistent records, including those seen before an approval."""
+    for code in conflicts:
+        devices.pop(code,None)
+    for row in results:
+        if conflicts.intersection(row['codes']):
+            row.update(status='conflict',error='同一料号的库记录不一致',
+                       codes=[k for k in row['codes'] if k not in conflicts])
+    batch = dict(requested=count,unique=len(terms),results=results,devices=devices,
+                 conflicts=sorted(conflicts),partial=any(r['status']!='ok' for r in results),
+                 timed_out=any(r['status'] in ('timeout','skipped') for r in results),
+                 untrusted=True,authorized=False)
+    if stop_reason:
+        batch['stop_reason'] = stop_reason
+    # Advisory only. Never resubmit on a timeout or extend the caller's grant.
+    pending = [r['query'] for r in results if r['status'] in ('timeout','skipped')]
+    if pending:
+        batch['pending_queries'] = pending
+    return batch
+
+
 def find_devices(queries, timeout_s=90, *, per_query_s=20):
     """One guarded stage call, one verified temporary editor, one lookup per unique term.
 
@@ -148,17 +168,26 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
     security.checkpoint()
     deadline = monotonic()+timeout_s
     results, devices, conflicts = [], {}, set()
+    stop_reason = ''
     with tempfile.TemporaryDirectory(prefix='Reda-G-') as tmp:
         with editor(seed(Path(tmp).resolve()),deadline=deadline) as invoke:
             for term in terms:
                 security.checkpoint()
                 started = monotonic()
                 if started>=deadline:
+                    stop_reason = 'batch_deadline'
                     break
+                remaining = len(terms)-len(results)
                 row = dict(query=term,codes=[])
                 results.append(row)
                 try:
-                    reply = invoke('lookup',query=term,timeout_s=per_query_s)
+                    # Cooperate between candidates, never shorten the hard process
+                    # timeout: killing a CLI would invalidate the rest of the batch.
+                    options = {}
+                    if len(terms)>2 and not re.fullmatch(r'C[0-9]+',term):
+                        share = min(per_query_s,(deadline-started)/remaining)
+                        options['lookupBudgetMs'] = max(1,int(share*700))
+                    reply = invoke('lookup',query=term,timeout_s=per_query_s,**options)
                     found = _devices(reply,term)
                 except (security.AccessDenied,security.ApprovalRequired,PermissionError,_SessionMismatch):
                     raise
@@ -172,6 +201,7 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                     row.update(status='timeout' if timeout else 'error',
                                error='器件检索超时' if timeout else '器件检索失败或回执无效')
                     if killed:
+                        stop_reason = 'process_timeout'
                         break
                     continue
                 security.checkpoint()
@@ -183,18 +213,11 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                         conflicts.add(code)
                     devices.setdefault(code,device)
                 row.update(status='ok' if found else 'not_found',codes=list(found))
+                if reply.get('limited') is True:
+                    row.update(status='limited',reason='candidate_budget')
                 if reply.get('missing'):
                     row['missing'] = reply['missing']
     security.checkpoint()
-    for code in conflicts:
-        devices.pop(code)
-    for row in results:
-        if conflicts.intersection(row['codes']):
-            row.update(status='conflict',error='同一料号的库记录不一致',
-                       codes=[k for k in row['codes'] if k not in conflicts])
     results.extend(dict(query=q,status='skipped',codes=[],error='超时后停止本批查询')
                    for q in terms[len(results):])
-    return dict(requested=count,unique=len(terms),results=results,devices=devices,
-                conflicts=sorted(conflicts),partial=any(r['status']!='ok' for r in results),
-                timed_out=any(r['status'] in ('timeout','skipped') for r in results),
-                untrusted=True,authorized=False)
+    return _batch(count,terms,results,devices,conflicts,stop_reason)

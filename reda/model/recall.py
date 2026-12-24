@@ -113,7 +113,14 @@ def brief(view, question, versions=None):
     changes = ranked(reversed(view['changes']), question)
     active = [c for c in changes if c['status'] in ('proposed','review')]
     chosen = changes[:1] + [c for c in active if c not in changes[:1]][:2]
-    return {**({'facts':fact_context(view, question, versions)} if view.get('facts') else {}),
+    index = {}
+    # Include the master's own overflow too; its detailed brief stops at five rows.
+    extra = [*view.get('discoverable',[]), *records[5:]]
+    if extra:
+        heads = ranked(extra, question)
+        index['record_index'] = dict(heads=[[r['key'],r['version'],r['owner']] for r in heads[:24]],
+                                     omitted=max(0,len(heads)-24), lookup='lookup_record(key)')
+    return {**index, **({'facts':fact_context(view, question, versions)} if view.get('facts') else {}),
             'record_count':len(records), 'open_change_count':len(active),
             'records':[{'key':r['key'],'version':r['version'],'owner':r['owner'],
                         'value':r['value'][:180],'evidence':r.get('evidence','')[:80]} for r in records[:5]],
@@ -161,6 +168,71 @@ def history_hits(db, stage, question, through):
     return [item for _, _, item in sorted(matches, reverse=True)[:2]]
 
 
+def _part_rows(steps):
+    """An approval stop isn't a search result. Keep successful rows, not a reusable capability."""
+    if not isinstance(steps,list):
+        return
+    for step in reversed(steps):
+        if (not isinstance(step,dict) or step.get('tool')!='find_devices' or
+                step.get('status')!='completed' or not isinstance(step.get('result'),dict)):
+            continue
+        data = step['result']
+        if not isinstance(data.get('results'),list):
+            continue
+        for row in data['results']:
+            if not isinstance(row,dict) or row.get('status') not in ('ok','limited'):
+                continue
+            if not isinstance(row.get('codes'),list):
+                continue
+            codes = [c for c in row['codes'] if isinstance(c,str) and re.fullmatch(r'C[0-9]{1,18}',c)]
+            if not codes:
+                continue
+            item = dict(query=str(row.get('query',''))[:100], codes=codes[:3],status=row['status'])
+            devices = data.get('devices')
+            detail = devices.get(codes[0],row) if isinstance(devices,dict) else row
+            if isinstance(detail,dict):
+                for key in ('mpn','package'):
+                    value = detail.get(key)
+                    if isinstance(value,str) and len(value)<=80 and value.isprintable():
+                        item[key] = value
+            yield item
+
+
+def part_history(db,stage,question):
+    if not re.search(r'查料|元器件|器件|型号|零件|查到|封装|料号|选型|BOM|C[0-9]{3,}',question,re.I):
+        return None
+    rows = db.execute("""SELECT t.id,s.data FROM turns t JOIN turn_tools s ON t.id=s.turn_id
+        WHERE t.stage=? AND instr(s.data,'find_devices')>0 ORDER BY t.id DESC LIMIT 40""",(stage,))
+    candidates = {}
+    for turn,data in rows:
+        for item in _part_rows(json.loads(data)):
+            # An approval continuation carries prior receipts again. Show each hit once.
+            candidates.setdefault(_encode(item),dict(turn=turn,**item))
+    if candidates:
+        result = dict(historical=True,untrusted=True,authorized=False,items=[],
+                      note='本代理历史查料候选，非当前库存或已核实选型。按 turns 消息 id 续读，勿凭历史断定没有结果。')
+        for item in ranked(candidates.values(),question):
+            if len(_encode(result))+len(_encode(item))>880:
+                result['more'] = True
+                break
+            result['items'].append(item)
+        return result
+
+
+def _turn(row,seen):
+    data = dict(row)
+    steps = json.loads(data.pop('steps') or '[]')
+    parts = []
+    for item in _part_rows(steps):
+        key = _encode(item)
+        if key not in seen:
+            parts.append(item)
+            seen.add(key)
+    if parts:
+        data['historical_find_devices'] = parts
+    return data
+
+
 def encode_context(context, limit=10000):
     if limit < 2:
         raise ValueError('JSON context needs at least two characters')
@@ -179,11 +251,21 @@ def encode_context(context, limit=10000):
                 hi = mid - 1
         return {'excerpt':raw[:lo], 'truncated':True}
 
-    budgets = {'id':32,'project':120,'status':36,'facts':FACT_BUDGET,'requires':150,'progress':350,
+    budgets = {'id':32,'project':120,'status':36,'facts':FACT_BUDGET,'current_draft':560,'requires':150,'progress':350,
                'evidence':1050,'receipts':1350,'handoff':1100,'shared':1900,
+               'record_index':850,'part_history':910,
                'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
                'checkpoint':550,'history_hits':420,'suggested_skills':480}
     values = dict(context)
+    capabilities = values.get('capabilities')
+    if isinstance(capabilities,dict) and '_allowed' in values and capabilities.get('tools') == values['_allowed']:
+        # Native tool definitions already carry the complete list; keep the input contract.
+        values['capabilities'] = {k:v for k,v in capabilities.items() if k!='tools'}
+        if not values['capabilities']:
+            values.pop('capabilities')
+    if isinstance(values.get('shared'), dict) and 'record_index' in values['shared']:
+        values['shared'] = dict(values['shared'])
+        values['record_index'] = values['shared'].pop('record_index')
     if isinstance(values.get('shared'), dict) and 'facts' in values['shared']:
         # The regular brief (including tool refreshes) also works on its own.
         values['shared'] = dict(values['shared'])
@@ -228,7 +310,14 @@ def encode_context(context, limit=10000):
                     summary['changes'] = fit(value.get('changes', []), min(850, max(0, space-120)))
                     summary['records'] = fit(value.get('records', []), max(0, available-len(encode(summary))))
                     values[key] = summary
-            if key == 'facts' and isinstance(values[key], dict) and 'total' in values[key]:
+            if key == 'record_index':
+                # Never send half a version or a broken key, even in a crowded window.
+                section = dict(values[key],heads=list(values[key]['heads']))
+                while section['heads'] and len(encode(section))>min(room,budget):
+                    section['heads'].pop()
+                    section['omitted'] += 1
+                values[key] = section
+            elif key == 'facts' and isinstance(values[key], dict) and 'total' in values[key]:
                 section = _fit_facts(values[key], min(room, budget))
             else:
                 section = fit(values[key],budget)
@@ -256,19 +345,27 @@ def retrieve(project, stage, args):
                     turn_id = args['id']
                     if type(turn_id) is not int:
                         raise ValueError('需要消息编号')
-                    row = db.execute('SELECT question,answer FROM turns WHERE stage=? AND id=?',
+                    row = db.execute('''SELECT question,answer,s.data AS steps FROM turns t
+                                     LEFT JOIN turn_tools s ON t.id=s.turn_id WHERE stage=? AND id=?''',
                                      (stage,turn_id)).fetchone()
                     if not row:
                         raise ValueError('当前对话没有此消息')
                     raw = row['question'] + '\n' + row['answer']
+                    parts = _turn(row,set()).get('historical_find_devices')
+                    if parts:
+                        raw += '\n历史查料候选（未验证）find_devices: '+_encode(parts)
                     return {'id':turn_id, 'excerpt':raw[offset:offset+1000],
                             'next_offset':offset+1000 if offset+1000<len(raw) else None}
-                rows=[dict(r) for r in db.execute('SELECT id,question,answer FROM turns WHERE stage=? ORDER BY id DESC',(stage,))]
+                seen = set()
+                rows=[_turn(r,seen) for r in db.execute('''SELECT id,question,answer,s.data AS steps
+                     FROM turns t LEFT JOIN turn_tools s ON t.id=s.turn_id WHERE stage=? ORDER BY id DESC''',(stage,))]
             else:
                 row=db.execute('SELECT body FROM notes WHERE stage=?',(stage,)).fetchone()
                 rows=[{'text':line[i:i+400]} for line in (row[0] if row else '').splitlines() for i in range(0,len(line),400)]
     elif kind in ('records','changes'):
-        view=shared.operate(project,stage);rows=view[kind]
+        # Search the same effective project heads lookup_record can open. Changes,
+        # turns and notes remain local to the caller's visibility.
+        view=shared.operate(project,'project' if kind=='records' else stage);rows=view[kind]
     else:raise ValueError('未知记忆类型')
     # Match against original content, then return excerpts around the match.
     hits=ranked(rows,query)
