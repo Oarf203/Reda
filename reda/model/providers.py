@@ -1,11 +1,13 @@
 """Named OpenAI-compatible profiles and stage-aware model requests."""
+from http.client import HTTPException
+import time
 from urllib import request
 
 from reda.core.config import settings_path
 from reda.core.http import NoRedirect
 from .profiles import DEFAULT, activate, settings, profile_fields
 from .routing import route
-from .transport import _ask
+from .transport import PROBE_QUESTION, _ask
 
 
 def ask(name, question, context, history=(), memory='', instructions=''):
@@ -24,13 +26,24 @@ def health_summary():
     return result
 
 
-def probe(project,name):
-    from reda.core.security import session
-    import time
-    started=time.monotonic()
-    with session(project,'project'):
-        result = ask(name, 'Call reda_probe with {} if available, otherwise reply OK.',
-                     {'_allowed':['reda_probe'], '_probe':True})
-    return dict(provider=name, model=result['model'], latency_ms=round((time.monotonic()-started)*1000),
+def probe(project, name):
+    from reda.core import security
+    from . import health
+    started = time.monotonic()
+    with security.session(project, 'project'):
+        # Route and remember the same snapshot, even if settings change in flight.
+        profiles = settings()['profiles']
+        context = {'_allowed':['reda_probe'], '_probe':True}
+        try:
+            result = route(profiles, _ask, name, PROBE_QUESTION, context, (), '', '')
+        except (security.ApprovalRequired, security.AccessDenied):
+            raise  # No request was authorized.
+        except (ValueError, OSError, HTTPException):
+            health.record_probe(profiles.get(name), False)
+            raise
+        native = result.get('call') == ('reda_probe', {}) and not result['answer'].strip()
+    latency_ms = round((time.monotonic()-started)*1000)
+    health.record_probe(profiles[name], native)
+    return dict(provider=name, model=result['model'], latency_ms=latency_ms,
                 protocol=result['protocol'], streamed=result['streamed'], text=bool(result['answer']),
-                native=bool(result.get('call')), usage=result['usage'])
+                native=native, usage=result['usage'])

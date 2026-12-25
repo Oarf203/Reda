@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from reda.core.jsonio import load_json
+from reda.core.locks import writer
 from reda.pipeline import stages
 from reda.engine import recycle
 
@@ -12,6 +13,13 @@ from reda.core import security
 
 def dashboard(action, project='', stage='', artifact=''):
     root = Path(os.environ.get('REDA_PROJECTS', stages.CARDS.parent / 'projects')).resolve()
+    if action in ('recycle_view','recycle_empty'):
+        if project or stage or security.ACTIVE.get() is not None:
+            raise ValueError('回收站管理仅限工作区')
+        if action == 'recycle_view':
+            return recycle.view(root)
+        from reda.core.jsonio import parse_json
+        return recycle.empty(root,parse_json(artifact or '{}'))
     if action=='gateway':
         if project or stage:
             raise ValueError('实时 EDA 只能由桌面只读面板发起')
@@ -91,7 +99,9 @@ def dashboard(action, project='', stage='', artifact=''):
             return execute(directory,stage,action,parse_json(artifact))
     if action=='create':
         with security.guard(root,'project','project','create: '+project,artifact):
-            return _dashboard(action,project,stage,artifact)
+            root.mkdir(parents=True,exist_ok=True)
+            with writer(root):
+                return _dashboard(action,project,stage,artifact)
     resource=action
     if action in ('files','evidence'):
         resource=security.safe_path(directory,artifact).relative_to(directory).as_posix()
@@ -278,7 +288,10 @@ def _dashboard(action, project='', stage='', artifact=''):
             apply_stage_defaults(directory, stage)
         return card
     if action == 'purge_stage':
-        return stages.catalog.purge(directory, stage)
+        with writer(root), writer(directory):
+            if recycle.hidden(directory):
+                raise ValueError('项目已移入回收站')
+            return stages.catalog.purge(directory, stage)
     if action == 'stage_audit':
         return stages.catalog.audit(directory, artifact or 100)
     if action in ('engineering_session','engineering_apply_candidate'):

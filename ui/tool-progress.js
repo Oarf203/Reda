@@ -1,4 +1,5 @@
 const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',
+  python_calc:'数值计算',workflow_plan:'需求与验收规划',engineering_decide:'工程决策',
   activate_tools:'加载本轮专用工具',schedule_stages:'按依赖调度工序',find_devices:'批量查料',
   draw_draft:'绘制预审草图',engineering_search:'工程联合检索',verify_part_evidence:'器件证据核查',query_detail:'读取本轮检索详情',
   find_lessons:'检索经验',memory_search:'检索记忆',delegate:'派工',delegate_background:'后台派工',move_candidate:'移动副本器件',
@@ -12,6 +13,27 @@ const toolStates={error:'失败',completed:'完成',pass:'通过',passed:'通过
 const needsReview=s=>['error','fail','failed','unverified','select_board','stale','blocked','partial'].includes(String(s.status).toLowerCase());
 const toolLabel=s=>toolStates[s.status==='stale'?'stale':s.code]||toolStates[String(s.status).toLowerCase()]||s.status;
 
+const turnReasons={
+  duplicate_call:'重复调用',duplicate_read:'重复读取',duplicate_write:'重复写入',
+  no_gain:'没有新进展',repeated_state:'状态重复',goal_met:'本轮目标已达成',
+  budget_limit:'达到本轮预算上限',clarification_ready:'已有待确认问题，先向你提问',
+  snapshot_changed:'快照已变化',inputs_changed:'输入已变化',approval_required:'需要审批'
+};
+function turnCodeLabel(labels,code){
+  if(typeof code!=='string'||!/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/.test(code))return '';
+  return Object.hasOwn(labels,code)?labels[code]:code;
+}
+function stepLabel(number){
+  return Number.isSafeInteger(number)&&number>0?`第 ${number} 步`:'';
+}
+function reuseLabel(source,reason,step){
+  const from=step==null||source<step?stepLabel(source):'';
+  return [from?`复用${from}的回执`:'已复用回执',turnCodeLabel(turnReasons,reason)].filter(Boolean).join(' · ');
+}
+function toolCount(steps,reused){
+  return `${steps.length-reused} 次`+(reused?`，复用 ${reused} 次`:'');
+}
+
 function showLiveTools(box,run) {
   const steps=Array.from(run.steps.values()).sort((a,b)=>a.number-b.number);
   box.replaceChildren();
@@ -20,13 +42,18 @@ function showLiveTools(box,run) {
   const active=steps.filter(s=>s.phase!=='finished').length;
   const stop=steps.find(s=>s.status==='stale'||['approval_required','snapshot_changed','reconcile_pending','write_failed','dispatch_failed'].includes(s.code));
   const headline=run.error?'本轮已中断':stop?toolLabel(stop):active?`${active} 项处理中`:'等待模型回复';
-  el('div',`本轮工具 ${steps.length} 次 · ${headline}`,box).setAttribute('role','status');
+  const reused=steps.filter(s=>s.reused===true).length;
+  el('div',`本轮工具 ${toolCount(steps,reused)} · ${headline}`,box).setAttribute('role','status');
   for(const s of steps){
     const row=el('div','',box);row.className='live-row';
     const working=s.phase==='running'||s.phase==='retrying';
     row.dataset.active=String(working&&!run.error);
     row.dataset.error=String(needsReview(s));
-    el('b',[traceToolNames[s.tool]||s.tool,s.target].filter(Boolean).join(' · '),row);
+    el('b',[reused?stepLabel(s.number):'',traceToolNames[s.tool]||s.tool,s.reused===true?'':s.target].filter(Boolean).join(' · '),row);
+    if(s.reused===true){
+      el('small',[reuseLabel(s.reused_from,s.reuse_reason,s.number),toolLabel(s)].filter(Boolean).join(' · '),row);
+      continue;
+    }
     const clock=el('time',s.ms==null?'':`${s.ms} ms`,row);
     if(working&&!run.error)clock.dataset.start=s.started;
     const phase=run.error&&s.phase!=='finished'?'已中断':({running:'执行中',returned:'已返回，等待同批核对',retrying:'正在重试'})[s.phase]||toolLabel(s);
@@ -43,12 +70,20 @@ function renderToolTrace(parent,steps) {
   const trace=el('details','',parent);
   trace.className='tool-trace';
   const failures=steps.filter(needsReview).length;
-  const title=el('summary',`工具调用 ${steps.length} 次${failures?`，${failures} 项需查看`:''}`,trace);
+  const reused=steps.filter(s=>s.reused===true).length;
+  const title=el('summary',`工具调用 ${toolCount(steps,reused)}${failures?`，${failures} 项需查看`:''}`,trace);
   title.dataset.error=String(failures>0);
-  for (const s of steps) {
+  for (const [index,s] of steps.entries()) {
     const row=el('details','',trace);
-    const version=s.result?.boards?.[0]?.snapshot;
+    const name=[reused?stepLabel(index+1):'',traceToolNames[s.tool]||s.tool].filter(Boolean).join(' · ');
     const label=toolLabel(s);
+    if(s.reused===true){
+      const text=[name,reuseLabel(s.reused_from,s.reuse_reason,index+1),label].filter(Boolean).join(' · ');
+      el('summary',text,row).dataset.error=String(needsReview(s));
+      el('p','本步沿用已有回执，未再次调用工具。',row);
+      continue;
+    }
+    const version=s.result?.boards?.[0]?.snapshot;
     const result=s.result||{}, page=result.page, fragment=result.fragment;
     const fields={boards:'板文件',matches:'焊盘',links:'关联',placements:'位置',related:'相关器件',pages:'原理图页',warnings:'提示',connections:'引脚连接',topology:'拓扑'};
     let range='',progress=s.truncated?'结果已截断':'';
@@ -62,7 +97,7 @@ function renderToolTrace(parent,steps) {
     else if(page)progress='本项已读完';
     else if(range && !s.truncated)progress='已读完';
     else if(result.boards?.[0]?.topology_limited)progress='';
-    const text=[traceToolNames[s.tool]||s.tool,s.query||s.file,label,s.parallel?'并发读取':'',s.attempts>1?`已重试 ${s.attempts-1} 次`:'',`${s.ms} ms`,
+    const text=[name,s.query||s.file,label,s.parallel?'并发读取':'',s.attempts>1?`已重试 ${s.attempts-1} 次`:'',s.ms==null?'':`${s.ms} ms`,
       version?`快照 ${version.slice(0,10)}`:'',range,progress,result.boards?.[0]?.topology_limited?'拓扑仅展示部分记录':''].filter(Boolean).join(' · ');
     el('summary',text,row).dataset.error=String(needsReview(s));
     if(s.code && s.result?.hint)el('p',s.result.hint,row);

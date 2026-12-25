@@ -46,7 +46,7 @@ def _dispatch(calls, execute, project, stage, inputs, deadline, progress, base):
 
 
 def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot, pages,
-            directory, wake, budget, context):
+            directory, wake, budget, context, control=None):
     project, stage = run.project, run.stage
     master = stage == 'project'
     readonly = run.readonly
@@ -57,7 +57,11 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             raise security.AccessDenied('后台分析只允许读取')
         if name not in allowed or not contracts.in_scope(name,scope):
             raise security.AccessDenied('当前代理或外发范围不允许使用此工具')
-        contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
+        args = contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
+        if control is not None:
+            hit = control.lookup(name,args,snapshot)
+            if hit is not None:
+                return hit
         if name=='activate_tools':
             from .activation import activate
             return activate(project,stage,args,context)
@@ -153,7 +157,10 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
         if name=='move_candidate':
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot)
-        receipt = stage_tools.execute(project,stage,name,args)
+        if name=='request_change' and control is not None:
+            receipt = stage_tools.execute(project,stage,name,args,turn_id=control.turn_id)
+        else:
+            receipt = stage_tools.execute(project,stage,name,args)
         if name.startswith('check_'):
             for field in ('status','requires','evidence'):
                 context.pop(field,None)

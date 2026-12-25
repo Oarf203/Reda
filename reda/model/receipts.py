@@ -1,7 +1,139 @@
 """Evidence formatting, history compaction and snapshot invalidation."""
 import json
+import re
 
 from reda.core.contracts import ToolResult
+
+
+_RECEIPT_LIMIT = 2200
+_BRIEF_LIMIT = 700
+_QUESTIONS = ('next_questions','questions')
+_GAPS = ('missing','unknown','blockers','gaps')
+_COUNTED = (*_QUESTIONS,*_GAPS,'issues','cards','failures','candidates','changed','results')
+
+
+def _public_questions(value):
+    """Wish tokens bind replies in the source evidence. Only show the prompt and its purpose."""
+    if not isinstance(value,dict):
+        return value
+    if any(key in value for key in _QUESTIONS) and any(k in value for k in ('token','quotes','replies')):
+        value = {k:v for k,v in value.items() if k not in ('token','quotes','replies')}
+    changes = {}
+    for key in _QUESTIONS:
+        rows = value.get(key)
+        if not isinstance(rows,list):
+            continue
+        clean = []
+        for row in rows:
+            if isinstance(row,str):
+                clean.append(row)
+            elif isinstance(row,dict) and isinstance(row.get('question'),str):
+                clean.append({k:row[k] for k in ('field','question','impact') if isinstance(row.get(k),str)})
+        if clean != rows:
+            changes[key] = clean
+    return {**value, **changes} if changes else value
+
+
+def _has_followups(value, name):
+    if not isinstance(value,dict) or 'error' in value or 'query_id' in value:
+        return False
+    if any(isinstance(value.get(k),list) and value[k] for k in _QUESTIONS):
+        return True
+    if name in ('workflow_plan','workflow_propose','engineering_decide','engineering_progress'):
+        return any(isinstance(value.get(k),list) and value[k] for k in _GAPS) or any(
+            isinstance(r,dict) and r.get('missing') for k in ('issues','cards')
+            if isinstance(value.get(k),list) for r in value[k])
+    return False
+
+
+def _question_heads(value):
+    """The wish planner already orders conflicts and high-impact choices first."""
+    fields, texts = set(), set()
+    for key in _QUESTIONS:
+        rows = value.get(key)
+        if not isinstance(rows,list):
+            continue
+        for row in rows:
+            text = row if isinstance(row,str) else row['question']
+            field = _identifier(row.get('field')) if isinstance(row,dict) else None
+            if not text.strip() or text in texts or field in fields:
+                continue
+            texts.add(text)
+            if field:
+                fields.add(field)
+            short = re.sub(r'[\x00-\x1f]+',' ',text[:96]).strip() + ('…' if len(text)>96 else '')
+            if isinstance(row,str):
+                yield key,short
+            else:
+                item = dict(question=short)
+                if field:
+                    item['field'] = field
+                if row.get('impact'):
+                    item['impact'] = row['impact'][:48]
+                yield key,item
+            if len(texts)==3:
+                return
+
+
+def _followup_summary(value, limit):
+    """Keep structured evidence and gaps even when a serialized excerpt would hide them."""
+    result = dict(abridged=True) if limit==_BRIEF_LIMIT else dict(truncated=True)
+
+    def put(key, item):
+        if len(json.dumps({**result,key:item},ensure_ascii=False))<=limit:
+            result[key] = item
+            return True
+        return False
+
+    def scalars(keys):
+        for key in keys:
+            item = value.get(key)
+            if isinstance(item,(str,bool,int)) and len(json.dumps(item,ensure_ascii=False))<=105:
+                put(key,item)
+
+    def add_question(key, item):
+        previous = result.get(key,[])
+        if not put(key,[*previous,item]) and isinstance(item,dict):
+            put(key,[*previous,{k:v for k,v in item.items() if k!='impact'}])
+
+    scalars(('evidence_id','authorized','status','untrusted'))
+    questions = list(_question_heads(value))
+    if questions:
+        add_question(*questions[0])
+    scalars(('production','release','mode','state','next_check','snapshot','revision','sha256',
+             'stop','trial_review','sample','ready'))
+    for key in _GAPS:
+        rows = value.get(key)
+        if isinstance(rows,list):
+            for row in rows[:3]:
+                if isinstance(row,str) and row and len(row)<=96:
+                    put(key,[*result.get(key,[]),row])
+    for key,item in questions[1:]:
+        add_question(key,item)
+    for key in ('issues','cards'):
+        rows = value.get(key)
+        if isinstance(rows,list):
+            for row in rows[:3]:
+                if not isinstance(row,dict) or not isinstance(row.get('missing'),list):
+                    continue
+                missing = [s for s in row['missing'][:3] if isinstance(s,str) and 0<len(s)<=96]
+                if missing:
+                    item = {k:row[k] for k in ('number','key','verification') if _identifier(row.get(k))}
+                    put(key,[*result.get(key,[]),dict(item,missing=missing)])
+    counts = {k:len(value[k]) for k in _COUNTED
+              if isinstance(value.get(k),list) and len(value[k])>len(result.get(k,[]))}
+    if isinstance(value.get('counts'),dict):
+        counts.update({k:v for k,v in value['counts'].items() if k in _COUNTED and type(v) is int})
+    if counts:
+        put('counts',counts)
+    for key in ('ready','criteria'):
+        rows = value.get(key)
+        if isinstance(rows,list):
+            heads = [r for r in rows[:3] if _identifier(r)]
+            if heads:
+                put(key,heads)
+    scalars(('selected','input_digest','scope','reason','next_offset','batch'))
+    return result
 
 
 def summarize(name,result) -> ToolResult:
@@ -36,40 +168,91 @@ def summarize(name,result) -> ToolResult:
         if result.get('mode')=='knowledge' and 'findings' in result:
             brief={key:result[key] for key in ('mode','status','scope','authorized','production',
                    'snapshot','input_digest','summary','selected','questions','stop') if key in result}
+            if result.get('blockers'):
+                brief['blockers'] = result['blockers'][:3]
             primary=next((r for r in result['findings'] if r['id']==result.get('selected')),None)
             if 'scheduling' in result:
                 brief['scheduling']={k:result['scheduling'][k] for k in
                                      ('goal','policy','reason','stats','next_offset')}
             if primary:
                 brief['priority']={k:primary[k] for k in ('title','status','risk','reason','next','rules')}
-            return _compact(brief)
+            return _compact(brief,name)
         keys = ('mode','status','revision','snapshot','input_digest','stop','next_check','scope',
-                'authorized','production','example','questions','unknown','actions','issues','findings',
+                'authorized','production','example','next_questions','questions','missing','unknown',
+                'actions','issues','findings',
                 'queries','candidates','blockers','failures','cost','coverage','cards','gaps',
                 'plan','proposals','rejected')
         return _compact({k:result[k][:3] if isinstance(result.get(k),list) else result[k]
-                         for k in keys if k in result})
+                         for k in keys if k in result},name)
     if name=='engineering_progress':
         return {**{k:v for k,v in result.items() if k!='stages'},
                 'issues':[{k:r[k] for k in ('number','verification','evidence','missing','changed')}
                           for r in result['stages'] if r['ready'] or r['verification'] in ('BLOCKED','FAIL')][:4]}
     if name in ('workflow_plan','workflow_propose'):
         criteria = result['acceptance']
-        return dict(criteria=[c['id'] for c in criteria['criteria']],ready=result['execution_plan']['ready'],
+        plan = dict(criteria=[c['id'] for c in criteria['criteria']],ready=result['execution_plan']['ready'],
                     power_budget=result.get('power_budget'),questions=criteria['questions'],
                     next_questions=result.get('suggestions',{}).get('questions',[]),
                     review=result.get('review'),authorized=False)
+        return _public_questions(plan)
     if name=='workflow_inverter':
         return {**result,'checks':{k:v['status'] for k,v in result['checks'].items()}}
     keys = ('status','snapshot','revision','plan_id','request','digest','scope','reason','authorized')
     return {**{k:result[k] for k in keys if k in result},**result}
 
 
-def _compact(value):
+def _shared_summary(value):
+    """Only summarize the visible rows returned by this shared_status call."""
+    changes = value['changes']
+    records = value.get('records',[])
+
+    def active(row):
+        return row.get('status') in ('proposed','review')
+
+    summary = dict(truncated=True,change_count=len(changes),open_change_count=sum(map(active,changes)),
+                   record_count=len(records),changes=changes,records=[])
+
+    def heads(field,rows,keys):
+        summary[field] = []
+        for row in rows:
+            summary[field].append({k:row[k] for k in keys if k in row})
+            if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
+                summary[field].pop()
+                break
+
+    if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
+        # Newest open proposals first. Never split an id from its base and status.
+        heads('changes',sorted(reversed(changes),key=active,reverse=True),('id','key','base','status','origin'))
+    heads('records',reversed(records),('key','version','owner'))
+    return summary
+
+
+def _compact(value, name=None):
+    # Read-only calls may bypass the durable evidence adapter.
+    if (name in ('workflow_plan','workflow_propose') and isinstance(value,dict) and
+            'acceptance' in value and 'execution_plan' in value):
+        value = summarize(name,value)
+    if name=='engineering_decide' and isinstance(value,dict) and value.get('mode')=='wish' and 'replies' in value:
+        return summarize(name,value)
+    value = _public_questions(value)
     raw = json.dumps(value,ensure_ascii=False)
-    if len(raw)<=2200:
+    if len(raw)<=_RECEIPT_LIMIT:
         return value
+    if name is None and isinstance(value,dict):
+        if 'changes' in value and 'records' in value:
+            name = 'shared_status'
+        elif 'key' in value and 'version' in value and ('value' in value or 'current_version' in value):
+            name = 'lookup_record'
+    if (name=='shared_status' and isinstance(value,dict) and isinstance(value.get('changes'),list)
+            and isinstance(value.get('records',[]),list)):
+        return _shared_summary(value)
+    if _has_followups(value,name):
+        return _followup_summary(value,_RECEIPT_LIMIT)
     summary = dict(truncated=True)
+    if name=='lookup_record' and isinstance(value,dict) and 'error' not in value:
+        # lookup_record may put a long value/evidence before its version fields.
+        summary.update({k:value[k] for k in ('key','version','current_version','historical','owner')
+                        if k in value and len(json.dumps(value[k],ensure_ascii=False))<=105})
     for key in ('query_id','evidence_id','status','authorized','snapshot','revision','sha256','scope','request','plan_id','id','state','next_offset','batch','partial','timed_out','reason','level','file','untrusted','next_check','production','release','next'):
         if not isinstance(value,dict) or key not in value or len(json.dumps(value[key],ensure_ascii=False))>105:
             continue
@@ -80,21 +263,65 @@ def _compact(value):
         if counts:
             summary['counts'] = counts
     summary['excerpt'] = raw[:1850]
-    while len(json.dumps(summary,ensure_ascii=False))>2200:
+    while len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
         summary['excerpt'] = summary['excerpt'][:len(summary['excerpt'])*9//10]
     return summary
 
 
+def _identifier(value):
+    if isinstance(value,str) and re.fullmatch(r'[\w.-]{1,64}',value):
+        return value
+
+
+def operation_index(steps):
+    """One-based turn positions, independent of reversed/paged model receipts."""
+    rows = []
+    start = max(0,len(steps)-64)
+    for number,step in enumerate(steps[start:],start+1):
+        tool = _identifier(step.get('tool')) or 'unknown'
+        status = _identifier(step.get('status')) or 'unknown'
+        row = dict(number=number,tool=tool,status=status)
+        rows.append(row)
+        source = step.get('reused_from')
+        if step.get('reused') is True and type(source) is int and 0<source<number:
+            row['reused_from'] = source
+        result = step.get('result')
+        if (tool=='unknown' or status.lower() in ('error','stale','unknown','denied','access_denied','approval_required') or
+                step.get('code') in ('access_denied','approval_required') or
+                not isinstance(result,dict) or 'error' in result):
+            continue
+        # Only locators from a successful step. Never mine queries, excerpts,
+        # nested results, wire messages or raw arguments for missing metadata.
+        targets = step.get('targets')
+        target = targets[0] if isinstance(targets,list) and targets else None
+        if tool in ('delegate','delegate_background'):
+            target = result.get('stage')
+        elif tool in ('lookup_record','publish_record','cite_record','request_change','review_output'):
+            target = result.get('key') or result.get('cited') or target
+        else:
+            target = target or step.get('file') or result.get('file') or result.get('path')
+        if isinstance(target,str) and target and target.isprintable():
+            row['target'] = target if len(target)<=96 else target[:44]+'…'+target[-44:]
+        version = result.get('version') or result.get('base') or step.get('base')
+        version = version or result.get('revision') or result.get('sha256')
+        for key,value in (('version',version),('id',result.get('id'))):
+            if _identifier(value) or (type(value) is int and 0<value<2**63):
+                row[key] = value
+    return rows
+
+
 def _brief(step):
-    value = step['result']
-    if isinstance(value,dict) and value.get('query_id') and len(json.dumps(value,ensure_ascii=False))>700:
+    value = _public_questions(step['result'])
+    if _has_followups(value,step['tool']):
+        return _followup_summary(value,_BRIEF_LIMIT)
+    if isinstance(value,dict) and value.get('query_id') and len(json.dumps(value,ensure_ascii=False))>_BRIEF_LIMIT:
         if step['tool']=='find_devices' and 'results' in value:
             from .part_queries import preview
-            return preview(value,value['query_id'],700)
+            return preview(value,value['query_id'],_BRIEF_LIMIT)
         return dict(abridged=True,**{k:value[k] for k in ('query_id','status','partial','reason','untrusted',
                     'snapshot','revision','sha256','next_offset','authorized','unique','timed_out','external_status',
                     'external_attempted','counts','release','production','unresolved','detail_limited') if k in value})
-    if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>700:
+    if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>_BRIEF_LIMIT:
         keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',
                 'batch','next_check','trial_review','production','sample','counts','release','reason','untrusted')
         return dict(abridged=True,**{k:value[k] for k in keys if k in value})
@@ -122,7 +349,7 @@ def _brief(step):
 
 
 def _model_wire(wire,steps):
-    # Retain both recent batches intact; never drop a call or orphan its result.
+    # Only scrub question bindings in recent batches. Keep all calls paired.
     output = list(wire)
     batches = 0
     index = len(steps)
@@ -132,10 +359,10 @@ def _model_wire(wire,steps):
             batches += 1
         else:
             index -= 1
-            if batches>=2:
-                brief = _brief(steps[index])
-                if brief is not steps[index]['result']:
-                    output[i] = dict(message,content=json.dumps(brief,ensure_ascii=False,separators=(',',':')))
+            step = steps[index]
+            brief = _brief(step) if batches>=2 else _public_questions(step['result'])
+            if brief is not step['result']:
+                output[i] = dict(message,content=json.dumps(brief,ensure_ascii=False,separators=(',',':')))
     return output
 
 
@@ -167,8 +394,11 @@ def record_step(project, stage, snapshot, updates, receipts, name, args, outcome
     if attempts > 1:
         metadata['retry_reason'] = 'transient_read'
     record(project,stage,'tool',dict(name=name,position=position,batch=batch,**metadata))
-    compact = _compact(receipt)
+    compact = _compact(receipt,name)
     step = dict(tool=name,result=compact,**metadata)
+    if name=='request_change' and status=='proposed' and type(args.get('version')) is int:
+        # The accepted proposal receipt only contains its id and status.
+        step['base'] = args['version']
     targets = [args[k] for k in ('file','key','path') if isinstance(args.get(k),str)]
     if isinstance(receipt,dict):
         for target in (receipt.get('file'),(receipt.get('draft') or {}).get('path')

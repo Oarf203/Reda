@@ -233,6 +233,85 @@ def _turn(row,seen):
     return data
 
 
+def _fit_operations(rows, budget):
+    """Keep whole actions. Share field names when a long turn fills the window."""
+    if len(_encode(rows)) <= budget:
+        return rows
+    keys = ('number','tool','status','target','version','id','reused_from')
+    essential = ('number','tool','status','reused_from')
+
+    def cell(row, key, width):
+        value = row.get(key)
+        if width and isinstance(value,str) and len(value)>width:
+            if key=='target':
+                return '…'+value[-width:]
+            if key=='version':
+                return value[:width]+'…'
+        return value
+
+    # Degrade locators before dropping any steps. Never cut a proposal id.
+    for fields,width in ((keys,None),(keys,12),(keys,6),((*essential,'version','id'),6),
+                         ((*essential,'id'),None),(essential,None)):
+        columns = [k for k in fields if any(k in row for row in rows)]
+        table = dict(columns=columns, rows=[[cell(row,k,width) for k in columns] for row in rows])
+        if len(_encode(table)) <= budget:
+            return table
+    # A very small custom window may only fit the most recent complete rows.
+    recent = []
+    for row in reversed(rows):
+        marker = dict(omitted_steps=len(rows)-len(recent)-1)
+        if len(_encode([marker,row,*recent])) > budget:
+            row = {k:row[k] for k in essential if k in row}
+        if len(_encode([marker,row,*recent])) > budget:
+            break
+        recent.insert(0,row)
+    return [dict(omitted_steps=len(rows)-len(recent)),*recent]
+
+
+def _fit_receipts(steps, budget):
+    """Keep the newest page intact and reserve one earlier clarification if needed."""
+    from .receipts import _brief, _has_followups, _public_questions
+
+    def priority(step):
+        if (not isinstance(step,dict) or not step.get('tool') or
+                str(step.get('status')).lower() in ('error','stale','denied','access_denied','approval_required') or
+                step.get('code') in ('access_denied','approval_required') or
+                not _has_followups(step.get('result'),step['tool'])):
+            return 0
+        value = step['result']
+        return 2 if value.get('next_questions') or value.get('questions') else 1
+
+    def focused(step):
+        head = {k:step[k] for k in ('tool','status','reused','reused_from') if k in step}
+        return dict(head,result=_brief(step))
+
+    def page(rows):
+        omitted = len(steps)-len(rows)
+        return [*rows,dict(omitted_steps=omitted)] if omitted else rows
+
+    recent = []
+    for i,step in enumerate(steps):
+        if i and priority(step):
+            step = focused(step)
+        elif isinstance(step,dict) and 'result' in step:
+            step = dict(step,result=_public_questions(step['result']))
+        if len(_encode(page([*recent,step])))>budget:
+            if not i and len(_encode([step]))<=budget:
+                return [step]
+            break
+        recent.append(step)
+    if recent and len(recent)<len(steps):
+        # An intervening large lookup must not hide the plan after a failed decision.
+        index = max(range(len(recent),len(steps)),key=lambda i:priority(steps[i]))
+        if priority(steps[index])>max(map(priority,recent)):
+            focus = dict(focused(steps[index]),number=len(steps)-index)
+            for n in range(len(recent),0,-1):
+                candidate = page([*recent[:n],focus])
+                if len(_encode(candidate))<=budget:
+                    return candidate
+    return page(recent)
+
+
 def encode_context(context, limit=10000):
     if limit < 2:
         raise ValueError('JSON context needs at least two characters')
@@ -251,8 +330,9 @@ def encode_context(context, limit=10000):
                 hi = mid - 1
         return {'excerpt':raw[:lo], 'truncated':True}
 
-    budgets = {'id':32,'project':120,'status':36,'facts':FACT_BUDGET,'current_draft':560,'requires':150,'progress':350,
-               'evidence':1050,'receipts':1350,'handoff':1100,'shared':1900,
+    budgets = {'id':32,'project':120,'status':36,'operation_index':4000,'facts':FACT_BUDGET,
+               'receipts':1350,'current_draft':560,'requires':150,'progress':350,
+               'evidence':1050,'handoff':1100,'shared':1900,
                'record_index':850,'part_history':910,
                'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
                'checkpoint':550,'history_hits':420,'suggested_skills':480}
@@ -276,19 +356,6 @@ def encode_context(context, limit=10000):
             shown = {(r['key'], r['version']) for r in values['facts']['items']}
             values['shared'] = dict(values['shared'], records=[
                 r for r in values['shared']['records'] if (r.get('key'), r.get('version')) not in shown])
-    receipts = values.get('receipts')
-    if isinstance(receipts,list) and receipts and isinstance(receipts[0],dict):
-        # Keep whole tool pages. An escaped JSON prefix may cut off the continuation.
-        budgets['receipts'] = 3400
-        recent = []
-        for step in receipts:
-            if len(encode([*recent,step]))>budgets['receipts']:
-                break
-            recent.append(step)
-        values['receipts'] = recent
-        if len(recent)<len(receipts):
-            recent.append({'omitted_steps':len(receipts)-len(recent)})
-            budgets['receipts'] = len(encode(recent))
     for field, first in [('handoff', ('next','updated_since','source','through')),
                          ('shared', ('changes','records'))]:
         if isinstance(values.get(field),dict):
@@ -310,7 +377,14 @@ def encode_context(context, limit=10000):
                     summary['changes'] = fit(value.get('changes', []), min(850, max(0, space-120)))
                     summary['records'] = fit(value.get('records', []), max(0, available-len(encode(summary))))
                     values[key] = summary
-            if key == 'record_index':
+            if key == 'operation_index':
+                section = _fit_operations(values[key], min(room, budget))
+            elif (key=='receipts' and isinstance(values[key],list) and values[key]
+                  and isinstance(values[key][0],dict)):
+                # An escaped JSON prefix may cut off the continuation.
+                section = _fit_receipts(values[key], min(room, 3400))
+                values[key] = section
+            elif key == 'record_index':
                 # Never send half a version or a broken key, even in a crowded window.
                 section = dict(values[key],heads=list(values[key]['heads']))
                 while section['heads'] and len(encode(section))>min(room,budget):
@@ -325,7 +399,7 @@ def encode_context(context, limit=10000):
             if len(encode(candidate)) <= limit:
                 packed = candidate
     for key in packed:
-        if key == 'facts':
+        if key in ('facts','operation_index'):
             continue
         room = limit - len(encode(packed)) + len(encode(packed[key]))
         packed[key] = fit(values[key],room)

@@ -1,6 +1,7 @@
 """Project telemetry, diagnostics and resumable local checks."""
 import json
 import os
+import re
 import shutil
 import sqlite3
 from reda.core.database import session as db_session
@@ -11,18 +12,58 @@ from reda.core import security
 from reda.core.jsonio import load_json, store
 from reda.core.locks import writer
 from reda.pipeline import stages
-from reda.model import providers, stage_tools
+from reda.model import providers, stage_tools, tool_registry
 from reda.ops import driver, edit_journal, workspace
 from reda.engine import schematic_eval
 
 
 SAMPLES = ('pins.enet.json', 'intent.json', 'pcb-drc-pass.json', 'pcb-drc-fail.json')
+_TURN_ACTIONS = ('reuse', 'redirect', 'stop', 'complete', 'refresh', 'suppress')
+
+
+def _audit_detail(kind, detail):
+    """Keep control decisions and reused receipts metadata-only, including on older databases."""
+    if kind == 'tool_diagnostic':
+        from reda.model.turn_guidance import safe_diagnostic
+        return safe_diagnostic(detail)
+    if kind == 'turn_control':
+        if not isinstance(detail, dict):
+            return {}
+        safe = {}
+        if detail.get('action') in _TURN_ACTIONS:
+            safe['action'] = detail['action']
+        signature = detail.get('signature')
+        if isinstance(signature, str) and re.fullmatch('[0-9a-fA-F]{8,64}', signature):
+            safe['signature'] = signature[:16]
+        name, codes = 'tool', ('reason', 'kind')
+        numbers = ('step', 'source', 'new_evidence', 'evidence_count', 'unresolved', 'stagnant', 'cycle_length')
+    elif kind == 'tool' and isinstance(detail, dict) and detail.get('reused') is True:
+        safe = dict(reused=True)
+        if detail.get('parallel') is True:
+            safe['parallel'] = True
+        name, codes = 'name', ('status', 'code', 'reuse_reason')
+        numbers = ('step', 'position', 'batch', 'ms', 'attempts', 'reused_from')
+    else:
+        return detail
+    tool = detail.get(name)
+    if isinstance(tool, str) and tool in tool_registry.TOOLS:
+        safe[name] = tool
+    for key in codes:
+        value = detail.get(key)
+        if isinstance(value, str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,47}', value):
+            safe[key] = value
+    for key in numbers:
+        value = detail.get(key)
+        if type(value) is int and value >= 0:
+            safe[key] = value
+    return safe
 
 
 def record(project, stage, kind, detail):
     path = project / '.pipeline/operations.db'
     if not path.parent.is_dir():
         return
+    detail = _audit_detail(kind, detail)
     try:
         with db_session(path) as db:
             db.execute('''CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,
@@ -59,7 +100,7 @@ def timeline(project, scope='project'):
             params = (scope,)
         with db_session(path, readonly=True) as db:
             db.execute('BEGIN')
-            recent = [dict(time=ts,stage=stage,kind=kind,detail=json.loads(body))
+            recent = [dict(time=ts,stage=stage,kind=kind,detail=_audit_detail(kind, json.loads(body)))
                       for ts,stage,kind,body in db.execute(sql+' ORDER BY id DESC LIMIT 80',params)]
             usage_sql = "SELECT body FROM events WHERE kind IN ('model','probe')"
             if params:

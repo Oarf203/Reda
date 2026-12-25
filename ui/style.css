@@ -4,6 +4,10 @@ aside { display: flex; flex-direction: column; min-height: 0; background: #f1f5f
 header, form { display: flex; align-items: center; gap: 8px; padding: 14px; }
 header { justify-content: space-between; border-bottom: 1px solid #d1ddd5; }
 header strong { font-size: 22px; } header span, small, #crumb { color: #536b60; }
+#workspace-settings > summary { white-space: nowrap; }
+#app-version { display: flex; min-width: 0; font-weight: 400; font-variant-numeric: tabular-nums; }
+#app-version > * { overflow: hidden; text-overflow: ellipsis; }
+#app-version b { flex: none; max-width: 100%; }
 input, button { font: inherit; padding: 5px 9px; border: 1px solid #b8c8bd; border-radius: 5px; background: white; color: inherit; }
 input { min-width: 0; width: 100%; } button, summary { cursor: pointer; }
 nav { overflow: auto; padding: 0 8px 14px; }

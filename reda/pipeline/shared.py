@@ -68,7 +68,20 @@ def input_versions(view, stage):
     return versions, sorted(pending)
 
 
-def operate(project, stage, action='shared_status', args=None):
+def status_revision(project):
+    """Shared views depend on every committed event and on the stage list."""
+    path = shared_drafts.database_path(project)
+    serial = 0
+    if path.exists():
+        try:
+            with db_session(path, readonly=True) as db:
+                serial = db.execute('SELECT coalesce(max(id),0) FROM events').fetchone()[0]
+        except sqlite3.Error:
+            return None  # Never substitute a cached view for an unreadable database.
+    return [serial, *ids(project)]
+
+
+def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
     path = shared_drafts.database_path(project)
     if stage not in (*ids(project), 'project'):
         raise ValueError('未知工序')
@@ -135,7 +148,20 @@ def operate(project, stage, action='shared_status', args=None):
                 db.execute('INSERT OR REPLACE INTO refs VALUES(?,?,?,?)',(stage,key,head['version'],evidence))
                 result={'cited':key,'version':head['version']}
             else:
+                if turn_id:
+                    # Same transaction as the proposal. A resumed frame must not create
+                    # a second candidate if the previous receipt failed to reach it.
+                    db.execute('''CREATE TABLE IF NOT EXISTS turn_proposals(
+                        turn TEXT, stage TEXT, key TEXT, base INTEGER, change_id TEXT,
+                        PRIMARY KEY(turn, stage, key, base))''')
+                    slot = turn_id, stage, key, head['version']
+                    prior = db.execute('''SELECT change_id FROM turn_proposals
+                        WHERE turn=? AND stage=? AND key=? AND base=?''',slot).fetchone()
+                    if prior:
+                        raise ValueError('本轮同一基版已经提交提案 '+prior[0]+'，未重复提交')
                 cid=uuid4().hex[:16];db.execute('INSERT INTO changes VALUES(?,?,?,?,?,?,?,?,?)',(cid,stage,key,head['version'],text(args,'value'),text(args,'reason'),evidence,'proposed','[]'))
+                if turn_id:
+                    db.execute('INSERT INTO turn_proposals VALUES(?,?,?,?,?)',(*slot,cid))
                 result={'id':cid,'status':'proposed'}
         elif action == 'decide_change':
             c=next((c for c in changes if c['id']==args.get('id')),None)

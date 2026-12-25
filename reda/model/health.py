@@ -1,27 +1,86 @@
-"""Cross-process cooldowns for temporarily unavailable model endpoints."""
+"""Local, cross-process model cooldowns and explicit probe observations."""
 import hashlib
 import json
 import math
 import sqlite3
-from reda.core.database import session as db_session
 from contextvars import ContextVar
 from email.utils import parsedate_to_datetime
 from time import time
 
 from reda.core.config import settings_path
+from reda.core.database import session as db_session
+from .profiles import profile_fields
 
 
 THRESHOLD = 3
 COOLDOWN = 60
 MAX_RETRY_AFTER = 600
 LEASE = 90
+NATIVE_TTL = 24 * 60 * 60
 _leases = ContextVar('model_probe_leases', default={})
+
+
+def _health_path():
+    return settings_path().with_name('model-health.sqlite3')
 
 
 def _fingerprint(profile):
     fields = ('base_url', 'model', 'protocol', 'key_env', 'tool_mode')
     values = [profile[k] for k in fields]
     return hashlib.sha256(json.dumps(values).encode()).digest()
+
+
+def _probe_key(raw):
+    # Use the public profile snapshot, never look up a credential or read settings.
+    # A binding survives renames but changes on deletion and recreation.
+    try:
+        profile = profile_fields(raw)
+        binding = raw.get('binding', '')
+        if not isinstance(binding, str):
+            return None
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return None
+    # Changing the tool mode does not change the endpoint's capability.
+    fields = ('base_url', 'model', 'protocol', 'key_source', 'key_env', 'stream')
+    values = [binding, *(profile[k] for k in fields)]
+    return hashlib.sha256(json.dumps(values).encode()).digest()
+
+
+def record_probe(profile, native):
+    """Replace the last observation. Only positive evidence needs a row."""
+    key = _probe_key(profile)
+    if key is None:
+        return
+    try:
+        path = _health_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with db_session(path, timeout=1) as db:
+            db.execute('''CREATE TABLE IF NOT EXISTS native_probes(
+                fingerprint BLOB PRIMARY KEY, observed REAL NOT NULL)''')
+            now = time()
+            db.execute('DELETE FROM native_probes WHERE fingerprint=? OR observed<=?', (key, now - NATIVE_TTL))
+            if native is True:
+                db.execute('INSERT INTO native_probes VALUES(?,?)', (key, now))
+    except (sqlite3.Error, OSError):
+        # Never hide a billed response or turn it into another request.
+        pass
+
+
+def prefers_native(profile):
+    """True only for auto with a recent, matching native probe on this machine."""
+    if not isinstance(profile, dict) or profile.get('tool_mode') != 'auto':
+        return False
+    if profile.get('data_scope') == 'question':
+        return False
+    key = _probe_key(profile)
+    if key is None:
+        return False
+    try:
+        with db_session(_health_path(), timeout=1, readonly=True) as db:
+            row = db.execute('SELECT observed FROM native_probes WHERE fingerprint=?', (key,)).fetchone()
+        return row is not None and isinstance(row[0], (int, float)) and 0 <= time() - row[0] < NATIVE_TTL
+    except (sqlite3.Error, OSError):
+        return False
 
 
 def _retry_delay(value, now):
@@ -46,7 +105,7 @@ def _update(profile, action, retry_after=None):
     leases = dict(_leases.get())
     if action == 'release' and key not in leases:
         return
-    path = settings_path().with_name('model-health.sqlite3')
+    path = _health_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with db_session(path, timeout=1) as db:

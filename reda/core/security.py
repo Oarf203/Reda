@@ -106,6 +106,15 @@ def log(db,project,agent,action,resource,outcome):
                (int(time.time()),project,agent,action,resource[:240],outcome))
 
 
+def retire_project(project):
+    """A new project reusing this path must not inherit grants. Keep audit history."""
+    path = key(project)
+    with database() as db:
+        db.execute("""UPDATE approvals SET state='invalidated' WHERE project=?
+                      AND state IN ('pending','once','task','project')""", (path,))
+        db.execute('DELETE FROM policy WHERE project=?', (path,))
+
+
 def control():
     with database() as db:
         return tuple(db.execute('SELECT epoch,stopped FROM control').fetchone())

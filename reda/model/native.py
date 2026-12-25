@@ -1,7 +1,5 @@
 """Translate the registered contracts to function schemas and validate returned calls."""
-import json
-
-from reda.core.jsonio import _unique_object
+from reda.core.jsonio import parse_json
 from reda.model import tool_registry as registry
 
 
@@ -44,12 +42,13 @@ def parse(calls, tools, *, defer_read_validation=False):
     name = fn.get('name')
     schema = next((t['function']['parameters'] for t in tools if t['function']['name']==name),None)
     if schema is None: raise ValueError('模型请求了未授权工具')
-    args = json.loads(fn['arguments'],object_pairs_hook=_unique_object)
+    args = parse_json(fn['arguments'])
     try:
-        registry.validate(name,args,schema)
+        args = registry.validate(name,args,schema)
     except registry.InvalidArguments:
-        # Only an authorized, single read can receive a correction receipt from the executor.
-        if not defer_read_validation or name not in registry.BATCH_READS or not isinstance(args,dict):
+        # A single decision may also receive a correction from dispatch. It
+        # remains ineligible for read batches, including mixed batches.
+        correctable = name in registry.BATCH_READS or name=='engineering_decide'
+        if not defer_read_validation or not correctable or not isinstance(args,dict):
             raise
-        json.dumps(args,allow_nan=False)
     return name,args

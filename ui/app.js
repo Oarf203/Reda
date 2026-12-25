@@ -693,7 +693,7 @@ function render() {
         for(const event of events.slice(0,15)){
           const d=event.detail,row=el('article','',recordRows);
           el('small',`${event.time} UTC · ${displayStage(data,event.stage)}`,row);
-          const line=el('p',toolNames[d.name]||d.name||d.model||event.kind,row);
+          const line=el('p',timelineAuditLabel(event)||toolNames[d.name]||d.name||d.model||event.kind,row);
           if(d.status)badge(line,d.status,d.status);
         }
       }catch(e){recordRows.textContent=String(e);}
@@ -753,6 +753,19 @@ $('#create').onsubmit=async e=>{
     }
   }catch(e){error(e);}finally{submit.disabled=false;}
 };
+async function showBuildInfo(){
+  const label=$('#app-version');
+  if(!window.__TAURI__){label.textContent='开发版';return;}
+  try{
+    const {version,exe,portable}=await window.__TAURI__.core.invoke('build_info');
+    const [base,build]=version.split('+');
+    label.replaceChildren();
+    el('span',portable?`v${base}`:`开发版 v${base}`,label);
+    if(build)el('b',`+${build}`,label);
+    label.title=[`Reda ${label.textContent}`,exe].filter(Boolean).join('\n');
+  }catch{label.textContent='版本未知';}
+}
+window.addEventListener('DOMContentLoaded',showBuildInfo);
 async function start(){
   installCreateSecurity();
   const [scheme,projects]=await Promise.all([invoke('model_scheme'),invoke('list')]);

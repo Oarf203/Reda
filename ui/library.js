@@ -517,32 +517,106 @@ function confirmArchive(project,stage,name,builtin=false){
     }catch(e){reportError(e);btn.disabled=false;}
   };
 }
+function recyclePath(parent,path){
+  const line=el('div','',parent);line.className='recycle-path';
+  el('code',path,line);
+  const copy=el('button','复制路径',line);
+  copy.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(path);
+      copy.textContent='已复制';
+      setTimeout(()=>copy.textContent='复制路径',1600);
+    }catch{
+      const range=document.createRange();range.selectNodeContents(line.querySelector('code'));
+      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+      reportError('已选中路径，请按 Ctrl+C 复制');
+    }
+  };
+}
 $('#trash').onclick=async()=>{
-  const box=modal('回收站');
-  try{
-    const items=await invoke('recycle_list');
-    if(!items.length)el('p','回收站为空',box);
-    for(const {project,stage,name,kind,evidence} of items){
-      const row=el('article','',box);
-      el('span',stage?`${project} / ${name}${kind==='builtin'?'（内置工序）':''}${evidence?' · 有历史证据':''}`:project,row);
-      const restore=el('button','恢复',row);
+  const box=modal('回收站');box.className='recycle-panel';
+  const active=()=>manager.open&&box.isConnected;
+  async function refresh(message='',errors=[]){
+    box.replaceChildren();reportError('');
+    el('p','正在读取回收站…',box);
+    try{
+      const view=await invoke('recycle_view');
+      if(active())renderItems(view,message,errors);
+    }catch(e){if(active()){box.replaceChildren();reportError(e);}}
+  }
+  function renderItems(view,message='',errors=[],confirming=false){
+    box.replaceChildren();reportError('');
+    const {items,root,snapshot}=view;
+    const eligible=items.filter(item=>!item.retained);
+    const projects=eligible.filter(item=>!item.stage).length;
+    const count=[projects&&projects+' 个项目',eligible.length>projects&&(eligible.length-projects)+' 道自定义工序'].filter(Boolean).join('、');
+    const kept=items.length-eligible.length;
+    const bar=el('div','',box);bar.className='recycle-bar';
+    el('strong',confirming?'确认永久删除？':items.length?'共 '+items.length+' 项':'回收站为空',bar);
+    if(confirming){
+      const warning=el('div','',box);warning.className='recycle-warning';
+      el('strong','将永久删除下列 '+count+'，此操作不可恢复。',warning);
+      if(projects)el('div','整个项目目录都会被删除，包括其中的工程文件、对话、快照和其他文件。不会移入系统回收站。',warning);
+      const controls=el('footer','',warning);
+      const cancel=el('button','取消',controls);cancel.id='cancel-empty';
+      const submit=el('button','确认永久删除',controls);submit.className='danger';submit.id='confirm-empty';
+      cancel.onclick=()=>{renderItems(view);$('#empty-trash').focus();};
+      cancel.focus();
+      submit.onclick=async()=>{
+        if(submit.disabled)return;
+        cancel.disabled=submit.disabled=true;submit.textContent='正在清空…';
+        try{
+          const result=await invoke('recycle_empty','','',JSON.stringify({confirm:true,snapshot}));
+          for(const {project,stage} of result.removed){
+            if(!stage&&folders.has(project)){
+              folders.get(project).node.remove();folders.delete(project);
+              if(selectedProject===project)select(folders.keys().next().value||'');
+            }
+          }
+          const failures=result.errors.map(({project,stage,reason})=>[project,stage].filter(Boolean).join(' / ')+'：'+reason);
+          if(active())await refresh('已永久删除 '+result.removed.length+' 项。',failures);
+        }catch(e){if(active())await refresh('',[String(e)]);}
+      };
+    }else{
+      const empty=el('button','清空回收站',bar);empty.id='empty-trash';empty.className='danger';
+      empty.disabled=!eligible.length;
+      empty.onclick=()=>renderItems(view,'',[],true);
+      if(message)el('p',message,box).setAttribute('role','status');
+      if(errors.length)el('p','未能清空，请核对后重试：\n'+errors.join('\n'),box).className='danger';
+      el('small','项目根目录 · 移入回收站不会移动文件，以下均为原路径。',box);
+      recyclePath(box,root);
+    }
+    if(kept)el('p','有 '+kept+' 项受保护，清空时将保留。',box);
+    const list=el('div','',box);list.className='recycle-list';
+    for(const {project,stage,name,kind,evidence,path,retained} of items){
+      if(confirming&&retained)continue;
+      const row=el('article','',list);
+      const info=el('div','',row);info.className='recycle-info';
+      el('strong',stage?[project,name].join(' / '):project,info);
+      if(stage)el('small',(kind==='builtin'?'内置工序':'自定义工序')+(evidence?' · 有历史证据':''),info);
+      recyclePath(info,path);
+      if(retained)el('small','保留 · '+retained,info);
+      if(confirming)continue;
+      const actions=el('div','',row);actions.className='recycle-actions';
+      const restore=el('button','恢复',actions);
       restore.onclick=async()=>{
         restore.disabled=true;
         try{await invoke('restore_item',project,stage);const folder=folders.get(project)||addFolder(project);
           if(folder.node.open){await load(project);select(project,stage);}
           else {folder.resume=stage;folder.node.open=true;}
-          manager.close();
-        }catch(e){reportError(e);restore.disabled=false;}
+          if(active())manager.close();
+        }catch(e){if(active())reportError(e);restore.disabled=false;}
       };
-      if(stage&&kind==='custom'&&!evidence){
-        const purge=el('button','彻底删除',row);purge.className='danger';
+      if(kind==='custom'&&!retained){
+        const purge=el('button','彻底删除',actions);purge.className='danger';
         purge.onclick=async()=>{
           if(purge.textContent==='彻底删除'){purge.textContent='确认彻底删除';return;}
           purge.disabled=true;
-          try{await invoke('purge_stage',project,stage);await load(project);manager.close();}
-          catch(e){reportError(e);purge.textContent='彻底删除';purge.disabled=false;}
+          try{await invoke('purge_stage',project,stage);if(folders.has(project))await load(project);if(active())await refresh();}
+          catch(e){if(active())reportError(e);purge.textContent='彻底删除';purge.disabled=false;}
         };
       }
     }
-  }catch(e){reportError(e);}
+  }
+  await refresh();
 };

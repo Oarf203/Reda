@@ -7,6 +7,9 @@ from urllib import error, parse, request
 from reda.core.http import NoRedirect
 
 
+PROBE_QUESTION = 'Call reda_probe with {} if available, otherwise reply OK.'
+
+
 def _diagram_hint(question):
     # An answer format, not a capability to execute a tool or to edit a design.
     if not re.search(r'图解|框图|架构图|结构图|流程图|模块图|功能图|archify|flowchart|block diagram', question, re.I):
@@ -31,8 +34,12 @@ def _ask(name, profile, question, context, history, memory, instructions):
     payload = dict(model=profile['model'])
     scope=profile['data_scope']
     if context.get('_probe'):
+        # The authorization label promises a fixed question. Never forward a
+        # turn's tool history, file names, or other declarations with a probe.
+        allowed = ['reda_probe'] if 'reda_probe' in context.get('_allowed', ()) else []
+        context = {'_probe':True, '_allowed':allowed}
         payload['messages'] = [{'role':'system', 'content':'Check API compatibility.'},
-                               {'role':'user', 'content':question}]
+                               {'role':'user', 'content':PROBE_QUESTION}]
     elif scope=='question':
         payload['messages']=[{'role':'system','content':'你是硬件设计助手，仅根据当前问题回答。'},
                              {'role':'user','content':question}]

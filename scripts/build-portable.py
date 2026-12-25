@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -40,7 +41,21 @@ def add_archify(archive, node_dir=None):
             archive.write(node_dir/name, 'runtime/node/'+name)
 
 
-def build(out, node_dir=None):
+def launcher_version(label=None):
+    version = json.loads((ROOT/'shell/tauri.conf.json').read_text(encoding='utf8'))['version']
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+        raise ValueError('Expected a numeric desktop version')
+    if label is not None and not re.fullmatch(r'[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*',label):
+        raise ValueError('Invalid build label')
+    product = version + ('+' + label if label else '')
+    return ('using System.Reflection;\n'
+            f'[assembly: AssemblyVersion("{version}.0")]\n'
+            f'[assembly: AssemblyFileVersion("{version}.0")]\n'
+            f'[assembly: AssemblyInformationalVersion("{product}")]\n')
+
+
+def build(out, node_dir=None, label=None):
+    attributes = launcher_version(label)
     home = Path(os.environ.get('CARGO_HOME') or Path.home()/'.cargo')
     cargo = shutil.which('cargo') or home/'bin/cargo.exe'
     # Remap paths in Rust diagnostics, including dependency sources under Cargo home.
@@ -103,11 +118,14 @@ def build(out, node_dir=None):
             archive.write(ROOT/'examples/schematic-v1.esch2','examples/schematic-v1.esch2')
             archive.write(ROOT/'LICENSE','LICENSE')
             archive.write(ROOT/'shell/target/release/reda-shell.exe','reda-shell.exe')
+        version_file = Path(tmp)/'Version.cs'
+        version_file.write_text(attributes, encoding='ascii')
         compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
         subprocess.run([str(compiler),'/nologo','/target:winexe','/platform:x64','/optimize+',
                         '/reference:System.IO.Compression.dll','/reference:System.IO.Compression.FileSystem.dll',
                         '/reference:System.Windows.Forms.dll',f'/win32icon:{ROOT}/shell/icons/icon.ico',
-                        f'/resource:{payload},payload.zip',f'/out:{out}',str(ROOT/'scripts/PortableLauncher.cs')],check=True)
+                        f'/resource:{payload},payload.zip',f'/out:{out}',str(ROOT/'scripts/PortableLauncher.cs'),
+                        str(version_file)],check=True)
     print(out, out.stat().st_size, hashlib.sha256(out.read_bytes()).hexdigest())
 
 
@@ -115,5 +133,6 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, default=ROOT/'dist/Reda.exe')
     parser.add_argument('--node-dir', type=Path, help='optional extracted Windows Node.js directory with node.exe and LICENSE')
+    parser.add_argument('--build-label', help='optional local build label for Windows product version, e.g. AF')
     args = parser.parse_args()
-    build(args.output, args.node_dir)
+    build(args.output, args.node_dir, args.build_label)

@@ -6,6 +6,7 @@ from reda.core.contracts.operations import SKILL_TOOLS
 from reda.checks import engineering
 from reda.core import security
 from reda.core.arguments import REFERENCE_FIELDS, InvalidArguments, reference_schema, validate_fields
+from reda.model import decide_args
 
 
 TOOLS = {
@@ -112,6 +113,8 @@ def available(project,stage,names,scope,readonly):
 
 
 def parameters(name,inputs=None):
+    if name=='engineering_decide':
+        return decide_args.parameters()
     if name in REFERENCE_FIELDS:
         return reference_schema(name)
     if name not in TOOLS:
@@ -162,7 +165,11 @@ def parameters(name,inputs=None):
 
 
 def validate(name,args,schema=None):
+    """Return the validated execution arguments without changing the model's input."""
     spec = schema if schema is not None else parameters(name)
+    if name=='engineering_decide':
+        args = decide_args.normalize(args)
     validate_fields(name,args,spec,TOOLS[name].fields)
     if name=='memory_search' and 'id' in args and args['kind']!='turns':
         raise InvalidArguments('只有 turns 可指定消息 id')
+    return args
