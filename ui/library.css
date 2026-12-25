@@ -30,6 +30,22 @@
 #manager-body summary {font-weight:600}
 #manager-error,.danger {color:var(--danger)}
 #manager-body footer {display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+#manager:has(.recycle-panel) {width:min(680px,94vw)}
+.recycle-panel {overflow-wrap:anywhere}
+.recycle-bar,.recycle-path {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.recycle-bar {margin-bottom:12px}
+.recycle-list {max-height:44vh;overflow:auto;margin-top:10px;border-top:1px solid var(--line)}
+.recycle-info {flex:1;min-width:0}
+.recycle-info small {display:block;margin-top:4px}
+.recycle-path {margin-top:4px}
+.recycle-path code {user-select:text;white-space:pre-wrap;font:13px/1.5 Consolas,monospace;color:var(--muted)}
+.recycle-path button {font-size:12px;flex:none;padding:3px 6px}
+.recycle-actions {display:grid;gap:6px;flex:none}
+.recycle-warning {padding:12px;border:1px solid var(--danger);border-radius:6px;line-height:1.6}
+.recycle-warning strong {color:var(--danger)}
+.recycle-panel .danger {white-space:pre-line}
+#manager .recycle-panel .danger:not(:disabled):is(button) {border-color:var(--danger)}
+#manager .recycle-panel #confirm-empty:not(:disabled) {background:var(--danger);color:white}
 .chat-options {z-index:4}
 #workbench-tools {margin-inline:12px}
 #manager:has(.operations) {width:min(740px,94vw);overflow:hidden;display:flex;flex-direction:column}

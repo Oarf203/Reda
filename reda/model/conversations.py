@@ -222,6 +222,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         checkpoint()
 
         result = orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id),
+                                      first_turn=not (history or seg['start_id'] or seg['covered'] or dispatch_id),
                                       question=question,pause=paused,
                                       resume=continuation['frame'] if continuation else None,
                                       profile=config.get('profiles',{}).get(route),snapshot=snapshot_task)

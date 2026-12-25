@@ -52,6 +52,11 @@ def _directory(project):
     return result
 
 
+def plan_revision(project):
+    """Inputs to build() beyond the request: ordered stages, skips and output contracts."""
+    return _digest([_directory(project), stages.card_snapshot(project)])
+
+
 def schedule(tasks):
     """Assign dependency layers, propagating only concrete blockers, not estimated completion."""
     by_id = {t['id']:t for t in tasks}

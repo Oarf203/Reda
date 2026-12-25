@@ -124,8 +124,8 @@ function editProvider(name = '') {
     protocol.name='tool_mode';
     el('option','文本 JSON',protocol).value='text';
     const native=el('option','原生 Function Calling',protocol);native.value='native';
-    const adaptive=el('option','自动 · 文本格式错误时转原生',protocol);adaptive.value='auto';
-    el('small','自动模式先用文本 JSON；如回复格式错误，本轮仅重新请求一次原生单调用。不会执行错误文本，重试可能产生费用。',limits);
+    const adaptive=el('option','自动 · 参考最近一次模型检测',protocol);adaptive.value='auto';
+    el('small','若本机最近一次「检测模型」在 24 小时内确认了原生调用，自动模式优先使用原生单调用。否则先用文本 JSON，格式错误时本轮可转原生。不会自动检测。重试可能计费。',limits);
     const batch=el('select','',el('label','原生工具调用方式',limits));
     batch.name='batch_reads';
     el('option','每次一个（兼容模式）',batch).value='false';
@@ -167,7 +167,8 @@ function editProvider(name = '') {
   providerForm.elements.namedItem('route_policy').value=profile.route_policy||'fallback';
   providerForm.elements.namedItem('stream').value=String(profile.stream!==false);
   providerForm.elements.namedItem('batch_reads').value=String(profile.batch_reads===true);
-  for(const [key,initial] of Object.entries({tool_mode:'text',max_tools:12,max_seconds:300,max_tokens_total:''})){
+  providerForm.elements.namedItem('tool_mode').value = name ? profile.tool_mode || 'text' : 'auto';
+  for(const [key,initial] of Object.entries({max_tools:12,max_seconds:300,max_tokens_total:''})){
     providerForm.elements.namedItem(key).value=profile[key]||initial;
   }
   for (const key of ['base_url','model','window']) {
@@ -255,7 +256,7 @@ function showProviders() {
       test.disabled=true;test.textContent='检测中…';output.textContent='';
       try {
         const r=await invoke('model_probe',selectedProject,'project',name);
-        const tool=r.native?'原生工具已响应':['native','auto'].includes(profile.tool_mode)?'未观察到工具调用':'未请求原生工具';
+        const tool=r.native?'原生工具已响应':['native','auto'].includes(profile.tool_mode)?'未确认原生工具调用':'未请求原生工具';
         const transport=r.streamed?'SSE 流式响应':'JSON 响应';
         output.textContent=`${r.latency_ms} ms · ${transport} · ${tool}\n输入 ${r.usage.prompt??'未上报'} / 输出 ${r.usage.completion??'未上报'} tokens`;
       } catch(e) { output.textContent=String(e); }

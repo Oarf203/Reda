@@ -1,6 +1,7 @@
 """Stage-scoped desktop updates, separate from model text and persisted receipts."""
 import json
 import os
+import re
 from threading import Lock
 
 
@@ -37,6 +38,13 @@ class Progress:
         if not self.enabled:
             return
         info = {k:step[k] for k in ('status','code','ms','attempts') if k in step}
+        if step.get('reused') is True:
+            info['reused'] = True
+            source, reason = step.get('reused_from'), step.get('reuse_reason')
+            if type(source) is int and 0 < source < number:
+                info['reused_from'] = source
+            if isinstance(reason,str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,47}',reason):
+                info['reuse_reason'] = reason
         result = step['result']
         if step['tool'] in ('board_query','read_input') and step['status']!='error':
             info['more'] = bool(result.get('next'))

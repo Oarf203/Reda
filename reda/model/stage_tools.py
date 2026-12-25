@@ -2,7 +2,7 @@
 from functools import partial
 import json
 
-from reda.core.jsonio import _unique_object
+from reda.core.jsonio import parse_json
 from reda.model.pages import board_receipt, board_page, input_page
 from reda.model import tool_registry as registry
 
@@ -40,9 +40,9 @@ def catalog(stage, project=None, *, unfiltered=False):
     return dict(plugin=rule['kind'],inputs=inputs,tools=names)
 
 
-def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None):
+def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None, turn_id=None):
     from reda.core import security
-    registry.validate(name,args)
+    args = registry.validate(name,args)
     resource=name
     if name=='read_input':
         resource=security.safe_path(project,args.get('file','')).relative_to(project.resolve()).as_posix()
@@ -58,7 +58,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         if pages is None or name not in ('board_query','read_input'):
             if 'cursor' in args:
                 raise registry.InvalidArguments('续读仅限原问答')
-            return _execute(project,stage,name,args,snapshot)
+            return _execute(project,stage,name,args,snapshot,turn_id=turn_id)
         params = dict(args)
         cursor = params.pop('cursor',None)
         source = (snapshot,stage,name,params)
@@ -76,7 +76,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         return result
 
 
-def _execute(project,stage,name,args,snapshot):
+def _execute(project,stage,name,args,snapshot,*,turn_id=None):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
@@ -146,7 +146,7 @@ def _execute(project,stage,name,args,snapshot):
     if name.startswith('verify_'):
         return engineering.check(project,stage)
     if name in registry.SHARED:
-        return shared.operate(project, stage, name, args)
+        return shared.operate(project, stage, name, args, turn_id=turn_id)
     if name in ('save_lesson', 'find_lessons'):
         return lessons.access(project, stage, name, args)
     if name == 'read_input':
@@ -173,11 +173,19 @@ def request_from(answer):
     if text.startswith('```json') and text.endswith('```'):
         text = text[7:-3].strip()
     try:
-        value = json.loads(text,object_pairs_hook=_unique_object)
+        value = parse_json(text)
     except json.JSONDecodeError:
         return None
     if isinstance(value, dict) and 'tool' in value:
         if set(value)!={'tool','args'} or not isinstance(value['tool'], str) or not isinstance(value.get('args'), dict):
             raise ValueError('代理工具请求格式无效')
-        return value['tool'], value['args']
+        name, args = value['tool'], value['args']
+        if name=='engineering_decide':
+            # Equivalent calls need one signature before turn-level duplicate checks.
+            # Leave bad arguments intact for dispatch's scope checks and error receipt.
+            try:
+                args = registry.validate(name,args)
+            except registry.InvalidArguments:
+                pass
+        return name,args
     return None

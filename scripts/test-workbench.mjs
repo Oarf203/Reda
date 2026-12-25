@@ -173,6 +173,43 @@ async function expect(text) {
 }
 const click = selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
 
+async function checkRecycleBin(){
+  // Verify the shell is using the isolated workspace BEFORE creating or removing anything.
+  await click('#trash');
+  await expect('回收站为空');
+  assert.equal(await run("document.querySelector('.recycle-panel code').textContent"),env.REDA_PROJECTS);
+  assert.equal(await run("document.querySelector('#empty-trash').disabled"),true);
+  await click('#manager-close');
+  const path=join(env.REDA_PROJECTS,'回收站临时样本');
+  await run(`invoke('create','回收站临时样本').then(()=>invoke('archive_item','回收站临时样本'))
+    .then(()=>window.binReady=true).catch(error);void 0`);
+  await wait('回收站临时样本',()=>run('window.binReady'));
+  await click('#trash');
+  await wait('项目路径',()=>run("!!document.querySelector('.recycle-info code')"));
+  assert.equal(await run("document.querySelector('.recycle-info code').textContent"),path);
+  assert.equal(await run('selectedProject'),'');
+  await click('#empty-trash');
+  await expect('此操作不可恢复');
+  assert.equal(await run('document.activeElement.id'),'cancel-empty');
+  await click('#cancel-empty');
+  assert.ok(existsSync(join(path,'.pipeline','archived.json')));
+  await click('.recycle-actions button');
+  await wait('恢复原项目',()=>run("selectedProject==='回收站临时样本' && !!document.querySelector('.lead-row')"));
+  assert.ok(!existsSync(join(path,'.pipeline','archived.json')));
+  await run("document.querySelector('.lead-row').dispatchEvent(new MouseEvent('contextmenu',{cancelable:true}))");
+  await click('#manager-body .danger');
+  await wait('重新移入回收站',()=>run("!selectedProject && !document.querySelector('#manager').open"));
+  await click('#trash');
+  await wait('清空按钮可用',()=>run("!!document.querySelector('#empty-trash:enabled')"));
+  await click('#empty-trash');
+  await click('#confirm-empty');
+  await expect('已永久删除 1 项');
+  assert.ok(!existsSync(path));
+  assert.equal(await run("document.querySelector('#empty-trash').disabled"),true);
+  await click('#manager-close');
+  console.log('PASS: recycle paths, cancel, restore, confirmed removal with no active project');
+}
+
 // Thirteen unconnected inputs produce two pages through the real knowledge bridge.
 async function checkScheduledPreflight(panel, action, shown) {
   await action('工程预审');
@@ -260,6 +297,21 @@ try {
   // Initial render emits reda-selection and would invalidate a fixture dialog opened too early.
   await wait('工作台加载完成',()=>run(`document.readyState==='complete' && typeof workbench!=='undefined' && !!workbench.interval`));
   await expect('设计工具');
+  await wait('产品版本',()=>run("!!document.querySelector('#app-version[title]')"));
+  const shownVersion=await run("document.querySelector('#app-version').textContent");
+  if(/reda-shell\.exe$/i.test(exe)){
+    assert.match(shownVersion,/^开发版 v\d+\.\d+\.\d+/);
+  }else{
+    const product=execFileSync('powershell.exe',['-NoProfile','-Command',
+      '(Get-Item -LiteralPath $env:REDA_TEST_EXE).VersionInfo.ProductVersion'],
+      {encoding:'utf8',env:{...process.env,REDA_TEST_EXE:exe},windowsHide:true}).trim();
+    assert.equal(shownVersion,'v'+product);
+    if(product.includes('+'))assert.equal(await run("document.querySelector('#app-version b').textContent"),'+'+product.split('+')[1]);
+    const path=await run("document.querySelector('#app-version').title.split('\\n')[1]");
+    assert.equal(resolve(path).toLowerCase(),exe.toLowerCase());
+  }
+  console.log('PASS: build label and executable',shownVersion);
+  await checkRecycleBin();
   await click('#open-gateway');
   await run("document.querySelector('#gw-port').value='49809'");
   await click('#gw-consent');

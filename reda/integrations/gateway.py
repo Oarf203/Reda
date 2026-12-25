@@ -238,7 +238,7 @@ def _recover(port, token, failure):
 def _handshake(port, token):
     hello = _rpc(port, token, 'initialize', {
         'protocolVersion': _PROTOCOL, 'capabilities': {},
-        'clientInfo': {'name': 'Reda', 'version': '0.5.0'},
+        'clientInfo': {'name': 'Reda', 'version': '0.5.2'},
     })
     server = hello.get('serverInfo')
     capabilities = hello.get('capabilities')

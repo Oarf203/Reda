@@ -337,7 +337,7 @@ const openProjectView=(()=>{
         const d=event.detail;
         const row=el('article','',box);
         el('small',`${event.time} UTC`,row);
-        el('p',`${displayStage(folders.get(project).data,event.stage)} · ${toolNames[d.name]||d.name||event.kind}`,row);
+        el('p',`${displayStage(folders.get(project).data,event.stage)} · ${timelineAuditLabel(event)||toolNames[d.name]||d.name||event.kind}`,row);
         el('small',d.status||d.model||'',row);
         if (model?.board && d.manifest===model.board.manifest && d.before===model.board.sha256 && d.ref) {
           const p=model.parts.find(part=>part.ref===d.ref);

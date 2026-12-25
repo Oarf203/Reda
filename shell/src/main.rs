@@ -5,6 +5,19 @@ use std::sync::{Mutex,OnceLock};
 static CANVAS_LOCK: Mutex<()> = Mutex::new(());
 static CANVAS_OWNER: OnceLock<String> = OnceLock::new();
 
+struct Launcher {
+    version: String,
+    exe: String,
+}
+
+#[tauri::command]
+fn build_info(app: tauri::AppHandle, launcher: tauri::State<'_, Option<Launcher>>) -> serde_json::Value {
+    match launcher.inner() {
+        Some(info) => serde_json::json!({"version": info.version, "exe": info.exe, "portable": true}),
+        None => serde_json::json!({"version": app.package_info().version.to_string(), "exe": env::current_exe().ok(), "portable": false}),
+    }
+}
+
 fn canvas_owner() -> &'static String {
     CANVAS_OWNER.get_or_init(|| {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
@@ -111,7 +124,15 @@ async fn ask_stream(project: String, stage: String, artifact: String, updates: t
 }
 
 fn main() {
-    tauri::Builder::default().invoke_handler(tauri::generate_handler![engine_ping, dashboard, ask_stream])
+    // Consume launcher metadata before starting WebView or engine subprocesses.
+    let launcher = if option_env!("REDA_PORTABLE_BUILD").is_some() {
+        env::var("REDA_LAUNCHER_VERSION").ok().zip(env::var("REDA_LAUNCHER_EXE").ok())
+            .map(|(version, exe)| Launcher { version, exe })
+    } else { None };
+    env::remove_var("REDA_LAUNCHER_VERSION");
+    env::remove_var("REDA_LAUNCHER_EXE");
+    tauri::Builder::default().manage(launcher)
+        .invoke_handler(tauri::generate_handler![build_info, engine_ping, dashboard, ask_stream])
         .on_window_event(|_,event| {
             if matches!(event,tauri::WindowEvent::Destroyed) {release_views();}
         })

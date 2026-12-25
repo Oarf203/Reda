@@ -1,5 +1,4 @@
 """Stable storage keys and project-specific stage definitions."""
-from contextlib import closing
 import json
 import time
 from pathlib import Path
@@ -7,6 +6,7 @@ from pathlib import Path
 from reda.core.database import session as db_session
 from reda.core.jsonio import store
 from reda.core.locks import exclusive
+from reda.core.paths import linked
 from reda.pipeline import templates
 
 BUILTINS = tuple(f'P{i}' for i in range(13))
@@ -264,12 +264,16 @@ def update(project, key, **changes):
         return card
 
 
-def purge(project, key):
+def check_purge(project, key):
+    """Use the same retention rules for the recycle preview and deletion."""
     if key in BUILTINS:
         raise ValueError('内置工序只能停用，不能彻底删除')
     if not isinstance(key, str) or not key.startswith('P'):
         raise ValueError('只能彻底删除自定义工序')
-    path = Path(project)/'.pipeline/catalog.sqlite3'
+    meta = Path(project)/'.pipeline'
+    for path in (meta, meta/'catalog.sqlite3', meta/'stage-audit.jsonl', meta/'stage-audit.lock'):
+        if path.is_symlink() or (path.exists() and (linked(path) or (path.is_file() and path.stat().st_nlink > 1))):
+            raise ValueError('工序记录存在外部链接，不能彻底删除')
     cards = custom(project)
     if key not in cards:
         raise ValueError('只能彻底删除自定义工序')
@@ -282,32 +286,34 @@ def purge(project, key):
     if state.exists():
         try:
             data = json.loads(state.read_text(encoding='utf8'))
-        except (OSError, ValueError):
-            data = {}
-        if data.get('status') not in (None, 'pending') or data.get('artifacts'):
+        except (OSError, ValueError) as exc:
+            raise ValueError('无法核实工序检查记录') from exc
+        if not isinstance(data, dict) or data.get('status') not in (None, 'pending') or data.get('artifacts'):
             raise ValueError('工序存在检查记录，不能彻底删除')
     conversations = Path(project)/'.pipeline/conversations.sqlite3'
     if conversations.exists():
-        with closing(db_session(conversations, readonly=True)) as db:
-            try:
-                if db.execute('SELECT 1 FROM dispatches WHERE target=? LIMIT 1', (key,)).fetchone():
-                    raise ValueError('工序存在派工记录，不能彻底删除')
-            except Exception as exc:
-                if isinstance(exc, ValueError):
-                    raise
+        with db_session(conversations, readonly=True) as db:
+            if db.execute('SELECT 1 FROM dispatches WHERE target=? LIMIT 1', (key,)).fetchone():
+                raise ValueError('工序存在派工记录，不能彻底删除')
+    return cards[key]
+
+
+def purge(project, key):
+    card = check_purge(project, key)
+    path = Path(project)/'.pipeline/catalog.sqlite3'
     number = int(key[1:])
     with db_session(path, timeout=10) as db:
         _ensure_tables(db)
         db.execute('BEGIN IMMEDIATE')
-        rows = db.execute('SELECT number,card FROM stages ORDER BY number').fetchall()
-        if not any(n == number for n, _ in rows):
-            raise ValueError('只能彻底删除自定义工序')
+        row = db.execute('SELECT card FROM stages WHERE number=?', (number,)).fetchone()
+        if not row or json.loads(row[0]) != card:
+            raise ValueError('工序已变化，请重新确认')
         db.execute('DELETE FROM stages WHERE number=?', (number,))
         meta = db.execute("SELECT value FROM meta WHERE key='next'").fetchone()
         nxt = max(int(meta[0]) if meta else 14, number + 1)
         db.execute("INSERT INTO meta(key,value) VALUES('next',?) "
                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(nxt),))
-    _audit(project, 'purge', dict(stage=key, name=cards[key]['name']))
+    _audit(project, 'purge', dict(stage=key, name=card['name']))
     return dict(id=key, purged=True)
 
 
