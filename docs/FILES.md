@@ -80,6 +80,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/RedaPCB.FCMacro` | 在 FreeCAD 中按交换文件建板，或导出当前 Reda 文档的机械调整。 |
 | `scripts/build-icon.py` | 用带 librsvg 的 ffmpeg 渲染图标 SVG，再用 Pillow 打包多尺寸 `icon.ico`。找不到 ffmpeg 时设置 `REDA_FFMPEG`。 |
 | `scripts/build-portable.py` | 校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
+| `scripts/release_version.py` | 预览专题对应版本，检查并同步源码、桌面、Cargo 与 README 的产品版本。 |
 | `third_party/archify/` | Archify 3.4.0 本地核心与溯源清单；构建时按 `UPSTREAM.json` 校验，保留上游许可证、NOTICE 和第三方声明。 |
 | `scripts/m0-recycle-test.ps1` | 连续启动并关闭窗口，验证引擎就绪和子进程退出。 |
 | `shell/.gitignore` | 忽略 Rust 构建和生成目录。 |
@@ -153,6 +154,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/core/database.py` | 统一 SQLite 连接、只读模式、超时、提交、回滚和关闭。 |
 | `reda/core/http.py` | 禁止带凭据或受限内容的请求自动重定向。 |
 | `reda/core/text.py` | 为技能匹配和历史检索切分中文词组与英文标识。 |
+| `reda/core/version.py` | 当前产品里程碑与 A–Z 版本换算，网关握手和打包共用。 |
 | `reda/core/pagination.py` | 按字符偏移和 JSON 编码长度生成限长摘录。 |
 | `reda/core/expression.py` | 在节点数和长度限制内解释数值表达式，拒绝任意代码。 |
 | `reda/core/paths.py` | 限制工程相对路径、隐私文件、扩展名和链接。 |
@@ -609,6 +611,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_af_context.py`、`test_af_goals.py`、`test_af_orchestrator.py` | 操作索引、单目标收尾、版本复用和重复写入防护。 |
 | `tests/test_af_decide.py`、`test_af_guidance.py`、`test_af_questions.py` | 参数兼容、流式首问、错误降级和摘要保留。 |
 | `tests/test_af_auto.py`、`test_af_build_info.py` | 本机原生检测记录、自动模式和构建标识。 |
+| `tests/test_release_version.py` | 跨 Z 进位、版本一致性、历史保留和换版失败回滚。 |
 | `tests/test_recycle.py` | 回收站清单变更、受保护项和删除边界。 |
 | `tests/test_ac_security.py` | AC-01/02：策略差量保存、创建时授权与外发范围校验。 |
 | `tests/test_ac_security_ui.py` | AC 安全中心界面脚本的离线 DOM 检查。 |
@@ -728,6 +731,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/proofs/wall-ark.png` | 方舟风格主题预览。 |
 | `docs/proofs/workspace-tree.png` | 左侧工序树的原型截图。 |
 | `docs/CHANGES.md` | 各系列的首次提交、专题范围和新旧编号对照。 |
+| `docs/VERSIONING.md` | 产品版本规划、专题对照、换版命令及历史版本处理。 |
 | `docs/AF-CONVERGENCE.md` | AF-01～AF-20 工具调用收敛、协议纠错和隔离回放结果。 |
 | `docs/AGENT.md` | 主代理、分析计划、证据与草稿、并行派工和模型评测的使用说明。 |
 | `docs/Q-AUTOMATION.md` | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |

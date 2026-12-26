@@ -13,6 +13,11 @@ from urllib.request import urlretrieve
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.release_version import checked_version
+
 URL = 'https://www.python.org/ftp/python/3.13.9/python-3.13.9-embed-amd64.zip'
 SHA = '91d828c2da3a029b41699e918674a0cb379c02cf20dab9c501306885f837402a'
 
@@ -42,9 +47,7 @@ def add_archify(archive, node_dir=None):
 
 
 def launcher_version(label=None):
-    version = json.loads((ROOT/'shell/tauri.conf.json').read_text(encoding='utf8'))['version']
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
-        raise ValueError('Expected a numeric desktop version')
+    version = checked_version(ROOT)
     if label is not None and not re.fullmatch(r'[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*',label):
         raise ValueError('Invalid build label')
     product = version + ('+' + label if label else '')
@@ -133,6 +136,6 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, default=ROOT/'dist/Reda.exe')
     parser.add_argument('--node-dir', type=Path, help='optional extracted Windows Node.js directory with node.exe and LICENSE')
-    parser.add_argument('--build-label', help='optional local build label for Windows product version, e.g. AF')
+    parser.add_argument('--build-label', help='optional local build metadata, e.g. test.17. Use release_version.py --set for milestones')
     args = parser.parse_args()
     build(args.output, args.node_dir, args.build_label)

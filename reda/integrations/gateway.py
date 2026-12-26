@@ -15,6 +15,7 @@ from threading import Timer
 from time import monotonic
 from uuid import uuid4
 
+from reda.core.version import VERSION
 from reda.integrations.gateway_data import library_args
 
 
@@ -238,7 +239,7 @@ def _recover(port, token, failure):
 def _handshake(port, token):
     hello = _rpc(port, token, 'initialize', {
         'protocolVersion': _PROTOCOL, 'capabilities': {},
-        'clientInfo': {'name': 'Reda', 'version': '0.5.2'},
+        'clientInfo': {'name': 'Reda', 'version': VERSION},
     })
     server = hello.get('serverInfo')
     capabilities = hello.get('capabilities')

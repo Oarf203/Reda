@@ -1,5 +1,7 @@
 # Reda（许愿机）· 嘉立创 EDA 硬件开发 Agent
 
+**源码版 v1.8.4（AH.4）** · [版本规划与换版命令](docs/VERSIONING.md)
+
 Reda 是一款面向硬件开发者的 Windows 桌面工作台。你可以从一句话开始。
 
 > 我想做一块呼吸灯板，用单节锂电池供电，支持 USB-C 充电。
@@ -83,6 +85,8 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
+下方链接对应已发布的 v0.5.0。源码版从 AH.4 起按每轮 A–Z 完成时升一个大版本的规则编号。
+
 **v0.5.0 新增从对话到工程交付和本地图解。** AC 系列把审批续跑、共享记录草稿、只读调度、批量查料、L1 逻辑草图与缺证提示接入日常工作流；「图解」可在对话和本地 CLI 渲染流程、架构、时序等图型并导出。真实模型、嘉立创编辑器与现场联测仍未执行。
 
 [下载 Reda v0.5.0（Windows x64，87.4 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.5.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.5.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.5.0/SHA256SUMS.txt)
@@ -121,6 +125,8 @@ Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模�
 每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
 
 ## 近期更新
+
+v1.8.4 · [版本规划](docs/VERSIONING.md)从 AH.4 开始统一源码、桌面、便携包和网关版本。完成 Z 对应 v1.0.0，完成 AZ 对应 v2.0.0。下方历史构建保留原标识。
 
 v0.5.0 · [AC 从对话到工程交付](docs/AC-WORKFLOW.md)增加策略差量保存、创建时可选授权、审批后续跑、共享记录草稿、跨段历史搜索、工序依赖调度、批量查料与器件证据核对、L0/L1 分级草图、原生复验及普通用户全流程回归（AC-18，脚本化模型）。[Archify 本地图解](docs/ARCHIFY.md)可在对话和本地 CLI 渲染流程、架构、时序等图型，并分析源码依赖。离线回归可运行 `scripts/isolated_regression.py discover -s tests -p 'test_ac*.py'`；真实模型、嘉立创编辑器、源码分析和现场联测尚未执行。
 
