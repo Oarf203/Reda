@@ -11,6 +11,7 @@ function timelineAuditLabel({kind,detail:d}){
   if(kind==='protocol_recovery')return '工具格式纠正 · 第 '+(d.correction||1)+' 次';
   if(kind==='tool_diagnostic'){
     const reason={invalid_arguments:'参数不符合声明',mixed:'正文与调用混用',batch_overflow:'调用数量超限',
+      call_id:'调用 ID 重复或缺失',batch_scope:'批量调用包含非只读操作',
       text_format:'文本调用格式错误',native_format:'原生调用变成了正文',native_arguments:'原生工具参数格式错误'};
     return ['工具诊断',stepLabel(d.step),toolNames[d.tool]||traceToolNames[d.tool]||d.tool,
             turnCodeLabel(reason,d.reason)].filter(Boolean).join(' · ');

@@ -92,6 +92,35 @@ class Insight(unittest.TestCase):
         same=execute(self.project,'pcb_compare',dict(a,other=a,options={}))
         self.assertTrue(same['changes']['identical'])
 
+    def test_compare_keeps_via_drill_even_when_copper_is_unchanged(self):
+        via = dict(centerX=100,centerY=180,holeDiameter=12,viaDiameter=24,viaType='NORMAL',netName='GND')
+        a = self.board('a',self.parts,[('VIA',via)])
+        b = self.board('b',self.parts,[('VIA',dict(via,holeDiameter=4))])
+        for board, status in ((a,'PASS'),(b,'FAIL')):
+            dfm = execute(self.project,'pcb_dfm',dict(board,options={}))
+            self.assertEqual(dfm['status'],status)
+            self.assertEqual(any(f['rule']=='via_hole' for f in dfm['findings']),board==b)
+        for before, after, old, new in ((a,b,12,4),(b,a,4,12)):
+            diff = execute(self.project,'pcb_compare',dict(before,other=after,options={}))['changes']
+            self.assertFalse(diff['identical'])
+            self.assertFalse(diff['limits'])
+            for field, drill in [('vias_removed',old),('vias_added',new)]:
+                self.assertEqual(diff['counts'][field],1)
+                self.assertEqual(diff['copper'][field],
+                                 [dict(net='GND',center=[100,180],diameter=24,drill=drill)])
+        self.assertTrue(execute(self.project,'pcb_compare',dict(a,other=a,options={}))['changes']['identical'])
+
+    def test_compare_unknown_drill_does_not_certify_equality(self):
+        via = dict(centerX=100,centerY=180,viaDiameter=24,netName='GND')
+        for index, fields in enumerate(({},dict(holeDiameter=None),dict(holeDiameter='12'),
+                                        dict(holeDiameter=0),dict(holeDiameter=24))):
+            with self.subTest(fields=fields):
+                board = self.board('board'+str(index),self.parts,[('VIA',dict(via,**fields))])
+                diff = execute(self.project,'pcb_compare',dict(board,other=board,options={}))['changes']
+                self.assertFalse(diff['identical'])
+                self.assertFalse(any(diff['counts'].values()))
+                self.assertIn('孔径',str(diff['limits']))
+
 
 if __name__=='__main__':
     unittest.main()

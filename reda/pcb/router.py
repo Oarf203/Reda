@@ -297,7 +297,7 @@ def emit(board,net,path,r):
     for x,y,k in path:
         if layer!=k:
             flush()
-            board.copper.append(via(net,(x,y),r['via'],board.layers))
+            board.copper.append(via(net,(x,y),r['via'],board.layers,r['drill']))
             steps.append(dict(op='add_via',net=net,x=x,y=y,diameter=r['via'],drill=r['drill']))
             layer=k
             pts=[]

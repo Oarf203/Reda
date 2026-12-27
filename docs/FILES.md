@@ -279,6 +279,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/pipeline/prerequisites.py` | 核对原理图之前各工序的验收状态与产物摘要，防止上游变更后沿用旧结果。 |
 | `reda/pipeline/rules.py` | 解释验收规则、复核人工签认和哈希。 |
 | `reda/pipeline/shared.py` | 共享记录、版本引用、变更申请和影响传播。 |
+| `reda/pipeline/shared_graph.py` | 引用环检测、影响范围预览及人工解除后的复核项重算。 |
 | `reda/pipeline/stages.py` | 初始化工序、检查前置、更新状态与中断恢复。 |
 | `reda/pipeline/shared_drafts.py` | AC-06 从生效共享记录生成未签核交付草稿，保护人工编辑并拒绝覆盖受保护文件。 |
 
@@ -640,6 +641,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_ac_devices.py` | AC-12：批量查料会话、参数与清理（模拟 CLI）。 |
 | `tests/test_ac_reference_hub.py` | AC-13/14：工程联合检索与器件证据核对。 |
 | `tests/test_ac_shared_drafts.py` | AC-06/07/17：共享记录、交付草稿与增量上下文。 |
+| `tests/test_ah5_inputs.py` | AH-40 跨线程、跨进程、审批恢复和手工草稿回归。 |
+| `tests/test_ah5_cycles.py` | AH-42 新引用环拦截、历史环人工处理和事务回滚测试。 |
 | `tests/test_ac15_16_schematic.py` | AC-15/16：L0/L1 草图与 L2/L3 原生复验（离线合成数据）。 |
 | `tests/test_ac18_user_flow.py` | AC-18：普通用户对话全流程回归，以脚本化模型和临时工程继续 RVP-02。 |
 | `tests/test_archify.py` | 图解按需提示、输入校验、运行时隔离、预览与导出边界、源码分析与便携包清单。 |
@@ -753,6 +756,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/proofs/workspace-tree.png` | 左侧工序树的原型截图。 |
 | `docs/CHANGES.md` | 各系列的首次提交、专题范围和新旧编号对照。 |
 | `docs/VERSIONING.md` | 产品版本规划、专题对照、换版命令及历史版本处理。 |
+| `docs/AH5-CORE-FIXES.md` | AH.5 工程变更、过孔对比、循环引用和中断恢复说明。 |
 | `docs/AF-CONVERGENCE.md` | AF-01～AF-24 工具调用收敛、工程决策参数兼容、协议纠错和隔离回放结果。 |
 | `docs/AG-RECOVERY.md` | AG-01～AG-12 请求重试、回执复用、断点与真实固定样本验证。 |
 | `docs/AH2-COORDINATION.md` | AH.2 派工、信箱、验收和用量说明。 |

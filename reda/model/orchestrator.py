@@ -17,6 +17,8 @@ from reda.pipeline import stages
 
 
 _PROTOCOL_ERRORS = {
+    'call_id':'工具调用 ID 重复或缺失，已停止本轮，当前批次未执行。',
+    'batch_scope':'只有只读查询可批量执行，当前批次未执行。',
     'mixed':'模型同时给出多套工具指令，整批未执行。请核对工具协议。',
     'native_arguments':'原生工具的参数不是有效的 JSON 对象，未执行。',
     'batch_overflow':'工具数量超过本次允许上限，整批未执行。请每次只调用一个工具。',
@@ -242,7 +244,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             break
         repeated_list = result.pop('_repeated_list',False)
         original = dict(result)
-        proposal = proposals.normalize(result,native,width)
+        proposal = proposals.normalize(result,native,width,call_ids)
         calls, assistant, issue = proposal.calls, proposal.assistant, proposal.error
         if listed and (repeated_list or (not issue and any(name=='shared_status' for name,_ in calls))):
             retry = (not replay and not readonly and not context.get('_reference_retry')
@@ -284,12 +286,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             if receipts and not readonly and issue!='mixed':
                 suspend()
             break
-        if len(calls)>1 and any(name not in contracts.BATCH_READS for name,_ in calls):
-            raise ValueError('仅可批量调用只读查询')
         if native:
             ids = [c['id'] for c in assistant['tool_calls']]
-            if len(ids)!=len(calls) or len(set(ids))!=len(ids) or call_ids.intersection(ids):
-                raise ValueError('工具调用 ID 重复或缺失')
             original.update(assistant=assistant,answer='')
         rejection = control.reject(calls)
         if rejection:

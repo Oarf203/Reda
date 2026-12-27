@@ -176,8 +176,8 @@ class UnknownBoard(ValueError):
 
 
 class SnapshotChanged(ValueError):
-    def __init__(self):
-        super().__init__('工程或共享输入发生变化，快照已失效。请重新查询，勿沿用本轮结论。')
+    def __init__(self, detail=None):
+        super().__init__(detail or '工程或共享输入发生变化，快照已失效。请重新查询，勿沿用本轮结论。')
 
 
 def _board_files(project):
@@ -198,6 +198,7 @@ class EngineeringSnapshot:
         self.dependencies = {}
         self.record_heads = {}
         self.stale = False
+        self.shared_issue = None
 
     def _load(self, key):
         from reda.ops.evidence import correlate
@@ -280,9 +281,15 @@ class EngineeringSnapshot:
         if self.record_heads.setdefault(key,version)!=version:
             self.stale = True
 
+    def reject_shared(self, error):
+        self.stale = True
+        self.shared_issue = error
+        raise SnapshotChanged(str(error)) from error
+
     @property
     def active(self):
-        return self.all_boards or bool(self.boards) or bool(self.sources) or bool(self.record_heads)
+        return (self.stale or self.all_boards or bool(self.boards or self.sources or self.record_heads)
+                or any(versions or pending for versions,pending in self.dependencies.values()))
 
     def _current(self):
         from reda.pipeline import shared
@@ -301,8 +308,11 @@ class EngineeringSnapshot:
         for key,digest in self.sources.items():
             if driver.sha(_checked(project,project/key)) != digest:
                 return False
-        return (shared.heads_current(project,self.record_heads) and
-                all(shared.inputs(project,stage)==versions for stage,versions in self.dependencies.items()))
+        try:
+            shared.check_inputs(project,self.dependencies,self.record_heads)
+        except shared.InputChanged as exc:
+            self.reject_shared(exc)
+        return True
 
     def validate(self):
         if not self.active:
@@ -314,7 +324,7 @@ class EngineeringSnapshot:
         except (OSError,ValueError):
             pass
         self.stale = True
-        raise SnapshotChanged()
+        raise SnapshotChanged(str(self.shared_issue) if self.shared_issue else None)
 
 
 def index(project, query='', board_file=''):

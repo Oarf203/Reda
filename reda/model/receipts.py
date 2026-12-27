@@ -455,5 +455,11 @@ def current(snapshot, receipts, updates, result, project, stage):
         result.pop('call',None)
         result.pop('calls',None)
         result.update(answer=str(error),status='unverified',reason='snapshot_changed')
+        if snapshot.shared_issue is not None:
+            result['shared_change'] = snapshot.shared_issue.detail
+            if any(s['tool']=='publish_record' and s['status']=='completed' for s in receipts):
+                result['answer'] += ' 已发布的记录见回执，请勿重复写入。'
+            else:
+                result['answer'] += ' 本轮未发布共享草稿。'
         record(project,stage,'snapshot',dict(status='stale',boards=len(snapshot.boards)))
         return False

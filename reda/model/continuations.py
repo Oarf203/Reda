@@ -95,7 +95,7 @@ def save(project, stage, paused, snapshot, route, payload, history, segment, las
     cloud_task = cloud_tasks.CURRENT.get()
     body = json.dumps(dict(stage=stage,ancestors=active[4],task=active[3],cloud_task=cloud_task,route=route,
                       model_digest=model_digest,inputs=inputs,
-                      sources=snapshot.sources,record_heads=snapshot.record_heads,
+                      sources=snapshot.sources,record_heads=snapshot.record_heads,dependencies=snapshot.dependencies,
                       boards=sorted(snapshot.files) if snapshot.all_boards else None,
                       payload={k:payload[k] for k in ('question','provider','once','drawing') if k in payload},
                       segment=segment,last=last,history=history,frame=frame,job=job_id,dispatch=dispatch_id,**extra),
@@ -229,6 +229,9 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
             if state['frame']['context']['current_draft']!=draft.head(project):
                 raise ValueError('草图已变化，不能沿用旧审批续跑')
         snapshot = EngineeringSnapshot(project)
+        snapshot.dependencies.update({s:(v,p) for s,(v,p) in state.get('dependencies',{}).items()})
+        for key,version in state.get('record_heads',{}).items():
+            snapshot.pin_record(key,version)
         for file,digest in state['sources'].items():
             snapshot.pin_input(file,digest)
         if state['boards'] is not None:

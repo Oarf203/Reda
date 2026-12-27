@@ -165,6 +165,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 snapshot_task.pin_input(path,digest)
             for key,version in continuation.get('record_heads',{}).items():
                 snapshot_task.pin_record(key,version)
+            for target,(versions,pending) in continuation.get('dependencies',{}).items():
+                snapshot_task.dependencies.setdefault(target,(versions,pending))
             if continuation['boards'] is not None:
                 if sorted(snapshot_task.board_files())!=continuation['boards']:
                     raise ValueError('续跑板文件清单已变化')
@@ -173,7 +175,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         view = shared.operate(project, stage)
         snapshot_task.dependencies.setdefault(stage,shared.input_versions(view,stage))
         versions_at_handoff = json.loads(seg['handoff'])['versions'] if seg['handoff'] else None
-        context['shared'] = recall.brief(view,question,versions_at_handoff)
+        context['shared'] = recall.brief(view,question,versions_at_handoff,snapshot=snapshot_task)
         through = max(seg['covered'], seg['start_id'])
         if through:
             context['history_hits'] = recall.history_hits(db, stage, question, through)
@@ -393,7 +395,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         displayed = questions.display(continuation['answers']) if answering else '重试' if retrying else question
         turn = db.execute('INSERT INTO turns(stage,question,answer,provider,model,created) VALUES(?,?,?,?,?,?)',
                    (stage,displayed,answer,result['provider'],result['model'],created))
-        outcome = {k:result[k] for k in ('reason','request_error','protocol_recovery') if k in result}
+        outcome = {k:result[k] for k in ('reason','request_error','protocol_recovery','shared_change') if k in result}
         if job_id or dispatch_id:
             outcome.update(source='background' if job_id else 'delegate',dispatch_id=job_id or dispatch_id)
         elif delegated and not answering:

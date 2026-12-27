@@ -555,7 +555,7 @@ def _replay(board,steps):
         elif op=='remove_routes':
             work.copper=[c for c in work.copper if c.kind=='pad' or c.net!=step['net']]
         elif op=='add_via':
-            work.copper.append(via(step['net'],(step['x'],step['y']),step['diameter'],board.layers))
+            work.copper.append(via(step['net'],(step['x'],step['y']),step['diameter'],board.layers,step.get('drill')))
         else:
             require(op=='route_pcb','未知候选操作')
             pts=step['points']
@@ -606,7 +606,7 @@ def _board(data,options):
         board.copper.extend(track(t['net'],t['layer'],a,b,t['width']) for a,b in zip(pts,pts[1:]))
     for v in data.get('vias',[]):
         require(v['net'] in nets,'过孔网络无效')
-        board.copper.append(via(v['net'],v['center'],v['diameter'],board.layers))
+        board.copper.append(via(v['net'],v['center'],v['diameter'],board.layers,v.get('drill')))
     board.locked=set(data.get('locked',[]))
     board.locked_nets=set(data.get('locked_nets',[]))
     require(board.locked<=parts.keys() and board.locked_nets<=nets.keys(),'未知锁定位号或网络')

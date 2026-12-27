@@ -167,6 +167,8 @@ class Assurance(unittest.TestCase):
         self.check('UNVERIFIED', steps=steps, dimension='copper')
         after = strategy._replay(self.board, steps)
         self.check('FAIL', steps=[*self.steps, dict(step, drill=10)], after=after, dimension='operations')
+        after.copper[-1] = via('S', (160, 60), 24, (1, 2), drill=4)
+        self.check('FAIL', after=after, steps=steps, dimension='copper')
         after.copper[-1] = via('S', (161, 60), 24, (1, 2))
         self.check('FAIL', after=after, steps=steps, dimension='copper')
 

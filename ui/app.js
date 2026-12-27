@@ -579,6 +579,47 @@ function searchHistory(project,stage){
   form.onsubmit=e=>{e.preventDefault();find(field.value.trim());};
   field.focus();
 }
+function renderReferenceCycles(parent,project,data,view,refresh){
+  const list=pairs=>pairs.map(([s,k])=>displayStage(data,s)+' / '+k).join('、')||'无';
+  if(view.reference_cycles?.length){
+    el('strong','历史循环引用',parent);
+    el('p','请核对依赖方向，只解除不再成立的引用。解除会重算待复核项，保留原始证据。变更仍由发起工序恢复。',parent);
+  }
+  for(const ref of view.reference_cycles||[]){
+    const row=el('details','',parent);
+    el('summary',displayStage(data,ref.stage)+' 引用 '+ref.key+' v'+ref.version,row);
+    el('p',ref.path,row);
+    el('p','原引用依据　'+ref.evidence,row);
+    for(const item of ref.impact){
+      el('p',item.key+' 变更 '+item.id+' 将移出复核范围的引用　'+list(item.removed),row);
+      el('p','仍待复核　'+list(item.pending),row);
+    }
+    const why=el('input','',row);
+    why.placeholder='填写解除理由';why.maxLength=3000;why.setAttribute('aria-label','解除引用的理由');
+    const label=el('label','',row),consent=el('input','',label);
+    consent.type='checkbox';el('span','已核对上述影响，确认解除这条引用',label);
+    const save=el('button','解除循环引用',row);save.disabled=true;
+    why.oninput=()=>{consent.checked=false;save.disabled=true;};
+    consent.onchange=()=>{save.disabled=!consent.checked||!why.value.trim();};
+    save.onclick=async()=>{
+      if(save.disabled||!row.isConnected||!why.value.trim()||!consent.checked)return;
+      save.disabled=why.disabled=consent.disabled=true;
+      try{
+        await invoke('resolve_cycle',project,'project',JSON.stringify({
+          stage:ref.stage,key:ref.key,version:ref.version,revision:view.reference_revision,reason:why.value.trim()}));
+        await refresh();
+      }catch(e){error(e);why.disabled=consent.disabled=false;consent.checked=false;}
+    };
+  }
+  for(const item of view.resolved_cycles||[]){
+    const row=el('details','',parent);
+    el('summary','已解除 '+displayStage(data,item.reference.stage)+' 对 '+item.reference.key+' v'+item.reference.version+' 的引用',row);
+    el('p',item.path,row);
+    el('p','原引用依据　'+item.reference.evidence,row);
+    el('p','解除理由　'+item.reason,row);
+    for(const change of item.impact)el('p',change.id+' 当时移出复核范围　'+list(change.removed),row);
+  }
+}
 function render() {
   const center=$('#content');center.replaceChildren();
   const project=selectedProject, stage=selectedStage, data=folders.get(project)?.data;
@@ -655,6 +696,7 @@ function render() {
     const body=el('div','',changes);
     async function showChanges(){
       const view=await invoke('shared_status',project,stage||'project');body.replaceChildren();
+      if(!stage)renderReferenceCycles(body,project,data,view,showChanges);
       for(const record of view.records)el('p',`${record.key}@${record.version} · ${displayStage(data,record.owner)}　${record.value}`,body);
       for(const change of view.changes){
         el('p',`${displayStage(data,change.origin)} 提议修改 ${change.key}@${change.base} → ${change.value}。${change.reason}　证据：${change.evidence}`,body);

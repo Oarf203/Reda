@@ -172,7 +172,7 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                             operation_targets={k:assertions.targets(steps,k) for k in ('读取','保存')},
                             check_results=assertions.check_results(steps))
             from reda.model.recall import brief
-            context['shared'] = brief(stage_tools.shared.operate(project,stage),task)
+            context['shared'] = brief(stage_tools.shared.operate(project,stage),task,snapshot=snapshot)
             if worker.get('status')=='unverified':
                 reason = worker.get('reason')
                 code = reason if reason in tool_errors.STOP or reason=='busy' else 'dispatch_failed'
@@ -228,19 +228,20 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             if (any(row['key']==key for row in visible.get('records',[])) or
                     any(row[0]==key for row in visible.get('record_index',{}).get('heads',[]))):
                 raise stage_tools.shared.RecordExists(f'本轮已有记录 {key}，未重复发布')
-        if name=='request_change' and control is not None:
-            receipt = stage_tools.execute(project,stage,name,args,turn_id=control.turn_id)
+        shared_write = name in contracts.SHARED and name not in ('lookup_record','shared_status')
+        if shared_write:
+            turn_id = control.turn_id if name=='request_change' and control is not None else None
+            receipt = stage_tools.execute(project,stage,name,args,snapshot=snapshot,turn_id=turn_id)
         else:
             receipt = stage_tools.execute(project,stage,name,args)
         if name.startswith('check_'):
             for field in ('status','requires','evidence'):
                 context.pop(field,None)
             context.update(receipt)
-        elif name in contracts.SHARED and name not in ('lookup_record','shared_status'):
+        elif shared_write:
             from reda.model.recall import brief
             view = stage_tools.shared.operate(project,stage)
-            snapshot.dependencies[stage] = stage_tools.shared.input_versions(view,stage)
-            context['shared'] = brief(view, str(args.get('key') or args.get('id') or ''))
+            context['shared'] = brief(view, str(args.get('key') or args.get('id') or ''),snapshot=snapshot)
         return receipt
     except sqlite3.Error:
         return tool_errors.classify(name,OSError('本地记录不可用'))

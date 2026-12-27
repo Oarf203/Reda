@@ -151,7 +151,13 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None):
     if name.startswith('verify_'):
         return engineering.check(project,stage)
     if name in registry.SHARED:
-        return shared.operate(project, stage, name, args, turn_id=turn_id)
+        if snapshot is None:
+            return shared.operate(project,stage,name,args,turn_id=turn_id)
+        try:
+            return shared.operate(project,stage,name,args,turn_id=turn_id,
+                                  basis=(snapshot.dependencies,snapshot.record_heads))
+        except shared.InputChanged as error:
+            snapshot.reject_shared(error)
     if name in ('save_lesson', 'find_lessons'):
         return lessons.access(project, stage, name, args)
     if name == 'read_input':

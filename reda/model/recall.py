@@ -108,7 +108,7 @@ def ranked(rows, query):
     return sorted(rows, key=score, reverse=True)
 
 
-def brief(view, question, versions=None):
+def brief(view, question, versions=None, *, snapshot=None):
     records = ranked(reversed(view['records']), question)
     changes = ranked(reversed(view['changes']), question)
     active = [c for c in changes if c['status'] in ('proposed','review')]
@@ -120,7 +120,15 @@ def brief(view, question, versions=None):
         heads = ranked(extra, question)
         index['record_index'] = dict(heads=[[r['key'],r['version'],r['owner']] for r in heads[:24]],
                                      omitted=max(0,len(heads)-24), lookup='lookup_record(key)')
-    return {**index, **({'facts':fact_context(view, question, versions)} if view.get('facts') else {}),
+    facts = fact_context(view, question, versions) if view.get('facts') else None
+    if snapshot is not None:
+        # Only the records whose contents enter this turn. Locator-only rows remain unpinned.
+        for row in records[:5]:
+            snapshot.pin_record(row['key'],row['version'])
+        if facts:
+            for row in facts['items']:
+                snapshot.pin_record(row['key'],row['version'])
+    return {**index, **({'facts':facts} if facts else {}),
             'record_count':len(records), 'open_change_count':len(active),
             'records':[{'key':r['key'],'version':r['version'],'owner':r['owner'],
                         'value':r['value'][:180],'evidence':r.get('evidence','')[:80]} for r in records[:5]],

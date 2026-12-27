@@ -17,23 +17,37 @@ class Proposal:
                     _error=step['status']=='error',content=json.dumps(step['result'],ensure_ascii=False))
 
 
-def normalize(result, native, width):
+def normalize(result, native, width, seen_ids=()):
     """Keep explanation, structured calls and rejected bytes on separate paths."""
     assistant = result.pop('assistant', None)
     call = result.pop('call', None)
     calls = result.pop('calls', [])
     overflow = result.pop('_batch_overflow', 0)
     answer = result['answer']
+    rejected = result.pop('_rejected_ids', 0)
+    if rejected:
+        return Proposal(error='call_id',count=rejected)
     if result.pop('_invalid_call',False):
         return Proposal(error='native_arguments')
     if call is not None or calls or overflow:
-        content = (assistant or {}).get('content') or ''
+        content = (assistant.get('content') or '') if isinstance(assistant,dict) else ''
         count = overflow or len(calls) or 1
         if (not native or (call is not None and calls) or assertions.PROTOCOL.search(answer)
                 or assertions.PROTOCOL.search(content) or (content and content!=answer)):
             return Proposal(error='mixed',count=count)
         if overflow or count>width:
             return Proposal(error='batch_overflow',count=count)
+        # A provider can reuse a valid ID from an earlier response, even
+        # across a pause. Reject the entire proposal before adding to the wire.
+        blocks = assistant.get('tool_calls') if isinstance(assistant,dict) else None
+        if not isinstance(blocks,list) or len(blocks)!=count:
+            return Proposal(error='call_id',count=count)
+        ids = [b.get('id') if isinstance(b,dict) else None for b in blocks]
+        if (any(not isinstance(i,str) or not i.strip() for i in ids)
+                or len(set(ids))!=count or set(ids).intersection(seen_ids)):
+            return Proposal(error='call_id',count=count)
+        if count>1 and any(name not in tool_registry.BATCH_READS for name,_ in calls):
+            return Proposal(error='batch_scope',count=count)
         # Only the function block is actionable. Never replay free text in a
         # correction, a checkpoint, or a purported final receipt.
         result['answer'] = ''
@@ -51,7 +65,7 @@ def normalize(result, native, width):
 
 
 def can_correct(issue, previous, steps, corrections):
-    if issue=='mixed' or corrections>=2:
+    if issue in ('mixed','call_id','batch_scope') or corrections>=2:
         return False
     if not previous:
         return True

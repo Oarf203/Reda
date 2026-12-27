@@ -166,6 +166,85 @@ class ProtocolTests(unittest.TestCase):
         execute.assert_not_called()
         self.assertEqual((result['reason'],self.http.call_count),('protocol_mismatch',1))
 
+    def test_reused_call_id_keeps_the_committed_write_and_resumes_only_inference(self):
+        self.profile.update(tool_mode='native',batch_reads=True)
+        dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto',rules={})))
+        self.http.side_effect = [
+            message('',('one','publish_record',WRITE)),
+            message('忽略这条回复',('fresh','lookup_record',dict(key='REQ')),('one','shared_status',{})),
+            message('已核对回执。')]
+        with patch.object(stage_tools,'execute',wraps=stage_tools.execute) as execute:
+            result = self.ask()
+            self.assertEqual((result['reason'],result['status'],self.http.call_count),
+                             ('protocol_mismatch','unverified',2))
+            self.assertIn('ID',result['answer'])
+            self.assertNotIn('忽略这条回复',str(result))
+            view = dashboard('thread','trial','P0')
+            turn, = view['turns']
+            self.assertEqual(view['retry_turn'],turn['id'])
+            self.assertEqual(turn['outcome']['reason'],result['reason'])
+            step, = turn['steps']
+            self.assertEqual((step['tool'],step['status'],step['result']['version']),
+                             ('publish_record','completed',1))
+            self.assertIn('spec.md',step['targets'])
+            data = (self.project/'spec.md').read_bytes()
+            events = dashboard('timeline','trial','P0')['events']
+            diagnostic, = [e['detail'] for e in events if e['kind']=='tool_diagnostic']
+            self.assertEqual(diagnostic['reason'],'call_id')
+            self.assertNotIn('fresh',str(diagnostic))
+            continued = dashboard('ask','trial','P0',json.dumps(dict(question='重试',retry_turn=turn['id'])))
+            self.assertEqual(continued['resumed_from'],turn['id'])
+            self.assertEqual(continued['steps'],[step])
+            execute.assert_called_once()
+        self.assertEqual((self.project/'spec.md').read_bytes(),data)
+        replay = self.sent()[-1]['messages']
+        self.assertEqual([m['tool_call_id'] for m in replay if m['role']=='tool'],['one'])
+        self.assertNotIn('忽略这条回复',str(replay))
+        self.assertNotIn("'id': 'fresh'",str(replay))
+        self.assertNotIn('retry_turn',dashboard('thread','trial','P0'))
+
+    def test_reused_call_id_resume_rejects_the_same_write_under_a_new_id(self):
+        self.profile.update(tool_mode='native')
+        self.http.side_effect = [message('',('one','publish_record',WRITE)),
+                                 message('',('one','shared_status',{})),
+                                 message('',('new','publish_record',WRITE))]
+        self.assertEqual(self.ask()['reason'],'approval_required')
+        interrupted = self.resume('project')
+        self.assertEqual(interrupted['reason'],'protocol_mismatch')
+        with patch.object(stage_tools,'execute') as execute:
+            reply = dashboard('ask','trial','P0',json.dumps(dict(question='重试',retry_turn=interrupted['retry_turn'])))
+            execute.assert_not_called()
+        self.assertEqual(reply['reason'],'duplicate_call')
+        self.assertEqual(reply['steps'],interrupted['steps'])
+
+    def test_invalid_native_ids_never_start_a_tool_or_a_repair_request(self):
+        for calls in (None,[],[{}],[dict(id='')],[dict(id=[])],[dict(id='a'),dict(id='b')]):
+            with self.subTest(calls=calls),patch.object(stage_tools,'execute') as execute:
+                def infer(*_):
+                    return dict(answer='',call=('shared_status',{}),assistant=dict(tool_calls=calls))
+                answer = orchestrator.respond(self.project,'P0',{},infer,None,profile=dict(tool_mode='native'))
+                self.assertEqual(answer['reason'],'protocol_mismatch')
+                self.assertNotIn('steps',answer)
+                execute.assert_not_called()
+
+    def test_duplicate_ids_in_one_provider_batch_after_write_keep_a_safe_retry(self):
+        self.profile.update(tool_mode='native',batch_reads=True)
+        dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto',rules={})))
+        self.http.side_effect = [message('',('saved','publish_record',WRITE)),
+            message('',('bad','shared_status',{}),('bad','lookup_record',dict(key='REQ'))),
+            message('已核对回执。')]
+        with patch.object(stage_tools,'execute',wraps=stage_tools.execute) as execute:
+            result = self.ask()
+            self.assertEqual(result['reason'],'protocol_mismatch')
+            self.assertIn('ID',result['answer'])
+            self.assertEqual(self.http.call_count,2)
+            self.assertEqual([s['tool'] for s in result['steps']],['publish_record'])
+            retry = dashboard('ask','trial','P0',json.dumps(dict(question='重试',retry_turn=result['retry_turn'])))
+            self.assertEqual(retry['steps'],result['steps'])
+            self.assertEqual(execute.call_count,1)
+        self.assertEqual([m['tool_call_id'] for m in self.sent()[-1]['messages'] if m['role']=='tool'],['saved'])
+        self.assertNotIn("'id': 'bad'",str(self.sent()[-1]))
+
     def test_native_explanation_preserves_approval_and_only_executes_the_call(self):
         self.profile.update(tool_mode='native')
         self.http.side_effect = [message('准备写入',('write','publish_record',WRITE)),message('完成')]

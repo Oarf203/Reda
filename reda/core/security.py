@@ -25,6 +25,7 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    if name=='resolve_cycle':return 'archive'
     if name in ('send_message','followup_task'):return 'dispatch'
     if name=='ask_user_question':return 'analysis'
     if name=='review_preview':return 'read'

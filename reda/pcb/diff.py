@@ -53,7 +53,8 @@ def _trace_key(c):
 
 
 def _via_key(c):
-    return (c.net, tuple(round(v, 2) for v in c.center), round(c.width, 2))
+    # Keep the drill exact. A small change can cross a manufacturing threshold.
+    return (c.net, tuple(round(v, 2) for v in c.center), round(c.width, 2), c.drill)
 
 
 def _delta(a, b, key, row):
@@ -70,7 +71,7 @@ def copper(a, b):
     t_added, t_removed = _delta(traces(a), traces(b), _trace_key,
                                 lambda k: dict(net=k[0], layer=k[1], points=[list(p) for p in k[2]], width=k[3]))
     v_added, v_removed = _delta(vias(a), vias(b), _via_key,
-                                lambda k: dict(net=k[0], center=list(k[1]), diameter=k[2]))
+                                lambda k: dict(net=k[0], center=list(k[1]), diameter=k[2], drill=k[3]))
     length = {}
     for side, board in (('before', a), ('after', b)):
         for c in traces(board):
@@ -101,11 +102,14 @@ def changes(a_ir, a, b_ir, b):
     before_parts = {r: c['placement'] for r, c in _placement(a_ir).items()}
     bounds = {ref: [round(v, 2) for v in box.bounds] for ref, box in b.bounds().items()}
     old = {ref: [round(v, 2) for v in box.bounds] for ref, box in a.bounds().items()}
-    return dict(schema='reda.pcb.diff.v1', counts=counts, identical=not any(counts.values()),
+    limits = set(a.unknown) | set(b.unknown)
+    if any(c.kind == 'via' and c.drill is None for board in (a,b) for c in board.copper):
+        limits.add('部分过孔缺少有效孔径，无法完整比较钻孔')
+    return dict(schema='reda.pcb.diff.v1', counts=counts, identical=not limits and not any(counts.values()),
                 components=parts, connections=links, copper=metal, outline=outline, truncated=truncated,
                 view=dict(after=geometry(b),
                           before_outline=_ring(a.outline, 0) if a.outline is not None else [],
                           parts_after={r: [p['x'], p['y']] for r, p in after_parts.items()},
                           parts_before={r: [p['x'], p['y']] for r, p in before_parts.items()},
                           bounds_after=bounds, bounds_before=old),
-                limits=sorted(set(a.unknown) | set(b.unknown)))
+                limits=sorted(limits))

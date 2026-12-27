@@ -314,6 +314,33 @@ test('structured PCB changes use the existing diff renderer and truncated receip
   assert.ok(!ui.button('执行下一步'));
 });
 
+test('PCB comparisons show both drill diameters and qualify incomplete evidence',()=>{
+  const boardSource=readFileSync(new URL('../ui/boardview.js',import.meta.url),'utf8');
+  const el=(tag,text,parent)=>{
+    const node=new Element(tag,text,parent);
+    node.style={setProperty(){}};
+    node.addEventListener=()=>{};
+    node.getContext=()=>new Proxy({},{get:()=>()=>{}});
+    Object.defineProperty(node,'childElementCount',{get:()=>node.children.length});
+    return node;
+  };
+  const board=runInNewContext(boardSource+'\nboardInsight',{el,window:{},ResizeObserver:class{observe(){}}});
+  const root=new Element('root','');
+  const via=drill=>({net:'GND',center:[100,180],diameter:24,drill});
+  const diff=board.diff(root,{identical:false,counts:{vias_added:1,vias_removed:1},limits:[],truncated:[],
+    view:{after:{outline:[],vias:[],pads:[],traces:[]}},outline:{changed:false},
+    components:{added:[],removed:[],moved:[],rotated:[],flipped:[],changed:[]},
+    connections:{pins:[],nets_added:[],nets_removed:[]},
+    copper:{vias_removed:[via(12)],vias_added:[via(4)],traces_added:[],traces_removed:[],net_length:[]}});
+  for(const detail of diff.querySelectorAll('details')){
+    detail.open=true;detail.ontoggle();
+  }
+  assert.match(diff.textContent,/原版.*孔径 12 mil.*新版.*孔径 4 mil/);
+  const partial=board.diff(root,{counts:{vias_added:0},identical:true,limits:['非全层过孔']});
+  assert.match(partial.textContent,/比较不完整.*非全层过孔/);
+  assert.doesNotMatch(partial.textContent,/内容相同/);
+});
+
 test('a late preview cannot restore obsolete controls after editing, switching project or closing',async()=>{
   for(const invalidate of [u=>u.edit('{}'),u=>{u.context.selectedProject='Q';},u=>{u.box.open=false;u.box.ontoggle();}]){
     const late=Promise.withResolvers();

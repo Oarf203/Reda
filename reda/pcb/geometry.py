@@ -36,6 +36,7 @@ class Copper:
     width: float = 0
     anchor: tuple = ()
     pad_id: str = ''
+    drill: float | None = None
 
     def moved(self,dx,dy):
         return replace(self,shape=affinity.translate(self.shape,dx,dy),
@@ -49,9 +50,12 @@ def track(net,layer,a,b,width):
     return Copper('trace',net,(layer,),LineString([a,b]).buffer(width/2),path=(a,b),width=width)
 
 
-def via(net,xy,size,layers):
+def via(net,xy,size,layers,drill=None):
     require(number(size)>0,'过孔直径无效')
-    return Copper('via',net,layers,Point(point(xy)).buffer(size/2),center=tuple(xy),width=size)
+    # Legacy and synthetic boards may have only the outside copper diameter.
+    if type(drill) not in (int,float) or not 0 < drill < size:
+        drill = None
+    return Copper('via',net,layers,Point(point(xy)).buffer(size/2),center=tuple(xy),width=size,drill=drill)
 
 
 def pad_shape(p,location,coordinate_profile=None):
@@ -219,7 +223,8 @@ def extract(path,ir,*,coordinate_profile=None,spacing_profile=None):
         if v.get('viaType','NORMAL')!='NORMAL' or v.get('unusedInnerLayers'):
             board.unknown.add('非全层过孔')
             continue
-        board.copper.append(via(v.get('netName',''),(v['centerX'],v['centerY']),v['viaDiameter'],board.layers))
+        board.copper.append(via(v.get('netName',''),(v['centerX'],v['centerY']),v['viaDiameter'],
+                                board.layers,v.get('holeDiameter')))
     locked={k for k,v in records['COMPONENT'] if v.get('locked')}
     assigned={(v['ref'],v['pad']):v for v in ir['pads']}
     require(len(assigned)==len(ir['pads']),'重复焊盘映射')

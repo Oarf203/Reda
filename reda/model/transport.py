@@ -157,7 +157,11 @@ def _ask(name, profile, question, context, history, memory, instructions):
                     raise RequestFailure('tool_call',str(exc)) from exc
                 result['_invalid_call'] = True
             except ValueError as exc:
-                if (isinstance(exc,InvalidCall) and exc.category=='undeclared' and context.get('_shared_listed')
+                if (isinstance(exc,InvalidCall) and exc.category=='duplicate_id'
+                        and context.get('_wire') and not context.get('_probe')):
+                    # Preserve usage and the completed prefix, never the rejected IDs or arguments.
+                    result['_rejected_ids'] = len(calls)
+                elif (isinstance(exc,InvalidCall) and exc.category=='undeclared' and context.get('_shared_listed')
                         and len(calls)==1 and calls[0]['function'].get('name')=='shared_status' and not text.strip()):
                     # A retired, zero-argument list was requested again. No tool is executed.
                     result['_repeated_list'] = True

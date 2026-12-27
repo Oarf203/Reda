@@ -243,7 +243,7 @@ def _dashboard(action, project='', stage='', artifact=''):
     if action in ('jobs','cancel_job','retry_job'):
         from reda.model.jobs import manage
         return manage(directory,action,artifact)
-    if action in ('shared_status', 'decide_change'):
+    if action in ('shared_status', 'decide_change', 'resolve_cycle'):
         from reda.pipeline import shared
         return shared.operate(directory, stage, action, json.loads(artifact) if artifact else {})
     if action in ('ask', 'thread', 'memory', 'agent', 'compress', 'handoff', 'archive'):

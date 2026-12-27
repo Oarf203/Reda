@@ -161,7 +161,8 @@ def fallback(result,steps):
 
 _TYPES = {str:'string',list:'array',bool:'boolean',int:'integer',float:'number',dict:'object',type(None):'null'}
 _ENUMS = {'mode':('native','text'),
-          'reason':('text_format','native_format','native_arguments','batch_overflow','mixed','invalid_arguments'),
+          'reason':('text_format','native_format','native_arguments','batch_overflow','mixed','invalid_arguments',
+                    'call_id','batch_scope'),
           'shape':('dsml','xml','json_like','other','structured','empty')}
 
 

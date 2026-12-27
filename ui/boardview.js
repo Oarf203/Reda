@@ -308,13 +308,15 @@ const boardInsight=(()=>{
     const root=el('div','',parent);root.className='pcb-diff';
     const c=data.counts;
     const head=el('div','',root);head.className='ibom-head';
-    el('strong',data.identical?'两版 PCB 内容相同':'版本差异',head);
+    const hasChanges=Object.values(c).some(n=>n>0);
+    el('strong',hasChanges?'版本差异':data.limits?.length?'比较不完整，已检查项未发现差异':'已检查项未发现差异',head);
+    if(data.limits?.length)el('small','比较范围受限 · '+data.limits.join('、'),root);
+    if(!hasChanges)return root;
     const chips=el('div','',root);chips.className='dfm-counts';
     const names={added:'新增器件',removed:'删除器件',moved:'移动',rotated:'旋转',flipped:'换面',changed:'属性变更',
       pins:'引脚网络',nets_added:'新增网络',nets_removed:'删除网络',traces_added:'新增走线',traces_removed:'删除走线',
       vias_added:'新增过孔',vias_removed:'删除过孔',net_length:'走线长度变化',outline:'板框'};
     for(const [k,n] of Object.entries(c))if(n){const b=el('span','',chips);el('span',names[k],b);el('b',String(n),b);}
-    if(data.identical)return root;
     const view=data.view;
     const removedParts=new Set(data.components.removed);
     canvas(root,view.after,{height:420,paint(api){
@@ -360,8 +362,9 @@ const boardInsight=(()=>{
     section('走线长度变化',data.copper.net_length,r=>`${r.net||'无网络'} · ${r.before} → ${r.after} mil (${r.delta>0?'+':''}${r.delta})`);
     section('新增走线',data.copper.traces_added,r=>`${r.net||'无网络'} · 层 ${r.layer} · ${r.width} mil`);
     section('删除走线',data.copper.traces_removed,r=>`${r.net||'无网络'} · 层 ${r.layer} · ${r.width} mil`);
-    section('新增过孔',data.copper.vias_added,r=>`${r.net||'无网络'} · (${r.center.join(', ')})`);
-    section('删除过孔',data.copper.vias_removed,r=>`${r.net||'无网络'} · (${r.center.join(', ')})`);
+    const viaText=r=>`${r.net||'无网络'} · (${r.center.join(', ')}) · 外径 ${r.diameter} mil · 孔径 ${r.drill==null?'未知':r.drill+' mil'}`;
+    section('删除过孔 · 原版',data.copper.vias_removed,viaText);
+    section('新增过孔 · 新版',data.copper.vias_added,viaText);
     if(data.truncated.length)el('small','部分列表仅显示前 400 项：'+data.truncated.map(k=>names[k]).join('、'),root);
     return root;
   }

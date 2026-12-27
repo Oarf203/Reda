@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from reda.core.arguments import InvalidArguments
 from reda.core.database import session as db_session
-from reda.pipeline import shared_drafts
+from reda.pipeline import shared_drafts, shared_graph
 from reda.pipeline.catalog import ids
 
 
@@ -36,6 +36,14 @@ class RecordExists(ValueError):
     """A first publication cannot replace an existing version."""
 
 
+class InputChanged(ValueError):
+    """The proposed write no longer has the shared inputs used to prepare it."""
+
+    def __init__(self,message,**detail):
+        super().__init__(message)
+        self.detail = detail
+
+
 def validate_new_key(key):
     if not isinstance(key,str) or not re.fullmatch(r'[\w.-]{1,80}',key):
         raise InvalidArguments('记录编号仅限 1–80 个字母、汉字、数字、下划线、点或短横线，不含空格或路径分隔符')
@@ -54,28 +62,76 @@ def inputs(project, stage):
     return input_versions(operate(project, stage),stage)
 
 
-def heads_current(project, expected):
-    """Check only the keys actually opened by the agent; discovery isn't a citation."""
-    if not expected:
-        return True
-    try:
-        with db_session(shared_drafts.database_path(project), readonly=True) as db:
-            return all(db.execute('SELECT max(version) FROM records WHERE key=?',(key,)).fetchone()[0]==version
-                       for key,version in expected.items())
-    except sqlite3.Error:
-        return False
-
-
 def input_versions(view, stage):
-    versions = {r['key']:r['version'] for r in view['dependencies']}
     heads = {r['key']:r['version'] for r in view['records']}
+    return _versions(stage, heads, view['dependencies'], view['changes'])
+
+
+def _versions(stage, heads, refs, changes):
+    # The project overview lists every stage's citations, not the master's own inputs.
+    versions = {r['key']:r['version'] for r in refs if r['stage']==stage}
     pending = {key for key,version in versions.items() if version != heads[key]}
-    pending.update(key for c in view['changes'] if c['status']=='review' for owner,key in c['pending'] if owner==stage)
+    pending.update(key for c in changes if c['status']=='review' for owner,key in c['pending'] if owner==stage)
     # An unchanged intermediate output can still require a fresh downstream check.
-    for change in view['changes']:
+    for change in changes:
         if change['status'] in ('review', 'closed') and any(s == stage for s, _ in change['affected']):
             versions['change:' + change['id']] = change['base'] + 1
     return versions, sorted(pending)
+
+
+def _changes(db, *, summary=False):
+    reviews = {}
+    review_fields = 'change_id,stage,key,NULL AS evidence' if summary else '*'
+    for row in db.execute(f'SELECT {review_fields} FROM reviews'):
+        reviews.setdefault(row['change_id'],{})[row['stage'],row['key']] = row['evidence']
+    fields = 'id,base,status,affected' if summary else '*'
+    changes = []
+    for row in db.execute(f'SELECT {fields} FROM changes ORDER BY rowid'):
+        c = dict(row)
+        reviewed = reviews.get(c['id'],{})
+        c['affected'] = json.loads(c['affected'])
+        c['pending'] = [pair for pair in c['affected'] if tuple(pair) not in reviewed]
+        if not summary:
+            c['reviews'] = [dict(stage=s,key=k,evidence=e) for (s,k),e in reviewed.items()]
+        changes.append(c)
+    return changes
+
+
+def _require_version(key, version, heads):
+    current = heads.get(key)
+    if current != version:
+        now = f'v{current}' if current is not None else '已不可用'
+        raise InputChanged(f'共享输入 {key} 原为 v{version}，当前为 {now}。请重新查询并引用生效版本，再按新版生成。',
+                           key=key,previous=version,current=current)
+
+
+def _check_basis(dependencies, opened, heads, refs, changes):
+    for key,version in opened.items():
+        _require_version(key,version,heads)
+    for stage,expected in dependencies.items():
+        if _versions(stage,heads,refs,changes) != expected:
+            for key,version in expected[0].items():
+                if not key.startswith('change:'):
+                    _require_version(key,version,heads)
+            raise InputChanged(f'{stage} 的共享引用或待复核项已变化，请重新查询并核对变更。',stage=stage)
+
+
+def check_inputs(project, dependencies, opened):
+    """Read one consistent snapshot without taking the writer lock during inference."""
+    if not (dependencies or opened):
+        return
+    path = shared_drafts.database_path(project)
+    if not path.exists() and not opened and not any(v or p for v,p in dependencies.values()):
+        return
+    try:
+        with db_session(path, readonly=True) as db:
+            db.row_factory = sqlite3.Row
+            db.execute('BEGIN')
+            heads = dict(db.execute('SELECT key,max(version) FROM records GROUP BY key'))
+            refs = db.execute('SELECT stage,key,version FROM refs').fetchall() if dependencies else []
+            _check_basis(dependencies,opened,heads,refs,_changes(db,summary=True) if dependencies else [])
+    except (sqlite3.Error,KeyError) as exc:
+        raise InputChanged('共享输入已无法核对，请刷新项目后重新查询。') from exc
 
 
 def status_revision(project):
@@ -91,7 +147,7 @@ def status_revision(project):
     return [serial, *ids(project)]
 
 
-def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
+def operate(project, stage, action='shared_status', args=None, *, turn_id=None, basis=None):
     path = shared_drafts.database_path(project)
     if stage not in (*ids(project), 'project'):
         raise ValueError('未知工序')
@@ -107,10 +163,16 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
         db.execute('BEGIN IMMEDIATE')
         heads = {r['key']:dict(r) for r in db.execute('SELECT * FROM records ORDER BY version')}
         refs = [dict(r) for r in db.execute('SELECT * FROM refs')]
-        changes = [dict(r) for r in db.execute('SELECT * FROM changes ORDER BY rowid')]
-        def pending(c):
-            reviewed = {(r[0],r[1]) for r in db.execute('SELECT stage,key FROM reviews WHERE change_id=?',(c['id'],))}
-            return [pair for pair in json.loads(c['affected']) if tuple(pair) not in reviewed]
+        changes = _changes(db)
+        if basis is not None or action=='publish_record':
+            # Validate under the same write lock as both the insert and the draft export.
+            versions = {k:r['version'] for k,r in heads.items()}
+            if basis is not None:
+                _check_basis(*basis, versions, refs, changes)
+            if action=='publish_record':
+                for ref in refs:
+                    if ref['stage']==stage:
+                        _require_version(ref['key'],ref['version'],versions)
         if action == 'shared_status':
             decisions = {}
             for event in db.execute("SELECT body FROM events WHERE action='decide_change' ORDER BY id"):
@@ -119,17 +181,16 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
             visible = {r['key'] for r in refs if r['stage']==stage}
             result = []
             for c in changes:
-                c['pending'] = pending(c); c['affected'] = json.loads(c['affected'])
                 c['decision_reason'] = decisions.get(c['id'])
                 if stage=='project' or stage in (c['origin'],heads[c['key']]['owner']) or any(p[0]==stage for p in c['affected']):
-                    c['reviews'] = [dict(r) for r in db.execute('SELECT stage,key,evidence FROM reviews WHERE change_id=?',(c['id'],))]
                     result.append(c);visible.add(c['key'])
             facts = _facts(heads, changes, refs, stage)
             # Handoffs snapshot records. Discoverability must not pin an input
             # or create a downstream review dependency without cite_record.
             visible.update(facts)
             tracked = {r['stage'] for r in refs} | {r['owner'] for r in heads.values()}
-            return dict(untracked_stages=[s for s in ids(project) if s not in tracked] if stage=='project' else [],
+            extra = shared_graph.overview(db,heads,refs,changes) if stage=='project' else {}
+            return dict(**extra,untracked_stages=[s for s in ids(project) if s not in tracked] if stage=='project' else [],
                         records=[v for k,v in heads.items() if stage=='project' or v['owner']==stage or k in visible],
                         # lookup_record already accepts any shared key. Advertise locators, not other
                         # agents' transcripts, proposed values or implicit downstream dependencies.
@@ -158,7 +219,13 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
             evidence=text(args,'evidence')
             if action=='cite_record':
                 if head['owner']==stage: raise ValueError('不能引用本工序自己的输出')
+                if not any((r['stage'],r['key'])==(stage,key) for r in refs):
+                    path = shared_graph.cycle(shared_graph.graph(heads,refs),stage,key,head['owner'])
+                    if path:
+                        raise ValueError('引用会形成循环，未保存。请核对依赖路径 '+path)
                 db.execute('INSERT OR REPLACE INTO refs VALUES(?,?,?,?)',(stage,key,head['version'],evidence))
+                refs = [r for r in refs if (r['stage'],r['key'])!=(stage,key)]
+                refs.append(dict(stage=stage,key=key,version=head['version']))
                 result={'cited':key,'version':head['version']}
             else:
                 if turn_id:
@@ -176,6 +243,11 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
                 if turn_id:
                     db.execute('INSERT INTO turn_proposals VALUES(?,?,?,?,?)',(*slot,cid))
                 result={'id':cid,'status':'proposed'}
+        elif action == 'resolve_cycle':
+            from reda.core import security
+            if stage!='project' or security.ACTIVE.get() is not None:
+                raise security.AccessDenied('仅限用户在项目共享需求中确认解除历史循环引用')
+            result = shared_graph.resolve(db,heads,refs,changes,args,text(args,'reason'))
         elif action == 'decide_change':
             c=next((c for c in changes if c['id']==args.get('id')),None)
             if stage!='project' or not c or c['status']!='proposed':raise ValueError('无待决定的变更')
@@ -187,34 +259,28 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
                 if head['version']!=c['base']:raise ValueError('提案依据的版本已过期')
                 db.execute('INSERT INTO records VALUES(?,?,?,?,?)',(key,c['base']+1,head['owner'],c['value'],c['evidence']))
                 export_owner = head['owner']
-                # Traverse only declared dependencies. Each owner reviews its published outputs.
-                queue=[key];seen=set()
-                while queue:
-                    changed=queue.pop(0)
-                    if changed in seen:continue
-                    seen.add(changed)
-                    for ref in refs:
-                        if ref['key']!=changed:continue
-                        pair=[ref['stage'],changed]
-                        affected.append(pair)
-                        queue.extend(k for k,v in heads.items() if v['owner']==ref['stage'])
+                affected = shared_graph.affected(key,heads,refs)
                 status='review'
             db.execute('UPDATE changes SET status=?,affected=? WHERE id=?',(status,json.dumps(affected),c['id']))
             result={'id':c['id'],'status':status,'affected':affected,'reason':reason}
         elif action=='review_output':
             c=next((c for c in changes if c['id']==args.get('id') and c['status']=='review'),None)
-            if not c or [stage,key] not in pending(c):raise ValueError('没有对应的待复核项')
+            if not c or [stage,key] not in c['pending']:raise ValueError('没有对应的待复核项')
             owner=heads[key]['owner']
-            if any(s==owner for s,k in pending(c)):raise ValueError('上游尚未复核')
+            if any(s==owner for s,k in c['pending']):raise ValueError('上游尚未复核')
             if not any(r['stage']==stage and r['key']==key and r['version']==heads[key]['version'] for r in refs):raise ValueError('先引用当前生效版本')
             db.execute('INSERT INTO reviews VALUES(?,?,?,?)',(c['id'],stage,key,text(args,'evidence')))
-            result={'id':c['id'],'pending':pending(c),'resume_at':c['origin']}
+            c['pending'].remove([stage,key])
+            result={'id':c['id'],'pending':c['pending'],'resume_at':c['origin']}
         elif action=='resume_change':
             c=next((c for c in changes if c['id']==args.get('id')),None)
-            if not c or c['status']!='review' or c['origin']!=stage or pending(c):raise ValueError('须由发起工序在复核完成后恢复')
+            if not c or c['status']!='review' or c['origin']!=stage or c['pending']:raise ValueError('须由发起工序在复核完成后恢复')
             text(args,'evidence');db.execute("UPDATE changes SET status='closed' WHERE id=?",(c['id'],));result={'id':c['id'],'status':'closed','resume_at':stage}
         else:raise ValueError('未知共享记录操作')
         if export_owner:
             result['draft'] = exports.enter_context(shared_drafts.publish(project, db, export_owner, heads))
         db.execute('INSERT INTO events(stage,action,body) VALUES(?,?,?)',(stage,action,json.dumps(dict(args=args,result=result),ensure_ascii=False)))
-        return result
+    # Advance only the caller's own committed edit, never a subsequent writer's view.
+    if basis is not None and action in ('cite_record','review_output'):
+        basis[0][stage] = _versions(stage,versions,refs,changes)
+    return result

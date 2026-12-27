@@ -366,6 +366,58 @@ test('工具开始后进程异常退出，没有可信断点时禁止整轮重�
   assert.equal(ui.requests.length,1);
 });
 
+test('共享输入过期可查看最新版本并准备新消息，不重放旧操作或覆盖已有输入',async()=>{
+  const outcome={reason:'snapshot_changed',shared_change:{key:'REQ',previous:1,current:2}};
+  const data=thread(1,[turn(5,{question:'编写供电方案',outcome})]);
+  const ui=fixture(data),a=await ui.open('A','P3');
+  ui.handle=action=>{
+    if(action==='thread')return ui.current;
+    assert.equal(action,'shared_status');
+    return {records:[{key:'REQ',version:3,value:'1.8 V'}],changes:[{status:'review',pending:[['P3','REQ']]}]};
+  };
+  await a.messages.button('查看变化').click();
+  assert.match(a.messages.textContent,/REQ.*原 v1.*当前 v3.*1.8 V.*待复核.*P3 \/ REQ/);
+  const generate=a.messages.button('按新版重新生成');
+  a.question.input('保留输入');generate.click();
+  assert.equal(a.question.value,'保留输入');
+  a.question.input('');generate.click();
+  assert.match(a.question.value,/重新查询.*勿重复写入[\s\S]*编写供电方案/);
+  assert.equal(ui.requests.length,0);
+  const send=a.send.click();
+  assert.equal(ui.requests.length,1);
+  assert.equal(ui.requests[0].request.retry_turn,undefined);
+  ui.current=thread(1,[...data.turns,turn(6)]);
+  ui.requests[0].resolve({answer:'已核对'});await send;
+  assert.equal(a.messages.button('按新版重新生成'),undefined);
+  generate.onclick();
+  assert.equal(a.question.value,'');
+});
+
+test('历史环显示影响和证据，核对后才能按原版本解除',async()=>{
+  const app=readFileSync(new URL('../ui/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('function renderReferenceCycles('),app.indexOf('function render()'));
+  const calls=[],row=new Element('root');
+  const render=new Script(source+'\nrenderReferenceCycles').runInNewContext({
+    el(tag,text,parent){const node=new Element(tag);node.textContent=text;parent.append(node);return node;},
+    displayStage:(_,target)=>target,error:assert.fail,
+    invoke:async(action,project,stage,data)=>calls.push([action,project,stage,JSON.parse(data)])
+  });
+  const ref={stage:'P0',key:'POWER',version:1,path:'P0 → P3 → P0',evidence:'初次依据',
+    impact:[{id:'change',key:'REQ',removed:[['P0','POWER']],pending:[['P3','REQ']]}]};
+  let refreshed=0;
+  render(row,'A',{}, {reference_cycles:[ref],reference_revision:9},()=>refreshed++);
+  assert.match(row.textContent,/P0 → P3 → P0.*初次依据.*移出.*P0 \/ POWER.*仍待复核.*P3 \/ REQ/);
+  const button=row.button('解除循环引用'),[why,consent]=row.querySelectorAll('input');
+  assert.ok(button.disabled);
+  why.input('反馈');assert.ok(button.disabled);
+  consent.checked=true;consent.onchange();assert.ok(!button.disabled);
+  why.input('核对后解除');assert.ok(button.disabled);
+  consent.checked=true;consent.onchange();
+  await button.click();await button.onclick();
+  assert.equal(refreshed,1);
+  assert.deepEqual(calls,[['resolve_cycle','A','project',{stage:'P0',key:'POWER',version:1,revision:9,reason:'核对后解除'}]]);
+});
+
 test('中断重试绑定最后一轮，保留新草稿并清理遗留的流式片段',async()=>{
   const data=thread(1,[turn(7)]);
   data.retry_turn=7;

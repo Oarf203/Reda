@@ -43,7 +43,7 @@ def _same_shape(a, b):
 
 
 def _same_copper(a, b):
-    if (a.layers != b.layers or not math.isclose(a.width, b.width, rel_tol=0, abs_tol=_EPS)
+    if (a.layers != b.layers or a.drill != b.drill or not math.isclose(a.width, b.width, rel_tol=0, abs_tol=_EPS)
             or not _same_point(a.center, b.center) or not _same_point(a.anchor, b.anchor)):
         return False
     if len(a.path) != len(b.path):
@@ -66,7 +66,7 @@ def _differences(expected, actual):
         # The comparison itself still uses the unrounded coordinates.
         def xy(p):
             return tuple(round(v, 6) for v in p)
-        return xy(c.center), sorted(map(xy, c.path)), c.width, xy(c.anchor), c.shape.bounds
+        return xy(c.center), sorted(map(xy, c.path)), c.width, c.drill or 0, xy(c.anchor), c.shape.bounds
 
     left, right = _group(expected), _group(actual)
     for key in sorted(left.keys() | right.keys(), key=str):
@@ -151,7 +151,7 @@ def _additions(step, board, r):
         diameter, drill = number(step['diameter']), number(step['drill'])
         require(0 < drill < diameter <= 1000 and diameter == r['via'] and drill == r['drill'],
                 '过孔直径或孔径不符')
-        return [via(net, (step['x'], step['y']), diameter, board.layers)]
+        return [via(net, (step['x'], step['y']), diameter, board.layers, drill)]
     layer, width, pts = step['layer'], number(step['width']), step['points']
     layers = r['signal_layers'] or [k for k in board.routable if k in (1, 2)]
     require(type(layer) is int and layer in layers and layer in board.routable, '非授权信号层')
@@ -327,8 +327,10 @@ def _check_copper(after, expected, dims):
         evidence['failures'].append(f'{net} {kind} 层 {layers} 铜形、尺寸或数量与操作不符')
     if any(c.kind not in ('trace', 'via') for c in actual):
         evidence['unknown'].append('存在未建模铜图元')
-    if evidence['vias']:
-        evidence['unknown'].append('Board 仅保留过孔外径，实际孔径需原生回读')
+    if any(c.kind=='via' and c.drill is None for c in actual):
+        evidence['unknown'].append('部分过孔缺少有效孔径，需核对原始设计')
+    elif evidence['vias']:
+        evidence['unknown'].append('过孔设计孔径仅用于几何核对，实际成孔尺寸待验证')
 
 
 def _full_audit(after, rules, evidence):

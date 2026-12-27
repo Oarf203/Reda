@@ -278,6 +278,46 @@ function renderAssistant(box,project,stage,options) {
   status.setAttribute('role','status');
   const reload=el('button','重新加载对话',messages);reload.hidden=true;
   const resume=el('button','从中断处继续',messages);resume.hidden=true;
+  const sharedRecovery=el('article','',messages);sharedRecovery.hidden=true;
+  function showSharedRecovery(turn){
+    const change=turn?.outcome?.shared_change;
+    sharedRecovery.replaceChildren();
+    sharedRecovery.hidden=!(turn?.outcome?.reason==='snapshot_changed'&&change);
+    if(sharedRecovery.hidden)return;
+    const view=el('button','查看变化',sharedRecovery);
+    const content=el('div','',sharedRecovery);
+    view.onclick=async()=>{
+      if(!active()||!view.isConnected||view.disabled)return;
+      view.disabled=true;
+      try{
+        const data=await invoke('shared_status',project,stage);
+        if(!active()||!view.isConnected)return;
+        content.replaceChildren();
+        const current=data.records.find(r=>r.key===change.key);
+        if(current)el('p',current.key+'　原 v'+change.previous+' → 当前 v'+current.version+'　'+current.value,content);
+        else if(change.key)el('p',change.key+' 原 v'+change.previous+'，请重新查询当前记录。',content);
+        const pending=data.changes.filter(c=>c.status==='review').flatMap(c=>c.pending)
+          .filter(([s])=>master||s===stage).map(([s,k])=>displayStage(folder?.data,s)+' / '+k);
+        el('p','当前待复核　'+([...new Set(pending)].join('、')||'无'),content);
+      }catch(e){content.textContent=String(e);}
+      finally{view.disabled=false;}
+    };
+    if(turn.outcome.source)return;
+    const retryNew=el('button','按新版重新生成',sharedRecovery);
+    el('small','先准备新消息，核对后发送。已完成的操作不会自动重放。',sharedRecovery);
+    retryNew.onclick=()=>{
+      if(!active()||!retryNew.isConnected||token?.last!==turn.id||loading||changing||
+         pendingThreads.has(key)||activeChatActions.has(key))return;
+      if(question.value){
+        status.textContent='输入框已有草稿，请先处理这份草稿。';question.focus();return;
+      }
+      const hint='请重新查询并核对当前生效的共享输入，更新已过期的引用，再按新版重新生成。先核对已有回执，勿重复写入或代签。';
+      const original=turn.outcome.resumed_from||turn.outcome.answered_turn?'':turn.question;
+      const request=hint+'\n原任务（旧版参数以当前生效记录为准）\n'+original;
+      question.value=original&&request.length<=question.maxLength?request:hint+'请接续第 '+turn.id+' 轮的任务。';
+      question.oninput();question.focus();
+    };
+  }
   resume.className='chat-resume';
   resume.onclick=async()=>{
     const previous=token;
@@ -483,6 +523,7 @@ function renderAssistant(box,project,stage,options) {
       actions(thread.pending);
       token={number:seg.number,last:thread.turns.at(-1)?.id??seg.start_id,retry:thread.retry_turn};
       resume.hidden=!token.retry||token.retry!==token.last;
+      showSharedRecovery(thread.turns.at(-1));
       heading.textContent=`当前第 ${seg.number} 段 · 历史 ${seg.number-1} 段`;
       notes.placeholder=thread.sections.join('\n');
       if(!notesEdited)notes.value=thread.memory;
