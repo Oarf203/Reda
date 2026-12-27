@@ -4,6 +4,7 @@ import os
 import time
 
 from reda.core.jsonio import _unique_object
+from .request_errors import RequestFailure
 
 
 def _frames(response):
@@ -28,9 +29,14 @@ def _frames(response):
         if frame == b'[DONE]':
             yield None
             return
-        packet = json.loads(frame,object_pairs_hook=_unique_object)
+        try:
+            packet = json.loads(frame,object_pairs_hook=_unique_object)
+        except (json.JSONDecodeError,UnicodeDecodeError) as exc:
+            if not line.endswith((b'\n',b'\r')) and frame.startswith(b'{'):
+                raise RequestFailure('stream_interrupted','流式回复在事件中途断开') from exc
+            raise
         if not isinstance(packet, dict) or packet.get('error') or event == 'error' or packet.get('type') == 'error':
-            raise ValueError('模型流返回错误')
+            raise RequestFailure('provider_error','模型流返回错误')
         if event:
             packet.setdefault('type', event)
             event = ''
@@ -62,7 +68,7 @@ def decode(response, scope):
         data = json.loads(raw,object_pairs_hook=_unique_object)
         choice = data['choices'][0]
         if choice.get('finish_reason') in ('length','content_filter'):
-            raise ValueError('模型回复被截断，未执行工具')
+            raise RequestFailure('incomplete','模型回复被截断，未执行工具')
         message = choice['message']
         return message.get('content') or '', data.get('usage') or {}, message.get('tool_calls', [])
     calls = {}
@@ -77,7 +83,7 @@ def decode(response, scope):
         for choice in packet.get('choices',[]):
             if choice.get('index',0)!=0: continue
             if choice.get('finish_reason') in ('length','content_filter'):
-                raise ValueError('模型回复被截断，未执行工具')
+                raise RequestFailure('incomplete','模型回复被截断，未执行工具')
             delta = choice.get('delta') or {}
             for part in delta.get('tool_calls') or []:
                 index = part['index']
@@ -93,7 +99,7 @@ def decode(response, scope):
             if not piece: continue
             chunks.append(piece)
             emit(piece)
-    if not finished: raise ValueError('流式回复中断，请重试')
+    if not finished: raise RequestFailure('stream_interrupted','流式回复中断，请重试')
     if set(calls) != set(range(len(calls))):
         raise ValueError('工具分片序号不连续')
     return ''.join(chunks),usage,[calls[i] for i in sorted(calls)]
@@ -116,7 +122,7 @@ def _responses(packets, emit):
         kind = packet['type']
         index = packet.get('output_index', 0)
         if kind in ('response.failed', 'response.incomplete', 'response.cancelled'):
-            raise ValueError('Responses 流式请求未完成')
+            raise RequestFailure('incomplete','Responses 流式请求未完成')
         if kind in ('response.output_item.added', 'response.output_item.done'):
             item = packet['item']
             previous = items.get(index, {})
@@ -136,7 +142,7 @@ def _responses(packets, emit):
         elif kind == 'response.completed':
             result = packet['response']
             if result.get('status', 'completed') != 'completed' or result.get('error'):
-                raise ValueError('Responses 流式请求未完成')
+                raise RequestFailure('incomplete','Responses 流式请求未完成')
             # Some gateways only include usage in the terminal frame.
             output = result.get('output') or []
             if not isinstance(output, list):
@@ -155,11 +161,13 @@ def _responses(packets, emit):
                     item['arguments'] = ''.join(pieces)
             for item in items.values():
                 if item.get('status') in ('incomplete','failed','cancelled'):
-                    raise ValueError('Responses 输出项未完成')
-                if item['type']=='function_call' and not isinstance(json.loads(item['arguments']),dict):
-                    raise ValueError('Responses 工具参数无效')
+                    raise RequestFailure('incomplete','Responses 输出项未完成')
+                # Parse the arguments once, at the common native boundary. A
+                # missing identity is never eligible for argument correction.
+                if item['type']=='function_call' and not all(k in item for k in ('call_id','name','arguments')):
+                    raise ValueError('Responses 工具调用不完整')
             return dict(result, status='completed', output=[items[i] for i in sorted(items)])
-    raise ValueError('Responses 流式回复中断')
+    raise RequestFailure('stream_interrupted','Responses 流式回复中断')
 
 
 def _messages(packets, emit):
@@ -207,13 +215,13 @@ def _messages(packets, emit):
         elif kind=='message_stop':
             reason = message.get('stop_reason')
             if block is not None or reason not in ('end_turn','stop_sequence','tool_use'):
-                raise ValueError('Messages 回复被截断或未正常结束')
+                raise RequestFailure('incomplete','Messages 回复被截断或未正常结束')
             if (reason=='tool_use') != any(b['type']=='tool_use' for b in content):
                 raise ValueError('Messages 工具调用不完整')
             return dict(message, content=content, usage=usage)
         elif kind=='message_start':
             raise ValueError('Messages 消息重复')
-    raise ValueError('Messages 流式回复中断')
+    raise RequestFailure('stream_interrupted','Messages 流式回复中断')
 
 
 def count(value):

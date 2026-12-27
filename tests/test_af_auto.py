@@ -169,7 +169,8 @@ class AutoProbeTests(unittest.TestCase):
         self.assertFalse(health.prefers_native(self.profile))
 
     def test_unobserved_mixed_and_invalid_calls_revoke_the_last_success(self):
-        for response in (reply('OK'), reply('{"tool":"reda_probe","args":{}}'), reply('OK', call())):
+        self.assertTrue(self.probe(reply('OK', call()))['native'])
+        for response in (reply('OK'), reply('{"tool":"reda_probe","args":{}}'), reply('<tool/>', call())):
             self.positive()
             result = self.probe(response)
             self.assertFalse(result['native'])

@@ -11,8 +11,13 @@ def main(args):
     canvas = args in (['--native-canvas'], ['--native-canvas','--desktop'])
     if canvas:
         args = args[1:] or ['test_canvas']
-    with TemporaryDirectory() as folder:
-        env = dict(os.environ, REDA_CONFIG_HOME=folder+'/config', REDA_PROJECTS=folder+'/projects',
+    with TemporaryDirectory(prefix='reda-test-') as folder:
+        # Killed background workers cannot run their own TemporaryDirectory cleanup.
+        # Keep their scratch space inside the isolated parent for the final sweep.
+        scratch = str(Path(folder)/'tmp')
+        Path(scratch).mkdir()
+        env = dict(os.environ, TEMP=scratch, TMP=scratch, TMPDIR=scratch,
+                   REDA_CONFIG_HOME=folder+'/config', REDA_PROJECTS=folder+'/projects',
                    REDA_REFERENCE_ROOTS='', REDA_EDA_SMOKE='0', REDA_CANVAS_SMOKE=str(int(canvas)),
                    REDA_CANVAS_DESKTOP=str(int(canvas)), PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1',
                    GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='init.defaultBranch', GIT_CONFIG_VALUE_0='main',

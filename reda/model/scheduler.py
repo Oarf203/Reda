@@ -93,6 +93,8 @@ def _members(db, batch):
 
 def _bind(db, batch, target, version, epoch, task, provider):
     identifier = uuid4().hex
+    from . import team_budget
+    team_budget.bind(db,identifier)
     db.execute('INSERT INTO stage_attempts VALUES(?,?,?,?,NULL)',(identifier,epoch,task,provider))
     db.execute('''INSERT INTO batch_members VALUES(?,?,?,?)
                   ON CONFLICT(batch,target) DO UPDATE SET id=excluded.id,inputs=excluded.inputs''',
@@ -248,7 +250,7 @@ def _dispatch(db, project, batch, graph, members, queue, launch):
         try:
             _current(project,key,graph,members)
             with security.session(project,key):
-                job = queue(db,row['id'],key,row['task'],row['provider'],row['epoch'])
+                job = queue(db,row['id'],key,row['task'],row['provider'],row['epoch'],project=project)
         except Busy as exc:
             item.update(status='blocked',reason=str(exc)[:200])
             continue
@@ -347,7 +349,7 @@ def retry(db, project, job, queue, launch):
     number = graph[key]['number']
     security.authorize(project,key,'dispatch','delegate_background',dict(stage=number,task=row['task']))
     identifier = _bind(db,row['batch'],key,row['inputs'],row['epoch'],row['task'],row['provider'])
-    result = queue(db,identifier,key,row['task'],row['provider'],row['epoch'],job['id'])
+    result = queue(db,identifier,key,row['task'],row['provider'],row['epoch'],job['id'],project=project)
     db.commit()
     launch(db,project,identifier)
     return result

@@ -1,5 +1,28 @@
 """Data-only operation declarations, safe to import from policy code."""
 
+# Only the mode's own top-level inputs may cross the tool boundary. The domain
+# evaluators still own the nested engineering data and evidence checks.
+DECISION_FIELDS = {
+    'wish': {'text','answers','parts','local','limit'},
+    'project': {'revision','board'},
+    'knowledge': {'design','power','production','experience','board','snapshot','graph','changed',
+                  'checks','facts','review','comparison','max_cost','adaptive'},
+    'decision': {'claims','snapshot','state','budget','actions','evidence','withdrawn','context','baseline'},
+    'parts': {'cards','bom','quotes','suppliers','scenarios','as_of','currency','budget','source','snapshot'},
+    'strategy': {'board','options','adaptive'},
+    'copper': {'source','snapshot','units','before','layers','outline','rules','domains','object_domains',
+               'pads','holes','vias','traces','fills','slots','keepouts','isolation','electrical','mounts',
+               'mounts_mm','process','connections','capabilities','references','ties','budget',
+               'coordinate_profile','spacing_profile','copper_changed','adaptive'},
+    'assembly': {'schema','snapshot','expected_snapshot','unit','outline','thickness','margin','mounts',
+                 'height_limits','board_drawing','parts','obstacles','pair_budget','solid_budget','adaptive'},
+    'study': {'x','y','formula','limit','adaptive','budget','tolerance','fit','archive','resume'},
+    'propose': {'decision','goals','inputs','llm','limits','task'},
+}
+DECISION_KEYS = ('mode', 'text', 'answers', 'parts', 'local', 'limit', 'design', 'example')
+DECISION_KEYS += tuple(sorted(set().union(*DECISION_FIELDS.values()).difference(DECISION_KEYS)))
+DECISION_SIGNATURE = 'mode ' + ' '.join(key+'?' for key in DECISION_KEYS[1:])
+
 
 # Permission, argument contract, description, safe in a read batch.
 TOOLS = {
@@ -12,10 +35,11 @@ TOOLS = {
     'delegate_parallel': ('dispatch','tasks batch?','并行只读派工。tasks 为 2–4 个显示编号到任务的 JSON 对象字符串。建议指定唯一 batch；部分失败后传原 batch 和原 tasks 只补缺项，existing 不代表验证通过。',False),
     'engineering_sweep': ('analysis','params','数值工况扫描。params 为 JSON 字符串，含 formula 数值表达式、bounds 参数名到 [下限,上限]、cases 工况名到参数对象。限 32 组，禁止文件或系统命令。',False),
     'engineering_compare': ('analysis','params','按硬约束筛选再评分。params 为 JSON 字符串，含 criteria 指标到 {min,max,weight,prefer} 和 options 方案到指标值。prefer 取 min 或 max，缺项不参评。',False),
-    'engineering_decide': ('analysis','mode? text? answers? parts? local? limit? example? params?',
-        '许愿优先直接传 {"mode":"wish","text":"用户原话"}，可选 answers、parts、local（仅本地检索）、limit。'
-        '查待办用 {"mode":"project"}。扁平参数必须写 mode。复杂输入可单独传 params（JSON 对象字符串，兼容对象），不能与扁平字段混用。'
-        '其他模式有 knowledge（工程预审用 design.text 或分领域资料）、decision、parts、strategy、copper、assembly、study、'
+    'engineering_decide': ('analysis',DECISION_SIGNATURE,
+        '只传一个对象，必填 mode，所选模式的输入与 mode 同级。许愿用 {"mode":"wish","text":"用户原话"}，'
+        '可选 answers、parts、local（仅本地检索）、limit。查待办用 {"mode":"project"}。'
+        '工程预审用 {"mode":"knowledge","design":{"text":"用户原话"}} 或分领域资料。'
+        '其他模式有 decision、parts、strategy、copper、assembly、study、'
         'propose（decision、goals、inputs、llm?，仅选已列出的语义动作，不得填坐标、权限或结论）。'
         '除 project 外只传 mode 和 example:true 取得示例。knowledge、strategy、copper、assembly、study 可选 '
         'adaptive:{goal:blocker|feasible|compare|acceptance,policy:full|shadow|adaptive,budget:{steps,external_calls,money}}，'

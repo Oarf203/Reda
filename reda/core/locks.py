@@ -30,6 +30,12 @@ def exclusive(path):
         yield
 
 
+def agent_lock(project, stage):
+    """Process-owned chat lock, shared by direct, delegated and background turns."""
+    name = hashlib.sha256(stage.encode('utf-8')).hexdigest()
+    return exclusive(project/'.pipeline/locks'/('agent-'+name+'.lock'))
+
+
 def writer(project):
     root = Path(project).resolve(strict=True)
     root = root.parent if root.is_file() else root

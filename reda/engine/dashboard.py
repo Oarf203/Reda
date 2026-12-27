@@ -35,12 +35,15 @@ def dashboard(action, project='', stage='', artifact=''):
         with security.guard(root,'project','note',action,[project,stage,artifact]):
             return _dashboard(action,project,stage,artifact)
     directory=(root/project).resolve()
-    if action=='continue_run':
+    if action in ('continue_run','chat_respond'):
         if (not project or directory.parent!=root or directory.name!=project or recycle.hidden(directory)
                 or stage not in ('project',*stages.catalog.ids(directory))):
             raise ValueError('无效的续跑项目或工序')
         from reda.model.continuations import resume
         from reda.model import jobs, conversations
+        if action=='chat_respond':
+            from reda.model.inline_actions import respond
+            return respond(directory,stage,artifact,retry=jobs.manage,handle=conversations.handle)
         return resume(directory,stage,artifact,retry=jobs.manage,handle=conversations.handle)
     if action.startswith('security_'):
         if project and (directory.parent!=root or directory.name!=project):raise ValueError('无效项目')
@@ -332,7 +335,7 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export','security_grant','review_submit') and args[-1]=='--stdin':
+        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export','security_grant','review_submit','chat_respond','ask','continue_run') and args[-1]=='--stdin':
             data = sys.stdin.buffer.read(524289)
             if len(data)>524288:
                 raise ValueError('请求输入超过 512 KiB')

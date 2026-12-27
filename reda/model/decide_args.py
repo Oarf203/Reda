@@ -2,43 +2,30 @@
 import json
 
 from reda.core.arguments import InvalidArguments
+from reda.core.contracts.operations import DECISION_FIELDS as FIELDS, DECISION_KEYS
 from reda.core.jsonio import parse_json
 
 
 MAX_PARAMS = 64000
 
-# Only the mode's own top-level inputs may cross the tool boundary. The domain
-# evaluators still own the nested engineering data and evidence checks.
-FIELDS = {
-    'wish': {'text','answers','parts','local','limit'},
-    'project': {'revision','board'},
-    'knowledge': {'design','power','production','experience','board','snapshot','graph','changed',
-                  'checks','facts','review','comparison','max_cost','adaptive'},
-    'decision': {'claims','snapshot','state','budget','actions','evidence','withdrawn','context','baseline'},
-    'parts': {'cards','bom','quotes','suppliers','scenarios','as_of','currency','budget','source','snapshot'},
-    'strategy': {'board','options','adaptive'},
-    'copper': {'source','snapshot','units','before','layers','outline','rules','domains','object_domains',
-               'pads','holes','vias','traces','fills','slots','keepouts','isolation','electrical','mounts',
-               'mounts_mm','process','connections','capabilities','references','ties','budget',
-               'coordinate_profile','spacing_profile','copper_changed','adaptive'},
-    'assembly': {'schema','snapshot','expected_snapshot','unit','outline','thickness','margin','mounts',
-                 'height_limits','board_drawing','parts','obstacles','pair_budget','solid_budget','adaptive'},
-    'study': {'x','y','formula','limit','adaptive','budget','tolerance','fit','archive','resume'},
-    'propose': {'decision','goals','inputs','llm','limits','task'},
-}
-
 
 def parameters():
-    # Keep a simple object schema with the original string field for providers
-    # without union support. The parser also accepts an unencoded params object.
-    properties = dict(mode=dict(type='string',enum=list(FIELDS)),
+    """Advertise only flat calls. Mode-specific constraints are checked after decoding."""
+    properties = {key:dict(type='object') for key in DECISION_KEYS}
+    for key in ('actions bom changed checks claims evidence fills goals holes layers mounts obstacles '
+                'outline pads quotes scenarios traces x y review withdrawn vias slots keepouts isolation '
+                'electrical mounts_mm ties llm parts').split():
+        properties[key] = dict(type='array',items={})
+    for key in 'as_of currency formula revision schema unit snapshot expected_snapshot source units'.split():
+        properties[key] = dict(type='string')
+    for key in 'limit thickness tolerance margin max_cost pair_budget solid_budget'.split():
+        properties[key] = dict(type='number')
+    for key in 'example local fit copper_changed'.split():
+        properties[key] = dict(type='boolean')
+    properties.update(mode=dict(type='string',enum=list(FIELDS)),
                       text=dict(type='string',minLength=1,maxLength=8000),
-                      answers=dict(type='object'),
-                      parts=dict(type='array',items=dict(type='string'),maxItems=8),
-                      local=dict(type='boolean'), limit=dict(type='integer',minimum=1,maximum=8),
-                      example=dict(type='boolean'),
-                      params=dict(type='string',minLength=1,maxLength=MAX_PARAMS))
-    return dict(type='object',properties=properties,required=[],additionalProperties=False)
+                      budget=dict(type=['integer','object']),adaptive=dict(type=['boolean','object']))
+    return dict(type='object',properties=properties,required=['mode'],additionalProperties=False)
 
 
 def _wish(body):
@@ -65,30 +52,47 @@ def _wish(body):
             raise InvalidArguments('wish 的每项答复限 500 字')
 
 
+def _encode(value):
+    # Exact JSON equality also distinguishes true from 1 inside lists and objects.
+    try:
+        raw = json.dumps(value,ensure_ascii=False,allow_nan=False,sort_keys=True,separators=(',',':'))
+        raw.encode('utf-8')
+    except (TypeError,ValueError,RecursionError) as exc:
+        raise InvalidArguments('engineering_decide 需要有效的 UTF-8 JSON 对象') from exc
+    if len(raw)>MAX_PARAMS:
+        raise InvalidArguments('工程决策参数超过 64000 字符')
+    return raw
+
+
 def _unpack(args):
     if not isinstance(args,dict):
         raise InvalidArguments('engineering_decide 参数应为对象')
-    if 'params' in args:
-        if len(args)!=1:
-            raise InvalidArguments('params 不能与 mode 或其他扁平参数混用')
-        body = args['params']
-        if isinstance(body,str):
-            if len(body)>MAX_PARAMS:
-                raise InvalidArguments('params 超过 64000 字符')
-            try:
-                body = parse_json(body)
-            except ValueError as exc:
-                raise InvalidArguments('params 需要无重复键、数值有限的 JSON 对象') from exc
-        if not isinstance(body,dict):
-            raise InvalidArguments('params 需要 JSON 对象或其字符串')
-        return body
-    if 'mode' not in args:
-        raise InvalidArguments('请显式传入 mode，如 {"mode":"wish","text":"用户原话"}')
-    return args
+    if 'params' not in args:
+        return args
+    body = args['params']
+    if isinstance(body,str):
+        if len(body)>MAX_PARAMS:
+            raise InvalidArguments('工程决策参数超过 64000 字符')
+        try:
+            body = parse_json(body)
+        except ValueError as exc:
+            raise InvalidArguments('工程决策需要无重复键、数值有限的 JSON 对象') from exc
+    if not isinstance(body,dict) or 'params' in body:
+        raise InvalidArguments('工程决策只接受一个参数对象，请把输入与 mode 放在同一级')
+    if len(args)==1:
+        return body  # Legacy standalone envelopes may omit mode for a project review.
+    # Merge only whole fields. Never splice two different designs or answer maps.
+    flat = {k:v for k,v in args.items() if k!='params'}
+    for key in flat.keys() & body.keys():
+        if _encode(flat[key])!=_encode(body[key]):
+            raise InvalidArguments('工程决策同名字段值冲突，请在 mode 同级为每个字段只提供一个值')
+    return {**body,**flat}
 
 
 def normalize(args):
     body = _unpack(args)
+    if 'mode' not in body and set(args)!={'params'}:
+        raise InvalidArguments('请显式传入 mode，如 {"mode":"wish","text":"用户原话"}')
     mode = body.get('mode','project')  # Legacy params={} asks for the project review.
     if not isinstance(mode,str) or mode not in FIELDS:
         raise InvalidArguments('engineering_decide 的 mode 无效')
@@ -107,11 +111,14 @@ def normalize(args):
             if (not isinstance(board,dict) or not {'source','snapshot'} <= board.keys()
                     or board.keys()-{'source','snapshot','drc'} or not all(isinstance(v,str) for v in board.values())):
                 raise InvalidArguments('project 的 board 只接受 source、snapshot 和可选 drc 字符串')
-    try:
-        raw = json.dumps(body,ensure_ascii=False,allow_nan=False,sort_keys=True,separators=(',',':'))
-        raw.encode('utf-8')
-    except (TypeError,ValueError,RecursionError) as exc:
-        raise InvalidArguments('engineering_decide 需要有效的 UTF-8 JSON 对象') from exc
-    if len(raw)>MAX_PARAMS:
-        raise InvalidArguments('params 超过 64000 字符')
-    return {'params':raw}
+    return {'params':_encode(body)}
+
+
+def model_arguments(normalized):
+    """Render an accepted call for native history, keeping the approved bytes intact."""
+    raw = normalized['params']
+    body = json.loads(raw)
+    if 'mode' in body:
+        return raw
+    # Old project reviews did not have an explicit mode in their signed input.
+    return json.dumps(dict(mode='project',**body),ensure_ascii=False,separators=(',',':'))

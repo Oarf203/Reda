@@ -90,7 +90,7 @@ async function browse(path, action='files') {
   else if(!view.items.length)el('p',owner?'暂无其他工序文件':'暂无文件',list);
 }
 function fileShortcut(parent,item){
-  const tag=({draft:'草稿 · 未签核',modified:'手工修改 · 待复核',manual:'已有文件'})[item.status]||'待核对';
+  const tag=item.verification==='current'?(item.signed?'已签认':'已核验'):({draft:'草稿 · 未签核',modified:'手工修改 · 待复核',manual:'已有文件'})[item.status]||'待核对';
   const versions=Object.entries(item.versions||{}).map(([key,n])=>key+' v'+n);
   const verification=({current:' · 同版检查通过',stale:' · 检查已过期',unverified:' · 未核验'})[item.verification]||'';
   const open=el('button',item.title+' · '+item.path+' · '+tag+verification,parent);
@@ -102,7 +102,8 @@ function fileShortcut(parent,item){
 }
 async function refreshDeliverables(project,reply){
   if(project!==selectedProject)return;
-  if(reply.reason==='approval_required')error('有任务在等审批，请到安全中心核对后继续。');
+  if(reply.reason==='approval_required'&&!reply.resumable)error('有操作等待审批，请核对对话中的审批卡片或打开安全中心。');
+  else if($('#message').textContent.startsWith('有操作等待审批'))error('');
   const folder=folders.get(project);
   if(!folder?.data)return;
   const ticket=++folder.fileGeneration;

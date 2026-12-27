@@ -17,6 +17,8 @@ from reda.skill_engine.runtime import discover, menu, entries
 from reda.skill_engine import metrics, packages, runtime
 
 TOOL_LABELS = {
+    'send_message':'发送代理消息','followup_task':'追加工序任务',
+    'ask_user_question':'询问需求与方案',
     'activate_tools':'按需加载本轮工具','schedule_stages':'按依赖调度工序',
     'find_devices':'批量查询嘉立创器件','draw_draft':'生成结构或逻辑草图',
     'engineering_search':'工程联合检索','verify_part_evidence':'器件证据核对','query_detail':'读取本轮检索详情',

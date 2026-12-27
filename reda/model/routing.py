@@ -1,12 +1,16 @@
 """A single fallback, only before any response body is consumed."""
-from .profiles import profile_fields
+from .profiles import effective_mode, profile_fields
+
+
+def _runtime_profile(raw):
+    return dict(profile_fields(raw),tool_mode=effective_mode(raw))
 
 
 def route(profiles, send, name, question, context, history, memory, instructions):
     from reda.model.adapters import Unavailable
     if name not in profiles:
         raise ValueError('代理指定的模型配置不存在')
-    primary = profile_fields(profiles[name])
+    primary = _runtime_profile(profiles[name])
     history = list(history)  # A backup must not restore turns omitted for the primary window.
     strategy = primary['route_policy']
     if strategy!='fallback' and not context.get('_probe') and context.get('_task_class')==strategy:
@@ -14,7 +18,7 @@ def route(profiles, send, name, question, context, history, memory, instructions
         other = primary['fallback']
         if other not in profiles or other==name:
             raise ValueError('任务路由的备用配置无效')
-        backup = profile_fields(profiles[other])
+        backup = _runtime_profile(profiles[other])
         if any(backup.get(k)!=primary.get(k) for k in
                ('protocol','data_scope','tool_mode','batch_reads','input_price','output_price','window',
                 'max_tools','max_seconds','max_tokens_total','max_cost')):
@@ -36,7 +40,7 @@ def route(profiles, send, name, question, context, history, memory, instructions
         other = primary['fallback']
         if not other or other == name or other not in profiles or context.get('_probe'):
             raise
-        backup = profile_fields(profiles[other])
+        backup = _runtime_profile(profiles[other])
         if any(backup.get(k) != primary.get(k) for k in ('data_scope','tool_mode','input_price','output_price')):
             raise ValueError('备用模型的数据范围、工具模式或价格不匹配')
         try:

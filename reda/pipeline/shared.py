@@ -5,6 +5,7 @@ import re
 import sqlite3
 from uuid import uuid4
 
+from reda.core.arguments import InvalidArguments
 from reda.core.database import session as db_session
 from reda.pipeline import shared_drafts
 from reda.pipeline.catalog import ids
@@ -29,6 +30,15 @@ def _facts(heads, changes, refs, stage):
         if change['status'] == 'review' and any(s == stage for s, _ in change['pending']):
             fact['review_required'] = True
     return facts
+
+
+class RecordExists(ValueError):
+    """A first publication cannot replace an existing version."""
+
+
+def validate_new_key(key):
+    if not isinstance(key,str) or not re.fullmatch(r'[\w.-]{1,80}',key):
+        raise InvalidArguments('记录编号仅限 1–80 个字母、汉字、数字、下划线、点或短横线，不含空格或路径分隔符')
 
 
 def text(args, key):
@@ -127,15 +137,18 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None):
                                       for k,v in heads.items() if stage!='project' and v['owner']!=stage and k not in visible],
                         facts=list(facts.values()), changes=result,
                         dependencies=[r for r in refs if stage=='project' or r['stage']==stage])
-        key = args.get('key',''); head=heads.get(key)
+        key = args.get('key','')
+        if action=='publish_record':
+            validate_new_key(key)
+        head=heads.get(key)
         if action == 'lookup_record':
             if not head: raise ValueError('未知记录')
             row = db.execute('SELECT * FROM records WHERE key=? AND version=?',(key,args.get('version',head['version']))).fetchone()
             if not row: raise ValueError('未知版本')
             return dict(row,current_version=head['version'],historical=row['version']!=head['version'])
         if action == 'publish_record':
-            if not isinstance(key,str) or not re.fullmatch(r'[\w.-]{1,80}',key) or head:
-                raise ValueError('编号无效或已有版本，请提出变更')
+            if head:
+                raise RecordExists(f"记录 {key} 已有版本 v{head['version']}，未重复发布")
             db.execute('INSERT INTO records VALUES(?,1,?,?,?)',(key,stage,text(args,'value'),text(args,'evidence')))
             export_owner = stage
             result={'key':key,'version':1}

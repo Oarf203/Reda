@@ -42,7 +42,7 @@ def _audit_detail(kind, detail):
         if detail.get('parallel') is True:
             safe['parallel'] = True
         name, codes = 'name', ('status', 'code', 'reuse_reason')
-        numbers = ('step', 'position', 'batch', 'ms', 'attempts', 'reused_from')
+        numbers = ('step', 'position', 'batch', 'ms', 'attempts', 'reused_from','reused_from_turn')
     else:
         return detail
     tool = detail.get(name)

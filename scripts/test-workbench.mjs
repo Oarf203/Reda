@@ -3,11 +3,16 @@ import {spawn, execFileSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {setTimeout as pause} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
 const root = mkdtempSync(join(tmpdir(),'reda-ui-'));
+// Only the freshly allocated test root is ever removed. Cover errors before app startup as well.
+const cleanup = () => rmSync(root,{recursive:true,force:true,maxRetries:8,retryDelay:90});
+process.once('exit',cleanup);
+const scratch = join(root,'tmp');
+mkdirSync(scratch);
 const profile = join(root,'webview');
 const manifest = join(root,'fixture.eprj3');
 mkdirSync(join(root,'pcb'));
@@ -44,12 +49,40 @@ for (let i=1;i<=4;i++) {
   writeFileSync(join(folder,'timer.topology.json'),JSON.stringify({source:'test',rails_v:{VCC:[5,5]}}));
 }
 const probes = [];
+let recoveredRequests=0;
+let ahRequests=0;
 let changeWhileAnswering = false;
 let holdReply;
 const gateway = createServer(async (req,res)=>{
   let body='';
   for await (const chunk of req) body+=chunk;
   probes.push({url:req.url,body:JSON.parse(body),localKey:req.headers['x-api-key']==='fixture-direct-only'});
+  if(probes.at(-1).body.messages?.some(m=>typeof m.content==='string'&&m.content.includes('核对采集选项'))){
+    ahRequests++;
+    if(ahRequests===3)await pause(950);
+    const reply=[
+      {type:'tool_use',id:'q1',name:'ask_user_question',input:{questions:[
+        {question:'每路每秒采样 100 次，上位机是否需要收到每次更新？',impact:'影响带宽',
+         options:[{label:'按需读取',description:'只读最新值'},{label:'逐帧接收',description:'保留所有更新'}],
+         recommended:'按需读取',reason:'只需查看当前读数'}]}},
+      {type:'tool_use',id:'p1',name:'publish_record',input:{key:'DAQ4',value:'按需读取最新值',evidence:'对话答复'}},
+      {type:'text',text:'采集要求已整理，等待人工核对。'}
+    ][ahRequests-1];
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({stop_reason:reply?.type==='tool_use'?'tool_use':'end_turn',
+      content:[reply],usage:{input_tokens:12,output_tokens:4}}));
+    return;
+  }
+  if(probes.at(-1).body.messages?.some(m=>typeof m.content==='string' && m.content.includes('断点核对 U2.3'))){
+    recoveredRequests++;
+    if(recoveredRequests===2){res.writeHead(400);res.end('{}');return;}
+    const first=recoveredRequests===1;
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({stop_reason:first?'tool_use':'end_turn',content:first?
+      [{type:'text',text:'先核对引脚'},{type:'tool_use',id:'resume1',name:'board_query',input:{query:'U2.3'}}]:
+      [{type:'text',text:'断点核对完成，复用原查询。'}],usage:{input_tokens:12,output_tokens:4}}));
+    return;
+  }
   res.writeHead(200,{'Content-Type':'application/json'});
   const request = probes.at(-1).body;
   const probe = request.tools?.some(t=>t.name==='reda_probe');
@@ -137,17 +170,25 @@ const mcp = createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json');
   res.end(JSON.stringify({jsonrpc:'2.0',id:msg.id,result}));
 });
-await new Promise((resolve,reject)=>{mcp.once('error',reject);mcp.listen(49809,'127.0.0.1',resolve);});
+if(process.env.REDA_WORKBENCH_SMOKE!=='1'){
+  await new Promise((resolve,reject)=>{mcp.once('error',reject);mcp.listen(49809,'127.0.0.1',resolve);});
+}
 const env = {...process.env,REDA_E2_FIXTURE:'fixture-test-only',NO_PROXY:'127.0.0.1',
-  REDA_GATEWAY_TOKEN:'workbench-test-only',
+  REDA_GATEWAY_TOKEN:'workbench-test-only',TEMP:scratch,TMP:scratch,TMPDIR:scratch,
   REDA_PROJECTS:join(root,'projects'),REDA_CONFIG_HOME:join(root,'settings'),REDA_REFERENCE_ROOTS:library,
   WEBVIEW2_USER_DATA_FOLDER:profile,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0'};
 const exe = resolve(process.argv[2] || 'shell/target/release/reda-shell.exe');
-const app = spawn(exe,[],{env});
+// Fixture commands run outside the launcher. Leave the app's own Python selection intact.
+const fixturePython = env.REDA_PYTHON || 'python';
+// Match Explorer launch, where the repository is not the working directory.
+const app = spawn(exe,[],{env,cwd:dirname(exe),windowsHide:true});
+let startupError;
+app.once('error',error=>{startupError=error;});
 let socket, id = 0;
 async function wait(label, test) {
   const until = Date.now()+15000;
   while (Date.now()<until) {
+    if (startupError) throw startupError;
     if (app.exitCode!==null) throw Error(`Exited ${app.exitCode} before ${label}`);
     const result = await test();
     if (result) return result;
@@ -275,7 +316,7 @@ async function checkScheduledPreflight(panel, action, shown) {
   console.log('PASS: Y scheduled preflight, focused steps, paged draft and return');
 }
 
-try {
+async function exerciseWorkbench(){
   const port = await wait('WebView2',()=>{
     for (const folder of [join(profile,'EBWebView'),profile]) {
       try { return Number(readFileSync(join(folder,'DevToolsActivePort'),'utf8').split('\n')[0]); }
@@ -307,10 +348,11 @@ try {
       {encoding:'utf8',env:{...process.env,REDA_TEST_EXE:exe},windowsHide:true}).trim();
     assert.equal(shownVersion,'v'+product);
     if(product.includes('+'))assert.equal(await run("document.querySelector('#app-version b').textContent"),'+'+product.split('+')[1]);
-    const path=await run("document.querySelector('#app-version').title.split('\\n')[1]");
-    assert.equal(resolve(path).toLowerCase(),exe.toLowerCase());
   }
+  const shownPath=await run("document.querySelector('#app-version').title.split('\\n')[1]");
+  assert.equal(resolve(shownPath).toLowerCase(),exe.toLowerCase());
   console.log('PASS: build label and executable',shownVersion);
+  if(process.env.REDA_WORKBENCH_SMOKE==='1')return;
   await checkRecycleBin();
   await click('#open-gateway');
   await run("document.querySelector('#gw-port').value='49809'");
@@ -898,6 +940,17 @@ with writer(project):
   await wait('聊天框图可见',()=>run(`document.querySelector('.chat-turn .archify-picture img')?.naturalWidth>0`));
   assert.equal(probes.length,beforePreview);
   console.log('PASS: loopback reply, Markdown table, local architecture preview without model retries');
+  await wait('断点回放就绪',()=>run("!!document.querySelector('.chat-composer button:not(:disabled)')"));
+  await run("document.querySelector('.chat-composer textarea').value='断点核对 U2.3'");
+  await click('.chat-composer button');
+  await expect('模型接口返回 HTTP 400');
+  await wait('显示续跑按钮',()=>run("!!document.querySelector('.chat-resume:not([hidden]):enabled')"));
+  await click('.chat-resume');
+  await expect('断点核对完成，复用原查询。');
+  assert.equal(recoveredRequests,3);
+  assert.deepEqual(probes.at(-1).body,probes.at(-2).body);
+  assert.equal(probes.at(-1).body.messages.at(-1).content[0].tool_use_id,'resume1');
+  console.log('PASS: resume after tool result with the same call ID and no duplicate query');
   const sample=join(root,'routing');
   mkdirSync(join(sample,'pcb'),{recursive:true});
   const routing=join(sample,'routing.eprj3');
@@ -915,7 +968,7 @@ with writer(project):
     ])
   ])+'\n';
   writeFileSync(join(sample,'pcb','route.epcb2'),source);
-  execFileSync(env.REDA_PYTHON,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',routing],{env});
+  execFileSync(fixturePython,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',routing],{env});
   await click('#open-drawing');
   await wait('显示布线样板',()=>run(`!document.querySelector('#dv-board').disabled&&[...document.querySelector('#dv-board').options].some(o=>o.value.includes('routing'))`));
   await run(`(()=>{const s=document.querySelector('#dv-board');s.value=[...s.options].find(o=>o.value.includes('routing')).value;s.dispatchEvent(new Event('change'));})()`);
@@ -975,7 +1028,52 @@ with writer(project):
   await click('#manager-close');
   assert.equal(probes.length,callsBeforeStop);
   console.log('PASS: explicit resume from sidebar and security center, no replay');
+  await run(`document.querySelector('#create input').value='对话样本';document.querySelector('#create').requestSubmit()`);
+  await wait('新建对话样本',()=>run("selectedProject==='对话样本' && !!folders.get(selectedProject)?.data"));
+  await run("select('对话样本','P0')");
+  await wait('需求代理可用',()=>run("!!document.querySelector('.chat-composer button:enabled')"));
+  await run("document.querySelector('.chat-composer textarea').value='核对采集选项'");
+  await click('.chat-composer button');
+  await expect('按需读取 · 推荐');
+  const ahCard='.chat-action[data-kind=question]';
+  const visibleCard=kind=>wait('可见的对话操作 '+kind,()=>run(`(()=>{
+    const panel=document.querySelector('.chat-action[data-kind='+${JSON.stringify(kind)}+']');
+    if(!panel)return false;
+    const card=panel.getBoundingClientRect(),container=panel.closest('.chat-messages').getBoundingClientRect();
+    return card.top>=container.top-1&&card.bottom<=container.bottom+1&&
+      Array.from(panel.querySelectorAll('button')).every(b=>!b.disabled);
+  })()`));
+  await visibleCard('question');
+  await click(ahCard+' details summary');
+  await expect('保留所有更新');
+  await visibleCard('question');
+  if(process.env.REDA_AH_SCREENSHOT)writeFileSync(process.env.REDA_AH_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  await click(ahCard+' button.primary');
+  await expect('仅允许本次并继续');
+  assert.equal(ahRequests,2);
+  assert.ok(JSON.stringify(probes.at(-1).body.messages.at(-1)).includes('按需读取'));
+  const approvalCard='.chat-action[data-kind=approval]';
+  await visibleCard('approval');
+  await click(approvalCard+' details summary');
+  await expect('按需读取最新值');
+  await visibleCard('approval');
+  if(process.env.REDA_AH_APPROVAL_SCREENSHOT)writeFileSync(process.env.REDA_AH_APPROVAL_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  const draft=join(env.REDA_PROJECTS,'对话样本','spec.md');
+  assert.equal(existsSync(draft),false);
+  await click(approvalCard+' button.primary');
+  await wait('审批续跑实时工具回执',()=>run("!!document.querySelector('.chat-outgoing:not([hidden]) .live-tools:not([hidden]) .live-row')"));
+  await expect('采集要求已整理，等待人工核对。');
+  await expect('查看全文与签认');
+  await visibleCard('review');
+  await expect('已批准操作，接续 #');
+  assert.equal(await run(`Array.from(document.querySelectorAll('.chat-turn pre')).filter(p=>p.textContent==='核对采集选项').length`),1);
+  assert.equal(ahRequests,3);
+  assert.equal(probes.length,callsBeforeStop+ahRequests);
+  assert.ok(readFileSync(draft,'utf8').includes('按需读取最新值'));
+  assert.equal(existsSync(join(env.REDA_PROJECTS,'对话样本','reviews','P0.json')),false);
+  console.log('PASS: inline choice, preview, single grant, resume and separate review');
   if(process.platform==='win32'){
+    const callsBeforeCredentials=probes.length;
     await click('#models');
     await expect('当前默认');
     const listReady = name => wait('已更新配置 '+name,()=>run(`!document.querySelector('#provider-list').inert &&
@@ -1003,7 +1101,7 @@ with writer(project):
     await listReady('密钥沿用');
     await click('.provider-card footer button:nth-child(2)');
     await expect('原生工具已响应');
-    assert.equal(probes.length,callsBeforeStop+1);
+    assert.equal(probes.length,callsBeforeCredentials+1);
     assert.ok(probes.at(-1).localKey && !JSON.stringify(probes.at(-1).body).includes('fixture-direct-only'));
     await click('.delete-provider');
     await expect('不会删除云端模型或对话');
@@ -1039,6 +1137,7 @@ with writer(project):
     const signed=JSON.parse(readFileSync(join(path,'reviews','P0.json'),'utf8'));
     assert.equal(signed.reviewer,'离线测试夹具');
     assert.equal(signed.approved,true);
+    await wait('签认后的文件状态同步',()=>run("folders.get('评审测试')?.data?.deliverables?.some(d=>d.path==='spec.md'&&d.signed&&d.verification==='current')"));
     assert.equal(existsSync(join(path,'reviews','P1.json')),false);
     await click('#manager-close');
     console.log('PASS: desktop explicit document review and same-version check via stdin');
@@ -1064,11 +1163,47 @@ with writer(project):
     assert.equal(probes.length,beforeGrant);
     await click('#manager-close');
     console.log('PASS: explicit one-day draft grant for existing project, no external calls');
+    if(process.platform==='win32'){
+      // Reserved .invalid endpoint, isolated configuration and no approval.
+      await click('#models');
+      await expect('添加配置');
+      await click('#add-provider');
+      await run(`(()=>{
+        const f=document.querySelector('#model-form').elements;
+        f.namedItem('name').value='审批测试';f.model.value='offline-fixture';f.key_env.value='REDA_E2_FIXTURE';
+        f.base_url.value='https://example.invalid/v1';f.protocol.value='responses';f.protocol.onchange();
+        f.data_scope.value='full';f.tool_mode.value='text';f.tool_mode.onchange();
+        document.querySelector('#model-form').requestSubmit();
+      })()`);
+      await wait('离线审批样本配置',()=>run(`!document.querySelector('#provider-list').inert &&
+        document.querySelector('.provider-card footer button:nth-child(3)')?.textContent==='设为默认'`));
+      await click('#provider-list .provider-card footer button:nth-child(3)');
+      await expect('发送给 审批测试');
+      await click('#dismiss');
+      await run("document.querySelector('#create input').value='审批样本';document.querySelector('#create').requestSubmit()");
+      await wait('审批样本主代理',()=>run("selectedProject==='审批样本' && !!document.querySelector('.chat-composer button:enabled')"));
+      await run("document.querySelector('.chat-composer textarea').value='核对本次任务的审批范围'");
+      await click('.chat-composer button');
+      await expect('仅允许这次请求');
+      await expect('允许本次任务并继续');
+      await expect('https://example.invalid/v1/responses');
+      await visibleCard('approval');
+      if(process.env.REDA_AH_CLOUD_SCREENSHOT)
+        writeFileSync(process.env.REDA_AH_CLOUD_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+      await run("Array.from(document.querySelectorAll('.chat-action button')).find(b=>b.textContent==='拒绝').click()");
+      await wait('拒绝后撤下操作卡片',()=>run("!document.querySelector('.chat-action[data-kind=approval]') && !!document.querySelector('.chat-composer button:enabled')"));
+      await click('#security');
+      await expect('暂无待审批或已授权操作');
+      await click('#manager-close');
+      await wait('安全中心已关闭',()=>run("!document.querySelector('#manager').open"));
+      assert.equal(probes.length,beforeGrant);
+      console.log('PASS: opt-in model task scope, exact endpoint, rejection without sending');
+    }
   }
   if (env.REDA_CANVAS_DESKTOP==='1') {
     const real=resolve('projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
     const stamp=readFileSync(real);
-    execFileSync(env.REDA_PYTHON,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',real],{env});
+    execFileSync(fixturePython,['-B','-m','reda.engine.dashboard','import_board','临时验证','project',real],{env});
     const inspectFrame=async label=>{
       const stats=await run(`(() => {
         const c=document.querySelector('#dv-surface'),ctx=c.getContext('2d');
@@ -1137,6 +1272,10 @@ with writer(project):
       await wait('关闭联动窗口',()=>run(`!document.querySelector('#drawing').open`));
     }
   }
+}
+
+try {
+  await exerciseWorkbench();
 } catch (e) {
   console.log('FAIL',e.stack||String(e));
   if(socket?.readyState===1) console.log(await run('document.body.innerText.slice(-600)').catch(String));
@@ -1145,21 +1284,38 @@ with writer(project):
   gateway.close();
   mcp.close();
   socket?.close();
-  if(app.exitCode===null) execFileSync('powershell.exe',['-NoProfile','-Command',
-    `$p=Get-Process -Id ${app.pid}; if(!$p.MainWindowHandle.ToInt64()){$p=Get-CimInstance Win32_Process -Filter 'ParentProcessId=${app.pid}' | Where-Object Name -eq 'reda-shell.exe' | ForEach-Object {Get-Process -Id $_.ProcessId}}; if($p){$null=$p.CloseMainWindow();$null=$p.WaitForExit(5000)}`]);
-  for(let i=0;i<10 && app.exitCode===null && app.signalCode===null;i++)await pause(100);
-  // CloseMainWindow may dismiss only a dialog. Wait for the child we launched.
-  if(app.exitCode===null && app.signalCode===null){
-    if(env.REDA_CANVAS_DESKTOP==='1')throw Error('原生联动测试窗口未关闭，请核对会话');
-    app.kill();
-    for(let i=0;i<50 && app.exitCode===null && app.signalCode===null;i++)await pause(100);
-    assert.ok(app.exitCode!==null || app.signalCode!==null,'测试窗口未退出');
-  }
-  for (let attempt=0; attempt<30; attempt++) {
-    try {rmSync(root,{recursive:true,force:true});break;}
-    catch(e) {
-      if (attempt===29) console.warn('WebView2 cache still in use:',root);
-      else await pause(200);
+  const running=()=>app.pid && app.exitCode===null && app.signalCode===null;
+  try {
+    if(running()){
+      // The portable EXE owns no editor window. Close its exact child before the
+      // launcher, or the shell and WebView2 can hold the isolated root indefinitely.
+      execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',`
+        $ErrorActionPreference='Stop'
+        $parent=Get-Process -Id ${app.pid} -ErrorAction SilentlyContinue
+        if(!$parent){exit 0}
+        if($parent.Path -ne $env:REDA_TEST_EXE){throw 'Unexpected launcher'}
+        $windows = if($parent.ProcessName -eq 'reda-shell'){$parent}else{
+          Get-CimInstance Win32_Process -Filter "ParentProcessId=${app.pid} AND Name='reda-shell.exe'" |
+            ForEach-Object {Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue} |
+            Where-Object {$_.StartTime -ge $parent.StartTime}
+        }
+        foreach($window in $windows){
+          if($window.HasExited){continue}
+          $null=$window.CloseMainWindow()
+          if(!$window.WaitForExit(2500)){
+            if($env:REDA_CANVAS_DESKTOP -eq '1'){throw 'Canvas test window is still open'}
+            Stop-Process -InputObject $window -Force -ErrorAction SilentlyContinue
+            if(!$window.WaitForExit(3000)){throw 'Fixture window is still open'}
+          }
+        }`],{env:{...env,REDA_TEST_EXE:exe},windowsHide:true,timeout:12000});
+      for(let i=0;i<20 && running();i++)await pause(100);
+      if(running() && env.REDA_CANVAS_DESKTOP!=='1')app.kill();
+      for(let i=0;i<20 && running();i++)await pause(100);
+      assert.ok(!running(),'测试启动器未退出');
     }
+  } finally {
+    cleanup();
+    process.off('exit',cleanup);
+    assert.ok(!existsSync(root),'测试临时目录仍存在');
   }
 }

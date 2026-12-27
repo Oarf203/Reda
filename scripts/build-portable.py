@@ -57,8 +57,9 @@ def launcher_version(label=None):
             f'[assembly: AssemblyInformationalVersion("{product}")]\n')
 
 
-def build(out, node_dir=None, label=None):
-    attributes = launcher_version(label)
+def build_portable_shell():
+    # The portable shell expects a sibling engine. Keep the runnable source build intact.
+    target = ROOT/'shell/target/portable'
     home = Path(os.environ.get('CARGO_HOME') or Path.home()/'.cargo')
     cargo = shutil.which('cargo') or home/'bin/cargo.exe'
     # Remap paths in Rust diagnostics, including dependency sources under Cargo home.
@@ -70,13 +71,21 @@ def build(out, node_dir=None, label=None):
     if not home.is_relative_to(Path.home()):
         flags.append(f'--remap-path-prefix={home}=/build/cargo')
     build_env['CARGO_ENCODED_RUSTFLAGS'] = '\x1f'.join(flags)
-    subprocess.run([cargo,'build','--locked','--release','--manifest-path','shell/Cargo.toml'],
+    subprocess.run([cargo,'build','--locked','--release','--target-dir',str(target),
+                    '--manifest-path','shell/Cargo.toml'],
                    cwd=ROOT, env=build_env, check=True)
-    shell = (ROOT/'shell/target/release/reda-shell.exe').read_bytes().lower()
+    executable = target/'release/reda-shell.exe'
+    shell = executable.read_bytes().lower()
     for path in (Path.home(), home, ROOT):
         for prefix in {str(path), path.as_posix()}:
             if any(prefix.encode(enc).lower() in shell for enc in ('utf-8', 'utf-16le')):
                 raise ValueError('Local build path in portable shell')
+    return executable
+
+
+def build(out, node_dir=None, label=None):
+    attributes = launcher_version(label)
+    executable = build_portable_shell()
     runtime = Path(tempfile.gettempdir())/'reda-python-3.13.9-embed-amd64.zip'
     if not runtime.exists():
         urlretrieve(URL,runtime)
@@ -120,7 +129,7 @@ def build(out, node_dir=None, label=None):
                 archive.write(ROOT/relative, relative)
             archive.write(ROOT/'examples/schematic-v1.esch2','examples/schematic-v1.esch2')
             archive.write(ROOT/'LICENSE','LICENSE')
-            archive.write(ROOT/'shell/target/release/reda-shell.exe','reda-shell.exe')
+            archive.write(executable,'reda-shell.exe')
         version_file = Path(tmp)/'Version.cs'
         version_file.write_text(attributes, encoding='ascii')
         compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'

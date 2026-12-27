@@ -41,7 +41,8 @@ def probe(project, name):
         except (ValueError, OSError, HTTPException):
             health.record_probe(profiles.get(name), False)
             raise
-        native = result.get('call') == ('reda_probe', {}) and not result['answer'].strip()
+        from . import assertions
+        native = result.get('call') == ('reda_probe', {}) and not assertions.PROTOCOL.search(result['answer'])
     latency_ms = round((time.monotonic()-started)*1000)
     health.record_probe(profiles[name], native)
     return dict(provider=name, model=result['model'], latency_ms=latency_ms,

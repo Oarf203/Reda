@@ -22,9 +22,16 @@ function readableChatText(value){
 
 function showChatTurn(parent,turn){
   const row=el('article','',parent);
-  row.className='chat-turn';
-  el('strong',turn.id==null?'你':'你 · #'+turn.id,row);
-  el('pre',turn.question,row);
+  row.className='chat-turn';row.dataset.turn=String(turn.id);
+  const sender=({background:'主代理派工 · 后台只读',delegate:'主代理派工'})[turn.outcome?.source]||'你';
+  el('strong',turn.id==null?sender:sender+' · #'+turn.id,row);
+  if(turn.created){
+    const date=new Date(turn.created);
+    if(Number.isFinite(date.getTime()))el('small',date.toLocaleString('zh-CN',{hour12:false})+' · 当时记录',row);
+  }
+  el('pre',turn.outcome?.approved_turn?'已批准操作，接续 #'+turn.outcome.approved_turn:turn.question,row);
+  if(turn.outcome?.resumed_from)el('small','接续 #'+turn.outcome.resumed_from+'，沿用前 '+turn.outcome.prior_steps+' 步回执',row);
+  if(turn.outcome?.answered_turn)el('small','答复 #'+turn.outcome.answered_turn+' · 当时的需求草稿，签认状态见工序',row);
   el('strong',[turn.provider,turn.model].filter(Boolean).join(' · ')||'代理',row);
   workbench.answer(el('pre','',row),turn);
   if(turn.steps?.length)renderToolTrace(row,turn.steps);
@@ -35,7 +42,17 @@ function showChatTurn(parent,turn){
   const cached=c==null?'未上报':c+' tokens'+(p?' ('+(100*c/p).toFixed(1)+'%)':'');
   el('small',`末次请求上下文 ${size} · 缓存命中 ${cached}`,row);
   if(u.run_tokens!=null)el('small',` · 本轮 ${u.run_tokens} tokens`,row);
+  if('team_tokens' in u){
+    const total=el('small','',row);
+    total.className='team-tokens';
+    total.textContent=teamUsage(u);
+  }
   if(Number.isFinite(u.estimated_cost))el('small',` · 估算费用 ${u.estimated_cost.toFixed(6)}`,row);
+}
+
+function teamUsage(u){
+  return u.team_tokens==null?' · 团队用量不完整':
+    u.team_tokens>u.run_tokens?` · 含派工共 ${u.team_tokens} tokens`:'';
 }
 
 function chatRecord(raw){
@@ -54,6 +71,13 @@ function chatHistory(messages,archives,project,stage,session,active){
   function opening(parent,segment,data){
     parent.replaceChildren();
     const lines=[];
+    for(const note of data.messages||[]){
+      const item=el('details','',parent);
+      item.className='chat-receipt';
+      const from=note.sender==='project'?'主代理':displayStage(folders.get(project)?.data,note.sender);
+      el('summary',`来自 ${from} · ${note.received?'已送入 #'+note.received:note.missed?'原任务已结束，未送达':'待接收'}`,item);
+      el('pre',note.body,item);
+    }
     if(segment.handoff){
       const h=chatRecord(segment.handoff);
       lines.push(h.next&&'交接下一步　'+h.next,h.summary||h.answer);
@@ -157,6 +181,11 @@ function chatHistory(messages,archives,project,stage,session,active){
     // Completed turns are immutable. Append only new ones to preserve expanded traces and old pages.
     opening(current.intro,data.segment,data);
     for(const turn of data.turns.slice(current.turns.length))showChatTurn(current.body,turn);
+    const totals=new Map(data.turns.filter(t=>t.usage).map(t=>[String(t.id),t.usage]));
+    for(const node of current.body.querySelectorAll('.chat-turn')){
+      const label=node.querySelector('.team-tokens'),usage=totals.get(node.dataset.turn);
+      if(label&&usage)label.textContent=teamUsage(usage);
+    }
     current.turns=data.turns;
   };
 }
@@ -185,7 +214,34 @@ function renderAssistant(box,project,stage,options) {
   const compress=el('button','压缩上下文',section), rotate=el('button','交接并新开',section);
   const archives=el('div','',section);
   const history=chatHistory(messages,archives,project,stage,session,active);
-  let token,loading=false,changing=false,refreshId=0;
+  const activity=el('small','',messages);
+  activity.setAttribute('role','status');
+  activity.hidden=true;
+  let token,loading=false,changing=false,refreshId=0,jobTimer;
+  function watchJobs(thread){
+    if(jobTimer)clearTimeout(jobTimer);
+    const pending=(thread.active_jobs||[]).filter(row=>['queued','running'].includes(row.state));
+    activity.hidden=!pending.length;
+    activity.textContent=pending.map(r=>displayStage(folder?.data,r.target)+' · '+
+      (r.state==='running'?'分析中':'排队中')).join('　');
+    if(!pending.length)return;
+    // Read local task states only. Never re-submit a model request to poll a worker.
+    const check=async()=>{
+      if(!active())return;
+      if(!changing&&!loading&&!pendingThreads.has(key)&&!activeChatActions.has(key)){
+        try{
+          const rows=await invoke('jobs',project);
+          if(!active())return;
+          if(!changing&&!loading&&!pendingThreads.has(key)&&pending.some(r=>
+             !rows.some(j=>j.id===r.id&&j.state===r.state))){
+            await refreshThread();return;
+          }
+        }catch(e){activity.textContent='后台状态暂不可用，稍后重试';}
+      }
+      jobTimer=setTimeout(check,3000);
+    };
+    jobTimer=setTimeout(check,3000);
+  }
   async function changeSegment(action){
     if(!active()||compress.disabled)return;
     const next=handoffText.value;
@@ -221,6 +277,15 @@ function renderAssistant(box,project,stage,options) {
   const send = el('button','发送给 '+provider,composer), status = el('pre','',messages);
   status.setAttribute('role','status');
   const reload=el('button','重新加载对话',messages);reload.hidden=true;
+  const resume=el('button','从中断处继续',messages);resume.hidden=true;
+  resume.className='chat-resume';
+  resume.onclick=async()=>{
+    const previous=token;
+    if(resume.hidden||resume.disabled||!previous?.retry)return;
+    if(!await refreshThread()||!active()||resume.hidden||token.retry!==previous.retry||
+       token.number!==previous.number||token.last!==previous.last)return;
+    return submit({provider,question:'重试',retry_turn:previous.retry},true);
+  };
   reload.onclick=()=>refreshThread();
   const once=el('select','',composer);
   once.setAttribute('aria-label','仅本次使用模型');
@@ -236,21 +301,73 @@ function renderAssistant(box,project,stage,options) {
     return JSON.stringify([binding,model,base_url,protocol,data_scope,tool_mode,fallback]);
   }
   function canRetry(result){
-    return result?.error&&token&&result.token.number===token.number&&result.token.last===token.last&&
+    return result?.error&&!result.steps.size&&!result.request.retry_turn&&token&&result.token.number===token.number&&result.token.last===token.last&&
       result.request.provider===provider&&result.route&&result.route===routeSnapshot(result.request);
   }
   function updateRoute(){
     const route=once.value||provider;
     send.textContent=route?'发送给 '+route:missingProfile?'请重选代理模型':'请先选择模型';
     send.title=route?'':missingProfile?'原绑定配置已删除，请在代理配置中重选，或在左侧下拉框选择本次模型。':'可在左侧下拉框选择本次模型，或在模型设置中设为默认。';
-    once.disabled=!token||loading||changing||pendingThreads.has(key);
+    once.disabled=!token||loading||changing||pendingThreads.has(key)||activeChatActions.has(key);
+    actions.busy(once.disabled);
     compress.disabled=rotate.disabled=apply.disabled=once.disabled;
     if(follow)follow.disabled=once.disabled;
     retry.disabled=once.disabled||!canRetry(session.result);
+    resume.disabled=once.disabled;
     send.disabled=!route||once.disabled;
   }
   once.onchange=updateRoute;
   const binding=workbench.bindComposer(key,question,composer);
+  const actions=chatActions(messages,project,stage,session,active,respond);
+  async function respond(item,payload){
+    const owner=threadKey(project,item.agent);
+    if(!active()||!token||loading||changing||pendingThreads.has(key)||pendingThreads.has(owner)||
+       activeChatActions.has(key)||activeChatActions.has(owner))return;
+    const busy={};
+    activeChatActions.set(key,busy);activeChatActions.set(owner,busy);
+    changing=true;updateRoute();
+    status.textContent=payload?.choice==='rejected'?'正在拒绝操作…':
+      payload?.choice==='dismiss'?'正在取消询问…':'正在核对版本并继续任务…';
+    let message='',run,timer;
+    try{
+      let result;
+      if(['rejected','dismiss'].includes(payload?.choice)){
+        result=await invoke('chat_respond',project,item.agent,JSON.stringify({id:item.id,...payload}));
+      }else{
+        const started=performance.now();
+        run=beginThread(key);
+        run.request={provider:item.route||provider,question:payload?.answers?'已答复，继续任务':'继续已批准的任务'};
+        run.started=started;
+        attach(run);
+        timer=setInterval(()=>run.tick(),250);
+        const updates=new window.__TAURI__.core.Channel();
+        updates.onmessage=frame=>{
+          if(item.agent===stage||frame.tool_progress)receiveFrame(key,run,frame);
+        };
+        result=await window.__TAURI__.core.invoke('ask_stream',{project,stage:item.agent,updates,
+          action:payload?'chat_respond':'continue_run',artifact:payload?JSON.stringify({id:item.id,...payload}):item.id});
+      }
+      message=result.rejected?'已拒绝，未执行该操作。':result.dismissed?'已取消询问。':
+        item.agent!==stage&&!result.awaiting_input&&!result.resumable?'工序已返回，请查看续跑回执。':'';
+      if(project===selectedProject&&typeof refreshDeliverables==='function')
+        await refreshDeliverables(project,result).catch(error);
+    }catch(e){message=String(e);if(run)run.error=message;}
+    finally{
+      if(run){
+        clearInterval(timer);finishThread(key,run);
+        if(active())outgoing.hidden=true;
+      }
+      activeChatActions.delete(key);activeChatActions.delete(owner);
+      changing=false;
+      if(active()){
+        status.textContent=message;
+        await refreshThread(true);
+      }
+      if(busy.refresh)await busy.refresh();
+      updateRoute();
+    }
+  }
+  if(activeChatActions.has(key))activeChatActions.get(key).refresh=()=>refreshThread(true);
   function showRequest(request){
     outgoing.hidden=false;
     sentText.textContent=request.question;
@@ -271,8 +388,8 @@ function renderAssistant(box,project,stage,options) {
       showLiveTools(liveTools,result);
       response.textContent=readableChatText(result.text);
       problem.textContent='请求中断，'+result.error;
-      if(result.steps.size)problem.textContent+='。请先核对已执行的工具，再决定是否重试。';
-      if(token&&!canRetry(result))problem.textContent+='。对话或模型已变化，请核对后再发。';
+      if(result.steps.size)problem.textContent+='。请先核对已执行的工具，避免重复写入。';
+      else if(token&&!result.request.retry_turn&&!canRetry(result))problem.textContent+='。对话或模型已变化，请核对后再发。';
       retry.hidden=!canRetry(result);
     }else{
       workbench.answer(response,result.reply);
@@ -288,7 +405,15 @@ function renderAssistant(box,project,stage,options) {
       response.textContent=run.text?readableChatText(run.text):run.steps.size?'':'等待模型回复…';
       if(scroll)messages.scrollTop=messages.scrollHeight;
     };
-    run.tick=()=>{if(active())updateClocks(liveTools);};
+    run.tick=()=>{
+      if(!active())return;
+      updateClocks(liveTools);
+      if(run.started!=null){
+        const working=[...run.steps.values()].some(s=>s.phase!=='finished');
+        status.textContent=(working?'正在执行工具':run.text?'正在接收回复':'正在等待模型')+
+          ' · '+Math.floor((performance.now()-run.started)/1000)+' 秒';
+      }
+    };
     // A re-mounted panel owns completion, even if the original panel has been removed.
     run.refresh=()=>{
       if(!active())return;
@@ -342,7 +467,7 @@ function renderAssistant(box,project,stage,options) {
       status.textContent=notesEdited?'已保存提交的记忆，后续修改尚未保存':'记忆已保存';
     }catch(e){status.textContent=String(e);}finally{save.disabled=false;}
   };
-  async function refreshThread(){
+  async function refreshThread(reveal=false){
     if(!active())return false;
     const id=++refreshId;
     loading=true;reload.disabled=true;updateRoute();
@@ -351,10 +476,13 @@ function renderAssistant(box,project,stage,options) {
       if(!active()||id!==refreshId)return false;
       const seg=thread.segment;
       if((seg.stage&&seg.stage!==stage)||(thread.project&&thread.project!==project))throw Error('会话项目或工序不匹配');
-      const scroll=!token||seg.number!==token.number||atBottom();
+      const scroll=reveal||!token||seg.number!==token.number||atBottom();
       setAgent(thread.agent);
       history(thread);
-      token={number:seg.number,last:thread.turns.at(-1)?.id??seg.start_id};
+      watchJobs(thread);
+      actions(thread.pending);
+      token={number:seg.number,last:thread.turns.at(-1)?.id??seg.start_id,retry:thread.retry_turn};
+      resume.hidden=!token.retry||token.retry!==token.last;
       heading.textContent=`当前第 ${seg.number} 段 · 历史 ${seg.number-1} 段`;
       notes.placeholder=thread.sections.join('\n');
       if(!notesEdited)notes.value=thread.memory;
@@ -373,7 +501,10 @@ function renderAssistant(box,project,stage,options) {
         }
         showResult();
       }
-      if(scroll)messages.scrollTop=messages.scrollHeight;
+      if(scroll){
+        messages.scrollTop=messages.scrollHeight;
+        actions.reveal();
+      }
       return true;
     }catch(e){
       if(!active()||id!==refreshId)return false;
@@ -389,7 +520,7 @@ function renderAssistant(box,project,stage,options) {
     }
   }
   async function submit(request,retrying=false){
-    if(!active()||!token||loading||changing||pendingThreads.has(key))return;
+    if(!active()||!token||loading||changing||pendingThreads.has(key)||activeChatActions.has(key))return;
     const route=routeSnapshot(request),run=beginThread(key);
     run.request=request;run.token=token;
     delete session.result;
@@ -414,14 +545,17 @@ function renderAssistant(box,project,stage,options) {
       clearInterval(timer);
       if(pendingThreads.get(key)===run){
         session.result={request,route,token:run.token,reply,error:run.error,text:run.text,steps:run.steps};
-        finishThread(key,run);
-        await run.refresh();
-      }
-    }
-    if(reply&&folders.get(project)===folder){
-      workbench.follow(key,reply.steps||[]);
-      if(reply.steps?.length||reply.resumable){
-        if(typeof refreshDeliverables==='function')refreshDeliverables(project,reply).catch(error);
+        try{
+          if(reply&&folders.get(project)===folder){
+            workbench.follow(key,reply.steps||[]);
+            if((reply.steps?.length||reply.resumable)&&typeof refreshDeliverables==='function')
+              await refreshDeliverables(project,reply);
+          }
+        }catch(e){error(e);}
+        finally{
+          finishThread(key,run);
+          await run.refresh();
+        }
       }
     }
   }

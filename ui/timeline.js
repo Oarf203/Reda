@@ -5,9 +5,13 @@ const turnMetrics={new_evidence:'新增证据',evidence_count:'本轮证据',unr
 
 // The project history, drawing history and full timeline use the same decision text.
 function timelineAuditLabel({kind,detail:d}){
+  if(kind==='request_retry')return ['模型重试',d.summary,'第 '+d.attempt+' 次请求',
+    d.non_stream?'改用非流式':d.wait_ms+' ms 后重试'].join(' · ');
+  if(kind==='model_resume')return '从中断处继续 · 沿用 '+d.steps+' 步执行回执';
+  if(kind==='protocol_recovery')return '工具格式纠正 · 第 '+(d.correction||1)+' 次';
   if(kind==='tool_diagnostic'){
     const reason={invalid_arguments:'参数不符合声明',mixed:'正文与调用混用',batch_overflow:'调用数量超限',
-      text_format:'文本调用格式错误',native_format:'原生调用变成了正文'};
+      text_format:'文本调用格式错误',native_format:'原生调用变成了正文',native_arguments:'原生工具参数格式错误'};
     return ['工具诊断',stepLabel(d.step),toolNames[d.tool]||traceToolNames[d.tool]||d.tool,
             turnCodeLabel(reason,d.reason)].filter(Boolean).join(' · ');
   }
@@ -68,7 +72,9 @@ function renderTimeline(result,{project,stage,data,content,line,details,run,stat
     const audit=timelineAuditLabel(event);
     if(audit){
       const summary=`${event.time} UTC · ${displayStage(data,event.stage)} · ${audit}`;
-      if(event.kind==='tool_diagnostic'){
+      if(['request_retry','model_resume','protocol_recovery'].includes(event.kind)){
+        line(summary,event.kind==='request_retry'?'未重新执行工具，模型请求可能计费':'');
+      }else if(event.kind==='tool_diagnostic'){
         const info=[d.mode==='native'?'原生调用':'文本 JSON'];
         const shape={dsml:'DSML',xml:'XML 类文本',json_like:'JSON 类文本',other:'其他文本',structured:'结构化参数',empty:'无正文'};
         if(Object.hasOwn(shape,d.shape))info.push(shape[d.shape]);
@@ -93,8 +99,9 @@ function renderTimeline(result,{project,stage,data,content,line,details,run,stat
     const title = {model:'模型',request_error:'请求失败',check:'复核',tool:'工具',import_board:'导入',evaluate:'评测',probe:'模型检测',ack_edit:'已人工核对副本'}[event.kind] || event.kind;
     const status = event.kind==='request_error' ? 'error' : d.status;
     const label = toolNames[d.name] || d.name || d.model || d.provider || '';
+    const cause = event.kind==='request_error' && d.summary ? ' · '+d.summary : '';
     const retry = d.attempts>1 ? ` · 已重试 ${d.attempts-1} 次` : '';
-    details(`${event.time} UTC · ${displayStage(data,event.stage)} · ${title} ${label} ${states[d.status]||d.status||''}${retry}`,d,status);
+    details(`${event.time} UTC · ${displayStage(data,event.stage)} · ${title} ${label} ${states[d.status]||d.status||''}${cause}${retry}`,d,status);
   }
   if (!result.events.length) el('p','暂无执行记录。可运行离线评测，再回到时间线查看结果。',content);
 }

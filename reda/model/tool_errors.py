@@ -5,6 +5,7 @@ from .contract_errors import Failure, HINTS, STOP
 from reda.core import security
 from reda.core.locks import Busy
 from reda.model import tool_registry
+from reda.pipeline.shared import RecordExists
 from reda.ops.edit_journal import PendingEdit
 from reda.ops.workspace import SnapshotChanged, UnknownBoard
 
@@ -21,6 +22,8 @@ def classify(name,exc):
         return failure
     if isinstance(exc,security.AccessDenied):
         return Failure('access_denied',str(exc))
+    if isinstance(exc,RecordExists):
+        return Failure('record_exists',str(exc))
     if isinstance(exc,tool_registry.InvalidArguments):
         return Failure('invalid_arguments',str(exc))
     if isinstance(exc,UnknownBoard):

@@ -5,10 +5,44 @@ import re
 from reda.model import tool_registry
 
 
+def explanation(question,turns,stage='project',display=None):
+    """Self-contained failure questions never require an engineering preflight."""
+    from .turn_diagnostics import explain
+    detail = explain(question,turns,stage,display)
+    if detail:
+        return dict(provider='Reda',model='本地诊断',answer=detail)
+    text = re.sub(r'[\s？?。！!，,]','',question) if isinstance(question,str) else ''
+    if not re.fullmatch(r'(?:请问|请解释一下|解释一下)?(?:为什么|为何|怎么|什么原因)?(?:会|总是|经常|频繁|一直)*'
+                        r'(?:工具请求格式无效|工具调用格式错误|模型请求中断|请求中断)'
+                        r'(?:(?:和|、|以及)(?:模型)?请求中断)?'
+                        r'(?:发生得很频繁|这么频繁|是什么原因|是怎么回事|怎么办|怎么解决|了)?',text):
+        return None
+    parts = []
+    if '格式' in text:
+        parts.append('工具请求格式无效表示模型给出的调用没有通过协议校验。常见情况有说明文字夹着 JSON、参数结构错误或一次给出多条指令。被拒绝的指令没有执行，之前的回执仍然有效。')
+    if '中断' in text:
+        from .request_errors import RequestFailure, diagnostic
+        detail = next((t['outcome']['request_error'] for t in reversed(turns)
+                       if isinstance(t.get('outcome',{}).get('request_error'),dict)),{})
+        code = detail.get('code')
+        if isinstance(code,str):
+            summary = diagnostic(RequestFailure(code,'',status=detail.get('http_status')))['summary']
+            parts.append('本段最近一次记录的模型中断原因是'+summary+'。')
+        else:
+            parts.append('模型请求中断表示没有收到可用的完整回复。可能是超时、接口拒绝或流式回复提前结束。本段没有足够的诊断记录确定具体原因。')
+    return dict(provider='Reda',model='本地诊断',answer='\n'.join(parts)+'\n可在时间线查看每次失败、纠正和重试的记录。')
+
+
+_LAYERS = r'(?P<layers>(?:[1-9]\d?|[一二三四五六七八九十]{1,3})层)'
 _SIMPLE = re.compile(
     r'(?:请)?(?:帮我|给我|我想要?|我需要)?(?:设计|制作|做|要)?(?:一[块个张]|[1１]块)?'
-    r'(?P<layers>(?:[1-9]\d?|[一二三四五六七八九十]{1,3})层)?(?:的)?'
+    rf'{_LAYERS}?的?'
     r'(?:开发板|控制板|核心板|电路板|PCB板?)', re.I)
+# A single board request can name the application after the stackup.
+_APPLICATION = re.compile(
+    rf'(?:我想要|我需要|我想做)[一1１]块(?:高速|高频)?{_LAYERS}(?:PCB)?板的'
+    r'(?P<purpose>[\u4e00-\u9fffA-Za-z0-9-]{0,16}(?:控制器|采集卡|传感器|飞控|模块|网关|终端|电源|主板|控制板))', re.I)
+_MORE_WORK = re.compile(r'请|再|并|还|同时|顺便|直接|帮|查|画|绘|生成|设计|选型|推荐|保存|派给|对比|比较')
 _QUESTIONS = {
     'function':'这块板主要用来做什么？需要哪些功能或接口？',
     'input_v':'打算怎么供电？知道输入电压或范围的话，也请告诉我。',
@@ -27,7 +61,11 @@ def _text(text):
 def matches_plan(question,call,step):
     """Bind pending questions to the real user input, not a model example or invented brief."""
     name, args = call
-    if not question or step.get('reused') or step.get('truncated'):
+    if not question or step.get('truncated'):
+        return False
+    # A verified, same-revision plan from the preceding turn has a fresh
+    # argument binding here. Compare it to this question, never the old one.
+    if step.get('reused') and not (name=='workflow_plan' and step.get('reused_from_turn')):
         return False
     if name=='workflow_plan' and step['status']=='completed':
         return _text(args.get('text')) == _text(question)
@@ -38,7 +76,11 @@ def matches_plan(question,call,step):
     return False
 
 
-def _questions(step):
+def _questions(step, *, application=False):
+    return '\n'.join(f"{i}. {q['question']}" for i,q in enumerate(items(step,application=application),1))
+
+
+def items(step, *, application=False):
     data = step['result']
     key = 'next_questions' if step['tool']=='workflow_plan' else 'questions'
     questions = []
@@ -46,20 +88,32 @@ def _questions(step):
         field = item.get('field') if isinstance(item,dict) else None
         if not isinstance(field,str) or field not in _QUESTIONS or not item.get('question'):
             break  # never jump past a higher-priority question we cannot safely render
-        if _QUESTIONS[field] not in questions:
-            questions.append(_QUESTIONS[field])
-    return '\n'.join(f'{i}. {text}' for i,text in enumerate(questions,1))
+        text = _QUESTIONS[field]
+        if application and field=='function':
+            text = '除了已说明的用途，还需要哪些具体功能、接口或工作模式？'
+        if any(q['field']==field for q in questions):
+            continue
+        row = dict(question=text,field=field,impact=item.get('impact','')[:180])
+        options = {'runtime':['仅接电使用','拔线后也要工作'],'isolation':['需要隔离','无需隔离']}
+        if field in options:
+            row['options'] = [dict(label=value) for value in options[field]]
+        questions.append(row)
+    return questions
 
 
 def clarification(question,context,steps):
-    match = _SIMPLE.fullmatch(_text(question).replace(' ',''))
+    text = _text(question).replace(' ','')
+    application = _APPLICATION.fullmatch(text)
+    if application and _MORE_WORK.search(application['purpose']):
+        return None
+    match = application or _SIMPLE.fullmatch(text)
     if (not match or not steps[-1].get('matches_question')
             or any(s.get('code')!='invalid_arguments' for s in steps[:-1])
             or any(context.get(k) for k in ('drawing','current_draft','handoff','checkpoint','late_receipts'))
             or any(v!='pending' for v in context.get('progress',{}).values())
             or any(context.get('shared',{}).get(k) for k in ('records','record_count','changes','open_change_count'))):
         return None
-    questions = _questions(steps[-1])
+    questions = _questions(steps[-1],application=bool(application))
     if not questions:
         return None
     known = f"你希望做的是{match['layers']}板。" if match['layers'] else ''
@@ -70,8 +124,12 @@ def argument_hint(step,allowed):
     name = step['tool']
     if step.get('code')!='invalid_arguments' or name not in allowed:
         return ''
+    if name=='ask_user_question':
+        return ('\n上次提问未展示。请仅更正一次，用 questions 数组，每项只填 question，'
+                '可附 2–4 个不同的 options，省略 recommended 与 reason。勿重问 user_inputs 或重做项目复核。')
     fields = tool_registry.TOOLS[name].fields
-    form = ('许愿参数示例：{"mode":"wish","text":"用户原话"}，text 换成实际原话，勿与 params 混用。'
+    form = ('所有输入都与 mode 同级。许愿用 {"mode":"wish","text":"用户原话"}，'
+            '预审用 {"mode":"knowledge","design":{"text":"用户原话"}}，text 换成实际原话。'
             if name=='engineering_decide' else f'只用声明字段：{fields or "无参数"}。')
     return f'\n{name} 参数无效。{form}只允许一次更正，缺少依据时直接询问，不要重发已执行的操作。'
 
@@ -82,14 +140,15 @@ def repeated_error(steps,base):
 
 
 def fallback(result,steps):
-    if result.get('reason') not in ('protocol_mismatch','invalid_arguments','no_progress','budget_limit'):
+    if result.get('reason') not in ('protocol_mismatch','invalid_arguments','no_progress','budget_limit','model_error'):
         return
     plan = next((s for s in reversed(steps) if s['tool'] in ('workflow_plan','engineering_decide')
                  and s['status']!='error'),None)
     if plan and plan.get('matches_question') and plan['status'] in ('completed','DRAFT'):
         questions = _questions(plan)
         if questions:
-            result['answer'] = '本轮需求规划留下了以下待确认项：\n'+questions+'\n\n'+result['answer']
+            source = '沿用上轮同版规划，以下问题仍待确认' if plan.get('reused_from_turn') else '本轮需求规划留下了以下待确认项'
+            result['answer'] = source+'：\n'+questions+'\n\n'+result['answer']
             return
     if result.get('reason')=='protocol_mismatch':
         saved = [str(i) for i,s in enumerate(steps,1)
@@ -102,8 +161,17 @@ def fallback(result,steps):
 
 _TYPES = {str:'string',list:'array',bool:'boolean',int:'integer',float:'number',dict:'object',type(None):'null'}
 _ENUMS = {'mode':('native','text'),
-          'reason':('text_format','native_format','batch_overflow','mixed','invalid_arguments'),
+          'reason':('text_format','native_format','native_arguments','batch_overflow','mixed','invalid_arguments'),
           'shape':('dsml','xml','json_like','other','structured','empty')}
+
+
+def _diagnostic_schema(name):
+    schema = tool_registry.parameters(name)
+    # Historical diagnostics may describe the legacy envelope. Keep its type
+    # visible on the local timeline without adding it to the model contract.
+    if name=='engineering_decide':
+        schema['properties']['params'] = {}
+    return schema
 
 
 def safe_diagnostic(detail):
@@ -117,7 +185,7 @@ def safe_diagnostic(detail):
     name = detail.get('tool')
     if isinstance(name,str) and name in tool_registry.TOOLS:
         safe['tool'] = name
-        schema = tool_registry.parameters(name)
+        schema = _diagnostic_schema(name)
         missing,types = detail.get('missing'),detail.get('types')
         if isinstance(missing,list):
             safe['missing'] = [k for k in schema['required'] if k in missing]
@@ -130,7 +198,7 @@ def diagnostic(native,reason,step,*,text='',call=None):
     detail = dict(mode='native' if native else 'text',reason=reason,step=step)
     if call:
         name,args = call
-        schema = tool_registry.parameters(name)
+        schema = _diagnostic_schema(name)
         fields = schema['properties']
         detail.update(tool=name,shape='structured',missing=sorted(set(schema['required'])-args.keys()),
                       extra=len(args.keys()-fields.keys()),types={k:_TYPES.get(type(args[k])) for k in fields if k in args})

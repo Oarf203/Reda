@@ -19,12 +19,39 @@ def _read():
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else json.loads(json.dumps(DEFAULT))
 
 
+def official_deepseek(profile):
+    """Only apply the supplier's wire rules to its documented first-party endpoints."""
+    if not isinstance(profile,dict) or profile.get('model') not in ('deepseek-flash','deepseek-v4-pro'):
+        return False
+    base = profile.get('base_url')
+    if not isinstance(base,str):
+        return False
+    paths = {'responses':('','/responses','/v1','/v1/responses'),
+             'chat':('','/chat/completions','/v1','/v1/chat/completions')}
+    return any(base.rstrip('/')=='https://api.deepseek.com'+path
+               for path in paths.get(profile.get('protocol','chat'),()))
+
+
+def effective_mode(profile):
+    mode = profile.get('tool_mode','text')
+    if profile.get('data_scope')=='question':
+        return 'text'
+    if official_deepseek(profile) and (mode=='auto' or (
+            mode=='text' and profile.get('protocol')=='responses' and not profile.get('tool_mode_explicit'))):
+        # Earlier versions stored the legacy default as if it had been chosen by the user.
+        # Upgrade in memory only. A deliberate text choice on a new save takes precedence.
+        return 'native'
+    return mode
+
+
 def _public(config):
     # The desktop, model context and diagnostics never need the protected bytes.
     for profile in config['profiles'].values():
         if isinstance(profile, dict):
             profile.pop('key_cipher', None)
             profile.pop('api_key', None)
+            if profile.get('tool_mode','text')=='text' and effective_mode(profile)=='native':
+                profile['tool_mode'] = 'native'
     return config
 
 
@@ -121,6 +148,8 @@ def profile_fields(profile):
 
 def _prepare(fields, previous):
     result = profile_fields(fields)
+    if official_deepseek(result) and fields.get('tool_mode')=='text' and result['data_scope']!='question':
+        result['tool_mode_explicit'] = True
     key = fields.get('api_key', '')
     if not isinstance(key, str):
         raise ValueError('请输入有效的 API Key')

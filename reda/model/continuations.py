@@ -7,7 +7,7 @@ from reda.core import security
 from reda.core.digest import policy_digest
 from reda.core.preferences import preferences
 from reda.pipeline import stages, shared
-from . import providers, segments
+from . import providers, segments, dialogue, questions, cloud_tasks
 from .thread_store import RETRYABLE, connection
 
 
@@ -23,6 +23,10 @@ def available(db, identifier):
 
 
 def _install(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS inference_frames(
+        project TEXT,stage TEXT,last INTEGER,epoch INTEGER,expires INTEGER,body TEXT NOT NULL,
+        PRIMARY KEY(project,stage))""")
+    db.execute('DELETE FROM inference_frames WHERE expires<=?',(int(time.time()),))
     db.execute("""CREATE TABLE IF NOT EXISTS continuations(
         id TEXT PRIMARY KEY, expires INTEGER NOT NULL, body TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS retry_frames(
@@ -52,27 +56,49 @@ def _inputs(project, stage):
     return policy_digest([files,shared.operate(project,'project'),preferences(project,stage)])
 
 
-def _route_digest(route):
-    config = providers.settings()
+def _route_digest(route,config=None):
+    if config is None:
+        config = providers.settings()
     profile = config.get('profiles',{}).get(route)
     fallback = (profile or {}).get('fallback')
     return policy_digest([route,profile,config.get('profiles',{}).get(fallback)])
 
 
-def save(project, stage, paused, snapshot, route, payload, history, segment, last, job_id, dispatch_id=None):
+def save(project, stage, paused, snapshot, route, payload, history, segment, last, job_id, dispatch_id=None,
+         *, identity=None):
     if not paused:
         return False
     active = security.ACTIVE.get()
     if not active or active[1]!=stage or security.key(active[0])!=security.key(project):
         return False
     frame = paused['frame']
+    asking = bool(paused.get('questions'))
+    inference = paused['id'] is None and not asking
+    if asking and (job_id or not identity or not frame.get('receipts')):
+        return False
+    if inference and (job_id or dispatch_id or not identity or active[3] or any(a!=stage for a in active[4])
+                      or frame.get('reply') or not frame.get('receipts')):
+        return False
     snapshot.validate()
-    body = json.dumps(dict(stage=stage,ancestors=active[4],task=active[3],route=route,
-                      model_digest=_route_digest(route),inputs=_inputs(project,stage),
+    extra = {}
+    if inference:
+        from reda.planning import plan_revision
+        extra = dict(identity=identity,plan=plan_revision(project),inference=True)
+    inputs = _inputs(project,stage)
+    model_digest = _route_digest(route)
+    if asking:
+        if frame['context'].get('_question_model')!=model_digest:
+            return False
+        extra = dict(identity=identity,questions=paused['questions'],turn_question=paused['turn_question'],
+                     previous_answers=paused.get('previous_answers',[]),
+                     question_revision=dialogue.revision(project,stage,segment,inputs,model_digest))
+    cloud_task = cloud_tasks.CURRENT.get()
+    body = json.dumps(dict(stage=stage,ancestors=active[4],task=active[3],cloud_task=cloud_task,route=route,
+                      model_digest=model_digest,inputs=inputs,
                       sources=snapshot.sources,record_heads=snapshot.record_heads,
                       boards=sorted(snapshot.files) if snapshot.all_boards else None,
                       payload={k:payload[k] for k in ('question','provider','once','drawing') if k in payload},
-                      segment=segment,last=last,history=history,frame=frame,job=job_id,dispatch=dispatch_id),
+                      segment=segment,last=last,history=history,frame=frame,job=job_id,dispatch=dispatch_id,**extra),
                       ensure_ascii=False,allow_nan=False)
     if len(body.encode())>2*1024**2:
         # A large optional detail cache must not prevent continuing a small task.
@@ -83,15 +109,65 @@ def save(project, stage, paused, snapshot, route, payload, history, segment, las
             return False
     with security.database() as db:
         _install(db)
+        if asking:
+            return dialogue.store(db,project,stage,active[2],body)
+        if inference:
+            epoch, stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+            if stopped or epoch!=active[2]:
+                return False
+            db.execute('INSERT OR REPLACE INTO inference_frames VALUES(?,?,?,?,?,?)',
+                       (security.key(project),stage,last,epoch,int(time.time())+1800,body))
+            return True
         row = db.execute("""SELECT a.* FROM approvals a JOIN control c ON c.epoch=a.epoch
-                      WHERE a.id=? AND project=? AND agent=? AND task=? AND stopped=0 AND state='pending'""",
-                      (paused['id'],security.key(project),stage,active[3])).fetchone()
+                      WHERE a.id=? AND project=? AND agent=? AND stopped=0 AND state='pending'
+                      AND (task=? OR (action='cloud' AND task=? AND task!=''))""",
+                      (paused['id'],security.key(project),stage,active[3],cloud_task)).fetchone()
         if (not row or row['resource'].startswith(('H5 ','VW ')) or
                 row['action'] in ('share','publish','archive','restore')):
             return False
         # The continuation is short-lived even if the approval is for 30 days.
         db.execute('INSERT OR REPLACE INTO continuations VALUES(?,?,?)',(row['id'],row['expires'],body))
     return True
+
+
+def _pending(db, project, stage):
+    _install(db)
+    return db.execute("""SELECT last,body FROM inference_frames JOIN control USING(epoch)
+                         WHERE project=? AND stage=? AND stopped=0""",(security.key(project),stage)).fetchone()
+
+
+def resumable(project, stage, last):
+    with security.database() as db:
+        row = _pending(db,project,stage)
+        return bool(row and row['last']==last)
+
+
+def interrupted(project,stage,request):
+    """Only an explicit foreground retry can select the latest trusted local frame."""
+    with security.database() as db:
+        row = _pending(db,project,stage)
+    if not row or request.get('retry_turn',row['last'])!=row['last']:
+        raise ExpiredContinuation('没有匹配的中断断点，可能已过期或已使用。请先核对执行回执。')
+    state = json.loads(row['body'])
+    if ('drawing' in request or request.get('once',state['route'])!=state['route']
+            or _route_digest(state['route'])!=state['model_digest']):
+        raise ExpiredContinuation('模型或引用已变化，请先核对执行回执。')
+    state['_raw'] = row['body']
+    return state
+
+
+def claim_interrupted(project,stage,state,identity):
+    from reda.planning import plan_revision
+    if (identity!=state['identity'] or _inputs(project,stage)!=state['inputs']
+            or plan_revision(project)!=state['plan'] or _route_digest(state['route'])!=state['model_digest']):
+        raise ExpiredContinuation('会话、模型或工程输入已变化，无法沿用中断断点。')
+    security.checkpoint()
+    with security.database() as db:
+        row = _pending(db,project,stage)
+        if not row or row['body']!=state.pop('_raw'):
+            raise ExpiredContinuation('中断断点已变化或已使用。')
+        db.execute('DELETE FROM inference_frames WHERE project=? AND stage=?',(security.key(project),stage))
+        security.log(db,security.key(project),stage,'resume_inference',str(state['last']),'claimed')
 
 
 def _get(db, project, stage, identifier):
@@ -104,13 +180,37 @@ def _get(db, project, stage, identifier):
     return row[0]
 
 
-def resume(project,stage,identifier,*,retry,handle):
+def pending_approval(db,project,stage,identifier,digest,*,choice='once'):
+    row = db.execute("""SELECT c.body,a.action,a.task FROM continuations c JOIN approvals a USING(id)
+            JOIN control ON control.epoch=a.epoch WHERE a.id=? AND a.project=? AND a.agent=?
+            AND a.state='pending' AND a.digest=? AND c.expires>? AND a.expires>? AND stopped=0""",
+            (identifier,security.key(project),stage,digest,int(time.time()),int(time.time()))).fetchone()
+    if not row or json.loads(row[0])['job']:
+        raise ValueError('待审操作已变化或过期，请重新核对')
+    if choice=='task' and not cloud_tasks.matches(row,json.loads(row[0])):
+        raise ValueError('只有当前任务的云端模型请求可按任务批准')
+    return row[0]
+
+
+def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,choice='once'):
+    if choice not in ('once','task') or (choice=='task' and not decision):
+        raise ValueError('审批范围无效')
     from reda.ops.workspace import EngineeringSnapshot
+    if security.ACTIVE.get() is not None and (answers is not None or decision):
+        raise security.AccessDenied('仅限桌面用户处理询问')
     if not isinstance(identifier,str) or not identifier:
-        raise ValueError('需要审批编号')
+        raise ValueError('需要待办编号')
+    def load(db):
+        if answers is not None:
+            return dialogue.get(db,project,stage,identifier)
+        if decision:
+            return pending_approval(db,project,stage,identifier,decision,choice=choice)
+        return _get(db,project,stage,identifier)
     with security.database() as db:
-        raw = _get(db,project,stage,identifier)
+        raw = load(db)
     state = json.loads(raw)
+    if answers is not None:
+        state.update(answers=questions.answers(state['questions'],answers),answer_id=identifier,_raw=raw)
     with ExitStack() as stack:
         for parent in state['ancestors']:
             stack.enter_context(security.session(project,parent,state['task']))
@@ -119,10 +219,11 @@ def resume(project,stage,identifier,*,retry,handle):
             raise security.AccessDenied('已停止或工序不匹配')
         with closing(connection(project)) as db:
             last = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
-            if (segments.current(db,stage)['number']!=state['segment'] or last!=state['last']):
+            if (segments.current(db,stage)['number']!=state['segment'] or
+                    (answers is None and last!=state['last'])):
                 raise ValueError('对话已有新消息或换段，请先核对已执行步骤')
         if _inputs(project,stage)!=state['inputs'] or _route_digest(state['route'])!=state['model_digest']:
-            raise ValueError('工序输入或模型已变化，不能沿用旧审批续跑')
+            raise ValueError('工序输入或模型已变化，不能沿用旧断点续跑')
         if not state['job'] and stage in ('project','P4','P5') and 'current_draft' in state['frame']['context']:
             from reda.schematic import draft
             if state['frame']['context']['current_draft']!=draft.head(project):
@@ -142,8 +243,11 @@ def resume(project,stage,identifier,*,retry,handle):
         # ambiguous failure. The original gate still consumes the actual grant.
         def claim():
             with security.database() as db:
-                if raw!=_get(db,project,stage,identifier):
+                if raw!=load(db):
                     raise ValueError('任务已变化')
+                if decision:
+                    db.execute("UPDATE approvals SET state=? WHERE id=? AND state='pending'",(choice,identifier))
+                    security.log(db,security.key(project),stage,'security_decide',identifier,choice)
                 if state['job']:
                     db.execute("""INSERT OR REPLACE INTO retry_frames SELECT ?,id,expires,body
                                   FROM continuations WHERE id=?""",(state['job'],identifier))
@@ -153,7 +257,9 @@ def resume(project,stage,identifier,*,retry,handle):
             # The queue owns the project write transaction. A busy queue or
             # stale dependency must not consume the one available checkpoint.
             return retry(project,'retry_job',state['job'],resume=(identifier,claim))
-        claim()
+        if answers is None:
+            # A busy agent must not consume a one-time approval.
+            state['_claim'] = claim
         with security.guard(project,stage,'analysis','ask',[stage,identifier]):
             return handle(project,stage,'ask',state['payload'],snapshot_task=snapshot,
                           continuation=state)

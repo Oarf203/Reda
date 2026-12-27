@@ -186,6 +186,8 @@ def summarize(name,result) -> ToolResult:
                          for k in keys if k in result},name)
     if name=='engineering_progress':
         return {**{k:v for k,v in result.items() if k!='stages'},
+                'passed':[r['number'] for r in result['stages'] if r['verification']=='PASS'],
+                'signed':[r['number'] for r in result['stages'] if r['verification']=='PASS' and r.get('approval')=='approved'],
                 'issues':[{k:r[k] for k in ('number','verification','evidence','missing','changed')}
                           for r in result['stages'] if r['ready'] or r['verification'] in ('BLOCKED','FAIL')][:4]}
     if name in ('workflow_plan','workflow_propose'):
@@ -210,7 +212,8 @@ def _shared_summary(value):
         return row.get('status') in ('proposed','review')
 
     summary = dict(truncated=True,change_count=len(changes),open_change_count=sum(map(active,changes)),
-                   record_count=len(records),changes=changes,records=[])
+                   record_count=len(records),changes=changes,records=[],
+                   lookup='lookup_record',visible_records_complete=False)
 
     def heads(field,rows,keys):
         summary[field] = []
@@ -224,6 +227,7 @@ def _shared_summary(value):
         # Newest open proposals first. Never split an id from its base and status.
         heads('changes',sorted(reversed(changes),key=active,reverse=True),('id','key','base','status','origin'))
     heads('records',reversed(records),('key','version','owner'))
+    summary['visible_records_complete'] = len(summary['records'])==len(records)
     return summary
 
 
@@ -243,6 +247,15 @@ def _compact(value, name=None):
             name = 'shared_status'
         elif 'key' in value and 'version' in value and ('value' in value or 'current_version' in value):
             name = 'lookup_record'
+    if name in ('delegate','followup_task') and isinstance(value,dict):
+        # Preserve structured evidence first. A large worker answer must not
+        # collapse the whole handoff into an opaque JSON prefix.
+        handoff = dict(value,truncated=True)
+        answer = handoff.pop('answer','')
+        while answer and len(json.dumps(dict(handoff,answer=answer),ensure_ascii=False))>_RECEIPT_LIMIT:
+            answer = answer[:len(answer)*3//4]
+        if len(json.dumps(dict(handoff,answer=answer),ensure_ascii=False))<=_RECEIPT_LIMIT:
+            return dict(handoff,answer=answer)
     if (name=='shared_status' and isinstance(value,dict) and isinstance(value.get('changes'),list)
             and isinstance(value.get('records',[]),list)):
         return _shared_summary(value)
@@ -294,7 +307,7 @@ def operation_index(steps):
         # nested results, wire messages or raw arguments for missing metadata.
         targets = step.get('targets')
         target = targets[0] if isinstance(targets,list) and targets else None
-        if tool in ('delegate','delegate_background'):
+        if tool in ('delegate','delegate_background','followup_task','send_message'):
             target = result.get('stage')
         elif tool in ('lookup_record','publish_record','cite_record','request_change','review_output'):
             target = result.get('key') or result.get('cited') or target
@@ -405,6 +418,9 @@ def record_step(project, stage, snapshot, updates, receipts, name, args, outcome
                        if isinstance(receipt.get('draft'),dict) else None):
             if isinstance(target,str) and target not in targets:
                 targets.append(target)
+    if (name=='reference_select' and not failure and isinstance(receipt,dict)
+            and 'refs/refs.md' in receipt.get('files',[])):
+        targets.append('refs/refs.md')
     if targets and not failure:
         step['targets'] = targets
     if name=='read_input' and status=='completed':
@@ -427,7 +443,7 @@ def current(snapshot, receipts, updates, result, project, stage):
         return True
     except SnapshotChanged as error:
         for number,step in enumerate(receipts,1):
-            if (step['tool'] in ('board_query','read_input','lookup_record','pcb_quality','delegate','file_read','file_search',
+            if (step['tool'] in ('board_query','read_input','lookup_record','pcb_quality','delegate','followup_task','file_read','file_search',
                                    'hardware_inspect_hardware','hardware_verify_design','task_plan','task_resume',
                                    'engineering_progress','engineering_decide','hardware_system_check','hardware_engineering_check',
                                    'hardware_screen_parts','hardware_module_plan','hardware_pcb_plan',

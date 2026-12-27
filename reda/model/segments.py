@@ -28,6 +28,18 @@ def excerpt(rows):
     return '\n'.join(f"#{r['id']} {r['question'][:120]} → {r['answer'][:200]}" for r in rows[-5:])
 
 
+def replay(turns,covered):
+    """Keep the conversation immutable but send one pair per resumed question."""
+    pairs = []
+    for turn in turns:
+        if turn['id']<=covered:
+            continue
+        if pairs and turn.get('outcome',{}).get('resumed_from')==pairs[-1]['id']:
+            turn = dict(turn,question=pairs.pop()['question'])
+        pairs.append(turn)
+    return pairs
+
+
 def compact(db, stage, rows, seg):
     older = [r for r in rows[:-2] if r['id'] > seg['covered']]
     if not older:
@@ -94,8 +106,9 @@ def operation(db, project, stage, action, args):
         number=args.get('number')
         if type(number) is not int or not 1<=number<seg['number']:raise ValueError('未知归档段')
         boundaries=db.execute('SELECT start_id FROM segments WHERE stage=? AND number IN (?,?) ORDER BY number',(stage,number,number+1)).fetchall()
-        rows=db.execute('''SELECT t.*,s.data AS steps_json,u.data AS usage_json FROM turns t
+        rows=db.execute('''SELECT t.*,s.data AS steps_json,u.data AS usage_json,o.data AS outcome_json FROM turns t
                          LEFT JOIN turn_tools s ON t.id=s.turn_id LEFT JOIN turn_usage u ON t.id=u.turn_id
+                         LEFT JOIN turn_outcomes o ON t.id=o.turn_id
                          WHERE t.stage=? AND t.id>? AND t.id<=? ORDER BY t.id''',
                         (stage,boundaries[0][0],boundaries[1][0]))
         turns = [dict(r) for r in rows]
@@ -104,6 +117,8 @@ def operation(db, project, stage, action, args):
             if data: turn['steps'] = json.loads(data)
             usage = turn.pop('usage_json')
             if usage: turn['usage'] = json.loads(usage)
+            outcome = turn.pop('outcome_json')
+            if outcome: turn['outcome'] = json.loads(outcome)
         archived = db.execute('SELECT * FROM segments WHERE stage=? AND number=?',(stage,number)).fetchone()
         return dict(number=number,turns=turns,segment=dict(archived),receipts=receipts(db,stage,number))
     rows=[dict(r) for r in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id',(stage,seg['start_id']))]
@@ -124,10 +139,15 @@ def operation(db, project, stage, action, args):
 def dispatch(db, parent, origin, target, task, wake):
     task_id=uuid4().hex
     db.execute('INSERT INTO dispatches VALUES(?,?,?,?,?,NULL,NULL)',(task_id,parent,origin,target,task));db.commit()
-    try:
-        reply=wake(target,task,task_id)
-    except Exception as exc:
-        reply={'provider':'系统','status':'unverified','reason':'dispatch_failed','answer':'派单失败：'+str(exc)}
+    from .coordination import capture
+    from reda.core.locks import Busy
+    with capture() as partial:
+        try:
+            reply=wake(target,task,task_id)
+        except Exception as exc:
+            reply=dict(provider='系统',status='unverified',reason='busy' if isinstance(exc,Busy) else 'dispatch_failed',
+                       answer='派单失败：'+str(exc),steps=partial.get('steps',[]))
+    reply['dispatch_id'] = task_id
     db.execute('BEGIN IMMEDIATE')
     destination=current(db,parent)['number']
     db.execute('UPDATE dispatches SET result=?,delivered=? WHERE id=? AND delivered IS NULL',

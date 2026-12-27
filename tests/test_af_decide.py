@@ -1,4 +1,4 @@
-"""AF-13. Model calls only, using a temporary offline project for dispatch."""
+"""AF-13/21. Model calls only, using a temporary offline project for dispatch."""
 from copy import deepcopy
 from importlib.util import find_spec
 import json
@@ -11,7 +11,7 @@ from unittest.mock import patch
 from reda import caba
 from reda.core import security
 from reda.core.digest import fingerprint
-from reda.model import agent_tasks, native, orchestrator, stage_tools, tool_registry as registry
+from reda.model import agent_tasks, decide_args, native, orchestrator, stage_tools, tool_registry as registry
 from reda.pipeline import stages
 
 
@@ -21,7 +21,12 @@ EXAMPLE = '{"mode":"wish","text":"用户原话"}'
 
 
 def forms(body):
-    return body, dict(params=body), dict(params=json.dumps(body,indent=2))
+    plain = body, dict(params=body), dict(params=json.dumps(body,indent=2))
+    if 'mode' not in body:
+        return plain
+    fields = {k:v for k,v in body.items() if k!='mode'}
+    return (*plain,dict(mode=body['mode'],params=fields),dict(mode=body['mode'],params=json.dumps(fields)),
+            dict(mode=body['mode'],params=body))
 
 
 def call(raw,name=TOOL):
@@ -32,16 +37,19 @@ class DecideContract(unittest.TestCase):
     def setUp(self):
         self.tools = native.definitions([TOOL],{})
 
-    def test_flat_wish_and_string_fallback_are_advertised(self):
+    def test_only_flat_calls_are_advertised_for_all_modes(self):
         fn = self.tools[0]['function']
         self.assertIn(EXAMPLE,fn['description'])
+        self.assertNotIn('params',fn['description'])
         schema = fn['parameters']
         self.assertEqual(schema['type'],'object')
         self.assertFalse(schema['additionalProperties'])
-        self.assertFalse(schema['required'])
+        self.assertEqual(schema['required'],['mode'])
         self.assertFalse({'oneOf','anyOf','allOf'} & schema.keys())
         props = schema['properties']
-        self.assertEqual(props['params'],dict(type='string',minLength=1,maxLength=64000))
+        self.assertNotIn('params',props)
+        self.assertEqual(set(props),set().union(*decide_args.FIELDS.values(),{'mode','example'}))
+        self.assertEqual(props['design']['type'],'object')
         self.assertIn('wish',props['mode']['enum'])
         self.assertEqual(props['text']['type'],'string')
         self.assertEqual(props['local']['type'],'boolean')
@@ -62,10 +70,46 @@ class DecideContract(unittest.TestCase):
             self.assertEqual(args,original)
         self.assertEqual(registry.validate(TOOL,expected),expected)
 
+    def test_split_inputs_and_equivalent_repeated_values_are_lossless(self):
+        body = dict(mode='knowledge',design={'text':'ESP32-S3','confirmed':{'usb':True}},max_cost=4)
+        expected = registry.validate(TOOL,body)
+        for args in (dict(design=body['design'],params={'mode':'knowledge','max_cost':4}),
+                     dict(mode='knowledge',max_cost=4,params=json.dumps(body)),
+                     dict(design=dict(reversed(list(body['design'].items()))),params=body)):
+            original = deepcopy(args)
+            self.assertEqual(native.parse([call(json.dumps(args))],self.tools),(TOOL,expected))
+            self.assertEqual(stage_tools.request_from(json.dumps(dict(tool=TOOL,args=args))),(TOOL,expected))
+            self.assertEqual(args,original)
+
+    def test_all_conflicts_rejected_without_overwriting_or_exposing_values(self):
+        for inner,outer in [(WISH,dict(mode='knowledge')), (WISH,dict(text='private')),
+                            (dict(WISH,local=True),dict(local=1)),
+                            (dict(WISH,answers={'a':'yes'}),dict(answers={'b':'no'})),
+                            (dict(mode='knowledge',facts={'a':[1]}),dict(facts={'a':[True]}))]:
+            for payload in (inner,json.dumps(inner)):
+                with self.subTest(outer=outer), self.assertRaisesRegex(registry.InvalidArguments,'冲突') as error:
+                    registry.validate(TOOL,dict(outer,params=payload))
+                self.assertNotIn('private',str(error.exception))
+
+    def test_merged_input_cannot_bypass_validation(self):
+        for args in (dict(mode='wish',params={'text':'LED'},authorized=True),
+                     dict(mode='wish',params={'text':'LED','external':'remote'}),
+                     dict(mode='wish',params={'text':'LED'},limit=True),
+                     dict(mode='wish',params={'example':True},text='LED'),
+                     dict(mode='wish',params={'params':WISH}),
+                     dict(mode='wish',params='{"text":"1","text":"2"}'),
+                     dict(mode='wish',params='{"text":"LED","limit":NaN}'),
+                     dict(revision='x',params={}),
+                     dict(mode='knowledge',design={'text':'a'*32000},params={'facts':{'b':'x'*32000}})):
+            with self.subTest(keys=list(args)), self.assertRaises(registry.InvalidArguments):
+                registry.validate(TOOL,args)
+
     def test_modes_and_legacy_project(self):
         for params in ('{}',{},dict(revision='prior')):
             expected = json.loads(params) if isinstance(params,str) else params
-            self.assertEqual(json.loads(registry.validate(TOOL,dict(params=params))['params']),expected)
+            checked = registry.validate(TOOL,dict(params=params))
+            self.assertEqual(json.loads(decide_args.model_arguments(checked)),dict(expected,mode='project'))
+            self.assertEqual(json.loads(checked['params']),expected)
         for mode in ('wish','knowledge','decision','parts','strategy','assembly','copper','study','propose'):
             with self.subTest(mode=mode):
                 request = dict(mode=mode,example=True)
@@ -79,7 +123,7 @@ class DecideContract(unittest.TestCase):
         self.assertEqual(json.loads(registry.validate(TOOL,body)['params']),body)
 
     def test_strict_native_parse_rejects_bad_envelopes_and_fields(self):
-        invalid = [{},dict(text='LED'),dict(params=WISH,mode='wish'),dict(params='{}',text='LED'),
+        invalid = [{},dict(text='LED'),dict(params=WISH,mode='project'),dict(params='{}',text='LED'),
                    dict(params=dict(params=WISH)),dict(params=[]),dict(params=None),dict(params=1),
                    dict(params='null'),dict(params='[]'),dict(params='"{\\"mode\\":\\"wish\\"}"'),
                    dict(params='{'),dict(params='{}'+' '*64000),dict(mode='project',revision='a'*64000),
@@ -185,13 +229,18 @@ class DecideDispatch(unittest.TestCase):
                     self.assertEqual(result['questions'][0]['field'],'runtime')
                     self.assertFalse(result['authorized'])
                     self.assertTrue(result['evidence_id'])
+                    if protocol=='native':
+                        fn = self.wire[0]['tool_calls'][0]['function']
+                        self.assertEqual(json.loads(fn['arguments']),WISH)
         payloads = [c.args[4] for c in guard.call_args_list if c.args[2:4]==('analysis',TOOL)]
-        self.assertEqual(payloads,[registry.validate(TOOL,WISH)]*6)
+        self.assertEqual(payloads,[registry.validate(TOOL,WISH)]*(2*len(forms(WISH))))
 
     def test_duplicate_forms_do_not_repeat_work(self):
-        result = self.turn(WISH,dict(params=json.dumps(WISH)))
-        self.assertEqual(result['reason'],'duplicate_call')
-        self.assertEqual(len(result['steps']),1)
+        for protocol in ('native','text'):
+            result = self.turn(dict(mode='wish',params={'text':WISH['text']}),dict(params=json.dumps(WISH)),
+                               protocol=protocol)
+            self.assertEqual(result['reason'],'duplicate_call')
+            self.assertEqual(len(result['steps']),1)
 
     def test_native_correction_reaches_model_without_running_invalid_call(self):
         with patch.object(caba,'evaluate',wraps=caba.evaluate) as evaluate:
@@ -210,29 +259,42 @@ class DecideDispatch(unittest.TestCase):
         self.assertEqual(self.turn(WISH)['reason'],'approval_required')
         approval, = security.manage(self.project,'project','security_view',{})['approvals']
         security.manage(self.project,'project','security_decide',dict(id=approval['id'],choice='once'))
-        ambiguous = dict(params=WISH,mode='wish')
-        result = self.turn(ambiguous,dict(params=json.dumps(WISH)),protocol='native')
+        ambiguous = dict(params=WISH,mode='knowledge')
+        result = self.turn(ambiguous,dict(mode='wish',params=json.dumps({'text':WISH['text']})),protocol='native')
         bad,good = result['steps']
         self.assertEqual(bad['code'],'invalid_arguments')
         self.assertEqual(good['result']['input_digest'],fingerprint(WISH))
         self.assertEqual(self.turn(dict(params=WISH))['reason'],'approval_required')
 
+    def test_mixed_additions_require_a_new_approval(self):
+        security.manage(self.project,'project','security_policy',dict(mode='custom',rules={'analysis':'ask'}))
+        self.assertEqual(self.turn(WISH)['reason'],'approval_required')
+        approval, = security.manage(self.project,'project','security_view',{})['approvals']
+        security.manage(self.project,'project','security_decide',dict(id=approval['id'],choice='once'))
+        with patch.object(caba,'evaluate') as evaluate:
+            self.assertEqual(self.turn(dict(params=WISH,limit=2))['reason'],'approval_required')
+            evaluate.assert_not_called()
+        self.assertEqual(self.turn(dict(mode='wish',params=WISH))['steps'][0]['status'],'DRAFT')
+
     def test_task_plan_subcall_uses_the_same_validation(self):
-        steps = [dict(id='draft',tool=TOOL,args=WISH)]
+        steps = [dict(id='draft',tool=TOOL,args=dict(mode='wish',params={'text':WISH['text']}))]
         self.assertEqual(agent_tasks.validate(steps),steps)
         with self.assertRaises(registry.InvalidArguments):
             agent_tasks.validate([dict(steps[0],args=dict(WISH,authorized=True))])
+        with self.assertRaises(registry.InvalidArguments):
+            agent_tasks.validate([dict(steps[0],args=dict(params=WISH,mode='project'))])
         replies = iter([json.dumps(dict(tool='task_plan',args=dict(steps=json.dumps(steps)))),'完成'])
         result = orchestrator.respond(self.project,'project',{},lambda *_:dict(answer=next(replies)),None)
         self.assertEqual(result['steps'][0]['result']['last']['status'],'DRAFT')
 
     def test_text_errors_and_scope_are_preserved(self):
         with patch.object(caba,'evaluate') as evaluate:
-            for args in (dict(params=WISH,mode='wish'),dict(text='LED'),dict(WISH,external='x'),
+            for args in (dict(params=WISH,mode='knowledge'),dict(text='LED'),dict(WISH,external='x'),
                          dict(params='{"mode":"wish","mode":"project"}'),dict(params=dict(WISH,actor='x'))):
                 self.assertEqual(self.turn(args)['steps'][0]['code'],'invalid_arguments')
             for opts in (dict(stage='P1'),dict(scope='stage'),dict(readonly=True)):
                 self.assertEqual(self.turn(WISH,**opts)['steps'][0]['code'],'access_denied')
+                self.assertEqual(self.turn(dict(mode='wish',params=WISH),**opts)['steps'][0]['code'],'access_denied')
             security.manage(self.project,'project','security_policy',dict(mode='custom',rules={'analysis':'deny'}))
             self.assertEqual(self.turn(dict(params=WISH))['steps'][0]['code'],'access_denied')
             evaluate.assert_not_called()

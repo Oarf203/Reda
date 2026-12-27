@@ -158,13 +158,22 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'整批未执行'):
             native.parse_batch([{},{}],[],1)
 
-    def test_native_prose_and_structured_calls_never_mix(self):
+    def test_native_text_command_and_structured_calls_never_mix(self):
         self.profile.update(tool_mode='native')
-        self.http.side_effect = [message('准备写入',('write','publish_record',WRITE))]
+        self.http.side_effect = [message('准备写入'+READ,('write','publish_record',WRITE))]
         with patch.object(stage_tools,'execute') as execute:
             result = self.ask()
         execute.assert_not_called()
         self.assertEqual((result['reason'],self.http.call_count),('protocol_mismatch',1))
+
+    def test_native_explanation_preserves_approval_and_only_executes_the_call(self):
+        self.profile.update(tool_mode='native')
+        self.http.side_effect = [message('准备写入',('write','publish_record',WRITE)),message('完成')]
+        self.assertEqual(self.ask()['reason'],'approval_required')
+        self.assertFalse((self.project/'spec.md').exists())
+        result = self.resume('project')
+        self.assertEqual([s['tool'] for s in result['steps']],['publish_record'])
+        self.assertNotIn('准备写入',str(self.sent()[-1]))
 
     def test_native_text_only_mismatch_never_downgrades(self):
         self.profile.update(tool_mode='native')

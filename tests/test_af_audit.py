@@ -160,6 +160,14 @@ for(const label of ['复用第 1 步','重定向','停止本轮','本轮收尾',
   assert(text.includes(label),label);
 }
 assert.doesNotMatch(text,/turn_control|undefined/);
+const failures=[];
+renderTimeline({totals:[],events:[{kind:'request_error',detail:{provider:'demo',summary:'模型接口返回 HTTP 429'}},
+                                  {kind:'request_error',detail:{provider:'old'}}]},
+  {content,states:{},details:(title,_,status)=>failures.push([title,status])});
+assert.match(failures[0][0],/请求失败 demo.*HTTP 429/);
+assert.equal(failures[0][1],'error');
+assert.match(failures[1][0],/请求失败 old/);
+assert.doesNotMatch(failures[1][0],/HTTP 429/);
 assert.equal(timelineAuditLabel({kind:'check',detail:{reused:true}}),'');
 assert.match(timelineAuditLabel({kind:'turn_control',detail:{action:'stop',reason:'duplicate_call'}}),/重复调用/);
 assert.match(timelineAuditLabel({kind:'turn_control',detail:{action:'stop',reason:'new_code'}}),/new_code/);

@@ -10,7 +10,7 @@ PROTOCOL = re.compile(
 # Conservative UI guardrails for common ungrounded completion claims. The
 # authority for status is ALWAYS the typed local receipt, never this parser.
 DONE = (r'(?<!未)(?:已(?:经)?|成功|刚刚|我(?:刚才)?(?=把|将\S+?写入了|保存了|写入了|读取了|读到|画好|画完|派了))'
-        r'(?:(?!建议|计划|准备|需要|尚未|不能|没有|请先)[^。！？\n；]){0,28}?')
+        r'(?:(?!建议|计划|准备|需要|尚未|不能|没有|请先|未能|无法|下一步|不代表|不等于|未曾|还没|打算|将要)[^。！？\n；，,]){0,28}?')
 CLAIMS = {
     '保存': DONE+r'(?:保存|写入|存入|发布|落盘|导出|存档)|(?:保存|写入|发布|导出)成功|\b(?:I (?:have )?saved|saved to disk)\b',
     '读取': DONE+r'(?:读取|读过|读了|读到|打开了|查阅了|回读)|(?:读取|回读)成功|\bI (?:have )?read\b',
@@ -29,6 +29,13 @@ CHECK_NAMES = {'check_drc':'DRC','check_netlist':'网表','check_review':'评审
 def _claims_only(text):
     # Ignore a negated operation or a future prerequisite, not its whole sentence:
     # “已停止派工，但 DRC 已通过” must still require a DRC receipt.
+    # A statement about missing evidence or a prerequisite is not a claim of completion.
+    # Remove only the scoped phrase, retaining a second independent assertion for verification.
+    write = r'(?:保存|写入|存入|发布|落盘|导出|存档)'
+    text = re.sub(r'(?:不能(?:确认|证明|说|声称|视为)|无法(?:确认|证明)|不(?:代表|等于|表示)|并非|没有|尚未|未能|未)'
+                  r'\s*[“「"\x60]?(?:已(?:经)?|成功)?\s*'+write+r'(?:了|成功)?[”」"\x60]?', '—',text)
+    text = re.sub(r'(?:如果|假如|若|只有|等到|待)\s*(?:已(?:经)?)?'+write+r'(?:成功)?(?=后|才|时|[，,])'
+                  r'|'+write+r'成功(?:后才|后再|方可|才能|之前)', '—',text)
     text = re.sub(r'(?:停止|暂停|取消|不再|未再|没有再|尚未|无需|不继续)\s*(?:继续|重新|任何|新的)?\s*'
                   r'(?:派工|派单|委派|下发任务|安排工序)', '—',text)
     return re.sub(r'(?:等待|待|需先|不能视为|不代表|不等于|并非|未能|尚未|没有|未)\s*'
@@ -42,7 +49,7 @@ def check_results(steps):
     for step in steps:
         name, data = step['tool'], step['result']
         status = str(step['status']).lower()
-        if name=='delegate' and status=='completed':
+        if name in ('delegate','followup_task') and status=='completed':
             checks.update(data.get('check_results',{}))
         if name in CHECK_NAMES:
             checks[CHECK_NAMES[name]] = status in ('pass','passed')
@@ -58,7 +65,7 @@ def targets(steps,key):
     for step in steps:
         if key not in observed([step]):
             continue
-        if step['tool']=='delegate':
+        if step['tool'] in ('delegate','followup_task'):
             found.update(step['result'].get('operation_targets',{}).get(key,[]))
         else:
             found.update(step.get('targets',[]))
@@ -75,9 +82,9 @@ def observed(steps):
         if status not in ('completed','passed','pass','ok','queued','done','draft','saved','existing'):
             continue
         data = step['result']
-        if name=='delegate':
+        if name in ('delegate','followup_task'):
             result.update(data.get('observed',[]))
-        if name.startswith('delegate') or name=='schedule_stages':
+        if name.startswith('delegate') or name in ('schedule_stages','followup_task'):
             result.add('派工')
         if name in READS:
             result.add('读取')
@@ -127,8 +134,32 @@ def verify(result, steps):
                 missing.append('检查')
                 break
     if missing:
+        if missing==['保存'] and '保存' not in result['observed']:
+            # A prior signed document is evidence of state, never of a new write.
+            # Replace unsupported claims with the last verified status only.
+            from .coordination import progress_text
+            for step in reversed(steps):
+                if step['tool']=='engineering_progress' and step['status']=='completed':
+                    value = step['result']
+                    text = progress_text(value)
+                    if text and value.get('signed'):
+                        result.update(status='unverified',reason='missing_receipt',
+                                      answer=text+'\n本轮没有新的保存回执。')
+                        return
+                    break
+                if step['tool'] not in READS:
+                    break
         blockers = [CHECK_NAMES[s['tool']]+'：'+('前置受阻' if s['status']=='blocked' else '未通过')
                     for s in steps if s['tool'] in CHECK_NAMES and s['status'] in ('failed','blocked')]
         hint = (' 本轮检查回执：'+'、'.join(blockers)+'。') if blockers else ''
+        # Retain independent explanation. Never echo the unverified claim, partial
+        # code blocks or untrusted protocol text back to the user.
+        kept = []
+        if '```' not in result['answer']:
+            for line in re.split(r'(?<=[。！？])|\n',result['answer']):
+                if (line.strip() and not any(re.search(p,line,re.I) for p in CLAIMS.values())
+                        and re.search(r'因[为此]|原因|重复|复用|缺少|下一步|建议|需要|尚未|未能|没有|无法|待确认',line)):
+                    kept.append(line.strip())
+        warning = '本轮没有对应的成功回执，无法确认'+'、'.join(missing)+'已完成。'+hint
         result.update(status='unverified',reason='missing_receipt',
-                      answer='未找到对应的成功回执，不能确认以下操作已完成：'+'、'.join(missing)+'。'+hint+'请核对执行记录或读取目标后再继续。')
+                      answer='\n'.join([*kept[:4],warning]))

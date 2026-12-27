@@ -26,7 +26,14 @@ def initialize(db):
     db.execute('CREATE TABLE IF NOT EXISTS agents(scope TEXT PRIMARY KEY, profile TEXT NOT NULL, role TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS turn_usage(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS turn_tools(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS turn_outcomes(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
     db.row_factory = sqlite3.Row
+    from . import team_budget
+    db.execute("""CREATE TABLE IF NOT EXISTS agent_messages(
+        id TEXT PRIMARY KEY, sender TEXT NOT NULL, target TEXT NOT NULL,
+        body TEXT NOT NULL, created TEXT NOT NULL, received INTEGER, job TEXT)""")
+    db.execute('CREATE INDEX IF NOT EXISTS inbox_target ON agent_messages(target,received)')
+    team_budget.install(db)
     segments.install(db)
     install(db)
 

@@ -1,4 +1,5 @@
 const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',
+  ask_user_question:'询问需求与方案',send_message:'发送代理消息',followup_task:'追加工序任务',engineering_progress:'核对工程进度',
   python_calc:'数值计算',workflow_plan:'需求与验收规划',engineering_decide:'工程决策',
   activate_tools:'加载本轮专用工具',schedule_stages:'按依赖调度工序',find_devices:'批量查料',
   draw_draft:'绘制预审草图',engineering_search:'工程联合检索',verify_part_evidence:'器件证据核查',query_detail:'读取本轮检索详情',
@@ -7,14 +8,15 @@ const traceToolNames={board_query:'工程查询',read_input:'读取输入',looku
   draw_native:'原生绘图、重开验证与 PCB 同步',audit_native:'复核物料和焊盘',
   generate_schematic:'绘制原理图并导出网表',check_netlist:'网表检查',check_drc:'设计规则检查',check_review:'工序审查',publish_record:'发布共享记录',
   verify_voltage:'核验电压',verify_placement:'核验布局',verify_footprint:'核验封装',verify_power:'核验功耗',verify_fabrication:'核验制造包'};
-const toolStates={error:'失败',completed:'完成',pass:'通过',passed:'通过',fail:'未通过',failed:'未通过',unverified:'证据不足',queued:'已排队',no_match:'无匹配',select_board:'需指定板文件',stale:'快照已失效',
+const toolStates={blocked:'缺少条件',error:'失败',completed:'完成',pass:'通过',passed:'通过',fail:'未通过',failed:'未通过',unverified:'证据不足',queued:'已排队',no_match:'无匹配',select_board:'需指定板文件',stale:'快照已失效',
+  input_required:'等待答复',duplicate_task:'已有任务回执',sent:'消息已入箱',
   invalid_arguments:'参数待修正',unknown_board:'未找到指定板',missing_input:'缺少输入',approval_required:'等待审批',access_denied:'未获授权',transient_read:'暂时无法读取',busy:'工程占用中',
-  snapshot_changed:'快照已失效',reconcile_pending:'副本待核对',write_failed:'写入未确认',dispatch_failed:'派工未完成'};
+  snapshot_changed:'快照已失效',reconcile_pending:'副本待核对',record_exists:'记录已存在',write_failed:'写入未确认',dispatch_failed:'派工未完成'};
 const needsReview=s=>['error','fail','failed','unverified','select_board','stale','blocked','partial'].includes(String(s.status).toLowerCase());
 const toolLabel=s=>toolStates[s.status==='stale'?'stale':s.code]||toolStates[String(s.status).toLowerCase()]||s.status;
 
 const turnReasons={
-  duplicate_call:'重复调用',duplicate_read:'重复读取',duplicate_write:'重复写入',
+  duplicate_call:'重复调用',duplicate_read:'重复读取',duplicate_write:'重复写入',previous_plan:'沿用上轮同版规划',
   no_gain:'没有新进展',repeated_state:'状态重复',goal_met:'本轮目标已达成',
   budget_limit:'达到本轮预算上限',clarification_ready:'已有待确认问题，先向你提问',
   snapshot_changed:'快照已变化',inputs_changed:'输入已变化',approval_required:'需要审批'
@@ -40,7 +42,7 @@ function showLiveTools(box,run) {
   box.hidden=!steps.length;
   if(!steps.length)return;
   const active=steps.filter(s=>s.phase!=='finished').length;
-  const stop=steps.find(s=>s.status==='stale'||['approval_required','snapshot_changed','reconcile_pending','write_failed','dispatch_failed'].includes(s.code));
+  const stop=steps.find(s=>s.status==='stale'||['approval_required','snapshot_changed','reconcile_pending','record_exists','write_failed','dispatch_failed'].includes(s.code));
   const headline=run.error?'本轮已中断':stop?toolLabel(stop):active?`${active} 项处理中`:'等待模型回复';
   const reused=steps.filter(s=>s.reused===true).length;
   el('div',`本轮工具 ${toolCount(steps,reused)} · ${headline}`,box).setAttribute('role','status');
@@ -97,7 +99,12 @@ function renderToolTrace(parent,steps) {
     else if(page)progress='本项已读完';
     else if(range && !s.truncated)progress='已读完';
     else if(result.boards?.[0]?.topology_limited)progress='';
-    const text=[name,s.query||s.file,label,s.parallel?'并发读取':'',s.attempts>1?`已重试 ${s.attempts-1} 次`:'',s.ms==null?'':`${s.ms} ms`,
+    const delegated=['delegate','followup_task'].includes(s.tool);
+    if(delegated&&s.status==='completed'&&result.delivery){
+      progress=result.delivery.verification==='PASS'?'同版通过':'已返回 · 交付未通过';
+    }
+    const paused=delegated&&['approval_required','input_required'].includes(s.code);
+    const text=[name,s.query||s.file,paused?result.operation:'',delegated&&result.delivery&&s.status==='completed'?'':label,s.parallel?'并发读取':'',s.attempts>1?`已重试 ${s.attempts-1} 次`:'',s.ms==null?'':(paused?'暂停前执行 ':'')+`${s.ms} ms`,
       version?`快照 ${version.slice(0,10)}`:'',range,progress,result.boards?.[0]?.topology_limited?'拓扑仅展示部分记录':''].filter(Boolean).join(' · ');
     el('summary',text,row).dataset.error=String(needsReview(s));
     if(s.code && s.result?.hint)el('p',s.result.hint,row);

@@ -81,7 +81,7 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
         cmd.args(["-B", "-m", "reda.engine.dashboard", &action, &project, &stage])
             .current_dir(engine_root());
         // Keep credentials and private engineering inputs off the process command line.
-        let output = if matches!(action.as_str(), "gateway" | "understand" | "engineering_decide" | "engineering_session" | "engineering_apply_candidate" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure" | "archify_preview" | "archify_export" | "security_grant" | "review_submit") {
+        let output = if matches!(action.as_str(), "gateway" | "understand" | "engineering_decide" | "engineering_session" | "engineering_apply_candidate" | "sim_plan" | "sim_run" | "sim_import_model" | "save_profile" | "configure" | "archify_preview" | "archify_export" | "security_grant" | "review_submit" | "chat_respond") {
             use std::{io::Write, process::Stdio};
             if artifact.len() > 524288 {
                 return Err("请求输入超过 512 KiB，请缩小范围".into());
@@ -101,15 +101,25 @@ async fn dashboard(action: String, project: String, stage: String, artifact: Str
 }
 
 #[tauri::command]
-async fn ask_stream(project: String, stage: String, artifact: String, updates: tauri::ipc::Channel<serde_json::Value>) -> Result<serde_json::Value,String> {
-    use std::io::{BufRead, BufReader};
+async fn ask_stream(project: String, stage: String, artifact: String, action: Option<String>, updates: tauri::ipc::Channel<serde_json::Value>) -> Result<serde_json::Value,String> {
+    use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd=Command::new(env::var_os("REDA_PYTHON").unwrap_or_else(|| "python".into()));
         #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
-        let mut child=cmd.env_remove("REDA_GATEWAY_TOKEN").args(["-B","-u","-m","reda.engine.dashboard","ask",&project,&stage,&artifact])
+        let operation = match action.as_deref() {
+            None | Some("ask") => "ask",
+            Some("chat_respond") => "chat_respond",
+            Some("continue_run") => "continue_run",
+            _ => return Err("无效的对话操作".into()),
+        };
+        if artifact.len() > 524288 {
+            return Err("对话输入超过 512 KiB".into());
+        }
+        let mut child=cmd.env_remove("REDA_GATEWAY_TOKEN").args(["-B","-u","-m","reda.engine.dashboard",operation,&project,&stage,"--stdin"])
             .env("REDA_STREAM_SCOPE",&stage).env("REDA_TOOL_PROGRESS","1").current_dir(engine_root())
-            .stdout(Stdio::piped()).spawn().map_err(|e|e.to_string())?;
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(|e|e.to_string())?;
+        let sent = child.stdin.take().ok_or("无法传递对话输入")?.write_all(artifact.as_bytes());
         let mut result=serde_json::Value::Null;
         for line in BufReader::new(child.stdout.take().unwrap()).lines() {
             let value:serde_json::Value=serde_json::from_str(&line.map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
@@ -119,7 +129,9 @@ async fn ask_stream(project: String, stage: String, artifact: String, updates: t
                 result = value;
             }
         }
-        if child.wait().map_err(|e|e.to_string())?.success() && result.is_object(){Ok(result)}else{Err(result.to_string())}
+        let status = child.wait().map_err(|e|e.to_string())?;
+        sent.map_err(|e|e.to_string())?;
+        if status.success() && result.is_object(){Ok(result)}else{Err(result.to_string())}
     }).await.map_err(|e|e.to_string())?
 }
 

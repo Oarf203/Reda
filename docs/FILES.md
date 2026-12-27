@@ -79,7 +79,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/PortableLauncher.cs` | 按内置包哈希释放运行时并启动桌面程序。 |
 | `scripts/RedaPCB.FCMacro` | 在 FreeCAD 中按交换文件建板，或导出当前 Reda 文档的机械调整。 |
 | `scripts/build-icon.py` | 用带 librsvg 的 ffmpeg 渲染图标 SVG，再用 Pillow 打包多尺寸 `icon.ico`。找不到 ffmpeg 时设置 `REDA_FFMPEG`。 |
-| `scripts/build-portable.py` | 校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
+| `scripts/build-portable.py` | 将便携外壳单独编译到 `shell/target/portable/`，校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
 | `scripts/release_version.py` | 预览专题对应版本，检查并同步源码、桌面、Cargo 与 README 的产品版本。 |
 | `third_party/archify/` | Archify 3.4.0 本地核心与溯源清单；构建时按 `UPSTREAM.json` 校验，保留上游许可证、NOTICE 和第三方声明。 |
 | `scripts/m0-recycle-test.ps1` | 连续启动并关闭窗口，验证引擎就绪和子进程退出。 |
@@ -103,6 +103,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `ui/state.js` | 按项目与稳定工序键保存草稿和当前请求，过滤过期消息，发布设计进度事件。 |
 | `ui/providers.js` | 编辑模型、接口参数和工序分配方案，展示健康状态。 |
 | `ui/chat.js` | 处理代理选择、记忆、历史会话、跨段翻阅与搜索、即时发送状态、断流恢复、流式问答和视图引用；新建项目安全选项表单。 |
+| `ui/chat-actions.js` | 根据本机待办显示问题、写入预览、单次审批和人工评审入口。 |
+| `ui/chat-actions.css` | 对话卡片布局、主题、选择状态与提交反馈。 |
 | `ui/tool-progress.js` | 渲染工具实时进度、重试状态、耗时与历史回执。 |
 | `ui/timeline.js` | 展示项目及工序时间线、用量汇总和待核对的工程副本。 |
 | `ui/drawing-surface.js` | 处理画布图像、缩放与选取、分栏拖动和最大化。 |
@@ -224,6 +226,13 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/activation.py` | AC-03 按任务生成本轮工具菜单，管理短期资源租约；菜单不授予权限。 |
 | `reda/model/assertions.py` | AC-05/10 区分模型正文与本地回执，识别混写工具指令，并对常见完成声明做提示性核对。 |
 | `reda/model/continuations.py` | AC-04 审批后短期续跑断点与重试帧，绑定项目、代理、任务、模型、输入和审批。 |
+| `reda/model/questions.py` | 对话提问、用户答复和选项校验，恢复原工具回执。 |
+| `reda/model/cloud_tasks.py` | 前台模型请求的任务标识、断点继承和授权结束条件。 |
+| `reda/model/coordination.py` | 同工序互斥、部分回执、签认状态与交付检查。 |
+| `reda/model/mailbox.py` | 项目内代理通信、任务版本及结果通知。 |
+| `reda/model/team_budget.py` | 主代理、前台工序及后台任务的 Token 统计和限额。 |
+| `reda/model/dialogue.py` | 本机待回答问题与答复复用，核对有效期、模型、权限和工程输入。 |
+| `reda/model/inline_actions.py` | 生成对话待办与操作预览，处理桌面答复、批准、拒绝和取消。 |
 | `reda/model/project_security.py` | AC-02 新建项目时的常规草稿预授权与指定云端模型授权，校验外发范围。 |
 | `reda/model/scheduler.py` | AC-11 工序只读分析 DAG：按依赖分层、并行分支、复用有效结果和失效传播。 |
 | `reda/model/conversations.py` | 选择代理与模型，组装记忆和技能推荐，区分用户手动调用与派工消息，保存对话和用量。 |
@@ -233,7 +242,10 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/library.py` | 统一旧版指令、技能包和 H-05 推荐条目，提供工具元数据与分组、按代理选择与禁用、多代理复制、全局默认值、能力预设、管理审计、版本生命周期、差异、自测与反馈汇总。 |
 | `reda/model/native.py` | 生成原生函数声明，校验调用 ID、工具名、参数与只读批次。 |
 | `reda/model/orchestrator.py` | 驱动推理循环，控制可用工具、调用去重和最终回复。 |
-| `reda/model/decide_args.py` | 工程决策不同输入形式的参数归一化与逐模式校验。 |
+| `reda/model/decide_args.py` | 工程决策的模型参数声明、旧输入合并、冲突检查、逐模式校验和原生调用历史转换。 |
+| `reda/model/search_args.py` | 工程联合检索的同层字段、旧版输入兼容和外发参数配对检查。 |
+| `reda/model/reference_turn.py` | 参考与对标的规格读取、交付引导和草稿保存回执核对。 |
+| `reda/model/turn_diagnostics.py` | 根据同会话回执解释重复请求、写入缺项和委托停止原因。 |
 | `reda/model/turn_control.py` | 仅本轮有效的回执复用、重复写入防护和审批续跑。 |
 | `reda/model/turn_goals.py` | 依据匹配的草稿或提案回执结束单项任务。 |
 | `reda/model/turn_guidance.py` | 依据规划回执反问，限制参数纠错，保留失败说明并过滤诊断数据。 |
@@ -245,6 +257,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/local_key.py` | Windows 当前用户 DPAPI 加解密，绑定 API 基址；不可用时不回退到明文存储。 |
 | `reda/model/routing.py` | 在数据范围、工具协议和价格匹配时进行一次备用路由。 |
 | `reda/model/transport.py` | 构造请求，核对授权与模型冷却，解析文本、流式及原生工具响应。 |
+| `reda/model/request_errors.py` | 将模型请求失败转换为固定类别、公开提示和可选 HTTP 状态码，供对话与时间线共用。 |
+| `reda/model/proposals.py` | 分离正文、完整调用和协议错误，控制纠正上限并配对回执。 |
+| `reda/model/request_recovery.py` | 限时重试当前模型请求，流式中断时切换响应方式。 |
 | `reda/model/thread_store.py` | 初始化会话与任务表，并在同一事务交付后台任务回执。 |
 | `reda/model/job_inputs.py` | 绑定后台任务独享的输入副本，拒绝其他项目或工序读取。 |
 | `reda/model/pages.py` | 为工程输入和板级查询生成有大小限制的证据页，续读凭据仅在本轮有效。 |
@@ -582,6 +597,12 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/aa_acceptance.py` | AA 分级求解与独立回放的离线验收脚本。 |
 | `scripts/aa_faults.py` | 生成 RVP-02 合成故障输入。 |
 | `scripts/ab_acceptance.py` | AB 实时观察离线协议、桌面与原生副本验收，可选真实桥接检查。 |
+| `scripts/model_samples.py` | 需显式指定配置名的固定接口样本，每次运行上限六个请求。 |
+| `tests/test_ag_recovery.py` | 六轮合成回放、断流降级、断点与权限、写入去重和样本边界。 |
+| `tests/test_ah2_coordination.py` | 派工冲突、消息回传、预算与签认的离线回归。 |
+| `tests/test_ah4_references.py` | 参考工序的原生工具、实际草稿、权限和追问短回归。 |
+| `tests/test_ah3_tasks.py` | 任务授权隔离、提问校验和重复复核的离线回归。 |
+| `tests/test_ah_dialogue.py` | 询问、续答、只读派工、跨项目隔离、审批与评审分离的离线验证。 |
 | `scripts/rvp02.py` | RVP-02 离线故障实验入口。 |
 | `scripts/t_external.py`、`scripts/t_replay.py`、`scripts/t_repour.js` | T 系列外部验收、离线回放与器件重放辅助。 |
 | `scripts/vw_acceptance.py`、`scripts/x_acceptance.py`、`scripts/y_acceptance.py`、`scripts/y_benchmark.py`、`scripts/z_acceptance.py` | V/W、X、Y、Z 各系列验收与基准脚本。 |
@@ -610,7 +631,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_af_audit.py`、`test_af_progress.py` | 工具复用审计、脱敏与本轮进度检测。 |
 | `tests/test_af_context.py`、`test_af_goals.py`、`test_af_orchestrator.py` | 操作索引、单目标收尾、版本复用和重复写入防护。 |
 | `tests/test_af_decide.py`、`test_af_guidance.py`、`test_af_questions.py` | 参数兼容、流式首问、错误降级和摘要保留。 |
-| `tests/test_af_auto.py`、`test_af_build_info.py` | 本机原生检测记录、自动模式和构建标识。 |
+| `tests/test_af_auto.py`、`test_af_build_info.py` | 本机原生检测记录、自动模式、构建标识和便携版输出目录隔离。 |
 | `tests/test_release_version.py` | 跨 Z 进位、版本一致性、历史保留和换版失败回滚。 |
 | `tests/test_recycle.py` | 回收站清单变更、受保护项和删除边界。 |
 | `tests/test_ac_security.py` | AC-01/02：策略差量保存、创建时授权与外发范围校验。 |
@@ -732,7 +753,12 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/proofs/workspace-tree.png` | 左侧工序树的原型截图。 |
 | `docs/CHANGES.md` | 各系列的首次提交、专题范围和新旧编号对照。 |
 | `docs/VERSIONING.md` | 产品版本规划、专题对照、换版命令及历史版本处理。 |
-| `docs/AF-CONVERGENCE.md` | AF-01～AF-20 工具调用收敛、协议纠错和隔离回放结果。 |
+| `docs/AF-CONVERGENCE.md` | AF-01～AF-24 工具调用收敛、工程决策参数兼容、协议纠错和隔离回放结果。 |
+| `docs/AG-RECOVERY.md` | AG-01～AG-12 请求重试、回执复用、断点与真实固定样本验证。 |
+| `docs/AH2-COORDINATION.md` | AH.2 派工、信箱、验收和用量说明。 |
+| `docs/AH4-REFERENCES.md` | AH.4 参考交付、DeepSeek 工具协议和局部回归。 |
+| `docs/AH3-TASKS.md` | AH.3 模型授权范围、重复复核和待答问题说明。 |
+| `docs/AH-DIALOGUE.md` | AH-01～AH-15 对话询问、一次授权、人工评审和验证范围。 |
 | `docs/AGENT.md` | 主代理、分析计划、证据与草稿、并行派工和模型评测的使用说明。 |
 | `docs/Q-AUTOMATION.md` | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | `docs/AGENT-ROADMAP.md` | 从派工到验收的改进建议、实施顺序和回归场景。 |

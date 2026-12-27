@@ -5,13 +5,26 @@ import runpy
 import shutil
 import subprocess
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
-launcher_version = runpy.run_path(str(ROOT / 'scripts/build-portable.py'))['launcher_version']
+portable = runpy.run_path(str(ROOT / 'scripts/build-portable.py'))
+launcher_version = portable['launcher_version']
 
 
 class BuildInfoTests(unittest.TestCase):
+    def test_portable_build_leaves_source_release_alone(self):
+        with patch('subprocess.run') as cargo, patch.object(Path, 'read_bytes', autospec=True,
+                                                           return_value=b'portable') as read:
+            executable = portable['build_portable_shell']()
+        args = cargo.call_args.args[0]
+        target = Path(args[args.index('--target-dir') + 1])
+        self.assertEqual(cargo.call_args.kwargs['env']['REDA_PORTABLE_BUILD'], '1')
+        self.assertNotEqual(target.resolve(), (ROOT/'shell/target').resolve())
+        self.assertEqual(executable, target/'release/reda-shell.exe')
+        read.assert_called_once_with(executable)
+
     def test_product_version_uses_desktop_manifest_and_optional_label(self):
         version = json.loads((ROOT / 'shell/tauri.conf.json').read_text(encoding='utf8'))['version']
         for label, product in ((None, version), ('test.17', version + '+test.17')):

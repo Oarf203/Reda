@@ -6,14 +6,15 @@ from reda.core.contracts.operations import SKILL_TOOLS
 from reda.checks import engineering
 from reda.core import security
 from reda.core.arguments import REFERENCE_FIELDS, InvalidArguments, reference_schema, validate_fields
-from reda.model import decide_args
+from reda.model import decide_args, questions, search_args
 
 
 TOOLS = {
+    questions.NAME: Tool(questions.DESCRIPTION,'questions','master',stages=('*',)),
     'find_devices': Tool('批量查嘉立创器件，queries 为 1–32 个公开型号、C 号或关键词的 JSON 数组字符串；同一隔离会话，部分失败仅精查缺项。','queries','native',stages=('P1','P2','P3','P4','P5')),
     'query_detail': Tool('按本轮检索回执的 query_id 续读完整数据，code 可精确指定器件 C 号。offset 为上次 next_offset。无需重新联网或打开编辑器。','query_id code? offset?','search',batch=True,stages=('P0','P1','P2','P3','P4','P5','P9')),
     'draw_draft': Tool('确定性输出 SVG 预审草图。level 为 auto、L0 功能结构或 L1 逻辑草图。省略 data 读取现有设计和规格；或传 JSON 字符串 {"blocks":["输入","负载"],"links":[["输入","负载"]]} 或 {"pins":{"R1.1":"VIN"}}。不是原生工程或验收网表。','level? data?','P4'),
-    'engineering_search': Tool('工程联合检索。params 为 JSON 字符串，含 query，选填 kind(all/reference/manual/part/module/lesson)、voltage、limit。先查本地；仅显式指定 external(crossref/brave/github) 和独立公开词 public_query 才可申请联网。','params','search',stages=('P0','P1','P2','P3','P4','P5')),
+    'engineering_search': Tool('工程联合检索。直接传 query，选填 kind(all/reference/manual/part/module/lesson)、voltage、limit(1–20)。默认只查本地。仅同时指定 external(crossref/brave/github) 和独立公开词 public_query 才可申请联网。','query kind? voltage? limit? external? public_query?','search',stages=('P0','P1','P2','P3','P4','P5')),
     'verify_part_evidence': Tool('核对器件手册、封装引脚与本地报价库存。params 为 JSON 字符串，含 mpn 订货号，选填 package、pins、quantity、max_fen、as_of；工程核对须同时给 source、snapshot、ref。','params','search',batch=True,stages=('P1','P2','P3','P4','P5','P9')),
     'find_device': Tool('在隔离会话用嘉立创器件库按立创 C 号或关键词查真实型号、引脚、封装和原生能力。仅发送器件检索词。','query','native',stages=('P1','P2','P3','P4','P5')),
     'record_intent': Tool('独立记录架构要求的真实引脚连接，data 为 JSON 字符串 {"R1.1":"VIN","U1.3":""}，空串为明确 NC。修改需 previous 文件摘要。','data previous?','P2'),
@@ -25,6 +26,8 @@ TOOLS = {
                            'query','P1',batch=True),
     'pcb_quality': Tool('只读分析已导入 PCB 几何、断网、净距和自动布局布线候选。board_file 为工程查询返回路径。不能代替原生 DRC 或制造签认。',
                         'board_file','pcb',batch=True,stages=('P6','P7','P8','P9')),
+    'send_message': Tool('向本项目其他代理发送信息，stage 用显示编号，P0 为主代理。最多 400 字，仅入信箱，不代表已执行。','stage message','master',full_only=True,stages=('*',)),
+    'followup_task': Tool('沿用目标工序会话追加任务，运行中的后台任务只收消息，建议传 active_jobs 的 id 和 revision 限定版本。最多 400 字。','stage task id? revision?','master',full_only=True),
     'delegate': Tool('按 stage_directory 显示编号派工，等待工序答复。','stage task','master',full_only=True),
     'delegate_background': Tool('将只读分析入队，任务编号不代表完成。','stage task','master',full_only=True),
     'memory_search': Tool('records 跨工序搜索项目生效记录，按 ref 用 lookup_record 核对。changes、notes、turns 只查本代理可见历史；仅 turns 支持消息 id。offset 从 0 开始。',
@@ -36,9 +39,9 @@ TOOLS = {
                            'manifest ref x y','P6'),
     'find_lessons': Tool('检索本工序的历史经验。','query',batch=True),
     'save_lesson': Tool('从已闭环变更保存工序经验。','id topic condition method exception evidence'),
-    'shared_status': Tool('读取共享记录、变更和待复核状态。',group='shared',batch=True),
-    'lookup_record': Tool('读取共享记录，省略 version 时取当前版本。','key version?','shared',batch=True),
-    'publish_record': Tool('首次发布共享记录。','key value evidence','shared'),
+    'shared_status': Tool('列出共享记录和变更。清单省略正文时用 lookup_record 按编号读取，重复列出清单不会补全正文。',group='shared',batch=True),
+    'lookup_record': Tool('按已有记录编号读取，省略 version 时取当前版本。不得用待生成的文件路径查询。','key version?','shared',batch=True),
+    'publish_record': Tool('首次发布共享记录。key 限 1–80 个字母、汉字、数字、下划线、点或短横线，不用空格。已有记录用 request_change。value 和 evidence 各限 3000 字。','key value evidence','shared'),
     'cite_record': Tool('引用已核验的当前版本。','key version evidence','shared'),
     'request_change': Tool('提出变更，未经批准不生效。','key version value reason evidence','shared'),
     'review_output': Tool('记录对受影响输出的复核。','id key evidence','shared'),
@@ -113,8 +116,12 @@ def available(project,stage,names,scope,readonly):
 
 
 def parameters(name,inputs=None):
+    if name==questions.NAME:
+        return questions.parameters()
     if name=='engineering_decide':
         return decide_args.parameters()
+    if name=='engineering_search':
+        return search_args.parameters()
     if name in REFERENCE_FIELDS:
         return reference_schema(name)
     if name not in TOOLS:
@@ -152,6 +159,9 @@ def parameters(name,inputs=None):
                 field['enum']=['source','canvas']
             elif name=='generate_schematic':
                 field['maxLength']=32000
+            elif name in ('send_message','followup_task'):
+                field['maxLength']={'stage':16,'id':32,'revision':16}.get(key,400)
+                field['minLength']=1
             elif key=='task':
                 field['maxLength'] = 8000
             elif TOOLS[name].handler in ('skill','agent'):
@@ -160,15 +170,23 @@ def parameters(name,inputs=None):
                 field['minLength'] = 1
             elif name in SHARED or name=='save_lesson':
                 field['maxLength'] = 80 if key=='key' else 3000
+                if name=='publish_record' and key=='key':
+                    field.update(description='记录编号，不能填目录或文件路径。工序自动决定输出文件。')
         properties[key] = field
     return dict(type='object',properties=properties,required=required,additionalProperties=False)
 
 
 def validate(name,args,schema=None):
     """Return the validated execution arguments without changing the model's input."""
-    spec = schema if schema is not None else parameters(name)
+    if name==questions.NAME:
+        return questions.validate(args,omit_invalid_recommendation=True)
     if name=='engineering_decide':
-        args = decide_args.normalize(args)
+        # The decision validator checks the selected mode, then encodes the
+        # executor's private envelope. It is not a model-facing field.
+        return decide_args.normalize(args)
+    if name=='engineering_search':
+        return search_args.normalize(args)
+    spec = schema if schema is not None else parameters(name)
     validate_fields(name,args,spec,TOOLS[name].fields)
     if name=='memory_search' and 'id' in args and args['kind']!='turns':
         raise InvalidArguments('只有 turns 可指定消息 id')

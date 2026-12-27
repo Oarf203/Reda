@@ -1,4 +1,4 @@
-"""Local, cross-process model cooldowns and explicit probe observations."""
+"""Local cooldowns and observed native capabilities shared across processes."""
 import hashlib
 import json
 import math

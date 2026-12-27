@@ -125,7 +125,7 @@ function editProvider(name = '') {
     el('option','文本 JSON',protocol).value='text';
     const native=el('option','原生 Function Calling',protocol);native.value='native';
     const adaptive=el('option','自动 · 参考最近一次模型检测',protocol);adaptive.value='auto';
-    el('small','若本机最近一次「检测模型」在 24 小时内确认了原生调用，自动模式优先使用原生单调用。否则先用文本 JSON，格式错误时本轮可转原生。不会自动检测。重试可能计费。',limits);
+    el('small','DeepSeek 官方 Flash 和 V4 Pro 在自动模式下优先使用原生函数，工具轮关闭思考，避免回传内部推理。旧版 DeepSeek Responses 的默认文本配置会按原生模式打开，可重新选文本 JSON 保存。其他自动配置沿用最近 24 小时的原生检测结果，未检测时先用文本 JSON。临时故障至多重试两次，断流时可改用非流式，重试可能计费。',limits);
     const batch=el('select','',el('label','原生工具调用方式',limits));
     batch.name='batch_reads';
     el('option','每次一个（兼容模式）',batch).value='false';
@@ -148,7 +148,7 @@ function editProvider(name = '') {
     providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,routing.parentNode,limits,$('#provider-actions'));
     el('small','按任务路由还需匹配窗口、批量读取设置和执行预算。连接测试仅使用所选配置。',routing.parentNode);
     el('small','仅当前问题时不调用工具。备用模型须使用相同数据范围、工具模式和单价。按任务优先使用时还须匹配协议、窗口、批量读取和预算。临时不可用时最多切换一次。',backup.parentNode);
-    for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（可选）',0,10000000]]){
+    for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（主代理含派工，可选）',0,10000000]]){
       const input=el('input','',el('label',title,limits));
       Object.assign(input,{name:key,type:'number',min,max,step:1});
     }

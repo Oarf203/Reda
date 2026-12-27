@@ -58,6 +58,9 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         if name not in allowed or not contracts.in_scope(name,scope):
             raise security.AccessDenied('当前代理或外发范围不允许使用此工具')
         args = contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
+        if name=='ask_user_question':
+            from . import dialogue, continuations
+            return dialogue.propose(project,stage,args['questions'],context,scope,continuations._inputs)
         if control is not None:
             hit = control.lookup(name,args,snapshot)
             if hit is not None:
@@ -92,9 +95,16 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                 with security.guard(project,stage,security.classify(name),name,args):
                     return agent_tasks.run(project,name,args,invoke,snapshot,run.deadline,budget.remaining-1)
             data = contracts.agent_tools.execute(project,stage,name,args,snapshot,directory)
+            if name=='engineering_progress' and control:
+                prior = control.progress(data)
+                if prior:
+                    return prior
             if name.startswith('evidence_') or readonly:
                 return data
             return agent_tasks.remember(project,stage,name,data)
+        if name=='send_message':
+            from .mailbox import send
+            return send(project,stage,args,directory)
         if master or name=='memory_search':
             security.authorize(project,stage,security.classify(name),name,args)
         if name == 'memory_search':
@@ -107,7 +117,7 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             return record
         if master:
             number, task = args.get('stage'), args.get('task')
-            if name not in ('delegate','delegate_background') or not isinstance(number, str) or number not in directory or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
+            if name not in ('delegate','delegate_background','followup_task') or not isinstance(number, str) or number not in directory or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
                 raise ValueError('无效的工序派单')
             if directory != stages.catalog.directory(project):
                 raise ValueError('工序顺序已变化，请刷新后重新派单')
@@ -119,29 +129,82 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                 from reda.model.jobs import enqueue
                 queued=enqueue(project,target,task)
                 return dict(queued,stage=number,name=title)
+            from . import assertions, coordination, team_budget
+            from .thread_store import connection
+            from .jobs import reconcile
+            from contextlib import closing
+            if name=='followup_task' and 'delegate' not in allowed:
+                raise security.AccessDenied('同步派工未启用')
+            with closing(connection(project)) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                active = coordination.active_job(db,target)
+                if active:
+                    reconcile(db,project,members=(active['id'],))
+                    active = coordination.active_job(db,target)
+                if not active and name=='delegate':
+                    prior = team_budget.previous_job(db,target,task)
+                    if prior:
+                        return tool_errors.Failure('duplicate_task',f'{number} 本轮已有相同分析任务，未重复执行',
+                                                   stage=number,id=prior['id'],state=prior['state'])
+            if name=='followup_task' and (args.get('id') or args.get('revision')):
+                if not active or active['id']!=args.get('id'):
+                    raise contracts.InvalidArguments('任务已结束或编号不匹配，未发起新任务')
+            if active and name=='followup_task':
+                from .mailbox import send
+                return send(project,stage,dict(stage=number,message=task),directory,active['id'],args.get('revision'))
+            if active:
+                return tool_errors.Failure('busy',f'{number} 已有后台任务，未重复派工',stage=number,
+                                           id=active['id'],state=active['state'])
+            if name=='followup_task':
+                from reda.core.locks import agent_lock, Busy
+                try:
+                    with agent_lock(project,target):
+                        pass
+                except Busy:
+                    from .mailbox import send
+                    return send(project,stage,dict(stage=number,message=task),directory)
+                for agent in (stage,target):
+                    security.authorize(project,agent,'dispatch','delegate',args)
             worker = wake(target,task)
+            steps = worker.get('steps',[])
+            evidence = dict(dispatch_id=worker.get('dispatch_id'),delivery=coordination.delivery(project,target),
+                            observed=sorted(assertions.observed(steps)),
+                            operation_targets={k:assertions.targets(steps,k) for k in ('读取','保存')},
+                            check_results=assertions.check_results(steps))
             from reda.model.recall import brief
             context['shared'] = brief(stage_tools.shared.operate(project,stage),task)
             if worker.get('status')=='unverified':
                 reason = worker.get('reason')
-                code = reason if reason in tool_errors.STOP else 'dispatch_failed'
-                return tool_errors.Failure(code,f'{number} {title} 未完成',stage=number)
-            from . import assertions
-            steps = worker.get('steps',[])
+                code = reason if reason in tool_errors.STOP or reason=='busy' else 'dispatch_failed'
+                if code in ('approval_required','input_required'):
+                    last = (worker.get('steps') or [{}])[-1]
+                    operation = last.get('tool') if last.get('code')==code else None
+                    label = '等待你答复' if code=='input_required' else '等待审批'
+                    detail = ' · '+operation if operation else ''
+                    return tool_errors.Failure(code,f'{number} {title}{detail} {label}',stage=number,
+                                               operation=operation,stage_key=target,**evidence)
+                saved = evidence['operation_targets']['保存']
+                detail = '，已保存 '+ '、'.join(saved)[:240]+'，请保留现有文件' if saved else ''
+                failure = tool_errors.Failure(code,f'{number} {title} 未完成'+detail,stage=number,
+                                              cause=reason,stage_key=target,**evidence)
+                if code=='dispatch_failed':
+                    from .turn_diagnostics import dispatch_detail
+                    hint = dispatch_detail(reason,steps,evidence)
+                    if hint:
+                        failure['hint'] = hint
+                return failure
             # Preserve a bounded finding for the parent chat without nesting the
             # worker's raw transcript (including code fences) in its answer.
             drc = next((s for s in reversed(steps) if s['tool']=='check_drc'),None)
             details = {}
             if drc and drc['status']=='failed':
-                evidence = drc['result'].get('evidence') or {}
-                if evidence.get('check')=='P8-drc' and evidence.get('status')=='fail':
-                    details['drc'] = dict(total=evidence['totalCount'],
-                                          examples=[v['errorType'][:80] for v in evidence['violations'][:3]])
+                proof = drc['result'].get('evidence') or {}
+                if proof.get('check')=='P8-drc' and proof.get('status')=='fail':
+                    details['drc'] = dict(total=proof['totalCount'],
+                                          examples=[v['errorType'][:80] for v in proof['violations'][:3]])
             return {'stage':number,'name':title,'stage_key':target,'provider':worker['provider'],
-                    'observed':sorted(assertions.observed(steps)),
-                    'operation_targets':{k:assertions.targets(steps,k) for k in ('读取','保存')},
-                    'check_results':assertions.check_results(steps), **details,
-                    'answer':worker['answer'].split('\n\n执行回执\n')[0][:1200]}
+                    **evidence, **details,
+                    'answer':worker['answer'].split('\n\n执行回执\n')[0][:900]}
         if name in ('find_device','find_devices'):
             if run.deadline-time.monotonic()<1:
                 raise TimeoutError('本轮已无查料时间')
@@ -157,6 +220,14 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
         if name=='move_candidate':
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot)
+        if name=='publish_record':
+            # Only use locators already disclosed to this stage. The database
+            # still checks uniqueness inside the write transaction.
+            visible = context.get('shared',{})
+            key = args['key']
+            if (any(row['key']==key for row in visible.get('records',[])) or
+                    any(row[0]==key for row in visible.get('record_index',{}).get('heads',[]))):
+                raise stage_tools.shared.RecordExists(f'本轮已有记录 {key}，未重复发布')
         if name=='request_change' and control is not None:
             receipt = stage_tools.execute(project,stage,name,args,turn_id=control.turn_id)
         else:

@@ -79,6 +79,7 @@ def deliverable_index(project, *, states=None):
                 verification = 'current' if current else 'stale'
             result.append(dict(stage=stage, title=names.get(stage, stage), name=file.name,
                                path=relative, bytes=size, sha256=digest, status=status, verification=verification,
+                               signed=verification=='current' and row.get('engineering',{}).get('approval')=='approved',
                                alternate=relative == alternate, versions=versions if status == 'draft' else {}))
     if 'P4' in names:
         from reda.schematic import draft

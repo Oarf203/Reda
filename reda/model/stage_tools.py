@@ -14,6 +14,9 @@ def catalog(stage, project=None, *, unfiltered=False):
     rule = stages.card_for(project,stage)['rule']
     names = registry.stage_names(stage,rule['kind'])
     inputs = list(rule['files'])
+    if stage=='P1' and 'refs/refs.md' in inputs and 'spec.md' not in inputs:
+        # Upstream specifications may be reviewed files without a shared record.
+        inputs.append('spec.md')
     if stage in ('P3','P4','P5'):
         inputs.extend(['design.json','native-schematic.json'])
     if stage=='P2':
@@ -44,6 +47,8 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
     from reda.core import security
     args = registry.validate(name,args)
     resource=name
+    if name=='publish_record':
+        shared.validate_new_key(args['key'])
     if name=='read_input':
         resource=security.safe_path(project,args.get('file','')).relative_to(project.resolve()).as_posix()
     with security.guard(project,stage,security.classify(name),resource,args):
@@ -80,7 +85,7 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
-    if name in ('activate_tools','query_detail'):
+    if name in ('activate_tools','query_detail','ask_user_question'):
         raise registry.InvalidArguments('此工具需要本轮会话')
     if registry.TOOLS[name].group=='search':
         from reda.references import hub
@@ -176,11 +181,20 @@ def request_from(answer):
         value = parse_json(text)
     except json.JSONDecodeError:
         return None
+    # Some gateways wrap a single read in the function-call envelope. Only
+    # these exact shapes are equivalent. Never infer a write or extract prose.
+    if isinstance(value,dict) and (set(value) in ({'name','arguments'},{'tool','arguments'})
+            or set(value)=={'tool','args'} and isinstance(value.get('args'),str)):
+        name = value.get('tool',value.get('name'))
+        if not isinstance(name,str) or name not in registry.BATCH_READS | {'workflow_plan','engineering_decide','engineering_progress','ask_user_question'}:
+            raise ValueError('工具需要标准请求格式')
+        args = value.get('arguments',value.get('args'))
+        value = dict(tool=name,args=parse_json(args) if isinstance(args,str) else args)
     if isinstance(value, dict) and 'tool' in value:
         if set(value)!={'tool','args'} or not isinstance(value['tool'], str) or not isinstance(value.get('args'), dict):
             raise ValueError('代理工具请求格式无效')
         name, args = value['tool'], value['args']
-        if name=='engineering_decide':
+        if name in ('engineering_decide','engineering_search'):
             # Equivalent calls need one signature before turn-level duplicate checks.
             # Leave bad arguments intact for dispatch's scope checks and error receipt.
             try:

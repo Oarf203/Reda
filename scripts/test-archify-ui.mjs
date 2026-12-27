@@ -7,7 +7,7 @@ import {Script} from 'node:vm';
 import {setImmediate as flush} from 'node:timers/promises';
 
 const read=file=>readFileSync(new URL('../ui/'+file,import.meta.url),'utf8');
-const source=['state','tool-progress','archify','chat','workbench'].map(name=>read(name+'.js')).join('\n');
+const source=['state','tool-progress','archify','chat-actions','chat','workbench'].map(name=>read(name+'.js')).join('\n');
 const script=new Script(source+`
 workbench.tabs=workbench.poll=()=>{};
 function select(project,stage=''){

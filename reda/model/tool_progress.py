@@ -30,7 +30,7 @@ class Progress:
             target = args['query'][:80]
         elif name=='read_input' and args.get('file') in inputs:
             target = args['file']
-        elif name in ('delegate','delegate_background') and isinstance(args.get('stage'),str):
+        elif name in ('delegate','delegate_background','send_message','followup_task') and isinstance(args.get('stage'),str):
             target = args['stage'][:12]
         self.emit(number,'running',tool=name,target=target,parallel=parallel,continuation='cursor' in args)
 

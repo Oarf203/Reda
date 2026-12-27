@@ -1,0 +1,29 @@
+.chat-actions {display:grid;gap:10px;margin:10px 2px 2px}
+.chat-actions[hidden] {display:none}
+.chat-action {padding:10px 14px 12px;border:1px solid var(--line);border-radius:var(--radius-m);
+  background:var(--paper,#ffffffc9);color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.chat-action>small,.chat-action-row>small {display:block;color:var(--muted);font-size:12px}
+.chat-action-row:first-child {margin-top:0}
+.chat-action-row:first-child>small {margin-right:auto}
+.chat-actions[aria-busy=true] .chat-action {cursor:progress}
+.chat-actions[aria-busy=true] .chat-action :disabled {opacity:.65;cursor:progress}
+.chat-action h3 {margin:6px 0 4px;font-size:16px;line-height:1.55}
+.chat-action p {margin:4px 0;color:var(--muted);font-size:13px;line-height:1.65}
+.chat-action .chat-task {white-space:pre-wrap}
+.chat-action-row {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.chat-action-row b {color:var(--accent-strong);font-size:13px}
+.chat-action-row button {font-size:13px;max-width:100%;white-space:normal;min-height:32px}
+.chat-action-row button.link {min-height:26px;padding:2px 4px}
+.chat-action-row button[aria-keyshortcuts]::after {content:'Ctrl ↵';margin-left:8px;border:1px solid currentColor;
+  border-radius:var(--radius-s);padding:1px 4px;font-size:11px;opacity:.88;white-space:nowrap}
+.chat-action-row button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.chat-action details {margin:8px 0}
+.chat-action details>div {padding:7px 0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.chat-action details>div span {flex:1 1 200px}
+.chat-action details summary {font-size:13px;font-weight:600;cursor:pointer;color:var(--accent)}
+.chat-action details pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;background:var(--accent-soft);padding:8px 10px;margin:4px 0}
+.chat-action textarea {margin-top:10px;min-height:60px;width:100%;box-sizing:border-box;resize:vertical}
+.chat-action[data-kind=approval] {border-left:4px solid var(--warn)}
+.chat-action[data-kind=review] {border-left:4px solid var(--ok)}
+html[data-wallpaper=ark] .chat-action {border-color:var(--black);box-shadow:2px 2px 0 #0002}
+html[data-wallpaper=ark] .chat-action-row b {background:var(--signal-soft);padding:1px 5px}

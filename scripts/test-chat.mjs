@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {Script} from 'node:vm';
 import {setImmediate as flush} from 'node:timers/promises';
 
-const source=['state','tool-progress','chat','workbench'].map(name=>
+const source=['state','tool-progress','chat-actions','chat','workbench'].map(name=>
   readFileSync(new URL('../ui/'+name+'.js',import.meta.url),'utf8')).join('\n');
 const script=new Script(source+`
 workbench.tabs=workbench.poll=()=>{};
@@ -87,8 +87,14 @@ function fixture(initial=thread(),hooks={}){
     },
     window:{addEventListener(){},__TAURI__:{core:{
       Channel:class {},
-      invoke(action,{project,stage,artifact,updates}){
-        assert.equal(action,'ask_stream');
+      invoke(command,{project,stage,artifact,updates,action}){
+        assert.equal(command,'ask_stream');
+        if(action){
+          const data=action==='chat_respond'?JSON.parse(artifact):artifact;
+          calls.push({action,project,stage,data});
+          ui.actionFrame=frame=>updates.onmessage(frame);
+          return ui.handle(action,project,stage,data);
+        }
         const next=Promise.withResolvers();
         requests.push({...next,project,stage,request:JSON.parse(artifact),frame:frame=>updates.onmessage(frame)});
         return next.promise;
@@ -341,7 +347,7 @@ test('成功后读历史失败，只重读不重发，保留回答和回执，�
   assert.ok(!a.send.disabled);
 });
 
-test('断流即时显示，复查未完成或失败时只准重读，核对成功才可重试',async()=>{
+test('工具开始后进程异常退出，没有可信断点时禁止整轮重发',async()=>{
   const ui=fixture();
   const a=await ui.open();
   a.question.input('模拟请求');
@@ -355,9 +361,30 @@ test('断流即时显示，复查未完成或失败时只准重读，核对成�
   assert.ok(a.retry.hidden&&!a.reload.hidden);
   a.question.input('后续输入');
   ui.handle=null;await a.reload.click();
-  assert.ok(!a.retry.hidden&&!a.retry.disabled);
+  assert.ok(a.retry.hidden&&a.retry.disabled);
   assert.equal(a.question.value,'后续输入');
   assert.equal(ui.requests.length,1);
+});
+
+test('中断重试绑定最后一轮，保留新草稿并清理遗留的流式片段',async()=>{
+  const data=thread(1,[turn(7)]);
+  data.retry_turn=7;
+  const ui=fixture(data),a=await ui.open();
+  a.question.input('保留此草稿');
+  const resume=a.messages.querySelector('.chat-resume');
+  assert.ok(!resume.hidden&&!resume.disabled);
+  const sent=resume.click();resume.onclick();await flush();
+  assert.equal(ui.requests.length,1);
+  assert.equal(ui.requests[0].request.retry_turn,7);
+  ui.requests[0].frame({delta:'残留内容'});
+  ui.requests[0].frame({delta:'',reset:true});
+  assert.doesNotMatch(a.messages.textContent,/残留内容/);
+  const done=turn(8,{question:'重试',answer:'成功',outcome:{prior_steps:1,resumed_from:7}});
+  ui.current=thread(1,[turn(7),done]);
+  ui.requests[0].resolve(done);await sent;
+  assert.ok(resume.hidden);
+  assert.match(a.messages.textContent,/接续 #7/);
+  assert.equal(a.question.value,'保留此草稿');
 });
 
 test('工序或项目标识不匹配的当前段和归档段不展示，刷新后可以继续输入',async()=>{
@@ -410,4 +437,135 @@ test('工序交付刷新只在收到工具步骤或可继续的回复时触发�
     assert.equal(ui.requests.length,1);
     assert.equal(ui.progress.at(-1).failed,false);
   }
+});
+
+test('询问卡片分页、多选、暂缓与自填独立于输入草稿，双击仅提交一次',async()=>{
+  const data=thread(1,[turn(1)]);
+  data.pending=[{id:'unique',kind:'question',agent:'P0',delegated:true,turn:1,route:'local',
+    task:'需求',questions:[{id:'q1',question:'采集方式？',recommended:'按需',reason:'带宽',
+      options:[{label:'按需',description:'只读最新值'},{label:'连续'}]},
+    {id:'q2',question:'接口？',multi:true,options:[{label:'USB'},{label:'SPI'}]},
+    {id:'q3',question:'补充要求？'}]}];
+  const ui=fixture(data),view=await ui.open();
+  view.question.input('新任务');
+  const press=text=>view.messages.button(text).click();
+  press('按需 · 推荐');press('USB');press('SPI');press('稍后再答');press('继续回答');
+  assert.ok(view.messages.button('✓ USB'));
+  press('下一题');
+  const field=view.messages.querySelector('.chat-actions').querySelector('textarea');
+  field.input('只评估，不写入');
+  assert.equal(ui.calls.length,1);
+  const response=Promise.withResolvers();
+  ui.handle=async action=>action==='chat_respond'?response.promise:thread();
+  const submit=view.messages.button('提交并继续');
+  const sent=submit.click();submit.onclick();
+  assert.ok(submit.disabled&&field.disabled);
+  assert.equal(view.messages.querySelector('.chat-actions').attrs['aria-busy'],'true');
+  assert.equal(ui.calls.length,2);
+  assert.equal(ui.calls[1].stage,'P0');
+  assert.deepEqual(ui.calls[1].data,{id:'unique',answers:{q1:{selected:[0]},q2:{selected:[0,1]},q3:{text:'只评估，不写入'}}});
+  ui.actionFrame({tool_progress:{number:1,phase:'running',tool:'publish_record'}});
+  assert.match(view.outgoing.textContent,/发布共享记录/);
+  ui.actionFrame({tool_progress:{number:1,phase:'finished',status:'completed',ms:37}});
+  assert.match(view.outgoing.textContent,/37 ms/);
+  response.resolve({});await sent;
+  assert.ok(view.outgoing.hidden);
+  assert.equal(view.question.value,'新任务');
+  assert.equal(view.messages.querySelector('.chat-actions').hidden,true);
+});
+
+test('只用实时待办生成审批按钮，预览按文本显示，拒绝只提交指纹和决定',async()=>{
+  const data=thread(1,[turn(1,{answer:'仅允许本次并继续',steps:[{tool:'publish_record',status:'error',
+    code:'approval_required',result:{preview:'不可执行'}}]})]);
+  const ui=fixture(data);
+  let view=await ui.open();
+  assert.ok(!view.messages.button('仅允许本次并继续'));
+  data.pending=[{kind:'approval',id:'trusted',agent:'P0',action:'project',state:'pending',
+    digest:'abcdef',resource:'publish_record',route:'local',turn:1,expires:12345,
+    preview:{kind:'record',path:'spec.md',content:'<span>拟写入</span>'}}];
+  view=await ui.open();
+  assert.ok(view.messages.textContent.includes('<span>拟写入</span>'));
+  ui.handle=async action=>action==='chat_respond'?{rejected:true}:thread();
+  await view.messages.button('拒绝').click();
+  assert.deepEqual(ui.calls.at(-2).data,{id:'trusted',choice:'rejected',digest:'abcdef'});
+  assert.equal(ui.requests.length,0);
+});
+
+test('按任务外发只在服务端确认的云端模型卡片上显示，其他审批保留单次',async()=>{
+  for(const [action,grant,choice] of [['cloud',true,'task'],['cloud',true,'once'],['cloud',false,'once'],['project',true,'once']]){
+    const data=thread(1,[turn(1)]);
+    const scoped=action==='cloud'&&grant;
+    data.pending=[{kind:'approval',id:'trusted',agent:'project',action,state:'pending',task_allowed:grant,
+      digest:'abcdef',resource:'fixture',route:'test',turn:1,expires:12345,policy:'可能产生费用'}];
+    const ui=fixture(data),view=await ui.open();
+    const task=view.messages.button('允许本次任务并继续');
+    assert.equal(!!task,scoped);
+    if(scoped)assert.match(view.messages.textContent,/至任务结束/);
+    const one=view.messages.button(scoped?'仅允许这次请求':'仅允许本次并继续');
+    assert.ok(one);
+    ui.handle=async action=>action==='chat_respond'?{}:thread();
+    await (choice==='task'?task:one).click();
+    assert.deepEqual(ui.calls.find(c=>c.action==='chat_respond').data,{id:'trusted',choice,digest:'abcdef'});
+  }
+});
+
+test('推荐项快捷键仅限问题卡片，刷新不打断阅读，撤回取消操作可保留自填草稿',async()=>{
+  const data=thread(1,[turn(1)]);
+  data.pending=[{id:'question1',kind:'question',agent:'project',turn:1,route:'local',
+    questions:[{id:'q1',question:'采集方式？',recommended:'按需',reason:'带宽',options:[{label:'按需'},{label:'逐帧'}]}]}];
+  const ui=fixture(data),view=await ui.open();
+  const panel=()=>view.messages.querySelector('.chat-action');
+  view.messages.scrollTop=42;
+  await view.reload.onclick();
+  assert.equal(view.messages.scrollTop,42);
+  panel().button('自定义').click();
+  panel().querySelector('textarea').input('待评估');
+  panel().button('取消询问').click();
+  panel().button('返回').click();
+  assert.equal(panel().querySelector('textarea').value,'待评估');
+  assert.equal(ui.calls.filter(c=>c.action==='chat_respond').length,0);
+  data.pending[0].id='question2';
+  await view.reload.onclick();
+  const key={key:'Enter',ctrlKey:true,preventDefault(){},stopPropagation(){}};
+  panel().onkeydown({...key,isComposing:true});
+  assert.equal(ui.calls.filter(c=>c.action==='chat_respond').length,0);
+  ui.handle=async action=>action==='chat_respond'?{}:thread();
+  panel().onkeydown(key);
+  await flush();
+  assert.deepEqual(ui.calls.find(c=>c.action==='chat_respond').data,{id:'question2',answers:{q1:{selected:[0]}}});
+  assert.equal(ui.requests.length,0);
+});
+
+test('自主写入后立即出现人工评审入口，审批续跑在对话里只显示一次原问题',async()=>{
+  const ui=fixture(thread(),{
+    refreshDeliverables:async project=>{
+      ui.api.folders.get(project).data={stages:[{id:'P0',rule:{files:['spec.md']}}],
+        deliverables:[{stage:'P0',path:'spec.md',verification:'unverified'}]};
+    }
+  });
+  const view=await ui.open('A','P0');
+  view.question.input('准备规格');
+  const sent=view.send.click();
+  const reply=turn(1,{question:'准备规格',steps:[step]});
+  ui.current=thread(1,[reply]);
+  ui.requests[0].resolve(reply);await sent;
+  assert.ok(view.messages.button('查看全文与签认'));
+  ui.current.turns.push(turn(2,{question:'准备规格',outcome:{approved_turn:1}}));
+  await view.reload.onclick();
+  assert.equal(view.messages.textContent.split('准备规格').length,2);
+  assert.match(view.messages.textContent,/已批准操作，接续 #1/);
+});
+
+test('区分派单来源和当时记录，迟到的团队用量更新原位置',async()=>{
+  const data=thread(1,[turn(12,{created:'2026-12-26T02:13:27Z',outcome:{source:'background'},
+    usage:{run_tokens:100,team_tokens:100}})]);
+  data.messages=[{sender:'project',body:'核对接口',received:null}];
+  const ui=fixture(data),view=await ui.open();
+  assert.match(view.messages.textContent,/主代理派工 · 后台只读 · #12/);
+  assert.match(view.messages.textContent,/当时记录/);
+  assert.match(view.messages.textContent,/来自 主代理 · 待接收/);
+  assert.doesNotMatch(view.messages.textContent,/你 · #12/);
+  data.turns[0].usage.team_tokens=133;
+  await view.reload.onclick();
+  assert.match(view.messages.textContent,/含派工共 133 tokens/);
 });

@@ -16,7 +16,16 @@ FAMILIES = {
     'plan': ('task_', r'计划|继续|恢复|续跑|任务'),
     'reference': ('reference_', r'参考|检索|搜|查|对标|手册'),
     'skills': ('skill_', r'技能|插件|skill|^\s*/'),
+    'evidence': ('evidence_', r'证据|回执|历史|复查|复核|核对|验证|回读|追溯|evidence'),
 }
+
+
+def answer_only(question):
+    """Respect an explicit request for a plain reply even in a tool-enabled profile."""
+    from .turn_diagnostics import question_kind
+    text = (question or '').strip()
+    return bool(question_kind(text) or re.fullmatch(r'[。.…？?！!]+',text) or
+                re.match(r'^(?:请)?(?:(?:不要|不用|无需|禁止)(?:使用|调用)(?:任何)?工具|只(?:要|需)?(?:回答|解释|回复)(?:一下|原因)?)(?:[，,。！!\s]|$)',text))
 
 
 def menus(eligible, question):

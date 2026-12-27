@@ -286,7 +286,11 @@ async function securityCenter(page='审批',workspace=false){
           el('p',item.agents.map(who).join('、'),details);
         }
         if(item.once_only)el('small','仅限此次请求，内容变化须重新审批。',row);
-        if(item.action==='cloud')el('small','授权后可外发以上范围的数据，可能产生费用。',row);
+        if(item.action==='cloud'){
+          el('small','授权后可外发以上范围的数据，可能产生费用。',row);
+          if(item.task?.startsWith('chat:')&&['pending','task'].includes(item.state))
+            el('small','本任务仅限当前代理按上述范围多次调用模型，最长 30 分钟。新消息需要另行授权。',row);
+        }
         if(item.covered_by)el('small','由同资源项目授权覆盖。撤销项目授权也会取消此断点。',row);
         else if(item.state!=='pending')el('small','撤销会中断运行中的任务，其他有效授权保留。',row);
         el('small',`指纹 ${item.digest.slice(0,12)} · 到期 ${new Date(item.expires*1000).toLocaleString()}`,row);
@@ -358,6 +362,13 @@ async function securityCenter(page='审批',workspace=false){
       mode.onchange=()=>{
         rules.hidden=mode.value!=='custom';
         help.textContent=modeImpact[mode.value]+' 云端外发须单独授权，候选副本仍按版本单次审批。';
+        const global=state.policies.find(p=>p.project==='*'&&p.agent==='*');
+        if(scope.value!=='global'&&mode.value==='auto'&&global&&global.mode!=='auto'){
+          const effect=global.mode==='custom'?JSON.parse(global.rules||'{}').project||'ask':
+            global.mode==='read'?'deny':'ask';
+          if(effect!=='allow')help.textContent='全局'+policyModes[global.mode]+'策略优先。项目变更'+
+            (effect==='deny'?'已被禁止。':'仍需审批，已有授权除外。')+' 保存为自主模式不会解除该限制。';
+        }
         preview();
       };
       scope.onchange=fill;fill();

@@ -20,12 +20,22 @@ def _native(project, board, snapshot):
     return dict(result, source=board['source'], snapshot=model['snapshot'], inputs=inputs)
 
 
+def _revision(report,native):
+    return fingerprint([report['revision'],native])
+
+
+def current_revision(project,snapshot):
+    """Same inputs as a project review without an optional board or DRC."""
+    report = progress.report(project,mode='manufacturing',snapshot=snapshot)
+    return _revision(report,dict(status='UNVERIFIED'))
+
+
 def review(project, params, snapshot):
     if project is None or set(params)-{'revision','board'}:
         raise ValueError('只接受上次复核的 revision 和可选 board 版本')
     report = progress.report(project,mode='manufacturing',snapshot=snapshot)
     native = _native(project,params['board'],snapshot) if 'board' in params else dict(status='UNVERIFIED')
-    revision = fingerprint([report['revision'],native])
+    revision = _revision(report,native)
     stale = 'revision' in params and params['revision'] != revision
     cards = []
     stages = {s['key']:s for s in report['stages']}

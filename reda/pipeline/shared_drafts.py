@@ -60,7 +60,7 @@ def managed_bytes(project, owner, relative):
         db.row_factory = sqlite3.Row
         rows = db.execute('''SELECT * FROM records AS r WHERE owner=? AND version=(
             SELECT max(version) FROM records WHERE key=r.key) ORDER BY key''',(owner,)).fetchall()
-        content = render(owner,rows)
+        content = _recorded_content(owner,rows,manifest[0])
         file = checked_path(project,relative)
         if rows and sha(content)==manifest[0] and file.is_file() and file.read_bytes()==content:
             return content
@@ -93,7 +93,7 @@ def _cell(text):
     return text
 
 
-def render(owner, rows):
+def render(owner, rows, *, legacy=False):
     template = templates.builtin_for(owner)
     title = template['name'] if template else ('项目' if owner == 'project' else '工序 ' + owner)
     if owner == 'P5':
@@ -104,13 +104,20 @@ def render(owner, rows):
             table.writerow([_cell(r['key']), r['version'], owner, _cell(r['value']),
                             _cell(r['evidence']), '草稿，未签核'])
         return output.getvalue().encode('utf-8-sig')
-    lines = [f'# {title}草稿 · 待人工复核，未签核', '']
+    status = '待人工复核，未签核' if legacy else '生成时未签核，当前签认状态请查同版工序记录'
+    lines = [f'# {title}草稿 · {status}', '']
     for r in rows:
         # The references reader treats every non-heading line in spec.md as
         # a requirement. Keep attribution separate from acceptance criteria.
         lines.extend([f"## {_markdown(r['key'])} · v{r['version']} · 共享记录 {owner}",
                       '', '### 依据：' + _markdown(r['evidence']), '', '- ' + _markdown(r['value']), ''])
     return '\n'.join(lines).encode('utf8')
+
+
+def _recorded_content(owner,rows,digest):
+    # Preserve AH.1 byte identity until a later, authorized publication.
+    current = render(owner,rows)
+    return current if sha(current)==digest else render(owner,rows,legacy=True)
 
 
 def _destination(project, owner, previous, old_rows):
@@ -125,7 +132,7 @@ def _destination(project, owner, previous, old_rows):
             continue
         # The database can arrive with an imported project. Its hash alone
         # must not authorize replacement of arbitrary user content.
-        expected = render(owner, old_rows)
+        expected = _recorded_content(owner,old_rows,previous['sha256'])
         if (sha(expected) == previous['sha256'] and path.stat().st_size == len(expected)
                 and path.read_bytes() == expected):
             return name, path, expected

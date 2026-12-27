@@ -25,6 +25,8 @@ WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','libr
 
 
 def classify(name):
+    if name in ('send_message','followup_task'):return 'dispatch'
+    if name=='ask_user_question':return 'analysis'
     if name=='review_preview':return 'read'
     if name=='review_submit':return 'check'
     if name=='archify_preview':return 'analysis'
@@ -110,6 +112,13 @@ def retire_project(project):
     """A new project reusing this path must not inherit grants. Keep audit history."""
     path = key(project)
     with database() as db:
+        for table in ('question_frames','question_answers'):
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                db.execute('DELETE FROM '+table+' WHERE project=?',(path,))
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inference_frames'").fetchone():
+            db.execute('DELETE FROM inference_frames WHERE project=?',(path,))
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plan_observations'").fetchone():
+            db.execute('DELETE FROM plan_observations WHERE project=?',(path,))
         db.execute("""UPDATE approvals SET state='invalidated' WHERE project=?
                       AND state IN ('pending','once','task','project')""", (path,))
         db.execute('DELETE FROM policy WHERE project=?', (path,))
@@ -300,15 +309,15 @@ def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
                 effect='allow'
         log(db,project,agent,action,resource,effect)
     if effect=='ask':
-        raise ApprovalRequired(f'待审批，请在安全中心处理后重试：{action} · {resource}', approval_id=approval_id)
+        raise ApprovalRequired(f'待审批：{action} · {resource}', approval_id=approval_id)
     if effect!='allow':
         raise AccessDenied(f'策略拒绝或已停止：{action} · {resource}')
     return current
 
 
 @contextmanager
-def guard(project,agent,action,resource='',payload=None):
-    epoch=authorize(project,agent,action,resource,payload)
+def guard(project,agent,action,resource='',payload=None,*,task=''):
+    epoch=authorize(project,agent,action,resource,payload,task=task)
     outcome='error'
     try:
         if action!='read':ensure(epoch)
@@ -330,13 +339,17 @@ def _policy(mode,rules):
 def _affected(db,scope,policy,epoch,now):
     """Compare the effective rules for each live actor, including inherited rules."""
     path,agent=scope
-    rows=db.execute("""SELECT a.id,a.project,a.action,a.resource,a.agent,g.agent AS member
+    rows=db.execute("""SELECT a.id,a.project,a.action,a.resource,a.agent,a.state,a.task,g.agent AS member
         FROM approvals a LEFT JOIN approval_agents g ON a.id=g.approval
         WHERE a.epoch=? AND a.expires>? AND a.state IN ('pending','once','task','project')
         AND (?='*' OR a.project=?) AND (?='*' OR COALESCE(g.agent,a.agent)=?)""",
         (epoch,now,path,path,agent,agent))
     by_actor={}
     for row in rows:
+        if row['state']=='task' and row['action']=='cloud' and row['task'].startswith('chat:'):
+            # Preview and apply the same invalidations, even when both rules ask.
+            yield row['id'],row['member']
+            continue
         actor=row['project'],row['member'] or row['agent']
         if actor not in by_actor:
             old=_policies(db,*actor)
@@ -372,6 +385,13 @@ def _save_policy(db,path,agent,args,epoch,now,preview):
     mode,rules=policy
     db.execute('INSERT OR REPLACE INTO policy VALUES(?,?,?,?)',(path,agent,mode,json.dumps(rules,sort_keys=True)))
     db.execute('INSERT INTO policy_changes VALUES(?,?,?)',(epoch+1,path,agent))
+    # Only a policy change in a different project is unconditionally unrelated.
+    # Delegated questions inherit their parent's policy in the same project.
+    if path!='*':
+        for table in ('question_frames','question_answers'):
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                db.execute('UPDATE '+table+' SET epoch=epoch+1 WHERE epoch=? AND project<>? AND expires>?',
+                           (epoch,path,now))
     # A project-wide creation grant can lose one stage without losing the others.
     db.executemany('DELETE FROM approval_agents WHERE approval=? AND agent=?',
                    ((ident,member) for ident,member in affected if member))

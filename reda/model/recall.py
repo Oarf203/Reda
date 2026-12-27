@@ -330,11 +330,21 @@ def encode_context(context, limit=10000):
                 hi = mid - 1
         return {'excerpt':raw[:lo], 'truncated':True}
 
-    budgets = {'id':32,'project':120,'status':36,'operation_index':4000,'facts':FACT_BUDGET,
+    def latest_answers(rows, room):
+        # Keep complete questions with their answers. A prefix can silently
+        # discard the user's latest correction after a few clarification rounds.
+        recent = []
+        for row in reversed(rows):
+            if len(encode([row,*recent]))>room:
+                break
+            recent.insert(0,row)
+        return recent
+
+    budgets = {'id':32,'project':120,'status':36,'tool_error':160,'inbox':1350,'active_jobs':520,'user_inputs':3500,'operation_index':4000,'facts':FACT_BUDGET,
                'receipts':1350,'current_draft':560,'requires':150,'progress':350,
                'evidence':1050,'handoff':1100,'shared':1900,
                'record_index':850,'part_history':910,
-               'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':650,
+               'capabilities':950,'stage_directory':600,'stages':360,'late_receipts':1200,
                'checkpoint':550,'history_hits':420,'suggested_skills':480}
     values = dict(context)
     capabilities = values.get('capabilities')
@@ -379,6 +389,8 @@ def encode_context(context, limit=10000):
                     values[key] = summary
             if key == 'operation_index':
                 section = _fit_operations(values[key], min(room, budget))
+            elif key=='user_inputs':
+                section = latest_answers(values[key],min(room,budget))
             elif (key=='receipts' and isinstance(values[key],list) and values[key]
                   and isinstance(values[key][0],dict)):
                 # An escaped JSON prefix may cut off the continuation.
@@ -402,7 +414,7 @@ def encode_context(context, limit=10000):
         if key in ('facts','operation_index'):
             continue
         room = limit - len(encode(packed)) + len(encode(packed[key]))
-        packed[key] = fit(values[key],room)
+        packed[key] = latest_answers(values[key],room) if key=='user_inputs' else fit(values[key],room)
     return encode(packed)
 
 

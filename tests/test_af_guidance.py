@@ -1,11 +1,13 @@
 """Offline regression: first-turn questions, rejected arguments and safe fallback."""
 import io
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 from reda.engine import operations
 from reda.engine.dashboard import dashboard
@@ -88,11 +90,81 @@ class TurnGuidance(unittest.TestCase):
             self.assertTrue(self.ask(question)['answer'].startswith('仍需讨论'))
         self.assertEqual(self.http.call_count,6)
 
+    def test_layered_application_uses_one_matching_plan_only_on_first_turn(self):
+        q = '我想要一块高速六层板的四轴无人机飞控'
+        plan = text_call('workflow_plan',dict(text=q))
+        self.http.side_effect = [stream(plan),stream(plan),stream('已有对话，继续分析')]
+        result = self.ask(q)
+        self.http.assert_called_once()
+        step, = result['steps']
+        self.assertTrue(step['matches_question'])
+        self.assertEqual(step['status'],'completed')
+        summary = result['answer'].split('执行回执')[0]
+        for item in ('六层','接口','电压','尺寸'):
+            self.assertIn(item,summary)
+        self.assertNotIn('reason',result)
+        self.assertTrue(self.ask(q)['answer'].startswith('已有对话'))
+        self.assertEqual(self.http.call_count,3)
+
+    def test_failed_followup_keeps_questions_and_safe_category_without_replay(self):
+        q = Q+'，请比较两个方案'
+        def events(data):
+            body = io.BytesIO(data)
+            body.headers = {'Content-Type':'text/event-stream'}
+            return body
+        for code,summary,err in [
+            ('stream_interrupted','结束标记',events(b'data: {"type":"response.output_text.delta","delta":"private"}\n\n')),
+            ('incomplete','未完整',events(b'data: {"type":"response.incomplete"}\n\n')),
+            ('response_format','格式',events(b'data: private\n\n')),
+            ('provider_error','错误事件',events(b'data: {"type":"error","message":"private"}\n\n')),
+            ('empty','正文',stream('')),
+            ('http','HTTP 400',HTTPError('https://private.invalid',400,'private',{},None)),
+            ('timeout','超时',URLError(TimeoutError('private'))),
+            ('connection','连接断开',ConnectionResetError('private')),
+            ('connection','连接断开',IncompleteRead(b'private')),
+            ('http','HTTP 429',HTTPError('https://private.invalid',429,'private',{},None)),
+            ('unknown','原因未确定',ValueError('private HTTP 400')),
+        ]:
+            # This matrix checks the terminal report once retries are exhausted.
+            with self.subTest(code=code), patch('reda.model.request_recovery._delay',return_value=None):
+                self.http.reset_mock()
+                self.http.side_effect = [stream(text_call('workflow_plan',dict(text=q))),err]
+                result = self.ask(q)
+                self.assertEqual(self.http.call_count,2)
+                self.assertEqual(result['reason'],'model_error')
+                self.assertEqual(result['status'],'unverified')
+                self.assertEqual([s['tool'] for s in result['steps']],['workflow_plan'])
+                answer = result['answer'].split('执行回执')[0]
+                for fragment in ('供电', '待确认', '中断', summary):
+                    self.assertIn(fragment,answer)
+                event = self.events('request_error')[0]
+                self.assertEqual(event['code'],code)
+                self.assertIn(summary,event['summary'])
+                self.assertGreaterEqual(event['ms'],0)
+                self.assertNotIn('private',str((result,event)))
+
+    def test_unrelated_plan_is_not_reported_on_interruption(self):
+        self.http.side_effect = [stream(text_call('workflow_plan',dict(text=Q))),TimeoutError(),TimeoutError(),TimeoutError()]
+        result = self.ask('请分析这份设计')
+        self.assertEqual(result['reason'],'model_error')
+        self.assertNotIn('待确认',result['answer'].split('执行回执')[0])
+
+    def test_native_failed_followup_hides_rejected_call_and_keeps_plan(self):
+        self.profile.update(protocol='chat',stream=False,tool_mode='native')
+        q = '我想要一块四层板的工业控制器并保存'
+        self.http.side_effect = [native('one',dict(mode='wish',text=q)),native('',dict(private='private'))]
+        result = self.ask(q)
+        self.assertEqual(self.http.call_count,2)
+        self.assertEqual(self.events('request_error')[0]['code'],'tool_call')
+        self.assertIn('待确认',result['answer'].split('执行回执')[0])
+        self.assertNotIn('private',str(result))
+
     def test_narrow_clarification_uses_local_labels_only(self):
         step = dict(tool='workflow_plan',status='completed',matches_question=True,
                     result=dict(next_questions=[dict(field='function',question=BAD)]))
         self.assertNotIn(BAD,turn_guidance.clarification(Q,{},[step]))
-        for text in ('不要反问，直接做开发板','继续做板子','做一个六层开发板并查器件',Q+'，保存','派给原理图工序'):
+        for text in ('不要反问，直接做开发板','继续做板子','做一个六层开发板并查器件',Q+'，保存','派给原理图工序',
+                     '我想要一块高速六层板的控制器并保存','我想要一块六层板的控制器，直接画图','我需要一块四层板的报价'):
             self.assertIsNone(turn_guidance.clarification(text,{},[step]))
         for ctx in (dict(drawing='current'),dict(shared=dict(record_count=1)),dict(progress={'P1':'done'})):
             self.assertIsNone(turn_guidance.clarification(Q,ctx,[step]))
@@ -112,6 +184,33 @@ class TurnGuidance(unittest.TestCase):
         self.assertEqual(diag['extra'],1)
         self.assertEqual(diag['types'],dict(text='string',mode='string'))
         self.assertNotIn('private',str(diag))
+
+    def test_mixed_wish_uses_first_reply_without_parameter_retry(self):
+        self.http.side_effect = [stream(text_call('engineering_decide',dict(mode='wish',params={'text':Q})))]
+        result = self.ask()
+        self.http.assert_called_once()
+        step, = result['steps']
+        self.assertEqual(step['status'],'DRAFT')
+        self.assertIn('六层',result['answer'])
+        prompt = self.sent()[0]['input'][0]['content']
+        line, = [row for row in prompt.splitlines() if row.startswith('engineering_decide(')]
+        self.assertIn('engineering_decide(mode ',line)
+        self.assertNotIn('params',line)
+        self.assertFalse(self.events('tool_diagnostic'))
+
+    def test_followup_preflight_with_string_or_object_reaches_evaluator(self):
+        q = 'ESP32-S3，USB、摄像头、调试口、无线、扩展排针，成本上限400'
+        body = {'design':{'text':q}}
+        for inner in (encode(body),body):
+            self.http.side_effect = [stream(text_call('engineering_decide',dict(mode='knowledge',params=inner))),
+                                     stream('请确认 USB 供电电压。')]
+            result = self.ask(q)
+            step, = result['steps']
+            self.assertEqual(step['result']['mode'],'knowledge')
+            self.assertFalse(step['result']['authorized'])
+            self.assertNotIn('code',step)
+            self.assertNotIn('只允许一次更正',self.sent()[-1]['input'][0]['content'])
+        self.assertFalse(self.events('tool_diagnostic'))
 
     def test_repeated_invalid_never_replays_or_loops(self):
         self.http.side_effect = [stream(text_call('engineering_decide',args))
@@ -181,3 +280,15 @@ class TurnGuidance(unittest.TestCase):
         safe = operations._audit_detail('tool_diagnostic',data)
         self.assertEqual(safe,dict(mode='text',tool='lookup_record',extra=2,missing=['key'],types=dict(version='integer')))
         self.assertNotIn('private',str(operations._audit_detail('tool_diagnostic',dict(data,tool='private'))))
+
+    def test_conflict_keeps_legacy_type_in_local_diagnostics_only(self):
+        conflict = dict(mode='wish',params={'mode':'project','text':'private'})
+        self.http.side_effect = [stream(text_call('engineering_decide',conflict)),stream('请确认需求')]
+        result = self.ask()
+        self.assertEqual(result['steps'][0]['code'],'invalid_arguments')
+        diag, = self.events('tool_diagnostic')
+        self.assertEqual(diag['types'],dict(mode='string',params='object'))
+        self.assertEqual(diag['extra'],0)
+        self.assertNotIn('private',str(diag))
+        self.assertNotIn('private',str(self.sent()[1]))
+        self.assertNotIn('params',turn_guidance.argument_hint(result['steps'][0],['engineering_decide']))

@@ -250,7 +250,7 @@ def _require_retry(row, resume):
         raise ValueError('该任务不能直接重试，请核对审批与续跑')
 
 
-def _queue(db, task_id, target, task, provider, epoch, retry_of=None, *, resume=None):
+def _queue(db, task_id, target, task, provider, epoch, retry_of=None, *, project, resume=None):
     """The caller holds BEGIN IMMEDIATE across the claim and capacity check."""
     if resume and not retry_of:
         raise ValueError('续跑缺少原任务')
@@ -267,9 +267,15 @@ def _queue(db, task_id, target, task, provider, epoch, retry_of=None, *, resume=
     if any(r['target']==target and r['id']!=retry_of for r in busy) or sum(
             r['state'] in ('queued','running') for r in busy)>=4:
         raise Busy('该工序已有任务或项目达到四个并发任务上限')
+    from reda.core.locks import agent_lock
+    # A concurrent foreground turn cannot start until it rechecks this transaction.
+    with agent_lock(project,target):
+        pass
     origin = segments.current(db,'project')['number']
     db.execute("INSERT INTO dispatches VALUES(?,'project',?,?,?,NULL,NULL)",
                (task_id,origin,target,task))
+    from . import team_budget
+    team_budget.bind(db,task_id,retry_of)
     db.execute("INSERT INTO jobs VALUES(?,'queued',?,?,?)",(task_id,time.time(),retry_of,provider))
     db.execute('CREATE TABLE IF NOT EXISTS job_epochs(id TEXT PRIMARY KEY, epoch INTEGER)')
     db.execute('INSERT INTO job_epochs VALUES(?,?)',(task_id,epoch))
@@ -327,7 +333,7 @@ def enqueue(project, target, task, retry_of=None, *, binding=None, claim=None, r
                 ('queued','running','approval_required','ready_to_resume')""",(target,task,provider)).fetchone()
             if prior:
                 return dict(id=prior['id'],state=prior['state'],target=target,reused=True,**ANALYSIS)
-        job = _queue(db,task_id,target,task,provider,epoch,retry_of,resume=resume)
+        job = _queue(db,task_id,target,task,provider,epoch,retry_of,project=project,resume=resume)
         db.commit()
         _launch(db,project,task_id)
     return job

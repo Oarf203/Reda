@@ -30,7 +30,7 @@ function receiveFrame(key,run,frame) {
     run.steps.set(event.number,{started:performance.now(),...previous,...event});
     run.text='';
     publishProgress(key,'tool',{number:event.number,tool:event.tool,state:event.phase,status:event.status});
-  }else if(typeof frame.delta==='string')run.text+=frame.delta;
+  }else if(typeof frame.delta==='string')run.text=(frame.reset===true?'':run.text)+frame.delta;
   run.paint(Boolean(event));
 }
 

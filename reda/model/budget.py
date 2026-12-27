@@ -41,6 +41,8 @@ class RunBudget:
         return self.limit - self.attempts
 
     def account(self, result):
+        if result.get('usage_gap'):
+            self.measured = self.priced = False
         usage = result.get('usage') or {}
         cost = usage.get('total')
         if cost is None and usage.get('prompt') is not None and usage.get('completion') is not None:
@@ -61,5 +63,9 @@ class RunBudget:
             return '已达到费用预算。' if self.priced else '未上报计费用量，已停止。'
         if self.token_limit and (not self.measured or self.tokens >= self.token_limit):
             return '未上报完整用量，已停止。' if not self.measured else '已达到 Token 预算。'
+        from . import team_budget
+        shared = team_budget.stop_reason()
+        if shared:
+            return shared
         if proposed > self.remaining:
             return '本轮工具调用额度不足，整批未执行。'
