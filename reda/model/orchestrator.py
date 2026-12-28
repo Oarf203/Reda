@@ -71,7 +71,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         # is an output too. Never probe the file to infer hidden review state.
         document = next((d for d in context.get('review_documents',()) if d.get('key')==stage),{})
         signoff = f'reviews/{stage}.json'
-        output_only = (stage in stages.IDS and signoff in spec['inputs'] and
+        # A low-level caller with no review snapshot retains its template inputs.
+        output_only = ('review_documents' in context and stage in stages.IDS and signoff in spec['inputs'] and
                        document.get('status') not in ('stale','signed'))
         if output_only:
             spec = dict(spec,inputs=[f for f in spec['inputs'] if f!=signoff])
@@ -95,7 +96,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     else:
         guide += (' 检查结果对用户只显示 number 和 name，前置工序看 required_stages。'
                   'id、requires 中的工序键和 evidence.check 是内部标识，不能据此推算界面编号。'
-                  '读取时 page_chars 仅为该页字符数，total_bytes 是全文件字节数。')
+                  '读取时 page_chars 仅为该页字符数，total_bytes 是全文件字节数，total_lines 是全文行数。'
+                  '同一文件的多页只算一份输入，按原文小节或字段引用，勿猜行号。')
         if output_only:
             guide += (' 本工序的 signoff 是人工评审生成的输出，不要当输入读取或索取。'
                       '上游阻断或文档有 hint 时说明实际缺口，勿催签或询问授权。')

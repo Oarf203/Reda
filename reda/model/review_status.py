@@ -31,6 +31,15 @@ def is_status_question(text):
     return isinstance(text,str) and len(text)<=60 and bool(_STATUS.fullmatch(re.sub(r'[\s？?。！!，,]','',text)))
 
 
+def guidance(docs):
+    """Summarize only host-generated labels already visible to this agent."""
+    signed = list(dict.fromkeys(d['stage'] for d in docs if d.get('status')=='signed'
+                                and isinstance(d.get('stage'),str) and re.fullmatch(r'P[1-9][0-9]*',d['stage'])))
+    return (GUIDE+f' 当前可见的同版签认共 {len(signed)} 份（'+('、'.join(signed) or '无')+'）。'
+            'PASS 与 handed_off 不能计作签认。只按上述离散编号报告签认，不可扩成连续范围或推断不可见工序。'
+            '正文记载的历史结果不构成本轮检查回执。工序被阻断时只报告受阻原因与可见签认，不可声称检查通过。')
+
+
 def visible_documents(project, stage, full, rows=None):
     """Project scope can see the directory. A scoped worker sees its own document only."""
     if (stage=='project' and not full) or (stage!='project' and stage not in stages.IDS):

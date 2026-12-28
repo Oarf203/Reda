@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from reda.model import library, orchestrator, recall, receipts, stage_tools
-from reda.model.pages import Pages, record_page
+from reda.model.pages import Pages, input_page, record_page
 from reda.model.tool_registry import InvalidArguments, validate
 from reda.ops import workspace
 from reda.pipeline import shared, stages
@@ -204,6 +204,7 @@ class Paging(unittest.TestCase):
                 self.assertEqual(latest['start_byte'],3+len(''.join(parts).encode()))
                 self.assertEqual(latest['page_chars'],len(latest['excerpt']))
                 self.assertEqual(latest['total_bytes'],len(source))
+                self.assertEqual(latest['total_lines'],len(text.splitlines()))
                 self.assertEqual(latest['sha256'],hashlib.sha256(source).hexdigest())
                 parts.append(latest['excerpt'])
                 if not latest['truncated']:
@@ -214,6 +215,16 @@ class Paging(unittest.TestCase):
         self.assertEqual(''.join(parts),text)
         self.assertGreater(len(parts),3)
         self.assertEqual(len(result['steps']),len(parts))
+
+    def test_line_count_is_explicit_only_for_bounded_text(self):
+        for source,count in ((codecs.BOM_UTF8,0),(b'a\rb\nc\r\n',3),
+                             (b'\n'*128+b'tail',129),(b'x'*262144,1),(b'y'*262145,None)):
+            self.file.write_bytes(source)
+            result = input_page(self.file,self.file.name)
+            self.assertEqual(result.get('total_lines'),count)
+            self.assertEqual(result['sha256'],hashlib.sha256(source).hexdigest())
+            self.assertEqual(result['total_bytes'],len(source))
+            self.assertLessEqual(len(json.dumps(result,ensure_ascii=False)),2100)
 
     def test_recheck_version_and_disabled_plugin(self):
         self.file.write_bytes(b'x'*5000)

@@ -311,7 +311,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             if current.get('review_documents') and (continuation or current.get('operation_index')):
                 current['review_documents'] = review_status.visible_documents(project,stage,full) if show_documents else []
             if current.get('review_documents'):
-                guide += '\n'+review_status.GUIDE
+                guide += '\n'+review_status.guidance(current['review_documents'])
             refresh_inbox(current)
             from reda.engine.operations import record, record_request
             if track_drawing:

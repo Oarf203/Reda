@@ -112,7 +112,8 @@ class Handoff(unittest.TestCase):
 
     def test_negative_and_conditional_receipt_claims(self):
         steps = [dict(tool='check_review',status='blocked',result={})]
-        for text in ('已停止派工，等待检查通过。','已核对，但不代表验收通过。','检查通过后才能继续。'):
+        for text in ('已停止派工，等待检查通过。','已核对，但不代表验收通过。','检查通过后才能继续。',
+                     '它既不是检查通过，也不是本工序签认。'):
             result = dict(answer=text)
             assertions.verify(result,steps)
             self.assertNotIn('reason',result)
@@ -120,6 +121,9 @@ class Handoff(unittest.TestCase):
         assertions.verify(result,steps)
         self.assertEqual(result['reason'],'missing_receipt')
         self.assertIn('前置受阻',result['answer'])
+        result = dict(answer='它不是检查通过，但其余工序均检查通过。')
+        assertions.verify(result,steps)
+        self.assertEqual(result['reason'],'missing_receipt')
 
     def test_latest_validated_drawing_beats_old_claim(self):
         old = self.draw()

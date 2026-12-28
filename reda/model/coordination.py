@@ -65,7 +65,7 @@ def progress_text(value):
         lines.append('、'.join(other)+' 同版工序检查结果为通过。')
     action = value.get('next_action') or {}
     number = action.get('stage')
-    if number and action.get('hint') and (action.get('joint_file') or action.get('action')=='clarify_requirements'
+    if number and action.get('hint') and (action.get('joint_file') or action.get('action') in ('clarify_requirements','recheck')
                                           or 'refs/refs.md' in action.get('missing',[])):
         lines.append(f"下一步 {number} "+action['hint'])
     elif number and action.get('action')=='human_review':

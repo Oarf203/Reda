@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from reda.engine.files import files
-from reda.model import orchestrator, stage_tools
+from reda.model import coordination, orchestrator, review_status, stage_tools
 from reda.pipeline import stages
 
 
@@ -60,6 +60,22 @@ class StageIdentityTests(unittest.TestCase):
             result = orchestrator.respond(self.project,'P12',dict(review_documents=documents),infer,None)
             self.assertEqual(result['answer'],'复盘正文只读')
         self.assertIn('reviews/P12.json',stage_tools.catalog('P12',self.project)['inputs'])
+
+    def test_signature_summary_uses_visible_signed_numbers_only(self):
+        docs = [dict(stage='P1',status='handed_off',joint_signed=True),
+                dict(stage='P2',status='signed',name='omit title'),
+                dict(stage='P3',status='stale'),dict(stage='P6',status='signed'),
+                dict(stage='P7 extra',status='signed'),dict(stage='P8',status='blocked')]
+        guide = review_status.guidance(docs)
+        self.assertIn('2 份（P2、P6）',guide)
+        self.assertNotIn('omit title',guide)
+        self.assertNotIn('extra',guide)
+        self.assertIn('0 份',review_status.guidance(docs[:1]))
+        text = coordination.progress_text(dict(passed=['P1','P2','P3'],signed=['P2'],
+            next_action=dict(action='recheck',stage='P4',hint='补实测')))
+        self.assertIn('P4 补实测',text)
+        self.assertIn('P2 当前版本已签认',text)
+        self.assertIn('P1、P3 同版工序检查结果为通过',text)
 
     def test_stale_number_is_not_dispatched(self):
         wake, answer = self.dispatch('P9', mutate=True)

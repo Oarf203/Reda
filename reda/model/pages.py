@@ -134,12 +134,23 @@ def record_page(record, offset=0):
 
 def input_page(path,file,start=0,expected=None):
     with path.open('rb') as stream:
-        digest = hashlib.file_digest(stream,'sha256').hexdigest()
+        # Count physical lines only when the entire text fits the review limit.
+        # Hash the same bytes. Avoid allocating a large board or netlist here.
+        source = stream.read(256*1024+1)
+        if len(source)<=256*1024:
+            digest = hashlib.sha256(source).hexdigest()
+            total = len(source)
+            raw = source[start:start+LIMIT*4+3]
+            lines = len(source.removeprefix(codecs.BOM_UTF8).splitlines())
+        else:
+            stream.seek(0)
+            digest = hashlib.file_digest(stream,'sha256').hexdigest()
+            total = stream.seek(0,2)
+            stream.seek(start)
+            raw = stream.read(LIMIT*4+3)
+            lines = None
         if expected and digest!=expected:
             raise SnapshotChanged()
-        total = stream.seek(0,2)
-        stream.seek(start)
-        raw = stream.read(LIMIT*4+3)
     if not start and raw.startswith(codecs.BOM_UTF8):
         start = len(codecs.BOM_UTF8)
         raw = raw[start:]
@@ -150,6 +161,8 @@ def input_page(path,file,start=0,expected=None):
         raise ValueError('输入不是有效的 UTF-8 文本') from exc
     result = dict(file=file,sha256=digest,start_byte=start,end_byte=total,total_bytes=total,
                   truncated=False,excerpt='')
+    if lines is not None:
+        result['total_lines'] = lines
     # Reserve the continuation before measuring escaped JSON, not the source bytes.
     room = LIMIT-len(_json(dict(result,page_chars=LIMIT,next={'excerpt':'0'*16})))
     excerpt = _prefix(text,room)
