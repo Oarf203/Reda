@@ -729,16 +729,23 @@ function engineeringProgress(parent, project, stage) {
         const title=el('summary',item.number+' '+item.name+' ',row);
         badge(title,text[item.verification],item.verification,'工序复核');
         const approval=documentLabel(item.document)||(item.approval==='pending'?'待签认':text[item.approval]);
-        const evidence=item.document?.status==='unsigned'&&item.evidence==='missing'?'签认后核验':text[item.evidence];
+        const doc=item.document;
+        const evidence=doc?.status==='unsigned'&&item.evidence==='missing'?
+          (doc.ready?'签认后核验':'暂未核验'):doc?.status==='blocked'?'等待上游':text[item.evidence];
         el('p',[text[item.execution],approval,evidence].join(' · '),row);
         if(item.revision)el('small',item.scope+' · '+item.revision.slice(0,10),row);
         const upstream=view.stages.find(s=>s.key===item.blocked_by);
         if(upstream)el('p','前置未通过 · '+upstream.number+' '+upstream.name,row);
+        if(doc?.hint)el('p',doc.hint,row);
         if(item.explore)el('p','可在副本上预研，仍需单独授权',row);
         const inputs=values=>values.filter(path=>path!==item.document?.signoff);
+        const requires=inputs(item.requires).filter(key=>!upstream||key!==upstream.key).map(key=>{
+          const parent=view.stages.find(s=>s.key===key);
+          return parent?parent.number+' '+parent.name:key;
+        });
         if(item.document?.status==='unsigned'&&item.document.ready)
           el('p','请由评审人核对全文，签认记录将自动生成。',row);
-        for(const [label,values] of [['缺失',inputs(item.missing)],['变化',item.changed],['依赖',inputs(item.requires)]]){
+        for(const [label,values] of [['缺失',inputs(item.missing)],['变化',item.changed],['依赖',requires]]){
           if(values.length)el('p',label+' · '+values.join('、'),row);
         }
       }

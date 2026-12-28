@@ -139,7 +139,11 @@ def _inspect(project, mode, rows, directory, cards):
         reasons.extend('已变化：'+path for path in item['changed'])
         for path in dict.fromkeys(item['missing']+item['requires']):
             if key in stages.IDS and card['rule']['kind']=='review' and path==f'reviews/{key}.json':
-                reasons.append(SIGNOFF_HINT)
+                if not blocker:
+                    reasons.append(SIGNOFF_HINT)
+            elif path in numbers and path in item['requires']:
+                if path!=blocker:
+                    reasons.append('请先验收上游工序 '+numbers[path])
             elif path in item['missing']:
                 reasons.append('缺少：'+path)
             else:

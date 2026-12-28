@@ -42,6 +42,13 @@ class FirstArticle(unittest.TestCase):
             rules.evaluate(stages.card_for(self.project,'P11')['rule'],[self.body,self.signoff])
         self.assertEqual(stages.run(self.project,'P11')['status'],'failed')
         self.assertEqual(stages.run(self.project,'P12')['status'],'blocked')
+        missing = progress.report(self.project)['stages'][-1]
+        self.assertEqual(missing['reasons'],['请先验收上游工序 P12','缺少：review.md'])
+        (self.project/'review.md').write_bytes(b'Engineering review only')
+        item = progress.report(self.project)['stages'][-1]
+        self.assertEqual(item['reasons'],['请先验收上游工序 P12'])
+        self.assertEqual(item['requires'],['P11'])  # stable storage key
+        self.assertFalse(item['document']['ready'])
 
     def test_legacy_review_and_marked_edit_during_preview(self):
         self.body.write_bytes('测量记录已核对'.encode())
