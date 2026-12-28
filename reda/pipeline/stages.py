@@ -268,11 +268,24 @@ def _run(project, stage, cards=None):
         if generated:
             state['artifacts'].update(_generated_sources(project,state['artifacts']['schematic.net']))
         result = proof if native and stage=='P4' else evaluate(card['rule'], paths)
+        attached = {}
+        if stage in ('P7','P8','P10') and result['status']=='pass':
+            from reda.pipeline import board_evidence
+            prior = {'P8':'P7','P10':'P8'}.get(stage)
+            parent = next((p for p in parents if p['id']==prior),None)
+            payload = paths[0].read_bytes()
+            if hashlib.sha256(payload).hexdigest()!=state['artifacts'][names[0]]:
+                raise ValueError('检查期间输入文件已变化')
+            details, attached = board_evidence.verify(project,stage,payload.decode('utf-8-sig'),parent)
+            state['artifacts'].update(attached)
+            result.update(details)
         if stage in IDS and card['rule']['kind']=='review':
             review = load_json(paths[1])
             if 'upstream_revision' in review and review['upstream_revision'] != state['upstream_revision']:
                 raise ValueError('上游验收版本已变化，请重新人工评审')
             from reda.core.digest import policy_digest
+            if attached and review.get('attachments_revision')!=policy_digest(attached):
+                raise ValueError('请重新签认当前 PCB 和附件版本')
             if 'inputs_revision' in review and review['inputs_revision']!=policy_digest(versions):
                 raise ValueError('共享输入版本已变化，请重新人工评审')
             if 'native_revision' in review and review['native_revision']!=state.get('native_revision'):

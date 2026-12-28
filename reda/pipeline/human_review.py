@@ -39,6 +39,12 @@ def _reviewable(project, stage):
             if name!=step['document']['file']:
                 raise ValueError('原生物料版本已变化，请刷新后重新评审')
     raw,text = read_review_body(project,name)
+    if stage in ('P7','P10'):
+        from reda.pipeline import board_evidence
+        parent = stages.read_stage(project,'P8') if stage=='P10' and 'P8' in stages.catalog.ids(project) else None
+        details, attached = board_evidence.verify(project,stage,text,parent)
+        if attached:
+            binding.update(details,attachments_revision=policy_digest(attached))
     previous = checked_path(project,signoff)
     if previous.exists() and (not previous.is_file() or previous.stat().st_size>65536):
         raise ValueError('签认文件异常，请人工核对')
@@ -94,7 +100,8 @@ def submit(project,stage,data):
         elif path.exists():
             raise ValueError('已有新的签认，请刷新')
         security.checkpoint()
-        joint = {k:current[k] for k in ('research_sha256','inputs_revision','native_revision') if k in current}
+        joint = {k:current[k] for k in ('research_sha256','inputs_revision','native_revision',
+                                      'attachments_revision') if k in current}
         store(path,dict(reviewer=name.strip(),approved=True,artifact_sha256=current['artifact_sha256'],**joint,
                         upstream_revision=current['upstream_revision'],
                         reviewed_at=datetime.now(timezone.utc).isoformat(),previous=old))
