@@ -18,6 +18,15 @@ PHANTOM = '派了 P0（项目主代理）一条补交任务，任务已入队（
 
 
 class ActionClaims(TestCase):
+    def test_negated_application_is_not_a_request(self):
+        for text in ('本轮仅研发复盘，未写入、未代签、未申请批准。','没有申请批准。','无需申请审批。'):
+            reply = dict(answer=text)
+            assertions.verify(reply,[])
+            self.assertNotIn('reason',reply)
+        for text in ('未申请批准、请批准该操作。','请批准该操作，未申请批准。','已申请批准。'):
+            self.assertEqual(action_claims.unsupported(text,[]),'approval')
+        self.assertEqual(action_claims.unsupported('未申请批准但已获批准。',[]),'grant')
+
     def test_require_local_receipts(self):
         for answer in [GATE, '请先批准该操作。', '当前还在等待审批。', '用户已授权。', '审批已通过。',
                        PHANTOM, '已派给 P2', '已派发任务', '任务已进入后台队列', 'P1 已入队',

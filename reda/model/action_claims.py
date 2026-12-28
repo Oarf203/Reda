@@ -102,6 +102,9 @@ def unsupported(text, steps, *, approval_resumed=False):
     text = text.replace('*','').replace(chr(96),'')
     if gate_text(text):
         return 'approval'
+    # “未申请批准” ends in “请批准”. Remove just the negation, not a
+    # separate request or grant that may follow it in the very same clause.
+    text = re.sub(r'(?:未曾|未|没有|无需|无须|不会|不要|不再|不)申请(?:批准|审批)', '—', text)
     foreground, queued = dispatched(steps)
     def ids(tool,status):
         return {s['result']['id'] for s in steps if s.get('tool')==tool and s.get('status')==status
