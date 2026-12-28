@@ -37,6 +37,19 @@ class StageIdentityTests(unittest.TestCase):
         self.assertIn('电气检查',answer)
         self.assertEqual(files(self.project,'stage_dir','P8','')['path'],before)
 
+    def test_unsigned_review_does_not_offer_its_missing_output_as_input(self):
+        for status in ('unsigned','stale','signed'):
+            doc = dict(key='P9',stage='P10',status=status,signoff='reviews/P9.json',
+                       file='dfm.md',name='可制造性',ready=True)
+            def infer(ctx,guide):
+                inputs = ctx['capabilities']['inputs']
+                self.assertIn(doc['file'],inputs)
+                self.assertEqual(doc['signoff'] in inputs,status!='unsigned')
+                return dict(answer='只读复核')
+            result = orchestrator.respond(self.project,'P9',dict(review_documents=[doc]),infer,None)
+            self.assertEqual(result['answer'],'只读复核')
+        self.assertIn(doc['signoff'],stage_tools.catalog('P9',self.project)['inputs'])
+
     def test_stale_number_is_not_dispatched(self):
         wake, answer = self.dispatch('P9', mutate=True)
         wake.assert_not_called()

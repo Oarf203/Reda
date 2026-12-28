@@ -202,6 +202,8 @@ class Paging(unittest.TestCase):
             if 'receipts' in ctx:
                 latest = json.loads(recall.encode_context(ctx))['receipts'][0]['result']
                 self.assertEqual(latest['start_byte'],3+len(''.join(parts).encode()))
+                self.assertEqual(latest['page_chars'],len(latest['excerpt']))
+                self.assertEqual(latest['total_bytes'],len(source))
                 self.assertEqual(latest['sha256'],hashlib.sha256(source).hexdigest())
                 parts.append(latest['excerpt'])
                 if not latest['truncated']:

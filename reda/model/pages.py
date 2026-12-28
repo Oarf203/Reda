@@ -151,10 +151,10 @@ def input_page(path,file,start=0,expected=None):
     result = dict(file=file,sha256=digest,start_byte=start,end_byte=total,total_bytes=total,
                   truncated=False,excerpt='')
     # Reserve the continuation before measuring escaped JSON, not the source bytes.
-    room = LIMIT-len(_json(dict(result,next={'excerpt':'0'*16})))
+    room = LIMIT-len(_json(dict(result,page_chars=LIMIT,next={'excerpt':'0'*16})))
     excerpt = _prefix(text,room)
     end = start+len(excerpt.encode('utf-8'))
-    return dict(result,excerpt=excerpt,end_byte=end,truncated=end<total)
+    return dict(result,excerpt=excerpt,page_chars=len(excerpt),end_byte=end,truncated=end<total)
 
 
 def _overview(boards):
