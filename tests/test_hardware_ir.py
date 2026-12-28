@@ -10,6 +10,7 @@ from unittest.mock import patch
 from reda.core import security
 from reda.core.jsonio import store
 from reda.hardware_ir import edit,read
+from reda.hardware_ir.document import Document
 from reda.hardware_ir.service import execute
 from reda.pipeline import stages
 from reda.references import analysis
@@ -35,6 +36,35 @@ def document(kind,parts):
         record('LINE','line',lineGroup='wire',startX=0,startY=0,endX=10,endY=0)
         record('ATTR','label',parentId='wire',key='NET',value='VCC',x=0,y=0)
     return '\n'.join(rows)+'\n'
+
+
+class NativeEnds(unittest.TestCase):
+    head = b'\xef\xbb\xbf{"type":"DOCHEAD","id":"PCB"}||{"docType":"PCB"}|\n'
+    line = b'{"type":"LINE","id":"l"}||{"width":3}'
+    copper = b'{"type":"POURED","id":"p"}||{"pourFill":[1]}'
+
+    def test_native_final_pour_is_delimited_before_an_append(self):
+        for end in (b'',b'\n',b'\r\n'):
+            raw = self.head+self.line+b'|\n'+self.copper+end
+            doc = Document(raw,'PCB')
+            self.assertEqual(doc.render(),raw)
+            doc.append('VIA',dict(viaDiameter=20))
+            rendered = doc.render()
+            self.assertIn(self.copper+b'|\n',rendered)
+            self.assertTrue(rendered.endswith(b'{"viaDiameter":20}'))
+            self.assertEqual(Document(rendered,'PCB').render(),rendered)
+            self.assertEqual(rendered,doc.render())
+
+    def test_native_last_edit_removal_and_legacy_terminator(self):
+        doc = Document(self.head+self.copper+b'|\n'+self.line,'PCB')
+        doc.get('LINE','l')['width'] = 4
+        self.assertTrue(doc.render().endswith(b'{"width":4}'))
+        doc.remove('LINE','l')
+        self.assertEqual(doc.render(),self.head+self.copper)
+        for tail in (b'|\n',b'|\n{"type":"DOCHEAD","id":"x"}||{"docType":"FOOTPRINT"}'):
+            doc = Document(self.head+self.line+tail,'PCB')
+            doc.get('LINE','l')['width'] = 5
+            self.assertTrue(doc.render().endswith(b'{"width":5}'+tail))
 
 
 class Hardware(unittest.TestCase):

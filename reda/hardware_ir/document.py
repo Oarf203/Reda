@@ -34,6 +34,7 @@ class Document:
         self.records = {}
         self.last = self.ticket = 0
         self.added = []
+        self.removed = False
         active = False
         count = 0
         for i,line in enumerate(self.lines):
@@ -63,6 +64,9 @@ class Document:
             payload = json.loads(body,object_pairs_hook=_unique_object)
             self.records[key] = (i,head,payload,deepcopy(payload))
         require(count==1,'仅支持单 PCB 或单页文档')
+        # Native 4.1 folder saves separate records with "|\n" but end on the
+        # final JSON byte. A bare LF there can silently discard a POURED record.
+        self.native_eof = active and text.rstrip('\r\n').endswith('}')
 
     def all(self,tag):
         for (kind,key),(_,_,body,_) in self.records.items():
@@ -79,6 +83,7 @@ class Document:
         self.get(tag,key)
         index=self.records.pop((tag,key))[0]
         self.lines[index]=''
+        self.removed = True
 
     def append(self,tag,body):
         self.ticket += 1
@@ -102,9 +107,23 @@ class Document:
 
     def render(self):
         lines = self.lines.copy()
+        changed = self.removed or bool(self.added)
         for i,head,body,old in self.records.values():
             if body!=old:
                 lines[i] = encode(head)+'||'+encode(body)+'|\n'
-        if self.added and not lines[self.last-1].endswith('\n'):
-            lines[self.last-1] += '\n'
-        return self.bom+(''.join(lines[:self.last]+self.added+lines[self.last:])).encode()
+                changed = True
+        if not changed:
+            return self.bom+''.join(lines).encode()
+        prefix = ''.join(lines[:self.last])
+        if self.added:
+            prior = prefix.rstrip('\r\n')
+            if not prior.endswith('|'):
+                prefix = prior+'|\n'
+            elif not prefix.endswith('\n'):
+                prefix += '\n'
+        output = prefix+''.join(self.added)+''.join(lines[self.last:])
+        if self.native_eof:
+            output = output.rstrip('\r\n')
+            if output.endswith('}|'):
+                output = output[:-1]
+        return self.bom+output.encode()
