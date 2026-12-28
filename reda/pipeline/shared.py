@@ -5,7 +5,7 @@ import re
 import sqlite3
 from uuid import uuid4
 
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT
 from reda.core.database import session as db_session
 from reda.pipeline import shared_drafts, shared_graph
 from reda.pipeline.catalog import ids
@@ -51,7 +51,8 @@ def validate_new_key(key):
 
 def text(args, key):
     value = args.get(key)
-    if not isinstance(value, str) or not 0 < len(value.strip()) <= 3000:
+    limit = RECORD_VALUE_LIMIT if key=='value' else RECORD_NOTE_LIMIT
+    if not isinstance(value, str) or not value.strip() or len(value)>limit:
         raise ValueError('缺少或过长的字段 '+key)
     return value.strip()
 

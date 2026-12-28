@@ -5,7 +5,8 @@ from reda.core.contracts.operations import SKILL_TOOLS
 
 from reda.checks import engineering
 from reda.core import security
-from reda.core.arguments import REFERENCE_FIELDS, InvalidArguments, reference_schema, validate_fields
+from reda.core.arguments import (REFERENCE_FIELDS, InvalidArguments, reference_schema, validate_fields,
+                                 RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT)
 from reda.model import decide_args, questions, search_args
 
 
@@ -15,7 +16,7 @@ TOOLS = {
     'query_detail': Tool('按本轮检索回执的 query_id 续读完整数据，code 可精确指定器件 C 号。offset 为上次 next_offset。无需重新联网或打开编辑器。','query_id code? offset?','search',batch=True,stages=('P0','P1','P2','P3','P4','P5','P9')),
     'draw_draft': Tool('确定性输出 SVG 预审草图。level 为 auto、L0 功能结构或 L1 逻辑草图。省略 data 读取现有设计和规格；或传 JSON 字符串 {"blocks":["输入","负载"],"links":[["输入","负载"]]} 或 {"pins":{"R1.1":"VIN"}}。不是原生工程或验收网表。','level? data?','P4'),
     'engineering_search': Tool('工程联合检索。直接传 query，选填 kind(all/reference/manual/part/module/lesson)、voltage、limit(1–20)。默认只查本地。用户要求联网且本地无匹配时，用 external=auto 和独立公开词 public_query（最多80字）申请按列明来源依次检索，命中即停。指定 crossref/brave/github 仅查该来源，Brave 需密钥。不可用时说明缺口，勿重复请求。','query kind? voltage? limit? external? public_query?','search',stages=('P0','P1','P2','P3','P4','P5')),
-    'verify_part_evidence': Tool('核对器件手册、封装引脚与本地报价库存。params 为 JSON 字符串，含 mpn 订货号，选填 package、pins、quantity、max_fen、as_of；工程核对须同时给 source、snapshot、ref。','params','search',batch=True,stages=('P1','P2','P3','P4','P5','P9')),
+    'verify_part_evidence': Tool('核对器件手册、封装引脚与本地报价库存。params 为 JSON 字符串，含 mpn 订货号，可选 package、pins（脚号到功能的对象，如 {"1":"GND","2":"VDD"}，未知则省略，不能填引脚数）、quantity、max_fen、as_of。工程核对须同时给 source、snapshot、ref。','params','search',batch=True,stages=('P1','P2','P3','P4','P5','P9')),
     'find_device': Tool('在隔离会话用嘉立创器件库按立创 C 号或关键词查真实型号、引脚、封装和原生能力。仅发送器件检索词。','query','native',stages=('P1','P2','P3','P4','P5')),
     'record_intent': Tool('独立记录架构要求的真实引脚连接，data 为 JSON 字符串 {"R1.1":"VIN","U1.3":""}，空串为明确 NC。修改需 previous 文件摘要。','data previous?','P2'),
     'prepare_design': Tool('预选并展开工程电路，保存 design.json。data 为 JSON 字符串，例 {"parts":{"R1":{"pins":{"1":"1","2":"2"},"nets":{"1":"VIN","2":"MID"},"limits":{"ohm":[9900,10100]},"candidates":[{"code":"C269742","mpn":"RMC080510K1%N","package":"0805","source":"LCSC","pins":{"1":"1","2":"2"},"ratings":{"ohm":10000}}]}}}。必须给完整电路，单脚网络会拒绝。可用 modules、instances 展开。修改时 previous 为文件摘要。','data previous?','native',stages=('P3','P4')),
@@ -41,7 +42,7 @@ TOOLS = {
     'save_lesson': Tool('从已闭环变更保存工序经验。','id topic condition method exception evidence'),
     'shared_status': Tool('列出共享记录和变更。清单省略正文时用 lookup_record 按编号读取，重复列出清单不会补全正文。',group='shared',batch=True),
     'lookup_record': Tool('按已有记录编号读取，省略 version 时取当前版本。不得用待生成的文件路径查询。','key version?','shared',batch=True),
-    'publish_record': Tool('首次发布共享记录。key 限 1–80 个字母、汉字、数字、下划线、点或短横线，不用空格。已有记录用 request_change。value 和 evidence 各限 3000 字。','key value evidence','shared'),
+    'publish_record': Tool(f'首次发布共享记录。key 限 1–80 个字母、汉字、数字、下划线、点或短横线，不用空格。已有记录用 request_change。value 限 {RECORD_VALUE_LIMIT} 字，evidence 限 {RECORD_NOTE_LIMIT} 字。','key value evidence','shared'),
     'cite_record': Tool('引用已核验的当前版本。','key version evidence','shared'),
     'request_change': Tool('提出变更，未经批准不生效。','key version value reason evidence','shared'),
     'review_output': Tool('记录对受影响输出的复核。','id key evidence','shared'),
@@ -172,7 +173,7 @@ def parameters(name,inputs=None):
                                       'code':2048,'path':240}.get(key,200)
                 field['minLength'] = 1
             elif name in SHARED or name=='save_lesson':
-                field['maxLength'] = 80 if key=='key' else 3000
+                field['maxLength'] = {'key':80, 'value':RECORD_VALUE_LIMIT}.get(key,RECORD_NOTE_LIMIT)
                 if name=='publish_record' and key=='key':
                     field.update(description='记录编号，不能填目录或文件路径。工序自动决定输出文件。')
         properties[key] = field

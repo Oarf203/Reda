@@ -17,6 +17,10 @@ class MalformedArguments(ValueError):
     """A declared function with an ID but no unambiguous JSON object."""
 
 
+class DraftArguments(registry.InvalidArguments):
+    """A declared draft was rejected before execution. Contains no submitted text."""
+
+
 def definitions(names, descriptions, *, inputs=None):
     result = []
     for name in sorted(set(names)):
@@ -61,6 +65,19 @@ def parse(calls, tools, *, defer_read_validation=False):
     try:
         args = registry.validate(name,args,schema)
     except registry.InvalidArguments:
+        if defer_read_validation and name in ('publish_record','request_change','record_intent','prepare_design'):
+            # Report only static contract names and bounds. Do not replay a
+            # rejected draft, even as part of an assistant/tool message pair.
+            for field, spec in schema['properties'].items():
+                value = args.get(field)
+                if field not in args and field not in schema['required']:
+                    continue
+                if spec['type']=='string':
+                    if not isinstance(value,str) or len(value.strip())<spec.get('minLength',0):
+                        raise DraftArguments(f'{name} 的 {field} 需要字符串，请核对必填项。') from None
+                    if 'maxLength' in spec and len(value)>spec['maxLength']:
+                        raise DraftArguments(f"{name} 的 {field} 最多 {spec['maxLength']} 字，请精简后重新提交。") from None
+            raise DraftArguments(f'{name} 仅接受 {registry.TOOLS[name].fields}，请核对类型和必填项。') from None
         # A single decision may also receive a correction from dispatch. It
         # remains ineligible for read batches, including mixed batches.
         correctable = name in registry.BATCH_READS or name in ('engineering_decide','ask_user_question')

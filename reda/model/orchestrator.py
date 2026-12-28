@@ -21,6 +21,7 @@ _PROTOCOL_ERRORS = {
     'batch_scope':'只有只读查询可批量执行，当前批次未执行。',
     'mixed':'模型同时给出多套工具指令，整批未执行。请核对工具协议。',
     'native_arguments':'原生工具的参数不是有效的 JSON 对象，未执行。',
+    'draft_arguments':'草稿参数与声明不符，未执行。',
     'batch_overflow':'工具数量超过本次允许上限，整批未执行。请每次只调用一个工具。',
     'native_format':'模型把工具指令当作文字返回，未执行。请使用指定的原生函数。',
     'text_format':'工具请求格式无效，未执行。请使用单个 JSON 或切换到原生函数调用。',
@@ -141,7 +142,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         if master:
             guide += ' 若有独立且已获委托的只读分析，可先用 delegate_background 入队，再提问。'
     if 'publish_record' in eligible and not readonly:
-        guide += ' 需要保存成果时调用 publish_record，写明依据并区分已确认与假设；已存在则 request_change，待审不算生效。'
+        guide += ' 需要保存成果时调用 publish_record，正文和依据须符合各自的字数限制。较长报告按主题分为不同编号，已有记录用 request_change，待审不算生效。'
     from . import reference_turn
     references = stage=='P1' and reference_turn.PATH in spec.get('inputs',())
     groups = activation.menus(eligible,question)
@@ -209,6 +210,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             prompt = '没有可用工具。仅依据已有证据答复。'
         if recovery and len(receipts)==recovery['after_step'] and allowed:
             prompt += '\n' + _correction(native,recovery['reason'])
+            if recovery.get('hint'):
+                prompt += ' ' + recovery['hint']
             context['tool_error'] = dict(code=recovery['reason'],executed=False,
                                          expected='function_call' if native else 'tool_args_object')
         else:
@@ -260,9 +263,12 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         if scope=='question' or result.get('data_scope')=='question':
             break
         repeated_list = result.pop('_repeated_list',False)
+        hint = result.pop('_draft_hint', '')
         original = dict(result)
         proposal = proposals.normalize(result,native,width,call_ids)
         calls, assistant, issue = proposal.calls, proposal.assistant, proposal.error
+        if hint:
+            issue = 'draft_arguments'
         if listed and (repeated_list or (not issue and any(name=='shared_status' for name,_ in calls))):
             retry = (not replay and not readonly and not context.get('_reference_retry')
                      and 'publish_record' in allowed and not budget.stop_reason(1)
@@ -294,12 +300,14 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                     and result.get('status')!='unverified'):
                 corrections += 1
                 recovery = dict(reason=issue,after_step=len(receipts))
+                if hint:
+                    recovery['hint'] = hint
                 if mode=='auto' and not native:
                     recovery['switch_to'] = 'native'
                 record(project,stage,'protocol_recovery',dict(recovery,mode='native' if native else 'text',
                        status='requested',max_calls=1,correction=corrections))
                 continue  # fresh inference via the normal approval, usage and snapshot gates
-            result.update(status='unverified',reason='protocol_mismatch',answer=_PROTOCOL_ERRORS[issue])
+            result.update(status='unverified',reason='protocol_mismatch',answer=_PROTOCOL_ERRORS[issue]+hint)
             if receipts and not readonly and issue!='mixed':
                 suspend()
             break

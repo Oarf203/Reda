@@ -71,7 +71,7 @@ def can_correct(issue, previous, steps, corrections):
         return True
     # A second correction requires new read-only evidence. A successful
     # write, an approval or a duplicate lookup cannot extend the loop.
-    return (issue!='batch_overflow' and previous['reason']!='batch_overflow'
+    return (issue!='batch_overflow' and (previous['reason']!='batch_overflow' or issue=='draft_arguments')
             and any(s['status']!='error' and not s.get('reused') and
                     s['tool'] in tool_registry.BATCH_READS | {'workflow_plan','engineering_decide','engineering_progress'}
                     for s in steps[previous['after_step']:]))

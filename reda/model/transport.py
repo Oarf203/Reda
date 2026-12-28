@@ -141,7 +141,7 @@ def _ask(name, profile, question, context, history, memory, instructions, *, del
         result = dict(provider=name,model=profile['model'],answer=text,data_scope=scope,
                       protocol=profile['protocol'],streamed=streamed,usage=streaming.metrics(usage,profile['window']))
         if calls:
-            from reda.model.native import BatchOverflow, InvalidCall, MalformedArguments, parse_batch
+            from reda.model.native import BatchOverflow, DraftArguments, InvalidCall, MalformedArguments, parse_batch
             from reda.core.arguments import InvalidArguments
             limit = context['_batch_limit'] if tools and batch else 1
             try:
@@ -152,6 +152,10 @@ def _ask(name, profile, question, context, history, memory, instructions, *, del
                 # Only the orchestrator can ask for a new proposal. Preserve billing,
                 # never the rejected calls, arguments or an incomplete assistant turn.
                 result['_batch_overflow'] = len(calls)
+            except DraftArguments as exc:
+                if context.get('_probe') or '_batch_limit' not in context or text.strip():
+                    raise RequestFailure('tool_call','草稿参数未通过校验') from exc
+                result['_draft_hint'] = str(exc)
             except (MalformedArguments, InvalidArguments) as exc:
                 if (len(calls)!=1 or '_batch_limit' not in context or context.get('_probe') or
                         (isinstance(exc,InvalidArguments) and calls[0]['function'].get('name')!='engineering_search')):

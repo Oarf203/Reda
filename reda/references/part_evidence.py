@@ -143,10 +143,12 @@ def verify(project, mpn, *, source='', snapshot='', ref='', package='', pins=Non
     if not isinstance(as_of,str) or as_of and not re.fullmatch(r'\d{4}-\d\d-\d\d',as_of):
         raise ValueError('基准日应为 YYYY-MM-DD')
     day = date.fromisoformat(as_of) if as_of else date.today()
-    if (not isinstance(package,str) or len(package)>100 or pins is not None and (
+    if not isinstance(package,str) or len(package)>100:
+        raise ValueError('package 须为最多 100 字的封装名称')
+    if pins is not None and (
             not isinstance(pins,dict) or not 1<=len(pins)<=512 or
-            not all(isinstance(s,str) and s.strip() and len(s)<=80 for p in pins.items() for s in p))):
-        raise ValueError('封装或脚号到功能的映射无效')
+            not all(isinstance(s,str) and s.strip() and len(s)<=80 for p in pins.items() for s in p)):
+        raise ValueError('pins 需要脚号到功能的对象，如 {"1":"GND","2":"VDD"}，未知时请省略该字段')
     if not all(isinstance(s,str) for s in (source,snapshot,ref)) or (
             any((source,snapshot,ref)) and not (source and ref and re.fullmatch('[0-9a-f]{64}',snapshot))):
         raise ValueError('工程核验需同时提供 source、snapshot、ref')

@@ -42,6 +42,21 @@ class ProjectCase(unittest.TestCase):
 
 
 class SharedDraftTests(ProjectCase):
+    def test_record_body_budget_is_distinct_from_notes_and_matches_declaration(self):
+        from reda.model import tool_registry
+        for name in ('publish_record','request_change'):
+            fields = tool_registry.parameters(name)['properties']
+            self.assertEqual(fields['value']['maxLength'],8000)
+            self.assertEqual(fields['evidence']['maxLength'],3000)
+        self.publish(value='图'*8000, evidence='据'*3000)
+        with self.assertRaises(ValueError):
+            self.publish(key='A',value='图'*8001)
+        with self.assertRaises(ValueError):
+            self.propose('图'*8001)
+        with self.assertRaises(ValueError):
+            self.publish(key='B',evidence='据'*3001)
+        self.assertIn('图'*8000, (self.project/'spec.md').read_text(encoding='utf8'))
+
     def test_long_notes_keep_paragraphs_and_one_requirement_per_record(self):
         value = '播放 MP4\r\n\r\n# 外部文本\n1. 收听 FM\n- 24 fps\n<script>'
         self.publish(value=value, evidence='依据：需求会话')

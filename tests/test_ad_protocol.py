@@ -123,6 +123,40 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(follow['messages'][-1]['tool_call_id'],'fresh')
         self.assertEqual(self.profile,before)
 
+    def test_oversized_draft_after_batch_and_reads_reasks_without_leaking_or_writing(self):
+        self.profile.update(tool_mode='native')
+        overflow = [('old-a','shared_status',{}),('old-b','shared_status',{})]
+        rejected = dict(WRITE,value='discarded-body'*600)
+        self.http.side_effect = [message('',*overflow),message('',('read','shared_status',{})),
+            message('',('invalid','publish_record',rejected)),message('',('valid','publish_record',WRITE)),
+            message('已整理草稿')]
+        pending = self.ask()
+        self.assertTrue(pending['resumable'])
+        self.assertFalse((self.project/'spec.md').exists())
+        result = self.resume('project')
+        self.assertNotIn('reason', result)
+        self.assertEqual([r['tool'] for r in result['steps']], ['shared_status','publish_record'])
+        self.assertEqual(result['usage']['run_tokens'],35)
+        self.assertEqual(result['protocol_recovery']['reason'],'draft_arguments')
+        self.assertIn('value 最多 8000', self.sent()[3]['messages'][0]['content'])
+        self.assertNotIn('discarded-body',str([self.sent(),pending,result,self.events_for_trial()]))
+        self.assertIn('风扇',(self.project/'spec.md').read_text(encoding='utf8'))
+
+    def events_for_trial(self):
+        return dashboard('timeline','trial')['events']
+
+    def test_bad_drafts_stop_without_sending_values_or_unknown_fields_back(self):
+        self.profile.update(tool_mode='native')
+        invalid = dict(WRITE,untrusted_field='private-draft')
+        self.http.side_effect = [message('',(i,'publish_record',invalid)) for i in ('bad-a','bad-b')]
+        result = self.ask()
+        self.assertEqual(result['reason'],'protocol_mismatch')
+        self.assertEqual(self.http.call_count,2)
+        self.assertNotIn('steps',result)
+        self.assertFalse((self.project/'spec.md').exists())
+        for token in ('untrusted_field','private-draft'):
+            self.assertNotIn(token,str([result,self.sent(),self.events_for_trial()]))
+
     def test_native_approval_preserves_repair_limit_and_wire(self):
         self.profile.update(tool_mode='native',batch_reads=True,max_tools=7)
         batch = [('bad-'+str(i),'lookup_record',dict(key=str(i))) for i in range(5)]

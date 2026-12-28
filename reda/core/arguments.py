@@ -2,6 +2,10 @@
 import sys
 
 
+RECORD_VALUE_LIMIT = 8000
+RECORD_NOTE_LIMIT = 3000
+
+
 REFERENCE_FIELDS = {
     'reference_search':'query voltage? github? link? similar?',
     'reference_inspect':'id',
