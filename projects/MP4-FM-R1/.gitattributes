@@ -7,3 +7,10 @@
 *.epcb2 -text diff
 *.esch2 -text diff
 *.eprj3 -text diff
+# Keep fixed-width CAM padding, UTF-16 tables and the EDA statistics byte-exact.
+*.356a binary
+fab/native/*.tsv binary
+fab/native/board-info.txt binary
+*.json whitespace=cr-at-eol
+*.md whitespace=cr-at-eol
+*.csv whitespace=cr-at-eol

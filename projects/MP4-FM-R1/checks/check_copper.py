@@ -13,7 +13,7 @@ import sys
 from zipfile import ZipFile
 
 from shapely import STRtree
-from shapely.geometry import Point, box
+from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
 from plot_reader import capsule, drills, parse_plot, require, union
@@ -47,13 +47,16 @@ def ipc_points(text, pins):
     require(seen == set(pins), 'Missing IPC component pins')
 
 
-def read_data(archive):
+def read_data(archive, *, apertures=None):
     layers = {}
     with ZipFile(archive) as z:
         require(z.testzip() is None and len(set(z.namelist())) == len(z.namelist()), 'Damaged archive or duplicate files')
         for ext in (*COPPER, 'GTO', 'GBO', 'GTS', 'GBS', 'GTP', 'GKO'):
             name, = [n for n in z.namelist() if n.endswith('.'+ext)]
-            layers[ext] = parse_plot(z.read(name).decode('utf8'))
+            flashes = None
+            if apertures is not None and ext in COPPER:
+                flashes = apertures[ext] = defaultdict(list)
+            layers[ext] = parse_plot(z.read(name).decode('utf8'), flashes=flashes)
         def drill(key):
             return drills(z.read('Drill_'+key+'.DRL').decode('utf8'))
         pth = drill('PTH_Through')
@@ -70,7 +73,26 @@ def find_one(tree, pt, what):
     return int(match[0])
 
 
-def group_pins(layers, points, pth, vias):
+def ring_width(aperture, drill):
+    """Analytic inset of a round drill or slot from a circular, oblong or rectangular pad."""
+    (x, y), kind, sizes = aperture
+    a, b, diameter = drill
+    if kind == 'C':
+        inset = sizes[0]/2 - max(math.dist((x, y), p) for p in (a, b))
+    elif kind == 'O':
+        w, h = sizes
+        radius = min(w, h)/2
+        dx, dy = w/2 - radius, h/2 - radius
+        axis = LineString([(x-dx, y-dy), (x+dx, y+dy)])
+        inset = radius - max(axis.distance(Point(p)) for p in (a, b))
+    else:
+        require(kind == 'R', 'Unsupported plated aperture')
+        w, h = sizes
+        inset = min(min(w/2 - abs(px-x), h/2 - abs(py-y)) for px, py in (a, b))
+    return inset - diameter/2
+
+
+def group_pins(layers, points, pth, vias, apertures):
     # Compute copper by layer independently of IPC net names. Each plated
     # barrel must have an unbroken annulus on all four layers before joining.
     surfaces = {k: list(union(layers[k]).geoms) for k in COPPER}
@@ -78,6 +100,7 @@ def group_pins(layers, points, pth, vias):
     barrels = [capsule(a, b, d) for a, b, d in pth]
     holes = STRtree(barrels)
     flashes = {k: STRtree(layers[k]['Via'] + layers[k]['Pad']) for k in COPPER}
+    tools = {k: apertures[k]['Via'] + apertures[k]['Pad'] for k in COPPER}
     used = defaultdict(set)
     parent = {}
 
@@ -106,7 +129,7 @@ def group_pins(layers, points, pth, vias):
             if through:
                 barrel = barrels[plated]
                 require(flash.contains(barrel), 'Drill outside copper annulus ' + ref)
-                annulus = min(annulus, flash.boundary.distance(barrel))
+                annulus = min(annulus, ring_width(tools[layer][mark], pth[plated]))
             if layer == 'GTL':
                 top = node
                 owners.append((node, ref, net))
@@ -139,11 +162,12 @@ def spacing(items, nets=None):
 
 
 def analyze(gerber, ipc, intent):
-    layers, pth, vias, npth = read_data(gerber)
+    apertures = {}
+    layers, pth, vias, npth = read_data(gerber, apertures=apertures)
     require(len(intent) == 217 and sum(not n for n in intent.values()) == 15 and
             len(set(intent.values()) - {''}) == 46, 'Unexpected pin population')
     points = list(ipc_points(ipc.read_text('utf8'), intent))
-    surfaces, names, annulus = group_pins(layers, points, pth, vias)
+    surfaces, names, annulus = group_pins(layers, points, pth, vias, apertures)
     require(len(points) == len(vias)+217, 'IPC point count')
     bare = unary_union([capsule(*d) for d in npth])
     drills_area = unary_union([capsule(*d) for d in pth+npth])
@@ -207,7 +231,7 @@ def analyze(gerber, ipc, intent):
                 ipc_sha256=sha256(ipc.read_bytes()).hexdigest(), board_mm=[98, 76], pins=len(intent),
                 nets=46, isolated_nc=15, smd_paste_openings=158, plated_component_holes=len(pth)-len(vias),
                 plated_slots=sum(a != b for a, b, _ in pth), plated_including_vias=len(pth),
-                vias=len(vias), npth=len(npth), annulus_min_mm=round(annulus, 4),
+                vias=len(vias), npth=len(npth), annulus_min_mm=round(annulus, 7),
                 copper=report, mask=masks, opens=0, shorts=0, unassigned_copper=0)
 
 

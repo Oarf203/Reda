@@ -1,0 +1,81 @@
+{
+  "scope": "MP4-FM-R1 · Gerber geometry + IPC-D-356A + independent pin intent",
+  "status": "pass",
+  "production": "blocked",
+  "gerber_sha256": "1cb0a6dabc50f6442a65f63524d4834a0b8a2c62bdec05761cb32ebfbfbda056",
+  "ipc_sha256": "3410517db1ae7a9d3f7dc670c91b749fd28ded6992510534d01bda526fadebcd",
+  "board_mm": [
+    98,
+    76
+  ],
+  "pins": 217,
+  "nets": 46,
+  "isolated_nc": 15,
+  "smd_paste_openings": 158,
+  "plated_component_holes": 59,
+  "plated_slots": 9,
+  "plated_including_vias": 218,
+  "vias": 159,
+  "npth": 9,
+  "annulus_min_mm": 0.15,
+  "copper": {
+    "GTL": {
+      "connected_shapes": 85,
+      "copper_area_before_drill_mm2": 6710.474,
+      "different_net_clearance_mm": 0.1911,
+      "board_edge_mm": 0.42,
+      "npth_mm": 0.256,
+      "large_regions_mm2": {
+        "GND": 6141.88
+      }
+    },
+    "G1": {
+      "connected_shapes": 67,
+      "copper_area_before_drill_mm2": 7137.08,
+      "different_net_clearance_mm": 0.2561,
+      "board_edge_mm": 0.42,
+      "npth_mm": 0.256,
+      "large_regions_mm2": {
+        "GND": 7027.29
+      }
+    },
+    "G2": {
+      "connected_shapes": 207,
+      "copper_area_before_drill_mm2": 6980.397,
+      "different_net_clearance_mm": 0.21,
+      "board_edge_mm": 0.42,
+      "npth_mm": 0.256,
+      "large_regions_mm2": {
+        "V33": 5416.3,
+        "V30": 1349.4
+      }
+    },
+    "GBL": {
+      "connected_shapes": 57,
+      "copper_area_before_drill_mm2": 6989.674,
+      "different_net_clearance_mm": 0.21,
+      "board_edge_mm": 0.42,
+      "npth_mm": 0.256,
+      "large_regions_mm2": {
+        "GND": 6818.9
+      }
+    }
+  },
+  "mask": {
+    "top": {
+      "openings": 217,
+      "mask_web_mm": 0.1183,
+      "silk_gap_mm": 0.1014,
+      "silk_edge_mm": 0.451
+    },
+    "bottom": {
+      "openings": 59,
+      "mask_web_mm": 0.4384,
+      "silk_gap_mm": 0.3992,
+      "silk_edge_mm": 1.7934
+    }
+  },
+  "opens": 0,
+  "shorts": 0,
+  "unassigned_copper": 0
+}

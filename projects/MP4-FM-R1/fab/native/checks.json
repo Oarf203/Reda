@@ -1,0 +1,217 @@
+{
+  "scope": "EDA Professional 4.1.128 · headless re-open + manufacturing exports",
+  "board_file": "board/pcb/PCB1.epcb2",
+  "pcb_sha256": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0",
+  "export_drc": {
+    "state": "passed",
+    "totalCount": 0,
+    "failedItems": 0,
+    "violations": [],
+    "checkedAt": 1798436152772
+  },
+  "rescan": {
+    "state": "passed",
+    "totalCount": 0,
+    "failedItems": 0,
+    "violations": [],
+    "checkedAt": 1798436293198
+  },
+  "board_document": "af8cecf8093f4bd0",
+  "schematic_pages": 5,
+  "erc": [],
+  "netlist_equals_baseline_excluding": [
+    "projectId"
+  ],
+  "baseline_netlist_sha256": "bf2919abb32ea1c8f84b877a8477f74fdfa28326a207460f1af27a069a733c21",
+  "reopened_project_id": "ab83d47c834d0f32347debaf07de561aa54c6de735914897664649d88c080776",
+  "stack": {
+    "layers": [
+      {
+        "layerId": 3,
+        "layerName": "Top Silkscreen Layer",
+        "layerType": "TOP_SILK",
+        "kind": "other",
+        "material": null,
+        "thickness": 0,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 1
+      },
+      {
+        "layerId": 7,
+        "layerName": "Top Paste Mask Layer",
+        "layerType": "TOP_PASTE_MASK",
+        "kind": "other",
+        "material": null,
+        "thickness": 0,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 2
+      },
+      {
+        "layerId": 5,
+        "layerName": "Top Solder Mask Layer",
+        "layerType": "TOP_SOLDER_MASK",
+        "kind": "other",
+        "material": "",
+        "thickness": 0.394,
+        "permittivity": 3.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 3
+      },
+      {
+        "layerId": 1,
+        "layerName": "Top Layer",
+        "layerType": "TOP",
+        "kind": "copper",
+        "material": null,
+        "thickness": 1.379,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 1000
+      },
+      {
+        "layerId": 361,
+        "layerName": "Dielectric1",
+        "layerType": "SUBSTRATE",
+        "kind": "dielectric",
+        "material": "FR4",
+        "thickness": 6.299200000000001,
+        "permittivity": 4.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 1001
+      },
+      {
+        "layerId": 15,
+        "layerName": "Inner1",
+        "layerType": "SIGNAL",
+        "kind": "copper",
+        "material": null,
+        "thickness": 0.7087,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 1002
+      },
+      {
+        "layerId": 362,
+        "layerName": "Dielectric2",
+        "layerType": "SUBSTRATE",
+        "kind": "dielectric",
+        "material": "FR4",
+        "thickness": 45.433099999999996,
+        "permittivity": 4.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 1003
+      },
+      {
+        "layerId": 16,
+        "layerName": "Inner2",
+        "layerType": "SIGNAL",
+        "kind": "copper",
+        "material": null,
+        "thickness": 0.7087,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 1004
+      },
+      {
+        "layerId": 363,
+        "layerName": "Dielectric3",
+        "layerType": "SUBSTRATE",
+        "kind": "dielectric",
+        "material": "FR4",
+        "thickness": 6.299200000000001,
+        "permittivity": 4.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 1005
+      },
+      {
+        "layerId": 2,
+        "layerName": "Bottom Layer",
+        "layerType": "BOTTOM",
+        "kind": "copper",
+        "material": null,
+        "thickness": 1.3779999999999997,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 9000
+      },
+      {
+        "layerId": 6,
+        "layerName": "Bottom Solder Mask Layer",
+        "layerType": "BOT_SOLDER_MASK",
+        "kind": "other",
+        "material": "",
+        "thickness": 0.394,
+        "permittivity": 3.3,
+        "lossTangent": 0.02,
+        "isKeepIsland": true,
+        "zIndex": 10000
+      },
+      {
+        "layerId": 8,
+        "layerName": "Bottom Paste Mask Layer",
+        "layerType": "BOT_PASTE_MASK",
+        "kind": "other",
+        "material": null,
+        "thickness": 0,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 10001
+      },
+      {
+        "layerId": 4,
+        "layerName": "Bottom Silkscreen Layer",
+        "layerType": "BOT_SILK",
+        "kind": "other",
+        "material": null,
+        "thickness": 0,
+        "permittivity": 0,
+        "lossTangent": 0,
+        "isKeepIsland": true,
+        "zIndex": 10002
+      }
+    ],
+    "totalThickness": 62.9939,
+    "unit": "mil"
+  },
+  "exports": {
+    "gerber": {
+      "file": "MP4-FM-R1-Gerber.zip",
+      "size": 218201,
+      "sha256": "1cb0a6dabc50f6442a65f63524d4834a0b8a2c62bdec05761cb32ebfbfbda056"
+    },
+    "cpl": {
+      "file": "native/CPL.tsv",
+      "size": 27612,
+      "sha256": "3050b3142490020fae1bd29f3fba4276b6f6e32d09c814e241b302c0dafa2b3f"
+    },
+    "bom": {
+      "file": "native/BOM.tsv",
+      "size": 5068,
+      "sha256": "b99ba1d58443f8c973efffc578790015b297df79ff7f231e098e9678653f90fe"
+    },
+    "ipc": {
+      "file": "MP4-FM-R1.356a",
+      "size": 37275,
+      "sha256": "3410517db1ae7a9d3f7dc670c91b749fd28ded6992510534d01bda526fadebcd"
+    },
+    "info": {
+      "file": "native/board-info.txt",
+      "size": 713,
+      "sha256": "8a3215e97e57e2679bd6243841da110df287d6b6114d7daca59be7404e62b4e0"
+    }
+  },
+  "production": "blocked"
+}

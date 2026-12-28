@@ -53,7 +53,7 @@ def arc(a, b, i, j, sign):
     yield b
 
 
-def parse_plot(text):
+def parse_plot(text, *, flashes=None):
     require('%FSLAX45Y45*%' in text and '%MOMM*%' in text and
             text.rstrip().endswith('M02*'), 'Expected complete absolute 4.5 mm plot')
     apertures = {}
@@ -94,6 +94,8 @@ def parse_plot(text):
         if action == '3':
             require(region is None, 'Unexpected flash')
             groups[group].append(flash(target, *tool))
+            if flashes is not None and group in ('Pad', 'Via'):
+                flashes[group].append((target, *tool))
         elif action == '2':
             if region is not None:
                 require(not region, 'Multiple contours')

@@ -1,0 +1,11 @@
+{
+  "reviewer": "模拟用户 · Codex 研发演练（非实物签核）",
+  "approved": true,
+  "artifact_sha256": "42f32c6072a3196ae6e9da7b19b4842de5b7e21a92be01684ddbb390c2fa0b7c",
+  "inputs_revision": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "native_revision": "56197d35e922d6f389f2da51a4cda21b84aa286e823703554c450dbd7bed7e67",
+  "attachments_revision": "81462841de8e7994ebe6807a33d6348cbda035b71c650122d10f098f0191d5c1",
+  "upstream_revision": "f3203a07bbcd3204af70381222f3e62f61c4f9e0b25f597d1980afa6ceaca101",
+  "reviewed_at": "2026-12-28T06:21:00.156642+00:00",
+  "previous": null
+}

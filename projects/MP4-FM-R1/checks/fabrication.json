@@ -1,0 +1,8 @@
+{
+  "gerber": "fab/MP4-FM-R1-Gerber.zip",
+  "bom": "fab/BOM.csv",
+  "pnp": "fab/CPL.csv",
+  "board_file": "board/pcb/PCB1.epcb2",
+  "pcb_sha256": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0",
+  "intent_sha256": "5c712bcd78acaf2bcf8b0cbb399fe4b47f0461181fa6506dd8119173fc53daff"
+}
