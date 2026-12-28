@@ -1,0 +1,107 @@
+[
+  {
+    "key": "dac",
+    "reference": "PCM5102A SLAS859C pp.5,24-26",
+    "link": "https://www.ti.com/cn/lit/ds/symlink/pcm5102a.pdf",
+    "bytes": 1195126,
+    "sha256": "a522083606b8e994875883215046fbdb92fd362996ca97719d259fbe9df07a85"
+  },
+  {
+    "key": "ldo",
+    "reference": "TLV755P SBVS320D sections 4-5",
+    "link": "https://www.ti.com/cn/lit/ds/symlink/tlv755p.pdf",
+    "bytes": 3073239,
+    "sha256": "1daed9bcd9d5cb772b2e808f2a824259de88ec115cd3d89a257e7ae853614474"
+  },
+  {
+    "key": "rda",
+    "reference": "RDA5807M Rev.1.8 pp.3-17",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20190304/C82537_BECFDFEE4CC96E1FC10CC52133444FD5.pdf",
+    "bytes": 637937,
+    "sha256": "3beb7b1998d40c61d0e2df122d25631f0cffbb36fe6e3247524e680b16dbda63"
+  },
+  {
+    "key": "pi",
+    "reference": "Zero 2 W mechanical drawing",
+    "link": "https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-mechanical-drawing.pdf",
+    "bytes": 163618,
+    "sha256": "58a9cb559ec2747af2581b0e0a95890fabc3d2c627c8192b7b485f612345692d"
+  },
+  {
+    "key": "lcd",
+    "reference": "Waveshare 2inch LCD schematic",
+    "link": "https://files.waveshare.com/upload/e/ee/2inch_LCD_Module_SchDoc.pdf",
+    "bytes": 178455,
+    "sha256": "9d18b8eeec61bbc9294a075ce96fbf7bf4f800caebc73ca384b2de1cd36d2d00"
+  },
+  {
+    "key": "lcd2d",
+    "reference": "Waveshare 2inch LCD outline",
+    "link": "https://files.waveshare.com/upload/6/6d/2inch_LCD_Module_2D_Drawing.pdf",
+    "bytes": 93859,
+    "sha256": "74083b8d3041207201ed49fe3f64d0201aa98e7ed4626e7d8fbea272be655aa5"
+  },
+  {
+    "key": "C32346",
+    "reference": "Q13FC13500004",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20250619/87C7E20A5DC81A46E37D04BB93AE2FDC.pdf",
+    "bytes": 185769,
+    "sha256": "6473c2f06c482eb2c3f1eaeaad37af139de02669d641de4e6a5cdb2bc703210d"
+  },
+  {
+    "key": "C52895",
+    "reference": "BSS138",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20170412/1491969107299.pdf",
+    "bytes": 123979,
+    "sha256": "f7359512158956f42f3d90464ae87f7ec45abf2a9fa1630e046ab61076a1e8d0"
+  },
+  {
+    "key": "C5372850",
+    "reference": "HC-PJ-320A-3P-D",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20260708/3A624CFB58154B07974F077DF524B8FC.pdf",
+    "bytes": 231563,
+    "sha256": "306cf897d9b308ee49e0ee283e85d271ac0490df777e882316980e9d32ec4eb0"
+  },
+  {
+    "key": "C52129321",
+    "reference": "SS-22F32-G5",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20251105/4D8C1B3C93CE278FEDF665D5BBA5DFE7.pdf",
+    "bytes": 275285,
+    "sha256": "a46d27a6b6c9f93f61cf864470a0c1f75112294ddf07fe62f0dc18edb88e7777"
+  },
+  {
+    "key": "C54803373",
+    "reference": "JXT-PM2.54-2X20P-A9",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20260512/3FC57FBEC6B1E263F215166BE88DC2A4.pdf",
+    "bytes": 75375,
+    "sha256": "4ca61b560d382808bca52879bfea165ce0c340a4e590873085b18d62b2f358fa"
+  },
+  {
+    "key": "C720478",
+    "reference": "TS-1088-AR02516",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20200810/C720475_60D09DD6C54279ADDB2DC25100F1CC11.pdf",
+    "bytes": 409158,
+    "sha256": "c3d53bdb7ea97d7e9f0f5a6385d59e368daf6e27832471966fee82119e6f9e2c"
+  },
+  {
+    "key": "C552574",
+    "reference": "PESD5V0U1BA,115",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20230811/79A49E0224DB130F9556164C91A5BB0A.pdf",
+    "bytes": 209547,
+    "sha256": "aa2c1c537685c881ca55ecd6fd1305b3774f5ad56c1f1edfa54106226b7b99fb"
+  },
+  {
+    "key": "C435421",
+    "reference": "LQW18ANR10J0ZD",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20191016/C437366_CE68305ECC8021BF31CD55B254D46FE8.pdf",
+    "bytes": 289447,
+    "sha256": "07e67769295fa2e081b1861526449196e2cc01d6503b366914a154076f74cd49"
+  },
+  {
+    "key": "C113020",
+    "reference": "BLM18BD182SN1D",
+    "link": "https://atta.szlcsc.com/upload/public/pdf/source/20170523/1495533956547.pdf",
+    "bytes": 224271,
+    "sha256": "662fddeae58fa04f62a3ddd7ad9da1a43e7dd65c7592024e0ecd7825b4577795"
+  }
+]

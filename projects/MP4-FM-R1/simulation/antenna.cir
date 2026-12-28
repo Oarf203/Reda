@@ -1,0 +1,15 @@
+MP4-FM-R1 unloaded antenna node, sensitivity to assumed shunt capacitance
+* 1 A AC makes Vmag equal to bare network impedance. No antenna or receiver model.
+Iin 0 ANT AC 1
+Rdc ANT COIL 0.68
+L1 COIL 0 100n
+C30 ANT 0 24p
+Cdiode ANT 0 2.9p
+.control
+set wr_singlescale
+set wr_vecnames
+ac lin 10001 70meg 120meg
+wrdata antenna.dat vm(ANT)
+quit
+.endc
+.end

@@ -1,0 +1,45 @@
+{
+  "scope": "Ideal-source small-signal sensitivity only. No system or receiver model.",
+  "program": "ngspice-47 : Circuit level simulation program",
+  "inputs": {
+    "antenna.cir": "9c031d37ebf91b090786b121351aa48c431d7ff238e00109ee9c22ad874159d3",
+    "lineout.cir": "3b295c31f74672009ca6685b1697a1ec3b1a9d476f277590f40eb48383277930"
+  },
+  "lineout": {
+    "ac_points": 601,
+    "load_ohm": 10000,
+    "peak_error_db": 7.9e-08,
+    "analytic_db": {
+      "20": {
+        "dac": -0.39893,
+        "fm": -0.14948,
+        "fm_half_cap": -0.56554
+      },
+      "1000": {
+        "dac": -0.3991,
+        "fm": -0.00149,
+        "fm_half_cap": -0.00167
+      },
+      "20000": {
+        "dac": -0.46531,
+        "fm": -0.00143,
+        "fm_half_cap": -0.00143
+      }
+    },
+    "dac_pole_hz": 161155.9,
+    "fm_pole_hz": 3.724
+  },
+  "antenna": {
+    "ac_points": 10001,
+    "unloaded_peak_mhz": 97.04,
+    "ideal_lc_mhz_by_extra_pf": {
+      "0": 102.734,
+      "2.9": 97.038,
+      "3.5": 95.974,
+      "5.5": 92.664,
+      "8": 88.97
+    }
+  },
+  "bench": "unmeasured",
+  "production": "blocked"
+}

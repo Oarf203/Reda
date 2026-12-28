@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>MP4-FM-R1 · 查板与测点</title>
+<link rel="stylesheet" href="board.css">
+<script defer src="board-data.js"></script>
+<script defer src="board.js"></script>
+</head>
+<body>
+<header>
+  <div><small>REDA　/　研发样机　/　R1</small><h1>MP4<span> + </span>FM　四层载板</h1></div>
+  <nav aria-label="工程资料"><a href="MP4-FM-R1-schematic.pdf">原理图 ↗</a><a href="../fab/BOM.csv" download>物料表 ↓</a><a href="../verification/bench-template.csv" download>实测表 ↓</a></nav>
+</header>
+<main>
+  <section aria-label="板图">
+    <div class="bar">
+      <div class="layers" role="group" aria-label="铜层">
+        <button data-layer="0" aria-pressed="true">L1 顶层</button>
+        <button data-layer="1" aria-pressed="false">L2 地</button>
+        <button data-layer="2" aria-pressed="false">L3 电源</button>
+        <button data-layer="3" aria-pressed="false">L4 背层</button>
+      </div>
+      <div class="zoom" role="group" aria-label="缩放">
+        <button id="less" aria-label="缩小">−</button><button id="fit">整板</button><button id="more" aria-label="放大">＋</button>
+      </div>
+    </div>
+    <div id="viewport">
+      <svg id="plot" viewBox="0 0 98 76" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="实际光绘与选中网络走线">
+        <image id="copper" width="98" height="76" href="PCB-GTL.png"/>
+        <g id="marks"></g>
+      </svg>
+    </div>
+    <div class="caption"><b id="direction">从顶面观察</b><span id="cursor">左下角原点　98 × 76 mm</span></div>
+    <p id="legend">点击焊盘查看网络，滚轮缩放，拖动平移。所有坐标按顶视图，单位 mm。</p>
+    <p>底图为同版光绘渲染。亮线为本层选中的走线，圆圈为焊盘，方框为过孔。铺铜区域以底图为准。</p>
+  </section>
+  <aside aria-label="位号和网络">
+    <div class="inputs">
+      <label>器件<select id="part" aria-label="按位号定位"></select></label>
+      <label>网络<select id="net" aria-label="按网络查线"></select></label>
+    </div>
+    <div id="probes" role="group" aria-label="常用测点"></div>
+    <div id="summary" aria-live="polite"></div>
+    <div class="listbar"><h2 id="listname">焊盘</h2><button id="center">居中放大</button></div>
+    <div class="columns"><span>位号.脚</span><span>网络</span><span>X</span><span>Y</span></div>
+    <div id="pads"></div>
+    <p id="detail"></p>
+    <p>表内列出全部层的焊盘。内层和背面只显示贯穿焊盘，虚线是顶面位置投影。接触探针前请核对板面。</p>
+  </aside>
+</main>
+<footer><span>研发文件　/　未做首件实测　/　禁止投产</span><span id="revision"></span></footer>
+<noscript>查板需要运行随工程提供的本地脚本。可直接查看四张 PCB 图片和原理图。</noscript>
+</body>
+</html>
