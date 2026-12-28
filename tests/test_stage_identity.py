@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from reda.engine.files import files
-from reda.model import orchestrator
+from reda.model import orchestrator, stage_tools
 from reda.pipeline import stages
 
 
@@ -41,3 +41,18 @@ class StageIdentityTests(unittest.TestCase):
         wake, answer = self.dispatch('P9', mutate=True)
         wake.assert_not_called()
         self.assertIn('工序顺序已变化',answer)
+
+    def test_check_receipt_tracks_public_number_without_renumbering_storage(self):
+        def check(number):
+            receipt = stage_tools.execute(self.project,'P8','check_drc',{})
+            self.assertEqual((receipt['number'],receipt['name'],receipt['id']),
+                             (number,'电气检查','P8'))
+            directory = stages.catalog.directory(self.project)
+            self.assertEqual(receipt['status'],'blocked')
+            self.assertTrue(receipt['required_stages'])
+            for row in receipt['required_stages']:
+                self.assertIn(row['id'],receipt['requires'])
+                self.assertEqual(directory[row['number']], (row['id'],row['name']))
+        check('P9')
+        stages.catalog.add(self.project,'复查','P8','before')
+        check('P10')

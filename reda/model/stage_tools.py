@@ -192,14 +192,21 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         return input_page(source,file,*position)
     if registry.TOOLS[name].group!='check':
         raise ValueError('缺少工序工具执行入口')
+    # Public numbers can move. Keep the durable state keys for dispatch/replay.
+    labels = {key:dict(number=number,name=title)
+              for number,(key,title) in stages.catalog.directory(project).items()}
     if name=='check_handoff':
         from reda.pipeline.progress import reviewed_states
         row = reviewed_states(project,through=stage)[-1]
         report = row['engineering']['document']
-        return dict(status=report['status'],file=report['file'],requires=row['engineering']['reasons'],
+        return dict(labels[stage],status=report['status'],file=report['file'],requires=row['engineering']['reasons'],
                     revision=row['engineering']['revision'],approval='not_required',authorized=False)
     state = stages.run(project, stage)
-    result={key:state[key] for key in ('id','status','requires','evidence') if key in state}
+    result = dict(labels[stage])
+    result.update((key,state[key]) for key in ('id','status','requires','evidence') if key in state)
+    required = [dict(labels[k],id=k) for k in state.get('requires',[]) if isinstance(k,str) and k in labels]
+    if required:
+        result['required_stages'] = required
     if stage=='P4' and name=='check_netlist' and state['status'] in ('blocked','failed'):
         from reda.schematic.preflight import assess, guide
         return guide(result,assess(project.resolve())[1])
