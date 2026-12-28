@@ -33,6 +33,19 @@ class Handoff(unittest.TestCase):
         self.assertFalse((self.root/'schematic.net').exists())
         self.assertFalse((self.root/'reviews').exists())
 
+    def test_first_draw_rejects_input_hash_and_large_plan_keeps_exact_args(self):
+        args = self.call('prepare_design',data=self.design.read_text(encoding='utf8'))
+        args['choices'] = {'R'+str(i):'C123456789' for i in range(180)}
+        brief = _compact(args,'prepare_design')
+        self.assertTrue(brief['truncated'])
+        self.assertEqual(brief['actions'][0]['args'],dict(mode='source'))
+        self.assertEqual(brief['page_count'],len(args['pages']))
+        self.assertEqual(brief['preflight']['status'],'READY')
+        self.assertLessEqual(len(json.dumps(brief,ensure_ascii=False)),2200)
+        with self.assertRaisesRegex(ValueError,'省略 previous'):
+            self.call('draw_native',mode='source',previous=brief['revision'])
+        self.assertNoNative()
+
     def test_l1_is_not_an_input_or_an_acceptance(self):
         pins = load_json(self.intent)
         self.design.unlink()

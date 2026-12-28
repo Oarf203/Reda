@@ -219,8 +219,11 @@ def build(root,mode='source',previous=''):
             raise ValueError('不允许链接路径')
         def current():
             return driver.sha(pointer) if pointer.exists() else ''
-        if current()!=previous:
-            raise ValueError('当前版本已变化，先检查并传入 previous 哈希 '+current())
+        revision=current()
+        if revision!=previous:
+            if not revision:
+                raise ValueError('尚无 native-schematic.json，请核对是否首次绘图，确认后省略 previous。不能填 design.json 的摘要')
+            raise ValueError('当前版本已变化，先检查 native-schematic.json 并传入 previous 哈希 '+revision)
         ready,plan=assess(root)
         if not ready:
             return blocked(root,[],previous,plan['missing'],plan=plan)

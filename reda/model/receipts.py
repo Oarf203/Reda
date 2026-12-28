@@ -249,6 +249,15 @@ def _compact(value, name=None):
     raw = json.dumps(value,ensure_ascii=False)
     if len(raw)<=_RECEIPT_LIMIT:
         return value
+    if name=='prepare_design' and isinstance(value,dict) and 'error' not in value:
+        # A long choices table must not hide the versioned drawing command.
+        short = {k:value[k] for k in ('file','revision','parts','nets','can_draw','next','actions',
+                                     'missing','preflight') if k in value}
+        if isinstance(value.get('pages'),list):
+            short['page_count'] = len(value['pages'])
+        short.update(truncated=True,details='按 file 读取完整设计，绘图只采用 actions 中的参数')
+        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+            return short
     if name is None and isinstance(value,dict):
         if 'changes' in value and 'records' in value:
             name = 'shared_status'
