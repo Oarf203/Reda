@@ -1,0 +1,9 @@
+# Project evidence binds the original bytes. Keep them identical across Windows and Linux.
+* -text
+*.json -text diff
+*.md -text diff
+*.csv -text diff
+*.py -text diff
+*.epcb2 -text diff
+*.esch2 -text diff
+*.eprj3 -text diff

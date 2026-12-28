@@ -1,0 +1,1618 @@
+{
+  "offers": {
+    "C54803373": {
+      "code": "C54803373",
+      "pins": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20",
+        "21": "21",
+        "22": "22",
+        "23": "23",
+        "24": "24",
+        "25": "25",
+        "26": "26",
+        "27": "27",
+        "28": "28",
+        "29": "29",
+        "30": "30",
+        "31": "31",
+        "32": "32",
+        "33": "33",
+        "34": "34",
+        "35": "35",
+        "36": "36",
+        "37": "37",
+        "38": "38",
+        "39": "39",
+        "40": "40"
+      },
+      "source": "https://item.szlcsc.com/datasheet/JXT-PM2.54-2X20P-A9/58256507.html",
+      "mpn": "JXT-PM2.54-2X20P-A9",
+      "package": "插件,P=2.54mm"
+    },
+    "C54876673": {
+      "code": "C54876673",
+      "pins": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8"
+      },
+      "source": "https://item.szlcsc.com/datasheet/PZ2.54-1x8PZZ-L11.5/58389788.html",
+      "mpn": "PZ2.54-1x8PZZ-L11.5",
+      "package": "插件,P=2.54mm"
+    },
+    "C23140": {
+      "code": "C23140",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603WAF330JT5E/23867.html",
+      "mpn": "0603WAF330JT5E",
+      "package": "0603"
+    },
+    "C23345": {
+      "code": "C23345",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf",
+      "mpn": "0603WAF220JT5E",
+      "package": "0603"
+    },
+    "C720478": {
+      "code": "C720478",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/TS-1088-AR02516/763485.html",
+      "mpn": "TS-1088-AR02516",
+      "package": "SMD,4x3mm"
+    },
+    "C25804": {
+      "code": "C25804",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603WAF1002T5E/26547.html",
+      "mpn": "0603WAF1002T5E",
+      "package": "0603"
+    },
+    "C19702": {
+      "code": "C19702",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/CL10A106KP8NNNC/20411.html",
+      "mpn": "CL10A106KP8NNNC",
+      "package": "0603"
+    },
+    "C14663": {
+      "code": "C14663",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/CC0603KRX7R9BB104/15331.html",
+      "mpn": "CC0603KRX7R9BB104",
+      "package": "0603"
+    },
+    "C404027": {
+      "code": "C404027",
+      "pins": {
+        "1": "IN",
+        "2": "GND",
+        "3": "EN",
+        "4": "NC",
+        "5": "OUT"
+      },
+      "source": "https://www.ti.com/cn/lit/ds/symlink/tlv755p.pdf",
+      "mpn": "TLV75533PDBVR",
+      "package": "SOT-23-5"
+    },
+    "C507268": {
+      "code": "C507268",
+      "pins": {
+        "1": "IN",
+        "2": "GND",
+        "3": "EN",
+        "4": "NC",
+        "5": "OUT"
+      },
+      "source": "https://www.ti.com/cn/lit/ds/symlink/tlv755p.pdf",
+      "mpn": "TLV75530PDBVR",
+      "package": "SOT-23-5"
+    },
+    "C96123": {
+      "code": "C96123",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/CL31A476MPHNNNE/97327.html",
+      "mpn": "CL31A476MPHNNNE",
+      "package": "1206"
+    },
+    "C19666": {
+      "code": "C19666",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/CL10A475KO8NNNC/20375.html",
+      "mpn": "CL10A475KO8NNNC",
+      "package": "0603"
+    },
+    "C107671": {
+      "code": "C107671",
+      "pins": {
+        "1": "CPVDD",
+        "2": "CAPP",
+        "3": "CPGND",
+        "4": "CAPM",
+        "5": "VNEG",
+        "6": "OUTL",
+        "7": "OUTR",
+        "8": "AVDD",
+        "9": "AGND",
+        "10": "DEMP",
+        "11": "FLT",
+        "12": "SCK",
+        "13": "BCK",
+        "14": "DIN",
+        "15": "LRCK",
+        "16": "FMT",
+        "17": "XSMT",
+        "18": "LDOO",
+        "19": "DGND",
+        "20": "DVDD"
+      },
+      "source": "https://www.ti.com/cn/lit/ds/symlink/pcm5102a.pdf",
+      "mpn": "PCM5102APWR",
+      "package": "TSSOP-20"
+    },
+    "C23630": {
+      "code": "C23630",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/CL10A225KO8NNNC/24366.html",
+      "mpn": "CL10A225KO8NNNC",
+      "package": "0603"
+    },
+    "C23179": {
+      "code": "C23179",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603WAF4700T5E/23906.html",
+      "mpn": "0603WAF4700T5E",
+      "package": "0603"
+    },
+    "C1604": {
+      "code": "C1604",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603B222K500NT/1956.html",
+      "mpn": "0603B222K500NT",
+      "package": "0603"
+    },
+    "C2905434": {
+      "code": "C2905434",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/KH-2.54PH180-1X2P-L11.5/3175222.html",
+      "mpn": "KH-2.54PH180-1X2P-L11.5",
+      "package": "插件,P=2.54mm"
+    },
+    "C552574": {
+      "code": "C552574",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/PESD5V0U1BA%252C115/573571.html",
+      "mpn": "PESD5V0U1BA,115",
+      "package": "SOD-323"
+    },
+    "C435421": {
+      "code": "C435421",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/LQW18ANR10J0ZD/432759.html",
+      "mpn": "LQW18ANR10J0ZD",
+      "package": "0603"
+    },
+    "C1654": {
+      "code": "C1654",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603CG240J500NT/2006.html",
+      "mpn": "0603CG240J500NT",
+      "package": "0603"
+    },
+    "C1635": {
+      "code": "C1635",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603CG101J500NT/1987.html",
+      "mpn": "0603CG101J500NT",
+      "package": "0603"
+    },
+    "C82537": {
+      "code": "C82537",
+      "pins": {
+        "1": "GND",
+        "2": "FMIN",
+        "3": "GND",
+        "4": "SCLK",
+        "5": "SDIO",
+        "6": "RCLK",
+        "7": "VDD",
+        "8": "GND",
+        "9": "ROUT",
+        "10": "LOUT"
+      },
+      "source": "https://atta.szlcsc.com/upload/public/pdf/source/20190304/C82537_BECFDFEE4CC96E1FC10CC52133444FD5.pdf",
+      "mpn": "RDA5807M",
+      "package": "MSOP-10"
+    },
+    "C32346": {
+      "code": "C32346",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/Q13FC13500004/33310.html",
+      "mpn": "Q13FC13500004",
+      "package": "SMD3215-2P"
+    },
+    "C52895": {
+      "code": "C52895",
+      "pins": {
+        "1": "G",
+        "2": "S",
+        "3": "D"
+      },
+      "source": "https://item.szlcsc.com/datasheet/BSS138/53910.html",
+      "mpn": "BSS138",
+      "package": "SOT-23"
+    },
+    "C23162": {
+      "code": "C23162",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603WAF4701T5E/23889.html",
+      "mpn": "0603WAF4701T5E",
+      "package": "0603"
+    },
+    "C21122": {
+      "code": "C21122",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/CL10B223KB8NNNC/21834.html",
+      "mpn": "CL10B223KB8NNNC",
+      "package": "0603"
+    },
+    "C113020": {
+      "code": "C113020",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/BLM18BD182SN1D/114255.html",
+      "mpn": "BLM18BD182SN1D",
+      "package": "0603"
+    },
+    "C25803": {
+      "code": "C25803",
+      "pins": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "https://item.szlcsc.com/datasheet/0603WAF1003T5E/26546.html",
+      "mpn": "0603WAF1003T5E",
+      "package": "0603"
+    },
+    "C52129321": {
+      "code": "C52129321",
+      "pins": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6"
+      },
+      "source": "https://item.szlcsc.com/datasheet/SS-22F32-G5/54922755.html",
+      "mpn": "SS-22F32-G5",
+      "package": "插件"
+    },
+    "C5372850": {
+      "code": "C5372850",
+      "pins": {
+        "2": "2",
+        "3": "3",
+        "4": "4"
+      },
+      "source": "https://item.szlcsc.com/datasheet/HC-PJ-320A-3P-D/6225214.html",
+      "mpn": "HC-PJ-320A-3P-D",
+      "package": "插件"
+    }
+  },
+  "modules": {
+    "Host": {
+      "source": "project",
+      "license": "owned",
+      "ports": [
+        "BCK",
+        "CLK",
+        "DIN",
+        "GND",
+        "KEY_DN",
+        "KEY_MODE",
+        "KEY_PLAY",
+        "KEY_UP",
+        "LCD_BL",
+        "LCD_CS",
+        "LCD_DC",
+        "LCD_RST",
+        "LR",
+        "MOSI",
+        "PI3V3",
+        "P_BCK",
+        "P_CLK",
+        "P_DIN",
+        "P_LR",
+        "P_MOSI",
+        "SCL",
+        "SDA",
+        "V33",
+        "V5"
+      ],
+      "parts": {
+        "J1": {
+          "pins": {
+            "1": "1",
+            "2": "2",
+            "3": "3",
+            "4": "4",
+            "5": "5",
+            "6": "6",
+            "7": "7",
+            "8": "8",
+            "9": "9",
+            "10": "10",
+            "11": "11",
+            "12": "12",
+            "13": "13",
+            "14": "14",
+            "15": "15",
+            "16": "16",
+            "17": "17",
+            "18": "18",
+            "19": "19",
+            "20": "20",
+            "21": "21",
+            "22": "22",
+            "23": "23",
+            "24": "24",
+            "25": "25",
+            "26": "26",
+            "27": "27",
+            "28": "28",
+            "29": "29",
+            "30": "30",
+            "31": "31",
+            "32": "32",
+            "33": "33",
+            "34": "34",
+            "35": "35",
+            "36": "36",
+            "37": "37",
+            "38": "38",
+            "39": "39",
+            "40": "40"
+          },
+          "nets": {
+            "1": "PI3V3",
+            "2": "V5",
+            "3": "SDA",
+            "4": "V5",
+            "5": "SCL",
+            "6": "GND",
+            "7": "",
+            "8": "",
+            "9": "GND",
+            "10": "",
+            "11": "",
+            "12": "P_BCK",
+            "13": "LCD_RST",
+            "14": "GND",
+            "15": "",
+            "16": "",
+            "17": "PI3V3",
+            "18": "LCD_BL",
+            "19": "P_MOSI",
+            "20": "GND",
+            "21": "",
+            "22": "LCD_DC",
+            "23": "P_CLK",
+            "24": "LCD_CS",
+            "25": "GND",
+            "26": "",
+            "27": "",
+            "28": "",
+            "29": "KEY_MODE",
+            "30": "GND",
+            "31": "KEY_PLAY",
+            "32": "",
+            "33": "",
+            "34": "GND",
+            "35": "P_LR",
+            "36": "KEY_UP",
+            "37": "KEY_DN",
+            "38": "",
+            "39": "GND",
+            "40": "P_DIN"
+          },
+          "candidates": [
+            "C54803373"
+          ]
+        },
+        "J2": {
+          "pins": {
+            "1": "1",
+            "2": "2",
+            "3": "3",
+            "4": "4",
+            "5": "5",
+            "6": "6",
+            "7": "7",
+            "8": "8"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND",
+            "3": "MOSI",
+            "4": "CLK",
+            "5": "LCD_CS",
+            "6": "LCD_DC",
+            "7": "LCD_RST",
+            "8": "LCD_BL"
+          },
+          "candidates": [
+            "C54876673"
+          ]
+        },
+        "R1": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "P_MOSI",
+            "2": "MOSI"
+          },
+          "candidates": [
+            "C23140"
+          ]
+        },
+        "R2": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "P_CLK",
+            "2": "CLK"
+          },
+          "candidates": [
+            "C23140"
+          ]
+        },
+        "R3": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "P_BCK",
+            "2": "BCK"
+          },
+          "candidates": [
+            "C23345"
+          ]
+        },
+        "R4": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "P_DIN",
+            "2": "DIN"
+          },
+          "candidates": [
+            "C23345"
+          ]
+        },
+        "R5": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "P_LR",
+            "2": "LR"
+          },
+          "candidates": [
+            "C23345"
+          ]
+        },
+        "S2": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "KEY_MODE",
+            "2": "GND"
+          },
+          "candidates": [
+            "C720478"
+          ]
+        },
+        "S3": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "KEY_PLAY",
+            "2": "GND"
+          },
+          "candidates": [
+            "C720478"
+          ]
+        },
+        "S4": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "KEY_UP",
+            "2": "GND"
+          },
+          "candidates": [
+            "C720478"
+          ]
+        },
+        "S5": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "KEY_DN",
+            "2": "GND"
+          },
+          "candidates": [
+            "C720478"
+          ]
+        },
+        "R6": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "PI3V3",
+            "2": "KEY_MODE"
+          },
+          "candidates": [
+            "C25804"
+          ]
+        },
+        "R7": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "PI3V3",
+            "2": "KEY_PLAY"
+          },
+          "candidates": [
+            "C25804"
+          ]
+        },
+        "R8": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "PI3V3",
+            "2": "KEY_UP"
+          },
+          "candidates": [
+            "C25804"
+          ]
+        },
+        "R9": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "PI3V3",
+            "2": "KEY_DN"
+          },
+          "candidates": [
+            "C25804"
+          ]
+        },
+        "C10": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C11": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        }
+      }
+    },
+    "Power": {
+      "source": "project",
+      "license": "owned",
+      "ports": [
+        "GND",
+        "V30",
+        "V33",
+        "V5"
+      ],
+      "parts": {
+        "U3": {
+          "pins": {
+            "1": "IN",
+            "2": "GND",
+            "3": "EN",
+            "4": "NC",
+            "5": "OUT"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND",
+            "3": "V5",
+            "4": "",
+            "5": "V33"
+          },
+          "candidates": [
+            "C404027"
+          ]
+        },
+        "U4": {
+          "pins": {
+            "1": "IN",
+            "2": "GND",
+            "3": "EN",
+            "4": "NC",
+            "5": "OUT"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND",
+            "3": "V5",
+            "4": "",
+            "5": "V30"
+          },
+          "candidates": [
+            "C507268"
+          ]
+        },
+        "C1": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND"
+          },
+          "candidates": [
+            "C96123"
+          ]
+        },
+        "C2": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19666"
+          ]
+        },
+        "C3": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C4": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C5": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C6": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19666"
+          ]
+        },
+        "C7": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V5",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C8": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C9": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        }
+      }
+    },
+    "DAC": {
+      "source": "project",
+      "license": "owned",
+      "ports": [
+        "BCK",
+        "CAPM",
+        "CAPP",
+        "DAC_L",
+        "DAC_R",
+        "DIN",
+        "GND",
+        "LDOO",
+        "LR",
+        "OUTL",
+        "OUTR",
+        "V33",
+        "VNEG"
+      ],
+      "parts": {
+        "U1": {
+          "pins": {
+            "1": "CPVDD",
+            "2": "CAPP",
+            "3": "CPGND",
+            "4": "CAPM",
+            "5": "VNEG",
+            "6": "OUTL",
+            "7": "OUTR",
+            "8": "AVDD",
+            "9": "AGND",
+            "10": "DEMP",
+            "11": "FLT",
+            "12": "SCK",
+            "13": "BCK",
+            "14": "DIN",
+            "15": "LRCK",
+            "16": "FMT",
+            "17": "XSMT",
+            "18": "LDOO",
+            "19": "DGND",
+            "20": "DVDD"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "CAPP",
+            "3": "GND",
+            "4": "CAPM",
+            "5": "VNEG",
+            "6": "OUTL",
+            "7": "OUTR",
+            "8": "V33",
+            "9": "GND",
+            "10": "GND",
+            "11": "GND",
+            "12": "GND",
+            "13": "BCK",
+            "14": "DIN",
+            "15": "LR",
+            "16": "GND",
+            "17": "V33",
+            "18": "LDOO",
+            "19": "GND",
+            "20": "V33"
+          },
+          "candidates": [
+            "C107671"
+          ]
+        },
+        "C12": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C13": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C14": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C15": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C16": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C17": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V33",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C18": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "LDOO",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19702"
+          ]
+        },
+        "C19": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "LDOO",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C20": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "CAPP",
+            "2": "CAPM"
+          },
+          "candidates": [
+            "C23630"
+          ]
+        },
+        "C21": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "VNEG",
+            "2": "GND"
+          },
+          "candidates": [
+            "C23630"
+          ]
+        },
+        "R12": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "OUTL",
+            "2": "DAC_L"
+          },
+          "candidates": [
+            "C23179"
+          ]
+        },
+        "R13": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "OUTR",
+            "2": "DAC_R"
+          },
+          "candidates": [
+            "C23179"
+          ]
+        },
+        "C22": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "DAC_L",
+            "2": "GND"
+          },
+          "candidates": [
+            "C1604"
+          ]
+        },
+        "C23": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "DAC_R",
+            "2": "GND"
+          },
+          "candidates": [
+            "C1604"
+          ]
+        }
+      }
+    },
+    "Radio": {
+      "source": "project",
+      "license": "owned",
+      "ports": [
+        "ANT",
+        "FMIN",
+        "F_SCL",
+        "F_SDA",
+        "GND",
+        "RCLK",
+        "RF_L",
+        "RF_R",
+        "SCL",
+        "SDA",
+        "V30"
+      ],
+      "parts": {
+        "J4": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "ANT",
+            "2": "GND"
+          },
+          "candidates": [
+            "C2905434"
+          ]
+        },
+        "D1": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "ANT",
+            "2": "GND"
+          },
+          "candidates": [
+            "C552574"
+          ]
+        },
+        "L1": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "ANT",
+            "2": "GND"
+          },
+          "candidates": [
+            "C435421"
+          ]
+        },
+        "C30": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "ANT",
+            "2": "GND"
+          },
+          "candidates": [
+            "C1654"
+          ]
+        },
+        "C29": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "ANT",
+            "2": "FMIN"
+          },
+          "candidates": [
+            "C1635"
+          ]
+        },
+        "U2": {
+          "pins": {
+            "1": "GND",
+            "2": "FMIN",
+            "3": "GND",
+            "4": "SCLK",
+            "5": "SDIO",
+            "6": "RCLK",
+            "7": "VDD",
+            "8": "GND",
+            "9": "ROUT",
+            "10": "LOUT"
+          },
+          "nets": {
+            "1": "GND",
+            "2": "FMIN",
+            "3": "GND",
+            "4": "F_SCL",
+            "5": "F_SDA",
+            "6": "RCLK",
+            "7": "V30",
+            "8": "GND",
+            "9": "RF_R",
+            "10": "RF_L"
+          },
+          "candidates": [
+            "C82537"
+          ]
+        },
+        "Y1": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "RCLK",
+            "2": "GND"
+          },
+          "candidates": [
+            "C32346"
+          ]
+        },
+        "Q1": {
+          "pins": {
+            "1": "G",
+            "2": "S",
+            "3": "D"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "F_SDA",
+            "3": "SDA"
+          },
+          "candidates": [
+            "C52895"
+          ]
+        },
+        "Q2": {
+          "pins": {
+            "1": "G",
+            "2": "S",
+            "3": "D"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "F_SCL",
+            "3": "SCL"
+          },
+          "candidates": [
+            "C52895"
+          ]
+        },
+        "R10": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "F_SDA"
+          },
+          "candidates": [
+            "C23162"
+          ]
+        },
+        "R11": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "F_SCL"
+          },
+          "candidates": [
+            "C23162"
+          ]
+        },
+        "C24": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "GND"
+          },
+          "candidates": [
+            "C21122"
+          ]
+        },
+        "C25": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "GND"
+          },
+          "candidates": [
+            "C14663"
+          ]
+        },
+        "C26": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "V30",
+            "2": "GND"
+          },
+          "candidates": [
+            "C19666"
+          ]
+        }
+      }
+    },
+    "Output": {
+      "source": "project",
+      "license": "owned",
+      "ports": [
+        "AF_L",
+        "AF_R",
+        "DAC_L",
+        "DAC_R",
+        "FM_L",
+        "FM_R",
+        "GND",
+        "LINE_L",
+        "LINE_R",
+        "RF_L",
+        "RF_R"
+      ],
+      "parts": {
+        "C27": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "RF_L",
+            "2": "AF_L"
+          },
+          "candidates": [
+            "C19666"
+          ]
+        },
+        "C28": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "RF_R",
+            "2": "AF_R"
+          },
+          "candidates": [
+            "C19666"
+          ]
+        },
+        "FB1": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "AF_L",
+            "2": "FM_L"
+          },
+          "candidates": [
+            "C113020"
+          ]
+        },
+        "FB2": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "AF_R",
+            "2": "FM_R"
+          },
+          "candidates": [
+            "C113020"
+          ]
+        },
+        "R14": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "FM_L",
+            "2": "GND"
+          },
+          "candidates": [
+            "C25803"
+          ]
+        },
+        "R15": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "FM_R",
+            "2": "GND"
+          },
+          "candidates": [
+            "C25803"
+          ]
+        },
+        "S1": {
+          "pins": {
+            "1": "1",
+            "2": "2",
+            "3": "3",
+            "4": "4",
+            "5": "5",
+            "6": "6"
+          },
+          "nets": {
+            "1": "DAC_L",
+            "2": "LINE_L",
+            "3": "FM_L",
+            "4": "DAC_R",
+            "5": "LINE_R",
+            "6": "FM_R"
+          },
+          "candidates": [
+            "C52129321"
+          ]
+        },
+        "D2": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "LINE_L",
+            "2": "GND"
+          },
+          "candidates": [
+            "C552574"
+          ]
+        },
+        "D3": {
+          "pins": {
+            "1": "1",
+            "2": "2"
+          },
+          "nets": {
+            "1": "LINE_R",
+            "2": "GND"
+          },
+          "candidates": [
+            "C552574"
+          ]
+        },
+        "J3": {
+          "pins": {
+            "2": "2",
+            "3": "3",
+            "4": "4"
+          },
+          "nets": {
+            "2": "GND",
+            "3": "LINE_R",
+            "4": "LINE_L"
+          },
+          "candidates": [
+            "C5372850"
+          ]
+        }
+      }
+    }
+  },
+  "instances": {
+    "Host": {
+      "module": "Host",
+      "ports": {
+        "BCK": "BCK",
+        "CLK": "CLK",
+        "DIN": "DIN",
+        "GND": "GND",
+        "KEY_DN": "KEY_DN",
+        "KEY_MODE": "KEY_MODE",
+        "KEY_PLAY": "KEY_PLAY",
+        "KEY_UP": "KEY_UP",
+        "LCD_BL": "LCD_BL",
+        "LCD_CS": "LCD_CS",
+        "LCD_DC": "LCD_DC",
+        "LCD_RST": "LCD_RST",
+        "LR": "LR",
+        "MOSI": "MOSI",
+        "PI3V3": "PI3V3",
+        "P_BCK": "P_BCK",
+        "P_CLK": "P_CLK",
+        "P_DIN": "P_DIN",
+        "P_LR": "P_LR",
+        "P_MOSI": "P_MOSI",
+        "SCL": "SCL",
+        "SDA": "SDA",
+        "V33": "V33",
+        "V5": "V5"
+      }
+    },
+    "Power": {
+      "module": "Power",
+      "ports": {
+        "GND": "GND",
+        "V30": "V30",
+        "V33": "V33",
+        "V5": "V5"
+      }
+    },
+    "DAC": {
+      "module": "DAC",
+      "ports": {
+        "BCK": "BCK",
+        "CAPM": "CAPM",
+        "CAPP": "CAPP",
+        "DAC_L": "DAC_L",
+        "DAC_R": "DAC_R",
+        "DIN": "DIN",
+        "GND": "GND",
+        "LDOO": "LDOO",
+        "LR": "LR",
+        "OUTL": "OUTL",
+        "OUTR": "OUTR",
+        "V33": "V33",
+        "VNEG": "VNEG"
+      }
+    },
+    "Radio": {
+      "module": "Radio",
+      "ports": {
+        "ANT": "ANT",
+        "FMIN": "FMIN",
+        "F_SCL": "F_SCL",
+        "F_SDA": "F_SDA",
+        "GND": "GND",
+        "RCLK": "RCLK",
+        "RF_L": "RF_L",
+        "RF_R": "RF_R",
+        "SCL": "SCL",
+        "SDA": "SDA",
+        "V30": "V30"
+      }
+    },
+    "Output": {
+      "module": "Output",
+      "ports": {
+        "AF_L": "AF_L",
+        "AF_R": "AF_R",
+        "DAC_L": "DAC_L",
+        "DAC_R": "DAC_R",
+        "FM_L": "FM_L",
+        "FM_R": "FM_R",
+        "GND": "GND",
+        "LINE_L": "LINE_L",
+        "LINE_R": "LINE_R",
+        "RF_L": "RF_L",
+        "RF_R": "RF_R"
+      }
+    }
+  }
+}
