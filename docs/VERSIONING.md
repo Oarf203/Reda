@@ -41,7 +41,7 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-本次源码交付采用 AI。修订时使用 `AI.1`，进入下一个专题时使用 `AJ`。本轮没有更新 Windows 下载包。
+本次源码与 [Windows 单文件版](../README.md#windows-单文件版)均采用 AI，对应 v1.9.0。修订时使用 `AI.1`，进入下一个专题时使用 `AJ`。
 
 ```powershell
 python -B scripts/release_version.py --set AI
@@ -56,5 +56,6 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 - 正式版 Git 标签采用 `v主版本.次版本.修订号`。本地单文件包可存为 `dist/v1.8.7/Reda.exe`，数字版本为 `1.8.7`，Windows 文件版本为 `1.8.7.0`。本地构建标识随产品版本显示。
 - 换版命令只更新本地文件。打包、打标签和对外发布分别执行。README 的 Windows 下载区指向已有公开包，可以与源码版不同。
 - 表中早期版本为规则对照，后续版本为规划。历史 Git 标签、下载地址、旧包和校验值原样保留。原有 `0.5.2+AH.4` 与新打包的 `1.8.4` 对应同一专题修订，核对文件时要使用各自的校验值。
+- 旧版 README 记录的 v0.5.0 Windows x64 单文件构建 SHA-256 为 `c977dd8cfa2e31134d85fef92adad3b6bf18749612c47cef1f6420effa545dcc`。历史构建信息以当时提交为准，公开附件见 [GitHub Releases](https://github.com/Oarf203/Reda/releases)。
 
 [查看改动编号](CHANGES.md) · [返回工作台说明](../README.md)

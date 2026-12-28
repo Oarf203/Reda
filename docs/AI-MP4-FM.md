@@ -85,6 +85,16 @@ python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```
 
-本轮修复后只做相关测试，再从受影响的工序继续。项目独立测试包括 12 项播放器测试、4 项测量核算和 7 项快照检查。四层图由光绘重建并比对像素，两份 ngspice 网表使用独立临时目录重算。[调用统计](../projects/MP4-FM-R1/verification/model-runs.md)将 65 份桌面回执与 225 次模型返回、173 条工具事件分别计数，记录了 4 次请求错误。未执行全量套件，未打包便携版。
+本轮修复后只做相关测试，再从受影响的工序继续。项目独立测试包括 12 项播放器测试、4 项测量核算和 7 项快照检查。四层图由光绘重建并比对像素，两份 ngspice 网表使用独立临时目录重算。[调用统计](../projects/MP4-FM-R1/verification/model-runs.md)将 65 份桌面回执与 225 次模型返回、173 条工具事件分别计数，记录了 4 次请求错误。未执行全量套件。
+
+## Windows 单文件版与样例包
+
+从 [v1.9.0 发布页](https://github.com/Oarf203/Reda/releases/tag/v1.9.0) 分别下载 `Reda.exe`、`MP4-FM-R1.zip` 和 `SHA256SUMS.txt`。先核对文件摘要。程序未签名，需要 Windows x64、WebView2 和 .NET Framework。程序和样例分开发放，均不包含本机模型配置、授权、聊天数据库或十分钟长片。
+
+1. **只看图纸**。把 ZIP 完整解压，进入 `projects/MP4-FM-R1/`。打开 `docs/board.html` 逐网查板，打开 `docs/MP4-FM-R1-schematic.pdf` 查五页原理图。用嘉立创 EDA 专业版编辑前，请先复制整个 `board/` 目录。
+2. **在 Reda 中查板**。先创建一个空白项目，再关闭 Reda。将解压后的 `projects/MP4-FM-R1/` 内的工程内容复制到这个新项目目录中，保留新项目自己的 `.pipeline`。默认项目根目录是 `%LOCALAPPDATA%\Reda\projects`。重开后在「设计工具 → 工程索引」选 `4 层 · 309 段`，输入 `U2.2`，预期网络为 `FMIN`。新项目从本机创建时的状态开始，演练进度见样例的 `verification/engineering-progress.json`。
+3. **独立复核**。样例包附有对应的 Reda Python 源码和工序卡。在解压根目录按[样机说明](../projects/MP4-FM-R1/README.md#从源码副本离线复核)安装检查依赖并运行验证器。请保留原快照，另用副本做修改。
+
+发布构建使用 `7a0b447` 的应用代码。首次解包和复用缓存启动均进入工作台并正常退出。在隔离目录中用内置 Python 3.13.9 和 Node.js 24.12.0 核对空模型配置、13 道工序、104 脚网表、DRC 正反例、SVG 图解、五页 PDF 读取和两份 PCB 的区分。发布前 22 项定向测试和界面状态检查通过。硬件验收仍以首件实测为准。
 
 [版本规则](VERSIONING.md) · [逐文件索引](FILES.md#四层-mp4-播放器与-fm-收音机) · [模型操作指南](AGENT.md)

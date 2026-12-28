@@ -93,13 +93,15 @@ R10 预研主板的 53 个网络已连通，原生 PCB DRC 为零违规。物料
 
 ## Windows 单文件版
 
-下方链接对应已发布的 v0.5.0。源码版从 AH.4 起按每轮 A–Z 完成时升一个大版本的规则编号。
+[下载 Reda v1.9.0（Windows x64，87.5 MiB）](https://github.com/Oarf203/Reda/releases/download/v1.9.0/Reda.exe) · [下载四层 MP4 / FM 样例](https://github.com/Oarf203/Reda/releases/download/v1.9.0/MP4-FM-R1.zip) · [版本说明](https://github.com/Oarf203/Reda/releases/tag/v1.9.0) · [校验文件](https://github.com/Oarf203/Reda/releases/download/v1.9.0/SHA256SUMS.txt)
 
-**v0.5.0 新增从对话到工程交付和本地图解。** AC 系列把审批续跑、共享记录草稿、只读调度、批量查料、L1 逻辑草图与缺证提示接入日常工作流；「图解」可在对话和本地 CLI 渲染流程、架构、时序等图型并导出。真实模型、嘉立创编辑器与现场联测仍未执行。
+**v1.9.0** 支持合并核对调研与需求、按项目配置代理、从查料结果分组接线，并核对布线、DRC 和制造附件是否对应同一块板。四层样例单独下载，解压后从包内的 `README.md` 开始。样机尚未实测，禁止直接投产。
 
-[下载 Reda v0.5.0（Windows x64，87.4 MiB）](https://github.com/Oarf203/Reda/releases/download/v0.5.0/Reda.exe) · [查看版本说明](https://github.com/Oarf203/Reda/releases/tag/v0.5.0) · [下载校验文件](https://github.com/Oarf203/Reda/releases/download/v0.5.0/SHA256SUMS.txt)
+`Reda.exe` 未进行代码签名。运行 `Get-FileHash .\Reda.exe -Algorithm SHA256`，核对以下摘要。
 
-SHA-256：`c977dd8cfa2e31134d85fef92adad3b6bf18749612c47cef1f6420effa545dcc`（未进行代码签名）
+```text
+f7b44b4681397fa414df33f3a3ccce4798c7d6ca4b94a6696274df5d4a56941f  Reda.exe
+```
 
 双击 `Reda.exe` 启动。Windows x64 需要 WebView2 和 .NET Framework，内置 Python 与 Node 运行时。运行电路仿真还需另装 ngspice，可将环境变量 `REDA_NGSPICE` 指向其可执行文件。首次启动的模型列表为空。通过「模型设置」添加供应商，创建项目时可选统一继承或已保存的自定义模型方案。
 
