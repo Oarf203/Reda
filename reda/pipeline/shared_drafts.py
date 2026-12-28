@@ -93,7 +93,20 @@ def _cell(text):
     return text
 
 
-def render(owner, rows, *, legacy=False):
+def _paragraphs(value):
+    """Keep long engineering notes readable without accepting Markdown headings."""
+    parts = []
+    for line in value.splitlines():
+        text = _markdown(line)
+        if not text:
+            continue
+        # A continuation is still the same record, never a new section or list.
+        text = re.sub(r'^([#~=]|[+-](?=\s|--))', r'\\\1', text)
+        parts.append(re.sub(r'^(\d{1,9})([.)])(?=\s)', r'\1\\\2', text))
+    return '\n\n  '.join(parts)
+
+
+def render(owner, rows, *, legacy=False, flat=False):
     template = templates.builtin_for(owner)
     title = template['name'] if template else ('项目' if owner == 'project' else '工序 ' + owner)
     if owner == 'P5':
@@ -109,15 +122,22 @@ def render(owner, rows, *, legacy=False):
     for r in rows:
         # The references reader treats every non-heading line in spec.md as
         # a requirement. Keep attribution separate from acceptance criteria.
+        value = _markdown(r['value']) if legacy or flat else _paragraphs(r['value'])
+        basis = _markdown(r['evidence'])
+        if not legacy and not flat:
+            basis = re.sub(r'^依据[：:]\s*(?=.+)', '', basis)
         lines.extend([f"## {_markdown(r['key'])} · v{r['version']} · 共享记录 {owner}",
-                      '', '### 依据：' + _markdown(r['evidence']), '', '- ' + _markdown(r['value']), ''])
+                      '', '### 依据：' + basis, '', '- ' + value, ''])
     return '\n'.join(lines).encode('utf8')
 
 
 def _recorded_content(owner,rows,digest):
-    # Preserve AH.1 byte identity until a later, authorized publication.
+    # Pre-AI and AH.1 drafts stay byte-identical until the next publication.
     current = render(owner,rows)
-    return current if sha(current)==digest else render(owner,rows,legacy=True)
+    if sha(current)==digest:
+        return current
+    old = render(owner,rows,flat=True)
+    return old if sha(old)==digest else render(owner,rows,legacy=True)
 
 
 def _destination(project, owner, previous, old_rows):

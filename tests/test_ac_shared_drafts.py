@@ -42,6 +42,32 @@ class ProjectCase(unittest.TestCase):
 
 
 class SharedDraftTests(ProjectCase):
+    def test_long_notes_keep_paragraphs_and_one_requirement_per_record(self):
+        value = '播放 MP4\r\n\r\n# 外部文本\n1. 收听 FM\n- 24 fps\n<script>'
+        self.publish(value=value, evidence='依据：需求会话')
+        self.publish(key='REQ-B', value='尺寸\n100 × 80 mm')
+        body = (self.project / 'spec.md').read_text(encoding='utf8')
+        self.assertIn('播放 MP4\n\n  \\# 外部文本\n\n  1\\. 收听 FM', body)
+        self.assertNotIn('<script>', body)
+        self.assertNotIn('依据：依据', body)
+        first, second = specification(self.project)['items']
+        self.assertIn('24 fps', first)
+        self.assertEqual(second, '尺寸 100 × 80 mm')
+        (self.project/'spec.md').write_text('- 手填\n  - 子项',encoding='utf8')
+        self.assertEqual(specification(self.project)['items'], ['手填','子项'])
+
+    def test_existing_flat_draft_is_recognized_without_rewriting_on_read(self):
+        from reda.pipeline import shared_drafts
+        render = shared_drafts.render
+        with patch.object(shared_drafts, 'render', side_effect=lambda *a:render(*a,flat=True)):
+            self.publish(value='调台\n静音')
+        file = self.project/'spec.md'
+        old = file.read_bytes()
+        self.assertEqual(shared_drafts.managed_bytes(self.project,'P0','spec.md'),old)
+        self.assertEqual(file.read_bytes(),old)
+        self.assertFalse(self.publish(key='REQ-B')['alternate'])
+        self.assertIn('调台\n\n  静音',file.read_text(encoding='utf8'))
+
     def test_readable_stage_outputs_follow_storage_keys(self):
         custom = catalog.add(self.project, '额外分析', 'P0', 'before')['id']
         for stage, path in [('P0', 'spec.md'), ('P1', 'refs/refs.md'), ('P2', 'arch.md'),

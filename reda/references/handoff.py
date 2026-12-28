@@ -24,8 +24,19 @@ def specification(project):
     if path.stat().st_size>256*1024:
         raise ValueError('spec.md 超过 256 KiB')
     data = path.read_bytes()
-    items = [s.strip().lstrip('-* ').strip() for s in data.decode('utf-8-sig').splitlines()
-             if s.strip() and not s.lstrip().startswith('#')]
+    items = []
+    generated = continuation = False
+    for line in data.decode('utf-8-sig').splitlines():
+        if not line.strip():
+            continue
+        if continuation and line.startswith('  '):
+            items[-1] += ' ' + line.strip()
+            continue
+        if line.startswith('## '):
+            generated = line.endswith(' · 共享记录 P0')
+        continuation = generated and line.startswith('- ')
+        if not line.lstrip().startswith('#'):
+            items.append(line.strip().lstrip('-* ').strip())
     return dict(sha256=sha(data),items=items)
 
 
