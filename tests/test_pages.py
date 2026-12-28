@@ -8,10 +8,10 @@ import unittest
 from unittest.mock import patch
 
 from reda.model import library, orchestrator, recall, stage_tools
-from reda.model.pages import Pages
-from reda.model.tool_registry import InvalidArguments
+from reda.model.pages import Pages, record_page
+from reda.model.tool_registry import InvalidArguments, validate
 from reda.ops import workspace
-from reda.pipeline import stages
+from reda.pipeline import shared, stages
 
 
 def board(count,part=''):
@@ -26,6 +26,41 @@ def board(count,part=''):
 
 
 class Paging(unittest.TestCase):
+    def test_records_page_by_version_and_offset_for_both_readers(self):
+        old = dict(key='方案', value='中𠀀\n\\"'*760, evidence='待核'*600)
+        shared.operate(self.project,'P0','publish_record',old)
+        change = shared.operate(self.project,'P0','request_change',
+                                dict(old,version=1,value='当前',evidence='新',reason='更正'))
+        shared.operate(self.project,'project','decide_change',
+                       dict(id=change['id'],accept=True,reason='已核'))
+        for stage in ('project','P3'):
+            parts = []
+            def infer(ctx,guide):
+                args = dict(key=old['key'],version=1)
+                if 'receipts' in ctx:
+                    receipt = ctx['receipts'][0]
+                    page = receipt['result']
+                    self.assertLessEqual(len(json.dumps(page,ensure_ascii=False)),2100)
+                    self.assertEqual((page['version'],page['current_version'],page['historical']),(1,2,True))
+                    self.assertEqual(page['offset'],sum(map(len,parts)))
+                    parts.append(page['excerpt'])
+                    if page['next_offset'] is None:
+                        self.assertFalse(page['truncated'])
+                        return dict(answer='ok')
+                    args['offset'] = page['next_offset']
+                return dict(answer=json.dumps(dict(tool='lookup_record',args=args)))
+            reply = orchestrator.respond(self.project,stage,{},infer,None,profile=dict(max_tools=16))
+            self.assertGreater(len(parts),2)
+            self.assertEqual(len(parts),len(reply['steps']))
+            self.assertEqual(json.loads(''.join(parts)),dict(value=old['value'],evidence=old['evidence']))
+        current = shared.operate(self.project,'P3','lookup_record',dict(key=old['key']))
+        self.assertEqual(record_page(current),current)
+        with self.assertRaises(InvalidArguments):
+            record_page(current,9999)
+        for offset in (-1,10,False):
+            with self.assertRaises(InvalidArguments):
+                validate('lookup_record',dict(key=old['key'],offset=offset))
+
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.dict(os.environ,REDA_CONFIG_HOME=str(root/'cfg'),REDA_PROJECTS=str(root)))

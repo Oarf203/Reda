@@ -41,7 +41,7 @@ TOOLS = {
     'find_lessons': Tool('检索本工序的历史经验。','query',batch=True),
     'save_lesson': Tool('从已闭环变更保存工序经验。','id topic condition method exception evidence'),
     'shared_status': Tool('列出共享记录和变更。清单省略正文时用 lookup_record 按编号读取，重复列出清单不会补全正文。',group='shared',batch=True),
-    'lookup_record': Tool('按已有记录编号读取，省略 version 时取当前版本。不得用待生成的文件路径查询。','key version?','shared',batch=True),
+    'lookup_record': Tool('按已有记录编号读取，省略 version 取当前版本。若 truncated，保持 key 和返回的 version，offset 取 next_offset 续读至末页。依次拼接 excerpt 为正文和依据。不能按路径查询。','key version? offset?','shared',batch=True),
     'publish_record': Tool(f'首次发布共享记录。key 限 1–80 个字母、汉字、数字、下划线、点或短横线，不用空格。已有记录用 request_change。value 限 {RECORD_VALUE_LIMIT} 字，evidence 限 {RECORD_NOTE_LIMIT} 字。','key value evidence','shared'),
     'cite_record': Tool('引用已核验的当前版本。','key version evidence','shared'),
     'request_change': Tool('提出变更，未经批准不生效。','key version value reason evidence','shared'),
@@ -192,6 +192,8 @@ def validate(name,args,schema=None):
         return search_args.normalize(args)
     spec = schema if schema is not None else parameters(name)
     validate_fields(name,args,spec,TOOLS[name].fields)
+    if name=='lookup_record' and args.get('offset') and 'version' not in args:
+        raise InvalidArguments('续读共享记录时请提供首页的 version 和 next_offset 对应的 offset')
     if name=='memory_search' and 'id' in args and args['kind']!='turns':
         raise InvalidArguments('只有 turns 可指定消息 id')
     return args

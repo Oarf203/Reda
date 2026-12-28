@@ -117,7 +117,8 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             record = (stage_tools.shared.operate(project,stage,name,args) if master else
                       stage_tools.execute(project,stage,name,args))
             snapshot.pin_record(record['key'],record['current_version'])
-            return record
+            from .pages import record_page
+            return record_page(record,args.get('offset',0))
         if master:
             number, task = args.get('stage'), args.get('task')
             if name not in ('delegate','delegate_background','followup_task') or not isinstance(number, str) or number not in directory or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:

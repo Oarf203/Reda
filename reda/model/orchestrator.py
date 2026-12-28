@@ -142,7 +142,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         if master:
             guide += ' 若有独立且已获委托的只读分析，可先用 delegate_background 入队，再提问。'
     if 'publish_record' in eligible and not readonly:
-        guide += ' 需要保存成果时调用 publish_record，正文和依据须符合各自的字数限制。较长报告按主题分为不同编号，已有记录用 request_change，待审不算生效。'
+        guide += (' 需要保存成果时调用 publish_record，正文和依据须符合各自的字数限制。较长报告按主题分为不同编号。'
+                  '已有记录用 request_change，待审或驳回不增加版本。不要在正文里预写本记录的新版本号，系统会在生效时生成。')
     from . import reference_turn
     references = stage=='P1' and reference_turn.PATH in spec.get('inputs',())
     groups = activation.menus(eligible,question)

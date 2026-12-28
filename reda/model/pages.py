@@ -118,6 +118,20 @@ class Pages:
         return entry[1]
 
 
+def record_page(record, offset=0):
+    """Page only model-facing reads. Keep the desktop and DB values intact."""
+    if not offset and len(_json(record)) <= LIMIT:
+        return record
+    text = _json({k:record[k] for k in ('value','evidence')})
+    if not 0 <= offset < len(text):
+        raise InvalidArguments('续读偏移超出共享记录范围，请使用 next_offset')
+    meta = {k:record[k] for k in ('key','version','current_version','historical','owner')}
+    result = dict(meta, offset=offset, next_offset=max(len(text),1000), truncated=False, excerpt='')
+    part = _prefix(text[offset:], LIMIT-len(_json(result)))
+    end = offset + len(part)
+    return dict(result,excerpt=part,next_offset=end if end<len(text) else None,truncated=end<len(text))
+
+
 def input_page(path,file,start=0,expected=None):
     with path.open('rb') as stream:
         digest = hashlib.file_digest(stream,'sha256').hexdigest()

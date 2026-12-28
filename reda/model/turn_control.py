@@ -148,7 +148,7 @@ class TurnControl:
             head = snapshot.record_heads.get(args['key'])
             if head is None:
                 return None
-            return digest([name,args['key'],args.get('version',head),head])
+            return digest([name,args['key'],args.get('version',head),head,args.get('offset',0)])
         if name in ('workflow_plan','shared_status'):
             revision = self.revisions.get(name)
             if revision is None:
