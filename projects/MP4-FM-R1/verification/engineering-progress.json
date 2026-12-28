@@ -1,0 +1,345 @@
+{
+  "scope": "MP4-FM-R1 · 研发演练快照，文件与工程进度的只读证据。没有实物测量或制造授权。",
+  "mode": "manufacturing",
+  "revision": "96dc87067c87eb2eb49b38f335120a8ba257e252fe65a22f07c94eccd0967cc6",
+  "next_check": "P12",
+  "next_action": {
+    "action": "recheck",
+    "stage": "P12",
+    "file": "first-article.md",
+    "missing": [],
+    "hint": "首件标为未实测。请先补齐实物测量记录和结论，再由评审人核对，不可签认演练稿。"
+  },
+  "gaps": [
+    "P12",
+    "P13"
+  ],
+  "review_warnings": [],
+  "sample": "UNVERIFIED",
+  "trial_review": "PENDING_REVIEW",
+  "production": "BLOCKED",
+  "authorized": false,
+  "stages": [
+    {
+      "number": "P1",
+      "name": "调研和可行性分析",
+      "key": "P1",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "not_required",
+      "scope": "research_handoff",
+      "revision": "f8e4459780bff7b2c7a87afc29c2cb85b1c24a454a07bffef4564fe0e3868a09",
+      "document": {
+        "file": "refs/refs.md",
+        "status": "handed_off",
+        "ready": false,
+        "joint_signed": true
+      },
+      "artifacts": {
+        "refs/refs.md": "235be8fc055e0ad6df20552d4c8229ab5eb175eddf827fa56897e920bd6247d8"
+      }
+    },
+    {
+      "number": "P2",
+      "name": "需求确认",
+      "key": "P0",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "56efee0bb5ae95bece266a96375211e37c6b0f0dc10aa9f4598b3429c0297fcf",
+      "document": {
+        "file": "spec.md",
+        "status": "signed",
+        "ready": false,
+        "joint_file": "refs/refs.md"
+      },
+      "signature": "reviews/P0.json",
+      "artifacts": {
+        "spec.md": "8b45056779d07f15fb5f7f06126cb61f469765983ebcc38e4de0ea1a47b92aee",
+        "reviews/P0.json": "62d8bf1cb414de4b838ea2098f8aff2e2c4e98558fe7846a0bcf0a86ce9f77fd"
+      }
+    },
+    {
+      "number": "P3",
+      "name": "架构选型",
+      "key": "P2",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "9d329fd992a08a6cdfcef3862878d8cbebfdb4b4139a31f0bfa5d5c46ac50cc2",
+      "document": {
+        "file": "arch.md",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P2.json",
+      "artifacts": {
+        "arch.md": "6f009c366c9e2a08708f67364dd229301f676364d6512b329996556a9762fca0",
+        "reviews/P2.json": "ddd4910213419c103fd7079a26b4c87cf7b3b487dfc858e27e2de60099b7b8dd"
+      }
+    },
+    {
+      "number": "P4",
+      "name": "电源树",
+      "key": "P3",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "e9017d43e2969689891afd988594771a0e86e87672aafd0a9e5151f7a32d677f",
+      "document": {
+        "file": "power.md",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P3.json",
+      "artifacts": {
+        "power.md": "c40bbde0c30938f40102b69c00bf2270539da77d5c2b65a2a9ba9c79ba1a6171",
+        "reviews/P3.json": "28746a03265b2e792d99a2a1574c0924cd4dce69de3c7e90fb79b98ede12f122"
+      }
+    },
+    {
+      "number": "P5",
+      "name": "原理图",
+      "key": "P4",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "not_required",
+      "scope": "engineering_schematic",
+      "revision": "960893c483b9b91000a2646ac357b1ff9708e3e00ca5038b82a1d184ab081ce6",
+      "artifacts": {
+        "engineering/G-9ba5b73babb742d9/G-9ba5b73babb742d9.eprj3": "3b7b774d603ab98d802f64072a62c18b237a9b7553b271cc578189ed5cc1fa16",
+        "engineering/G-9ba5b73babb742d9/actual.json": "bf2919abb32ea1c8f84b877a8477f74fdfa28326a207460f1af27a069a733c21",
+        "engineering/G-9ba5b73babb742d9/parts.csv": "90b78eb94c61f0f75e193b4ab8c54b41e07af5f2f1ec4d0a9facd2a0b476ffc4",
+        "engineering/G-9ba5b73babb742d9/physical-ir.json": "68390c36d83b87ec54bce608b80fac5286328f07822a8c3aadde9ac145645120",
+        "engineering/G-9ba5b73babb742d9/report.json": "08503a5e859a1a73a4bc81056691e54a4ea4b2d3e601d24b98dff64c61862b21",
+        "engineering/G-9ba5b73babb742d9/pcb/PCB1.epcb2": "57e838584ddd0ea15a76fbde47a52ae074ba59a3070cb6fe7172caac0cb4d771",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5.esch2": "1dd32d4ea054b44eae09c596587765d7e92e19ea28244d22a2989849fe466162",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_2.esch2": "1de92cdb11df86fd506512676b2c8bc751d8a73b3eda7721bc26870ddfec3789",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_3.esch2": "be554053e13d285d26391e7dc12e1461cbeffa1cdfe1bb009abce0fd9fdf38a2",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_4.esch2": "87cac07c67c2ccb387b06ba822dead3655f09de3ed5a81a6f0bc82ed2c82f120",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_5.esch2": "deec381f99aa152c0e47022385c3cf76c9b52f8aa135e3c479f3d2fe686cf2e2",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/Schematic1.ecfg": "e1a7d318c356c622c80dfc4ce313a5934f857ed366904b09ff743d50cde2d227",
+        "design.json": "1d68089675534261bece489f2b25bcc6365f9684a0df92eac791838aae9e3f63",
+        "engineering-intent.json": "5c712bcd78acaf2bcf8b0cbb399fe4b47f0461181fa6506dd8119173fc53daff",
+        "native-schematic.json": "56197d35e922d6f389f2da51a4cda21b84aa286e823703554c450dbd7bed7e67"
+      }
+    },
+    {
+      "number": "P6",
+      "name": "器件封装",
+      "key": "P5",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "engineering_schematic",
+      "revision": "3056be1a9a58ef5832f1eaac03286d07809bf0e7094161ec444422c68d61ea67",
+      "document": {
+        "file": "engineering/G-9ba5b73babb742d9/parts.csv",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P5.json",
+      "artifacts": {
+        "engineering/G-9ba5b73babb742d9/G-9ba5b73babb742d9.eprj3": "3b7b774d603ab98d802f64072a62c18b237a9b7553b271cc578189ed5cc1fa16",
+        "engineering/G-9ba5b73babb742d9/actual.json": "bf2919abb32ea1c8f84b877a8477f74fdfa28326a207460f1af27a069a733c21",
+        "engineering/G-9ba5b73babb742d9/parts.csv": "90b78eb94c61f0f75e193b4ab8c54b41e07af5f2f1ec4d0a9facd2a0b476ffc4",
+        "engineering/G-9ba5b73babb742d9/physical-ir.json": "68390c36d83b87ec54bce608b80fac5286328f07822a8c3aadde9ac145645120",
+        "engineering/G-9ba5b73babb742d9/report.json": "08503a5e859a1a73a4bc81056691e54a4ea4b2d3e601d24b98dff64c61862b21",
+        "engineering/G-9ba5b73babb742d9/pcb/PCB1.epcb2": "57e838584ddd0ea15a76fbde47a52ae074ba59a3070cb6fe7172caac0cb4d771",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5.esch2": "1dd32d4ea054b44eae09c596587765d7e92e19ea28244d22a2989849fe466162",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_2.esch2": "1de92cdb11df86fd506512676b2c8bc751d8a73b3eda7721bc26870ddfec3789",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_3.esch2": "be554053e13d285d26391e7dc12e1461cbeffa1cdfe1bb009abce0fd9fdf38a2",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_4.esch2": "87cac07c67c2ccb387b06ba822dead3655f09de3ed5a81a6f0bc82ed2c82f120",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_5.esch2": "deec381f99aa152c0e47022385c3cf76c9b52f8aa135e3c479f3d2fe686cf2e2",
+        "engineering/G-9ba5b73babb742d9/sch/Schematic1/Schematic1.ecfg": "e1a7d318c356c622c80dfc4ce313a5934f857ed366904b09ff743d50cde2d227",
+        "design.json": "1d68089675534261bece489f2b25bcc6365f9684a0df92eac791838aae9e3f63",
+        "engineering-intent.json": "5c712bcd78acaf2bcf8b0cbb399fe4b47f0461181fa6506dd8119173fc53daff",
+        "native-schematic.json": "56197d35e922d6f389f2da51a4cda21b84aa286e823703554c450dbd7bed7e67",
+        "reviews/P5.json": "7ed87fc12d49d24338f155b61720efb2a4444f2c78803404157810ba9cb12559"
+      }
+    },
+    {
+      "number": "P7",
+      "name": "布局",
+      "key": "P6",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "b011cb801f5de15ea60505bdc5142c6eba0a5ffeba5c56fc80f676e7f2f9e2fd",
+      "document": {
+        "file": "placement.json",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P6.json",
+      "artifacts": {
+        "placement.json": "81f19c3fa1a9551efdc796a12d15a3f84db2f18802f54e75d6c0a7fd215cddde",
+        "reviews/P6.json": "4e202031a6a52c293d7d98894ae58f1bc4e4aa72c178d30f53dc6c2bacdac3ff"
+      }
+    },
+    {
+      "number": "P8",
+      "name": "布线",
+      "key": "P7",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "b52c27f07c728b1946d626a4327c8d56c698567e063ef46871315504724f91ed",
+      "document": {
+        "file": "routing.md",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P7.json",
+      "artifacts": {
+        "routing.md": "13ef5b5f785eba3f287a25c060a6f8a7d3e5eb19b69929683967443d7560ccab",
+        "reviews/P7.json": "dce0499a732fe6e850d919c6bfa5d61d0d2641e738af1db1eba3982d1751c694",
+        "board/pcb/PCB1.epcb2": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0"
+      }
+    },
+    {
+      "number": "P9",
+      "name": "电气检查",
+      "key": "P8",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "not_required",
+      "scope": "drc",
+      "revision": "07cd08ba83bcd79883b33da69d434f211dded9b8d8b2746f1359752566a69717",
+      "artifacts": {
+        "pcb-drc.json": "443a229650d56f0e8e711e094eb7751248ce214f3368dd1c41a87b436add8f44",
+        "board/pcb/PCB1.epcb2": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0"
+      }
+    },
+    {
+      "number": "P10",
+      "name": "可制造性",
+      "key": "P9",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "978b868998665dc11d23ca3bd9c36869210659b317848761637895356e3ed5cd",
+      "document": {
+        "file": "dfm.md",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P9.json",
+      "artifacts": {
+        "dfm.md": "e10da9ff0f84cf56566a42bc54316448a293bf49f0e955b59386a626f19f5cd1",
+        "reviews/P9.json": "94a677f34d7235145ce32286135f7d8a494dedd28ae02deb27810caba0e0f6ab"
+      }
+    },
+    {
+      "number": "P11",
+      "name": "制造包",
+      "key": "P10",
+      "execution": "completed",
+      "verification": "PASS",
+      "evidence": "current",
+      "approval": "approved",
+      "scope": "review",
+      "revision": "d97bb06956a4b5a9108ba810aada179f7514ba39d539e4e18a33b5ffb2bac472",
+      "document": {
+        "file": "fab-manifest.json",
+        "status": "signed",
+        "ready": false
+      },
+      "signature": "reviews/P10.json",
+      "artifacts": {
+        "fab-manifest.json": "42f32c6072a3196ae6e9da7b19b4842de5b7e21a92be01684ddbb390c2fa0b7c",
+        "reviews/P10.json": "171ea83314396feaebabc3fc145a3f11660bf9697708ed2c2d3b9224c038b740",
+        "board/pcb/PCB1.epcb2": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0",
+        "fab/BOM.csv": "d3e1db4e57452ecf406a9256c186713e580fdd07848aad07f4744179dd201d44",
+        "fab/copper-check.json": "e3934508ee0e340894d13a64b284626b15e8938f06a33e6278d4d0e6cf8709ca",
+        "fab/CPL.csv": "0a90764ef6a5379aa777a0e4667d0bdec1a2ff4a917239a9ac9fcb7757833208",
+        "fab/externals.csv": "340ce613cfd28d4bf78256699a0f9aa632ea1e7f473333934677feed0293499f",
+        "fab/MP4-FM-R1-Gerber.zip": "1cb0a6dabc50f6442a65f63524d4834a0b8a2c62bdec05761cb32ebfbfbda056",
+        "fab/MP4-FM-R1.356a": "3410517db1ae7a9d3f7dc670c91b749fd28ded6992510534d01bda526fadebcd",
+        "fab/native/board-info.txt": "8a3215e97e57e2679bd6243841da110df287d6b6114d7daca59be7404e62b4e0",
+        "fab/native/BOM.tsv": "b99ba1d58443f8c973efffc578790015b297df79ff7f231e098e9678653f90fe",
+        "fab/native/checks.json": "92bf11dd8e6b574f376ef8a9ef78f1562dfa9f444a11fbf8592111b0fefad362",
+        "fab/native/CPL.tsv": "3050b3142490020fae1bd29f3fba4276b6f6e32d09c814e241b302c0dafa2b3f",
+        "fab/README.md": "169e2e8153847e32951b5c89a3d7dece80b1878386aea5cfbf8bc63d2b54e05d",
+        "fab/SMT.csv": "80eb0b527d041a84ab5fb0c66d480402bd1b3204d93731f69b28727d7a96a821",
+        "fab/THT.csv": "ceb61c0d672a925ae04bd2ea2695cb38e5e5d2f8c0a8fa7581b22482edb67f35",
+        "checks/fabrication.json": "db6de880bf0fe79e5873af263810d2b8f77f61e80d9ec0a805dab89f52f69f02",
+        "engineering-intent.json": "5c712bcd78acaf2bcf8b0cbb399fe4b47f0461181fa6506dd8119173fc53daff"
+      }
+    },
+    {
+      "number": "P12",
+      "name": "首件验证",
+      "key": "P11",
+      "execution": "failed",
+      "verification": "UNVERIFIED",
+      "evidence": "missing",
+      "approval": "pending",
+      "scope": "review",
+      "revision": null,
+      "document": {
+        "file": "first-article.md",
+        "status": "unsigned",
+        "ready": false,
+        "hint": "首件标为未实测。请先补齐实物测量记录和结论，再由评审人核对，不可签认演练稿。"
+      }
+    },
+    {
+      "number": "P13",
+      "name": "复盘",
+      "key": "P12",
+      "execution": "paused",
+      "verification": "BLOCKED",
+      "evidence": "missing",
+      "approval": "pending",
+      "scope": "review",
+      "revision": null,
+      "blocked_by_number": "P12",
+      "document": {
+        "file": "review.md",
+        "status": "blocked",
+        "ready": false
+      }
+    }
+  ],
+  "simulated_reviewer": "模拟用户 · Codex 研发演练（非实物签核）",
+  "passed": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P8",
+    "P9",
+    "P10",
+    "P11"
+  ],
+  "signed": [
+    "P2",
+    "P3",
+    "P4",
+    "P6",
+    "P7",
+    "P8",
+    "P10",
+    "P11"
+  ]
+}

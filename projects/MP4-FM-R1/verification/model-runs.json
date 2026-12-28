@@ -1,0 +1,5235 @@
+{
+  "scope": "MP4-FM-R1 · 桌面同源入口实跑。只保留事件类型、统计、公开工程文件与摘要。工具阻断不等于模型连接失败。",
+  "model": "deepseek-flash",
+  "protocol": "responses",
+  "receipt_count": 65,
+  "actions": {
+    "ask": 51,
+    "continue_run": 8,
+    "retry": 4,
+    "chat_respond": 2
+  },
+  "outcomes": {
+    "approval_required": 8,
+    "model_error": 3,
+    "answered": 41,
+    "input_required": 2,
+    "protocol_mismatch": 1,
+    "budget_limit": 1,
+    "write_failed": 1,
+    "missing_receipt": 8
+  },
+  "event_types": {
+    "model": 225,
+    "tool": 173,
+    "request_error": 4,
+    "model_resume": 4,
+    "tool_diagnostic": 11,
+    "protocol_recovery": 9,
+    "turn_control": 4
+  },
+  "model_replies": 225,
+  "tool_events": 173,
+  "request_errors": 4,
+  "tokens": {
+    "prompt": 1831225,
+    "cached": 422144,
+    "completion": 78695,
+    "total": 1909920
+  },
+  "by_stage": [
+    {
+      "number": "P1",
+      "name": "调研和可行性分析",
+      "receipts": 4,
+      "new_questions": 2,
+      "model_replies": 13,
+      "tool_events": 12,
+      "request_errors": 1,
+      "tokens": {
+        "prompt": 90753,
+        "cached": 5376,
+        "completion": 4939,
+        "total": 95692
+      }
+    },
+    {
+      "number": "P2",
+      "name": "需求确认",
+      "receipts": 3,
+      "new_questions": 2,
+      "model_replies": 11,
+      "tool_events": 8,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 85567,
+        "cached": 14336,
+        "completion": 6755,
+        "total": 92322
+      }
+    },
+    {
+      "number": "P3",
+      "name": "架构选型",
+      "receipts": 9,
+      "new_questions": 6,
+      "model_replies": 28,
+      "tool_events": 19,
+      "request_errors": 1,
+      "tokens": {
+        "prompt": 259373,
+        "cached": 45952,
+        "completion": 17080,
+        "total": 276453
+      }
+    },
+    {
+      "number": "P4",
+      "name": "电源树",
+      "receipts": 6,
+      "new_questions": 5,
+      "model_replies": 22,
+      "tool_events": 16,
+      "request_errors": 2,
+      "tokens": {
+        "prompt": 207824,
+        "cached": 92544,
+        "completion": 10963,
+        "total": 218787
+      }
+    },
+    {
+      "number": "P5",
+      "name": "原理图",
+      "receipts": 12,
+      "new_questions": 6,
+      "model_replies": 24,
+      "tool_events": 25,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 226445,
+        "cached": 48896,
+        "completion": 4713,
+        "total": 231158
+      }
+    },
+    {
+      "number": "P6",
+      "name": "器件封装",
+      "receipts": 2,
+      "new_questions": 2,
+      "model_replies": 10,
+      "tool_events": 7,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 67627,
+        "cached": 3072,
+        "completion": 2008,
+        "total": 69635
+      }
+    },
+    {
+      "number": "P7",
+      "name": "布局",
+      "receipts": 5,
+      "new_questions": 5,
+      "model_replies": 34,
+      "tool_events": 29,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 303078,
+        "cached": 64512,
+        "completion": 8455,
+        "total": 311533
+      }
+    },
+    {
+      "number": "P8",
+      "name": "布线",
+      "receipts": 4,
+      "new_questions": 4,
+      "model_replies": 17,
+      "tool_events": 12,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 119809,
+        "cached": 37760,
+        "completion": 5372,
+        "total": 125181
+      }
+    },
+    {
+      "number": "P9",
+      "name": "电气检查",
+      "receipts": 2,
+      "new_questions": 2,
+      "model_replies": 5,
+      "tool_events": 3,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 22030,
+        "cached": 512,
+        "completion": 580,
+        "total": 22610
+      }
+    },
+    {
+      "number": "P10",
+      "name": "可制造性",
+      "receipts": 3,
+      "new_questions": 2,
+      "model_replies": 9,
+      "tool_events": 6,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 65530,
+        "cached": 2048,
+        "completion": 4212,
+        "total": 69742
+      }
+    },
+    {
+      "number": "P11",
+      "name": "制造包",
+      "receipts": 3,
+      "new_questions": 3,
+      "model_replies": 12,
+      "tool_events": 9,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 76018,
+        "cached": 2688,
+        "completion": 3075,
+        "total": 79093
+      }
+    },
+    {
+      "number": "P12",
+      "name": "首件验证",
+      "receipts": 2,
+      "new_questions": 2,
+      "model_replies": 11,
+      "tool_events": 8,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 74903,
+        "cached": 16768,
+        "completion": 1974,
+        "total": 76877
+      }
+    },
+    {
+      "number": "P13",
+      "name": "复盘",
+      "receipts": 8,
+      "new_questions": 8,
+      "model_replies": 25,
+      "tool_events": 17,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 194183,
+        "cached": 74112,
+        "completion": 7287,
+        "total": 201470
+      }
+    },
+    {
+      "number": "项目",
+      "name": "项目主代理",
+      "receipts": 2,
+      "new_questions": 2,
+      "model_replies": 4,
+      "tool_events": 2,
+      "request_errors": 0,
+      "tokens": {
+        "prompt": 38085,
+        "cached": 13568,
+        "completion": 1282,
+        "total": 39367
+      }
+    }
+  ],
+  "runs": [
+    {
+      "index": 1,
+      "started": "2026-12-28T11:30:23+08:00",
+      "duration_s": 13.31,
+      "stage": "P1",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 2,
+          "tool": "activate_tools",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1
+        },
+        {
+          "event": 4,
+          "tool": "skill_discover",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 6,
+          "tool": "reference_search",
+          "status": "completed",
+          "ms": 442,
+          "attempts": 1
+        },
+        {
+          "event": 8,
+          "tool": "reference_search",
+          "status": "completed",
+          "ms": 237,
+          "attempts": 1
+        },
+        {
+          "event": 10,
+          "tool": "module_preview",
+          "status": "BLOCKED",
+          "ms": 32,
+          "attempts": 1
+        },
+        {
+          "event": 12,
+          "tool": "engineering_search",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 328,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "started": "2026-12-28T11:31:00+08:00",
+      "duration_s": 23.5,
+      "stage": "P1",
+      "action": "continue_run",
+      "continued_from": 1,
+      "outcome": "model_error",
+      "replayed_or_resolved_steps": 5,
+      "new_tools": [
+        {
+          "event": 13,
+          "tool": "engineering_search",
+          "status": "completed",
+          "ms": 7490,
+          "attempts": 1
+        },
+        {
+          "event": 15,
+          "tool": "publish_record",
+          "status": "completed",
+          "ms": 32,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "started": "2026-12-28T11:32:53+08:00",
+      "duration_s": 8.24,
+      "stage": "P1",
+      "action": "retry",
+      "continued_from": 2,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 7,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 19,
+          "tool": "check_handoff",
+          "status": "handed_off",
+          "ms": 16,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "started": "2026-12-28T11:33:01+08:00",
+      "duration_s": 25.25,
+      "stage": "P2",
+      "action": "ask",
+      "outcome": "input_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 22,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1,
+          "file": "refs/refs.md",
+          "sha256": "c898591a20342bffd0a9705dc5ba0ac67292ed08c73ce826668a0cc250a4b5de",
+          "start_byte": 0,
+          "end_byte": 4311,
+          "total_bytes": 6461
+        },
+        {
+          "event": 24,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1,
+          "file": "refs/refs.md",
+          "sha256": "c898591a20342bffd0a9705dc5ba0ac67292ed08c73ce826668a0cc250a4b5de",
+          "start_byte": 4311,
+          "end_byte": 6461,
+          "total_bytes": 6461
+        },
+        {
+          "event": 29,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 31,
+          "tool": "ask_user_question",
+          "status": "error",
+          "code": "invalid_arguments",
+          "ms": 1,
+          "attempts": 1
+        },
+        {
+          "event": 34,
+          "tool": "ask_user_question",
+          "status": "input_required",
+          "ms": 71,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "started": "2026-12-28T11:34:46+08:00",
+      "duration_s": 11.95,
+      "stage": "P2",
+      "action": "chat_respond",
+      "continued_from": 4,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 5,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 36,
+          "tool": "publish_record",
+          "status": "completed",
+          "ms": 30,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "started": "2026-12-28T11:40:04+08:00",
+      "duration_s": 19.34,
+      "stage": "P1",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 39,
+          "tool": "shared_status",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1
+        },
+        {
+          "event": 41,
+          "tool": "publish_record",
+          "status": "completed",
+          "ms": 35,
+          "attempts": 1
+        },
+        {
+          "event": 43,
+          "tool": "shared_status",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "started": "2026-12-28T11:41:09+08:00",
+      "duration_s": 17.5,
+      "stage": "P2",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 47,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 49,
+          "tool": "publish_record",
+          "status": "completed",
+          "ms": 31,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "started": "2026-12-28T11:42:45+08:00",
+      "duration_s": 17.32,
+      "stage": "P3",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 55,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 20,
+          "attempts": 1
+        },
+        {
+          "event": 57,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 59,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1
+        },
+        {
+          "event": 61,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 63,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 66,
+          "tool": "find_devices",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 20,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "started": "2026-12-28T11:44:00+08:00",
+      "duration_s": 66.25,
+      "stage": "P3",
+      "action": "continue_run",
+      "continued_from": 8,
+      "outcome": "model_error",
+      "replayed_or_resolved_steps": 5,
+      "new_tools": [
+        {
+          "event": 67,
+          "tool": "find_devices",
+          "status": "completed",
+          "ms": 50053,
+          "attempts": 1
+        },
+        {
+          "event": 69,
+          "tool": "verify_part_evidence",
+          "status": "error",
+          "code": "tool_failed",
+          "ms": 25,
+          "attempts": 1
+        },
+        {
+          "event": 71,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "started": "2026-12-28T11:47:40+08:00",
+      "duration_s": 26.39,
+      "stage": "P3",
+      "action": "retry",
+      "continued_from": 9,
+      "outcome": "protocol_mismatch",
+      "replayed_or_resolved_steps": 8,
+      "protocol": "responses",
+      "new_tools": []
+    },
+    {
+      "index": 11,
+      "started": "2026-12-28T11:49:28+08:00",
+      "duration_s": 19.3,
+      "stage": "P3",
+      "action": "retry",
+      "continued_from": 10,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 8,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 81,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 83,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 9,
+          "attempts": 1
+        },
+        {
+          "event": 85,
+          "tool": "publish_record",
+          "status": "completed",
+          "ms": 33,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "started": "2026-12-28T11:50:54+08:00",
+      "duration_s": 21.28,
+      "stage": "P3",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 91,
+          "tool": "verify_part_evidence",
+          "status": "UNVERIFIED",
+          "ms": 35,
+          "attempts": 1
+        },
+        {
+          "event": 93,
+          "tool": "request_change",
+          "status": "proposed",
+          "ms": 23,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "started": "2026-12-28T11:52:03+08:00",
+      "duration_s": 10.45,
+      "stage": "P3",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 96,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 98,
+          "tool": "request_change",
+          "status": "proposed",
+          "ms": 23,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "started": "2026-12-28T11:53:07+08:00",
+      "duration_s": 10.13,
+      "stage": "P3",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 101,
+          "tool": "request_change",
+          "status": "proposed",
+          "ms": 20,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "started": "2026-12-28T11:54:10+08:00",
+      "duration_s": 4.57,
+      "stage": "P3",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 104,
+          "tool": "resume_change",
+          "status": "closed",
+          "ms": 23,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "started": "2026-12-28T11:55:35+08:00",
+      "duration_s": 20.68,
+      "stage": "P4",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 110,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 112,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 114,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 116,
+          "tool": "publish_record",
+          "status": "completed",
+          "ms": 33,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "started": "2026-12-28T11:58:40+08:00",
+      "duration_s": 20.42,
+      "stage": "P4",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 119,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 121,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 123,
+          "tool": "request_change",
+          "status": "proposed",
+          "ms": 21,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "started": "2026-12-28T12:00:01+08:00",
+      "duration_s": 27.79,
+      "stage": "P4",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 126,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 128,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 130,
+          "tool": "request_change",
+          "status": "proposed",
+          "ms": 22,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "started": "2026-12-28T12:01:15+08:00",
+      "duration_s": 29.77,
+      "stage": "P4",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 133,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 135,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 137,
+          "tool": "request_change",
+          "status": "proposed",
+          "ms": 24,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "started": "2026-12-28T12:03:18+08:00",
+      "duration_s": 9.44,
+      "stage": "P4",
+      "action": "ask",
+      "outcome": "model_error",
+      "replayed_or_resolved_steps": 0,
+      "new_tools": [
+        {
+          "event": 141,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1
+        },
+        {
+          "event": 143,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "started": "2026-12-28T12:06:42+08:00",
+      "duration_s": 5.82,
+      "stage": "P4",
+      "action": "retry",
+      "continued_from": 20,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 2,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 147,
+          "tool": "resume_change",
+          "status": "closed",
+          "ms": 23,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "started": "2026-12-28T12:07:25+08:00",
+      "duration_s": 2.1,
+      "stage": "P5",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 150,
+          "tool": "find_devices",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 22,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "started": "2026-12-28T12:08:05+08:00",
+      "duration_s": 50.04,
+      "stage": "P5",
+      "action": "continue_run",
+      "continued_from": 22,
+      "outcome": "budget_limit",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 151,
+          "tool": "find_devices",
+          "status": "completed",
+          "ms": 28601,
+          "attempts": 1
+        },
+        {
+          "event": 155,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 157,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 160,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 162,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 9,
+          "attempts": 1
+        },
+        {
+          "event": 164,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 166,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 168,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 170,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 172,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        },
+        {
+          "event": 174,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 9,
+          "attempts": 1
+        },
+        {
+          "event": 176,
+          "tool": "query_detail",
+          "status": "completed",
+          "ms": 10,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 24,
+      "started": "2026-12-28T12:08:30+08:00",
+      "duration_s": 7.64,
+      "stage": "P3",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 153,
+          "tool": "record_intent",
+          "status": "completed",
+          "ms": 66,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 25,
+      "started": "2026-12-28T12:11:34+08:00",
+      "duration_s": 2.9,
+      "stage": "P5",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 179,
+          "tool": "find_devices",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 20,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 26,
+      "started": "2026-12-28T12:11:58+08:00",
+      "duration_s": 70.0,
+      "stage": "P5",
+      "action": "continue_run",
+      "continued_from": 25,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 180,
+          "tool": "find_devices",
+          "status": "completed",
+          "ms": 62181,
+          "attempts": 1
+        },
+        {
+          "event": 182,
+          "tool": "prepare_design",
+          "status": "completed",
+          "ms": 113,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 27,
+      "started": "2026-12-28T12:13:43+08:00",
+      "duration_s": 2.79,
+      "stage": "P5",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 185,
+          "tool": "draw_native",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 9,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 28,
+      "started": "2026-12-28T12:13:46+08:00",
+      "duration_s": 0.14,
+      "stage": "P5",
+      "action": "continue_run",
+      "continued_from": 27,
+      "outcome": "write_failed",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 186,
+          "tool": "draw_native",
+          "status": "error",
+          "code": "write_failed",
+          "ms": 49,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 29,
+      "started": "2026-12-28T12:15:18+08:00",
+      "duration_s": 3.33,
+      "stage": "P5",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 188,
+          "tool": "draw_native",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 8,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "started": "2026-12-28T12:15:22+08:00",
+      "duration_s": 106.79,
+      "stage": "P5",
+      "action": "continue_run",
+      "continued_from": 29,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 189,
+          "tool": "draw_native",
+          "status": "BLOCKED",
+          "ms": 103185,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 31,
+      "started": "2026-12-28T12:22:49+08:00",
+      "duration_s": 3.79,
+      "stage": "P5",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 192,
+          "tool": "draw_native",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 10,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 32,
+      "started": "2026-12-28T12:22:53+08:00",
+      "duration_s": 94.91,
+      "stage": "P5",
+      "action": "continue_run",
+      "continued_from": 31,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 193,
+          "tool": "draw_native",
+          "status": "BLOCKED",
+          "ms": 89724,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 33,
+      "started": "2026-12-28T12:33:00+08:00",
+      "duration_s": 3.17,
+      "stage": "P5",
+      "action": "ask",
+      "outcome": "approval_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 196,
+          "tool": "draw_native",
+          "status": "error",
+          "code": "approval_required",
+          "ms": 8,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 34,
+      "started": "2026-12-28T12:33:03+08:00",
+      "duration_s": 109.88,
+      "stage": "P5",
+      "action": "continue_run",
+      "continued_from": 33,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 197,
+          "tool": "draw_native",
+          "status": "pass",
+          "ms": 102526,
+          "attempts": 1
+        },
+        {
+          "event": 199,
+          "tool": "check_netlist",
+          "status": "passed",
+          "ms": 599,
+          "attempts": 1,
+          "evidence": {
+            "status": "pass"
+          }
+        }
+      ]
+    },
+    {
+      "index": 35,
+      "started": "2026-12-28T12:35:54+08:00",
+      "duration_s": 30.42,
+      "stage": "P6",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 202,
+          "tool": "audit_native",
+          "status": "pass",
+          "ms": 654,
+          "attempts": 1
+        },
+        {
+          "event": 204,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "engineering/G-9ba5b73babb742d9/parts.csv",
+          "sha256": "90b78eb94c61f0f75e193b4ab8c54b41e07af5f2f1ec4d0a9facd2a0b476ffc4",
+          "start_byte": 0,
+          "end_byte": 1802,
+          "total_bytes": 3107
+        },
+        {
+          "event": 206,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "engineering/G-9ba5b73babb742d9/parts.csv",
+          "sha256": "90b78eb94c61f0f75e193b4ab8c54b41e07af5f2f1ec4d0a9facd2a0b476ffc4",
+          "start_byte": 1802,
+          "end_byte": 3107,
+          "total_bytes": 3107
+        },
+        {
+          "event": 211,
+          "tool": "verify_footprint",
+          "status": "error",
+          "ms": 16,
+          "attempts": 1
+        },
+        {
+          "event": 213,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "native-schematic.json",
+          "sha256": "56197d35e922d6f389f2da51a4cda21b84aa286e823703554c450dbd7bed7e67",
+          "start_byte": 0,
+          "end_byte": 1728,
+          "total_bytes": 1784
+        },
+        {
+          "event": 215,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 117,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 36,
+      "started": "2026-12-28T12:41:20+08:00",
+      "duration_s": 6.08,
+      "stage": "P6",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 218,
+          "tool": "audit_native",
+          "status": "pass",
+          "ms": 649,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 37,
+      "started": "2026-12-28T12:43:55+08:00",
+      "duration_s": 38.23,
+      "stage": "P7",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 221,
+          "tool": "audit_native",
+          "status": "pass",
+          "ms": 594,
+          "attempts": 1
+        },
+        {
+          "event": 223,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 90,
+          "attempts": 1
+        },
+        {
+          "event": 225,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 16,
+          "attempts": 1
+        },
+        {
+          "event": 227,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 16,
+          "attempts": 1
+        },
+        {
+          "event": 229,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 17,
+          "attempts": 1
+        },
+        {
+          "event": 231,
+          "tool": "activate_tools",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 233,
+          "tool": "skill_read",
+          "status": "error",
+          "code": "access_denied",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 235,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 238,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 12,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 38,
+      "started": "2026-12-28T12:52:34+08:00",
+      "duration_s": 10.34,
+      "stage": "P7",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 241,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 87,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 39,
+      "started": "2026-12-28T13:04:37+08:00",
+      "duration_s": 22.23,
+      "stage": "P7",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 244,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 88,
+          "attempts": 1
+        },
+        {
+          "event": 246,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 14,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 0,
+          "end_byte": 2001,
+          "total_bytes": 6757
+        },
+        {
+          "event": 248,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 2001,
+          "end_byte": 3557,
+          "total_bytes": 6757
+        },
+        {
+          "event": 250,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 3557,
+          "end_byte": 5100,
+          "total_bytes": 6757
+        },
+        {
+          "event": 252,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 5100,
+          "end_byte": 6639,
+          "total_bytes": 6757
+        },
+        {
+          "event": 254,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 6639,
+          "end_byte": 6757,
+          "total_bytes": 6757
+        },
+        {
+          "event": 256,
+          "tool": "lookup_record",
+          "status": "error",
+          "code": "tool_failed",
+          "ms": 11,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "started": "2026-12-28T13:06:29+08:00",
+      "duration_s": 21.86,
+      "stage": "P7",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 259,
+          "tool": "board_query",
+          "status": "no_match",
+          "ms": 67,
+          "attempts": 1
+        },
+        {
+          "event": 261,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 0,
+          "end_byte": 2001,
+          "total_bytes": 6757
+        },
+        {
+          "event": 263,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 2001,
+          "end_byte": 3557,
+          "total_bytes": 6757
+        },
+        {
+          "event": 265,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 3557,
+          "end_byte": 5100,
+          "total_bytes": 6757
+        },
+        {
+          "event": 267,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 5100,
+          "end_byte": 6639,
+          "total_bytes": 6757
+        },
+        {
+          "event": 269,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "1a669b97da39a1b558117395d18d059a94791728e7423d3241774aa09654b32c",
+          "start_byte": 6639,
+          "end_byte": 6757,
+          "total_bytes": 6757
+        }
+      ]
+    },
+    {
+      "index": 41,
+      "started": "2026-12-28T13:07:40+08:00",
+      "duration_s": 17.01,
+      "stage": "P7",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 272,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "81f19c3fa1a9551efdc796a12d15a3f84db2f18802f54e75d6c0a7fd215cddde",
+          "start_byte": 0,
+          "end_byte": 2001,
+          "total_bytes": 6784
+        },
+        {
+          "event": 274,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "81f19c3fa1a9551efdc796a12d15a3f84db2f18802f54e75d6c0a7fd215cddde",
+          "start_byte": 2001,
+          "end_byte": 3557,
+          "total_bytes": 6784
+        },
+        {
+          "event": 276,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "81f19c3fa1a9551efdc796a12d15a3f84db2f18802f54e75d6c0a7fd215cddde",
+          "start_byte": 3557,
+          "end_byte": 5100,
+          "total_bytes": 6784
+        },
+        {
+          "event": 278,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "81f19c3fa1a9551efdc796a12d15a3f84db2f18802f54e75d6c0a7fd215cddde",
+          "start_byte": 5100,
+          "end_byte": 6641,
+          "total_bytes": 6784
+        },
+        {
+          "event": 280,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1,
+          "file": "placement.json",
+          "sha256": "81f19c3fa1a9551efdc796a12d15a3f84db2f18802f54e75d6c0a7fd215cddde",
+          "start_byte": 6641,
+          "end_byte": 6784,
+          "total_bytes": 6784
+        },
+        {
+          "event": 282,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 61,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "started": "2026-12-28T13:08:34+08:00",
+      "duration_s": 18.95,
+      "stage": "P8",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 285,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 44,
+          "attempts": 1
+        },
+        {
+          "event": 287,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 18,
+          "attempts": 1
+        },
+        {
+          "event": 289,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1
+        },
+        {
+          "event": 291,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 17,
+          "attempts": 1
+        },
+        {
+          "event": 293,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 18,
+          "attempts": 1
+        },
+        {
+          "event": 295,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 15,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "started": "2026-12-28T13:42:50+08:00",
+      "duration_s": 16.93,
+      "stage": "P8",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 298,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 139,
+          "attempts": 1
+        },
+        {
+          "event": 300,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "routing.md",
+          "sha256": "8f2b5d2f1650aabc9e5c11e4e2430177216a4c79fe9daad4fcfe8369e31b3877",
+          "start_byte": 0,
+          "end_byte": 2954,
+          "total_bytes": 2954
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "started": "2026-12-28T13:44:08+08:00",
+      "duration_s": 15.98,
+      "stage": "P8",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 306,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 94,
+          "attempts": 1
+        },
+        {
+          "event": 308,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "routing.md",
+          "sha256": "8f2b5d2f1650aabc9e5c11e4e2430177216a4c79fe9daad4fcfe8369e31b3877",
+          "start_byte": 0,
+          "end_byte": 2954,
+          "total_bytes": 2954
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "started": "2026-12-28T13:46:52+08:00",
+      "duration_s": 9.08,
+      "stage": "P8",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 311,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 14,
+          "attempts": 1,
+          "file": "routing.md",
+          "sha256": "13ef5b5f785eba3f287a25c060a6f8a7d3e5eb19b69929683967443d7560ccab",
+          "start_byte": 0,
+          "end_byte": 3094,
+          "total_bytes": 3094
+        },
+        {
+          "event": 313,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 59,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "started": "2026-12-28T13:49:00+08:00",
+      "duration_s": 10.51,
+      "stage": "P9",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 316,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 14,
+          "attempts": 1,
+          "file": "pcb-drc.json",
+          "sha256": "443a229650d56f0e8e711e094eb7751248ce214f3368dd1c41a87b436add8f44",
+          "start_byte": 0,
+          "end_byte": 281,
+          "total_bytes": 281
+        },
+        {
+          "event": 318,
+          "tool": "check_drc",
+          "status": "passed",
+          "ms": 778,
+          "attempts": 1,
+          "evidence": {
+            "status": "pass",
+            "totalCount": 0,
+            "pcb_sha256": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0"
+          }
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "started": "2026-12-28T13:55:06+08:00",
+      "duration_s": 7.9,
+      "stage": "P9",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 321,
+          "tool": "check_drc",
+          "status": "passed",
+          "ms": 860,
+          "attempts": 1,
+          "number": "P9",
+          "name": "电气检查",
+          "evidence": {
+            "status": "pass",
+            "totalCount": 0,
+            "pcb_sha256": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0"
+          }
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "started": "2026-12-28T14:07:42+08:00",
+      "duration_s": 18.32,
+      "stage": "P10",
+      "action": "ask",
+      "outcome": "input_required",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 324,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "dfm.md",
+          "sha256": "914a958cdab6ee2f2881af63bf8eb22c5c07f8c1de640a93e21f40199163d11f",
+          "start_byte": 0,
+          "end_byte": 3669,
+          "total_bytes": 3669
+        },
+        {
+          "event": 326,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 58,
+          "attempts": 1
+        },
+        {
+          "event": 328,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 330,
+          "tool": "ask_user_question",
+          "status": "input_required",
+          "ms": 30,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 49,
+      "started": "2026-12-28T14:09:22+08:00",
+      "duration_s": 11.61,
+      "stage": "P10",
+      "action": "chat_respond",
+      "continued_from": 48,
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 4,
+      "protocol": "responses",
+      "new_tools": []
+    },
+    {
+      "index": 50,
+      "started": "2026-12-28T14:13:29+08:00",
+      "duration_s": 10.59,
+      "stage": "P10",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 336,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "dfm.md",
+          "sha256": "e10da9ff0f84cf56566a42bc54316448a293bf49f0e955b59386a626f19f5cd1",
+          "start_byte": 0,
+          "end_byte": 3833,
+          "total_bytes": 3833,
+          "page_chars": 1811
+        },
+        {
+          "event": 338,
+          "tool": "board_query",
+          "status": "completed",
+          "ms": 59,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "started": "2026-12-28T14:14:28+08:00",
+      "duration_s": 20.02,
+      "stage": "P11",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 341,
+          "tool": "verify_fabrication",
+          "status": "pass",
+          "ms": 172,
+          "attempts": 1
+        },
+        {
+          "event": 343,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "checks/fabrication.json",
+          "sha256": "db6de880bf0fe79e5873af263810d2b8f77f61e80d9ec0a805dab89f52f69f02",
+          "start_byte": 0,
+          "end_byte": 302,
+          "total_bytes": 302,
+          "page_chars": 302
+        },
+        {
+          "event": 345,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 21,
+          "attempts": 1
+        },
+        {
+          "event": 347,
+          "tool": "lookup_record",
+          "status": "error",
+          "code": "tool_failed",
+          "ms": 11,
+          "attempts": 1
+        },
+        {
+          "event": 350,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 11,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 52,
+      "started": "2026-12-28T14:17:53+08:00",
+      "duration_s": 16.73,
+      "stage": "P11",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 353,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "fab-manifest.json",
+          "sha256": "42f32c6072a3196ae6e9da7b19b4842de5b7e21a92be01684ddbb390c2fa0b7c",
+          "start_byte": 0,
+          "end_byte": 1836,
+          "total_bytes": 1964,
+          "page_chars": 1714
+        },
+        {
+          "event": 355,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "fab-manifest.json",
+          "sha256": "42f32c6072a3196ae6e9da7b19b4842de5b7e21a92be01684ddbb390c2fa0b7c",
+          "start_byte": 1836,
+          "end_byte": 1964,
+          "total_bytes": 1964,
+          "page_chars": 128
+        },
+        {
+          "event": 357,
+          "tool": "verify_fabrication",
+          "status": "pass",
+          "ms": 171,
+          "attempts": 1,
+          "pin_check": {
+            "matched": 217,
+            "nets": 202,
+            "expected": 217,
+            "explicit_nc": 15
+          }
+        }
+      ]
+    },
+    {
+      "index": 53,
+      "started": "2026-12-28T14:19:23+08:00",
+      "duration_s": 8.12,
+      "stage": "P11",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 360,
+          "tool": "verify_fabrication",
+          "status": "pass",
+          "ms": 187,
+          "attempts": 1,
+          "pin_check": {
+            "matched": 217,
+            "nets": 202,
+            "expected": 217,
+            "explicit_nc": 15,
+            "connected_pads": 202,
+            "distinct_nets": 46
+          }
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "started": "2026-12-28T14:21:01+08:00",
+      "duration_s": 15.78,
+      "stage": "P12",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 366,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 368,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 370,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        },
+        {
+          "event": 372,
+          "tool": "lookup_record",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 55,
+      "started": "2026-12-28T15:01:09+08:00",
+      "duration_s": 17.15,
+      "stage": "P12",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 375,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "first-article.md",
+          "sha256": "831762bb8a97d2350ccd5c02122c0358d29eade2c203b93eba3a00130dc2b0f1",
+          "start_byte": 0,
+          "end_byte": 3523,
+          "total_bytes": 8022,
+          "page_chars": 1814
+        },
+        {
+          "event": 377,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "first-article.md",
+          "sha256": "831762bb8a97d2350ccd5c02122c0358d29eade2c203b93eba3a00130dc2b0f1",
+          "start_byte": 3523,
+          "end_byte": 7416,
+          "total_bytes": 8022,
+          "page_chars": 1816
+        },
+        {
+          "event": 379,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 14,
+          "attempts": 1,
+          "file": "first-article.md",
+          "sha256": "831762bb8a97d2350ccd5c02122c0358d29eade2c203b93eba3a00130dc2b0f1",
+          "start_byte": 7416,
+          "end_byte": 8022,
+          "total_bytes": 8022,
+          "page_chars": 282
+        },
+        {
+          "event": 381,
+          "tool": "check_review",
+          "status": "failed",
+          "ms": 955,
+          "attempts": 1,
+          "number": "P12",
+          "name": "首件验证",
+          "evidence": {
+            "status": "unverified"
+          }
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "started": "2026-12-28T15:08:00+08:00",
+      "duration_s": 17.21,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 384,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "page_chars": 1635
+        },
+        {
+          "event": 386,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 55,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        },
+        {
+          "event": 388,
+          "tool": "read_input",
+          "status": "error",
+          "code": "missing_input",
+          "ms": 12,
+          "attempts": 1
+        }
+      ]
+    },
+    {
+      "index": 57,
+      "started": "2026-12-28T15:11:45+08:00",
+      "duration_s": 12.4,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 391,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "page_chars": 1635
+        },
+        {
+          "event": 393,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 58,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 58,
+      "started": "2026-12-28T15:16:29+08:00",
+      "duration_s": 13.87,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 396,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 11,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "total_lines": 24,
+          "page_chars": 1635
+        },
+        {
+          "event": 398,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 57,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 59,
+      "started": "2026-12-28T15:17:32+08:00",
+      "duration_s": 14.63,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "unsupported_action": "approval",
+      "new_tools": [
+        {
+          "event": 401,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "total_lines": 24,
+          "page_chars": 1635
+        },
+        {
+          "event": 403,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 57,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 60,
+      "started": "2026-12-28T15:18:50+08:00",
+      "duration_s": 14.27,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 406,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 14,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "total_lines": 24,
+          "page_chars": 1635
+        },
+        {
+          "event": 408,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 55,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "started": "2026-12-28T15:23:19+08:00",
+      "duration_s": 14.29,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "unsupported_action": "approval",
+      "new_tools": [
+        {
+          "event": 411,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 12,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "total_lines": 24,
+          "page_chars": 1635
+        },
+        {
+          "event": 413,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 59,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 62,
+      "started": "2026-12-28T15:25:22+08:00",
+      "duration_s": 11.97,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "missing_receipt",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 416,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "total_lines": 24,
+          "page_chars": 1635
+        },
+        {
+          "event": 418,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 55,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 63,
+      "started": "2026-12-28T15:25:50+08:00",
+      "duration_s": 12.43,
+      "stage": "P13",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 421,
+          "tool": "read_input",
+          "status": "completed",
+          "ms": 13,
+          "attempts": 1,
+          "file": "review.md",
+          "sha256": "2f5cb52acfa5f95878c1ec39a641ebb373cc82e45bb53a3329ed9a9fa13e4666",
+          "start_byte": 0,
+          "end_byte": 3996,
+          "total_bytes": 3996,
+          "total_lines": 24,
+          "page_chars": 1635
+        },
+        {
+          "event": 423,
+          "tool": "check_review",
+          "status": "blocked",
+          "ms": 56,
+          "attempts": 1,
+          "number": "P13",
+          "name": "复盘",
+          "requires": [
+            "P12"
+          ]
+        }
+      ]
+    },
+    {
+      "index": 64,
+      "started": "2026-12-28T15:26:31+08:00",
+      "duration_s": 12.06,
+      "stage": "项目",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 426,
+          "tool": "engineering_progress",
+          "status": "completed",
+          "ms": 357,
+          "attempts": 1,
+          "revision": "bc7475266b6a6b85c33612d71b31651d70d2f81a36ade65c23a554450ce35e45",
+          "mode": "manufacturing",
+          "passed": [
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "P6",
+            "P7",
+            "P8",
+            "P9",
+            "P10",
+            "P11"
+          ],
+          "signed": [
+            "P2",
+            "P3",
+            "P4",
+            "P6",
+            "P7",
+            "P8",
+            "P10",
+            "P11"
+          ],
+          "gaps": [
+            "P12",
+            "P13"
+          ],
+          "sample": "UNVERIFIED",
+          "trial_review": "PENDING_REVIEW",
+          "production": "BLOCKED",
+          "authorized": false
+        }
+      ]
+    },
+    {
+      "index": 65,
+      "started": "2026-12-28T15:33:49+08:00",
+      "duration_s": 12.94,
+      "stage": "项目",
+      "action": "ask",
+      "outcome": "answered",
+      "replayed_or_resolved_steps": 0,
+      "protocol": "responses",
+      "new_tools": [
+        {
+          "event": 429,
+          "tool": "engineering_progress",
+          "status": "completed",
+          "ms": 353,
+          "attempts": 1,
+          "revision": "96dc87067c87eb2eb49b38f335120a8ba257e252fe65a22f07c94eccd0967cc6",
+          "mode": "manufacturing",
+          "passed": [
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "P6",
+            "P7",
+            "P8",
+            "P9",
+            "P10",
+            "P11"
+          ],
+          "signed": [
+            "P2",
+            "P3",
+            "P4",
+            "P6",
+            "P7",
+            "P8",
+            "P10",
+            "P11"
+          ],
+          "gaps": [
+            "P12",
+            "P13"
+          ],
+          "sample": "UNVERIFIED",
+          "trial_review": "PENDING_REVIEW",
+          "production": "BLOCKED",
+          "authorized": false
+        }
+      ]
+    }
+  ],
+  "model_events": [
+    {
+      "event": 1,
+      "utc": "2026-12-28T03:30:25Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 1546,
+      "prompt": 5114,
+      "cached": 0,
+      "completion": 38,
+      "total": 5152
+    },
+    {
+      "event": 3,
+      "utc": "2026-12-28T03:30:28Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 2636,
+      "prompt": 5632,
+      "cached": 512,
+      "completion": 54,
+      "total": 5686
+    },
+    {
+      "event": 5,
+      "utc": "2026-12-28T03:30:30Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 1949,
+      "prompt": 5844,
+      "cached": 512,
+      "completion": 55,
+      "total": 5899
+    },
+    {
+      "event": 7,
+      "utc": "2026-12-28T03:30:32Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 1972,
+      "prompt": 5997,
+      "cached": 512,
+      "completion": 54,
+      "total": 6051
+    },
+    {
+      "event": 9,
+      "utc": "2026-12-28T03:30:34Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 1890,
+      "prompt": 6149,
+      "cached": 512,
+      "completion": 48,
+      "total": 6197
+    },
+    {
+      "event": 11,
+      "utc": "2026-12-28T03:30:36Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 1642,
+      "prompt": 6304,
+      "cached": 512,
+      "completion": 114,
+      "total": 6418
+    },
+    {
+      "event": 14,
+      "utc": "2026-12-28T03:31:18Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 10390,
+      "prompt": 7106,
+      "cached": 512,
+      "completion": 1672,
+      "total": 8778
+    },
+    {
+      "event": 16,
+      "utc": "2026-12-28T03:31:23Z",
+      "stage": "P1",
+      "kind": "request_error",
+      "ms": 5076,
+      "code": "connection"
+    },
+    {
+      "event": 17,
+      "utc": "2026-12-28T03:32:53Z",
+      "stage": "P1",
+      "kind": "model_resume"
+    },
+    {
+      "event": 18,
+      "utc": "2026-12-28T03:32:57Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 3685,
+      "prompt": 8983,
+      "cached": 256,
+      "completion": 23,
+      "total": 9006
+    },
+    {
+      "event": 20,
+      "utc": "2026-12-28T03:33:01Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 4065,
+      "prompt": 9167,
+      "cached": 384,
+      "completion": 479,
+      "total": 9646
+    },
+    {
+      "event": 21,
+      "utc": "2026-12-28T03:33:03Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 1448,
+      "prompt": 5142,
+      "cached": 0,
+      "completion": 57,
+      "total": 5199
+    },
+    {
+      "event": 23,
+      "utc": "2026-12-28T03:33:05Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 1929,
+      "prompt": 6531,
+      "cached": 512,
+      "completion": 68,
+      "total": 6599
+    },
+    {
+      "event": 25,
+      "utc": "2026-12-28T03:33:10Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 5418,
+      "prompt": 7310,
+      "cached": 512,
+      "completion": 857,
+      "total": 8167
+    },
+    {
+      "event": 27,
+      "utc": "2026-12-28T03:33:10Z",
+      "stage": "P2",
+      "kind": "protocol_recovery",
+      "reason": "native_arguments"
+    },
+    {
+      "event": 28,
+      "utc": "2026-12-28T03:33:12Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 1863,
+      "prompt": 7381,
+      "cached": 512,
+      "completion": 39,
+      "total": 7420
+    },
+    {
+      "event": 30,
+      "utc": "2026-12-28T03:33:22Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 9774,
+      "prompt": 7557,
+      "cached": 512,
+      "completion": 1839,
+      "total": 9396
+    },
+    {
+      "event": 33,
+      "utc": "2026-12-28T03:33:26Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 4377,
+      "prompt": 7242,
+      "cached": 512,
+      "completion": 630,
+      "total": 7872
+    },
+    {
+      "event": 35,
+      "utc": "2026-12-28T03:34:52Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 5292,
+      "prompt": 8790,
+      "cached": 512,
+      "completion": 938,
+      "total": 9728
+    },
+    {
+      "event": 37,
+      "utc": "2026-12-28T03:34:58Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 6141,
+      "prompt": 10123,
+      "cached": 512,
+      "completion": 1063,
+      "total": 11186
+    },
+    {
+      "event": 38,
+      "utc": "2026-12-28T03:40:08Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 3465,
+      "prompt": 6472,
+      "cached": 384,
+      "completion": 21,
+      "total": 6493
+    },
+    {
+      "event": 40,
+      "utc": "2026-12-28T03:40:17Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 9840,
+      "prompt": 6581,
+      "cached": 512,
+      "completion": 1772,
+      "total": 8353
+    },
+    {
+      "event": 42,
+      "utc": "2026-12-28T03:40:19Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 1759,
+      "prompt": 8652,
+      "cached": 384,
+      "completion": 21,
+      "total": 8673
+    },
+    {
+      "event": 45,
+      "utc": "2026-12-28T03:40:23Z",
+      "stage": "P1",
+      "kind": "model",
+      "ms": 3694,
+      "prompt": 8752,
+      "cached": 384,
+      "completion": 588,
+      "total": 9340
+    },
+    {
+      "event": 46,
+      "utc": "2026-12-28T03:41:13Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 4232,
+      "prompt": 7233,
+      "cached": 3584,
+      "completion": 40,
+      "total": 7273
+    },
+    {
+      "event": 48,
+      "utc": "2026-12-28T03:41:22Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 9069,
+      "prompt": 8588,
+      "cached": 3584,
+      "completion": 705,
+      "total": 9293
+    },
+    {
+      "event": 50,
+      "utc": "2026-12-28T03:41:26Z",
+      "stage": "P2",
+      "kind": "model",
+      "ms": 3670,
+      "prompt": 9670,
+      "cached": 3584,
+      "completion": 519,
+      "total": 10189
+    },
+    {
+      "event": 51,
+      "utc": "2026-12-28T03:42:49Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 4368,
+      "prompt": 5382,
+      "cached": 0,
+      "completion": 130,
+      "total": 5512
+    },
+    {
+      "event": 53,
+      "utc": "2026-12-28T03:42:49Z",
+      "stage": "P3",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 54,
+      "utc": "2026-12-28T03:42:51Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 1826,
+      "prompt": 5455,
+      "cached": 384,
+      "completion": 38,
+      "total": 5493
+    },
+    {
+      "event": 56,
+      "utc": "2026-12-28T03:42:53Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 1870,
+      "prompt": 6429,
+      "cached": 256,
+      "completion": 40,
+      "total": 6469
+    },
+    {
+      "event": 58,
+      "utc": "2026-12-28T03:42:55Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 1482,
+      "prompt": 7213,
+      "cached": 256,
+      "completion": 40,
+      "total": 7253
+    },
+    {
+      "event": 60,
+      "utc": "2026-12-28T03:42:57Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2563,
+      "prompt": 8538,
+      "cached": 256,
+      "completion": 38,
+      "total": 8576
+    },
+    {
+      "event": 62,
+      "utc": "2026-12-28T03:43:00Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2396,
+      "prompt": 8632,
+      "cached": 256,
+      "completion": 40,
+      "total": 8672
+    },
+    {
+      "event": 65,
+      "utc": "2026-12-28T03:43:02Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2102,
+      "prompt": 8770,
+      "cached": 256,
+      "completion": 110,
+      "total": 8880
+    },
+    {
+      "event": 68,
+      "utc": "2026-12-28T03:44:53Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2037,
+      "prompt": 9717,
+      "cached": 256,
+      "completion": 97,
+      "total": 9814
+    },
+    {
+      "event": 70,
+      "utc": "2026-12-28T03:44:54Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 1570,
+      "prompt": 9876,
+      "cached": 256,
+      "completion": 39,
+      "total": 9915
+    },
+    {
+      "event": 72,
+      "utc": "2026-12-28T03:45:06Z",
+      "stage": "P3",
+      "kind": "request_error",
+      "ms": 12012,
+      "code": "tool_call"
+    },
+    {
+      "event": 73,
+      "utc": "2026-12-28T03:47:40Z",
+      "stage": "P3",
+      "kind": "model_resume"
+    },
+    {
+      "event": 74,
+      "utc": "2026-12-28T03:47:52Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 11483,
+      "prompt": 10595,
+      "cached": 256,
+      "completion": 2206,
+      "total": 12801
+    },
+    {
+      "event": 76,
+      "utc": "2026-12-28T03:47:52Z",
+      "stage": "P3",
+      "kind": "protocol_recovery",
+      "reason": "draft_arguments"
+    },
+    {
+      "event": 77,
+      "utc": "2026-12-28T03:48:06Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 14382,
+      "prompt": 10686,
+      "cached": 384,
+      "completion": 2920,
+      "total": 13606
+    },
+    {
+      "event": 79,
+      "utc": "2026-12-28T03:49:28Z",
+      "stage": "P3",
+      "kind": "model_resume"
+    },
+    {
+      "event": 80,
+      "utc": "2026-12-28T03:49:31Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2723,
+      "prompt": 10687,
+      "cached": 256,
+      "completion": 77,
+      "total": 10764
+    },
+    {
+      "event": 82,
+      "utc": "2026-12-28T03:49:32Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 1678,
+      "prompt": 11328,
+      "cached": 256,
+      "completion": 96,
+      "total": 11424
+    },
+    {
+      "event": 84,
+      "utc": "2026-12-28T03:49:43Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 10527,
+      "prompt": 12179,
+      "cached": 256,
+      "completion": 2276,
+      "total": 14455
+    },
+    {
+      "event": 86,
+      "utc": "2026-12-28T03:49:47Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 3732,
+      "prompt": 14292,
+      "cached": 256,
+      "completion": 486,
+      "total": 14778
+    },
+    {
+      "event": 87,
+      "utc": "2026-12-28T03:50:57Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2814,
+      "prompt": 7130,
+      "cached": 256,
+      "completion": 102,
+      "total": 7232
+    },
+    {
+      "event": 89,
+      "utc": "2026-12-28T03:50:57Z",
+      "stage": "P3",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 90,
+      "utc": "2026-12-28T03:50:59Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2060,
+      "prompt": 7203,
+      "cached": 384,
+      "completion": 57,
+      "total": 7260
+    },
+    {
+      "event": 92,
+      "utc": "2026-12-28T03:51:12Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 12180,
+      "prompt": 7631,
+      "cached": 256,
+      "completion": 2578,
+      "total": 10209
+    },
+    {
+      "event": 94,
+      "utc": "2026-12-28T03:51:15Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 3589,
+      "prompt": 10383,
+      "cached": 256,
+      "completion": 592,
+      "total": 10975
+    },
+    {
+      "event": 95,
+      "utc": "2026-12-28T03:52:05Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2320,
+      "prompt": 8257,
+      "cached": 5120,
+      "completion": 54,
+      "total": 8311
+    },
+    {
+      "event": 97,
+      "utc": "2026-12-28T03:52:11Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 5536,
+      "prompt": 9636,
+      "cached": 5120,
+      "completion": 1110,
+      "total": 10746
+    },
+    {
+      "event": 99,
+      "utc": "2026-12-28T03:52:13Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2134,
+      "prompt": 10782,
+      "cached": 5120,
+      "completion": 124,
+      "total": 10906
+    },
+    {
+      "event": 100,
+      "utc": "2026-12-28T03:53:14Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 7273,
+      "prompt": 8703,
+      "cached": 6016,
+      "completion": 1334,
+      "total": 10037
+    },
+    {
+      "event": 102,
+      "utc": "2026-12-28T03:53:17Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2461,
+      "prompt": 10088,
+      "cached": 6016,
+      "completion": 272,
+      "total": 10360
+    },
+    {
+      "event": 103,
+      "utc": "2026-12-28T03:54:12Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2390,
+      "prompt": 8860,
+      "cached": 6400,
+      "completion": 109,
+      "total": 8969
+    },
+    {
+      "event": 105,
+      "utc": "2026-12-28T03:54:14Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 1701,
+      "prompt": 8859,
+      "cached": 6528,
+      "completion": 98,
+      "total": 8957
+    },
+    {
+      "event": 106,
+      "utc": "2026-12-28T03:55:39Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 2863,
+      "prompt": 5681,
+      "cached": 0,
+      "completion": 77,
+      "total": 5758
+    },
+    {
+      "event": 108,
+      "utc": "2026-12-28T03:55:39Z",
+      "stage": "P4",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 109,
+      "utc": "2026-12-28T03:55:40Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 1458,
+      "prompt": 5754,
+      "cached": 384,
+      "completion": 38,
+      "total": 5792
+    },
+    {
+      "event": 111,
+      "utc": "2026-12-28T03:55:41Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 1364,
+      "prompt": 7004,
+      "cached": 384,
+      "completion": 56,
+      "total": 7060
+    },
+    {
+      "event": 113,
+      "utc": "2026-12-28T03:55:43Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 1552,
+      "prompt": 8403,
+      "cached": 384,
+      "completion": 73,
+      "total": 8476
+    },
+    {
+      "event": 115,
+      "utc": "2026-12-28T03:55:52Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 8774,
+      "prompt": 9121,
+      "cached": 384,
+      "completion": 1828,
+      "total": 10949
+    },
+    {
+      "event": 117,
+      "utc": "2026-12-28T03:55:56Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 4093,
+      "prompt": 11259,
+      "cached": 384,
+      "completion": 764,
+      "total": 12023
+    },
+    {
+      "event": 118,
+      "utc": "2026-12-28T03:58:45Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 3917,
+      "prompt": 6840,
+      "cached": 4096,
+      "completion": 55,
+      "total": 6895
+    },
+    {
+      "event": 120,
+      "utc": "2026-12-28T03:58:47Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 2180,
+      "prompt": 8451,
+      "cached": 4096,
+      "completion": 72,
+      "total": 8523
+    },
+    {
+      "event": 122,
+      "utc": "2026-12-28T03:58:55Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 8338,
+      "prompt": 9012,
+      "cached": 4096,
+      "completion": 1943,
+      "total": 10955
+    },
+    {
+      "event": 124,
+      "utc": "2026-12-28T03:59:01Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 5431,
+      "prompt": 11236,
+      "cached": 4096,
+      "completion": 787,
+      "total": 12023
+    },
+    {
+      "event": 125,
+      "utc": "2026-12-28T04:00:08Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 7003,
+      "prompt": 8026,
+      "cached": 5248,
+      "completion": 39,
+      "total": 8065
+    },
+    {
+      "event": 127,
+      "utc": "2026-12-28T04:00:12Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 3499,
+      "prompt": 9621,
+      "cached": 5248,
+      "completion": 72,
+      "total": 9693
+    },
+    {
+      "event": 129,
+      "utc": "2026-12-28T04:00:22Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 10282,
+      "prompt": 10182,
+      "cached": 5248,
+      "completion": 1573,
+      "total": 11755
+    },
+    {
+      "event": 131,
+      "utc": "2026-12-28T04:00:28Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 6524,
+      "prompt": 11801,
+      "cached": 5248,
+      "completion": 652,
+      "total": 12453
+    },
+    {
+      "event": 132,
+      "utc": "2026-12-28T04:01:19Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 3595,
+      "prompt": 8766,
+      "cached": 6272,
+      "completion": 55,
+      "total": 8821
+    },
+    {
+      "event": 134,
+      "utc": "2026-12-28T04:01:22Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 2840,
+      "prompt": 10377,
+      "cached": 6272,
+      "completion": 72,
+      "total": 10449
+    },
+    {
+      "event": 136,
+      "utc": "2026-12-28T04:01:32Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 10185,
+      "prompt": 10938,
+      "cached": 6272,
+      "completion": 1753,
+      "total": 12691
+    },
+    {
+      "event": 138,
+      "utc": "2026-12-28T04:01:45Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 12646,
+      "prompt": 12754,
+      "cached": 6272,
+      "completion": 405,
+      "total": 13159
+    },
+    {
+      "event": 139,
+      "utc": "2026-12-28T04:02:48Z",
+      "stage": "P4",
+      "kind": "request_error",
+      "ms": 19755,
+      "code": "connection"
+    },
+    {
+      "event": 140,
+      "utc": "2026-12-28T04:03:21Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 1899,
+      "prompt": 9263,
+      "cached": 7040,
+      "completion": 39,
+      "total": 9302
+    },
+    {
+      "event": 142,
+      "utc": "2026-12-28T04:03:23Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 1906,
+      "prompt": 10815,
+      "cached": 7040,
+      "completion": 72,
+      "total": 10887
+    },
+    {
+      "event": 144,
+      "utc": "2026-12-28T04:03:28Z",
+      "stage": "P4",
+      "kind": "request_error",
+      "ms": 5086,
+      "code": "connection"
+    },
+    {
+      "event": 145,
+      "utc": "2026-12-28T04:06:43Z",
+      "stage": "P4",
+      "kind": "model_resume"
+    },
+    {
+      "event": 146,
+      "utc": "2026-12-28T04:06:45Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 2505,
+      "prompt": 11111,
+      "cached": 7040,
+      "completion": 225,
+      "total": 11336
+    },
+    {
+      "event": 148,
+      "utc": "2026-12-28T04:06:48Z",
+      "stage": "P4",
+      "kind": "model",
+      "ms": 2790,
+      "prompt": 11409,
+      "cached": 7040,
+      "completion": 313,
+      "total": 11722
+    },
+    {
+      "event": 149,
+      "utc": "2026-12-28T04:07:27Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1687,
+      "prompt": 5641,
+      "cached": 0,
+      "completion": 96,
+      "total": 5737
+    },
+    {
+      "event": 152,
+      "utc": "2026-12-28T04:08:36Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 4883,
+      "prompt": 10045,
+      "cached": 256,
+      "completion": 1812,
+      "total": 11857
+    },
+    {
+      "event": 154,
+      "utc": "2026-12-28T04:08:36Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1726,
+      "prompt": 6558,
+      "cached": 384,
+      "completion": 54,
+      "total": 6612
+    },
+    {
+      "event": 156,
+      "utc": "2026-12-28T04:08:37Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1448,
+      "prompt": 7868,
+      "cached": 384,
+      "completion": 55,
+      "total": 7923
+    },
+    {
+      "event": 158,
+      "utc": "2026-12-28T04:08:38Z",
+      "stage": "P3",
+      "kind": "model",
+      "ms": 2205,
+      "prompt": 12017,
+      "cached": 384,
+      "completion": 205,
+      "total": 12222
+    },
+    {
+      "event": 159,
+      "utc": "2026-12-28T04:08:39Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1963,
+      "prompt": 8872,
+      "cached": 384,
+      "completion": 78,
+      "total": 8950
+    },
+    {
+      "event": 161,
+      "utc": "2026-12-28T04:08:41Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1663,
+      "prompt": 9577,
+      "cached": 384,
+      "completion": 95,
+      "total": 9672
+    },
+    {
+      "event": 163,
+      "utc": "2026-12-28T04:08:43Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1834,
+      "prompt": 10363,
+      "cached": 384,
+      "completion": 95,
+      "total": 10458
+    },
+    {
+      "event": 165,
+      "utc": "2026-12-28T04:08:45Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1575,
+      "prompt": 10777,
+      "cached": 384,
+      "completion": 95,
+      "total": 10872
+    },
+    {
+      "event": 167,
+      "utc": "2026-12-28T04:08:46Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1671,
+      "prompt": 11129,
+      "cached": 384,
+      "completion": 95,
+      "total": 11224
+    },
+    {
+      "event": 169,
+      "utc": "2026-12-28T04:08:48Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1691,
+      "prompt": 11440,
+      "cached": 384,
+      "completion": 95,
+      "total": 11535
+    },
+    {
+      "event": 171,
+      "utc": "2026-12-28T04:08:49Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1477,
+      "prompt": 11778,
+      "cached": 384,
+      "completion": 95,
+      "total": 11873
+    },
+    {
+      "event": 173,
+      "utc": "2026-12-28T04:08:51Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1718,
+      "prompt": 12059,
+      "cached": 384,
+      "completion": 95,
+      "total": 12154
+    },
+    {
+      "event": 175,
+      "utc": "2026-12-28T04:08:53Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 2135,
+      "prompt": 12298,
+      "cached": 384,
+      "completion": 95,
+      "total": 12393
+    },
+    {
+      "event": 177,
+      "utc": "2026-12-28T04:08:55Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 1672,
+      "prompt": 7729,
+      "cached": 0,
+      "completion": 95,
+      "total": 7824
+    },
+    {
+      "event": 178,
+      "utc": "2026-12-28T04:11:37Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 2426,
+      "prompt": 7515,
+      "cached": 2944,
+      "completion": 164,
+      "total": 7679
+    },
+    {
+      "event": 181,
+      "utc": "2026-12-28T04:13:05Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 3892,
+      "prompt": 8560,
+      "cached": 2944,
+      "completion": 1015,
+      "total": 9575
+    },
+    {
+      "event": 183,
+      "utc": "2026-12-28T04:13:08Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 3478,
+      "prompt": 10548,
+      "cached": 2944,
+      "completion": 494,
+      "total": 11042
+    },
+    {
+      "event": 184,
+      "utc": "2026-12-28T04:13:46Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 2322,
+      "prompt": 9378,
+      "cached": 4864,
+      "completion": 89,
+      "total": 9467
+    },
+    {
+      "event": 187,
+      "utc": "2026-12-28T04:15:22Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 2875,
+      "prompt": 9317,
+      "cached": 1792,
+      "completion": 38,
+      "total": 9355
+    },
+    {
+      "event": 190,
+      "utc": "2026-12-28T04:17:08Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 3483,
+      "prompt": 10106,
+      "cached": 1792,
+      "completion": 555,
+      "total": 10661
+    },
+    {
+      "event": 191,
+      "utc": "2026-12-28T04:22:53Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 3330,
+      "prompt": 10437,
+      "cached": 8192,
+      "completion": 38,
+      "total": 10475
+    },
+    {
+      "event": 194,
+      "utc": "2026-12-28T04:24:28Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 5071,
+      "prompt": 10833,
+      "cached": 8192,
+      "completion": 582,
+      "total": 11415
+    },
+    {
+      "event": 195,
+      "utc": "2026-12-28T04:33:03Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 2724,
+      "prompt": 7422,
+      "cached": 4608,
+      "completion": 38,
+      "total": 7460
+    },
+    {
+      "event": 198,
+      "utc": "2026-12-28T04:34:48Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 2007,
+      "prompt": 7845,
+      "cached": 4608,
+      "completion": 23,
+      "total": 7868
+    },
+    {
+      "event": 200,
+      "utc": "2026-12-28T04:34:53Z",
+      "stage": "P5",
+      "kind": "model",
+      "ms": 4612,
+      "prompt": 8395,
+      "cached": 1792,
+      "completion": 539,
+      "total": 8934
+    },
+    {
+      "event": 201,
+      "utc": "2026-12-28T04:35:57Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2641,
+      "prompt": 4978,
+      "cached": 0,
+      "completion": 23,
+      "total": 5001
+    },
+    {
+      "event": 203,
+      "utc": "2026-12-28T04:36:01Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 3043,
+      "prompt": 5410,
+      "cached": 384,
+      "completion": 52,
+      "total": 5462
+    },
+    {
+      "event": 205,
+      "utc": "2026-12-28T04:36:04Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 3151,
+      "prompt": 6718,
+      "cached": 384,
+      "completion": 75,
+      "total": 6793
+    },
+    {
+      "event": 207,
+      "utc": "2026-12-28T04:36:07Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2685,
+      "prompt": 7818,
+      "cached": 384,
+      "completion": 68,
+      "total": 7886
+    },
+    {
+      "event": 209,
+      "utc": "2026-12-28T04:36:07Z",
+      "stage": "P6",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 210,
+      "utc": "2026-12-28T04:36:10Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2908,
+      "prompt": 7891,
+      "cached": 384,
+      "completion": 23,
+      "total": 7914
+    },
+    {
+      "event": 212,
+      "utc": "2026-12-28T04:36:12Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2196,
+      "prompt": 6932,
+      "cached": 384,
+      "completion": 41,
+      "total": 6973
+    },
+    {
+      "event": 214,
+      "utc": "2026-12-28T04:36:15Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2497,
+      "prompt": 7388,
+      "cached": 384,
+      "completion": 21,
+      "total": 7409
+    },
+    {
+      "event": 216,
+      "utc": "2026-12-28T04:36:25Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 9838,
+      "prompt": 8303,
+      "cached": 384,
+      "completion": 1415,
+      "total": 9718
+    },
+    {
+      "event": 217,
+      "utc": "2026-12-28T04:41:23Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2347,
+      "prompt": 5723,
+      "cached": 0,
+      "completion": 23,
+      "total": 5746
+    },
+    {
+      "event": 219,
+      "utc": "2026-12-28T04:41:26Z",
+      "stage": "P6",
+      "kind": "model",
+      "ms": 2524,
+      "prompt": 6466,
+      "cached": 384,
+      "completion": 267,
+      "total": 6733
+    },
+    {
+      "event": 220,
+      "utc": "2026-12-28T04:43:57Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2089,
+      "prompt": 4647,
+      "cached": 0,
+      "completion": 23,
+      "total": 4670
+    },
+    {
+      "event": 222,
+      "utc": "2026-12-28T04:44:01Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2823,
+      "prompt": 5390,
+      "cached": 256,
+      "completion": 38,
+      "total": 5428
+    },
+    {
+      "event": 224,
+      "utc": "2026-12-28T04:44:04Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2881,
+      "prompt": 6366,
+      "cached": 256,
+      "completion": 38,
+      "total": 6404
+    },
+    {
+      "event": 226,
+      "utc": "2026-12-28T04:44:07Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 3067,
+      "prompt": 7322,
+      "cached": 256,
+      "completion": 38,
+      "total": 7360
+    },
+    {
+      "event": 228,
+      "utc": "2026-12-28T04:44:08Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1521,
+      "prompt": 7591,
+      "cached": 256,
+      "completion": 38,
+      "total": 7629
+    },
+    {
+      "event": 230,
+      "utc": "2026-12-28T04:44:11Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2799,
+      "prompt": 7912,
+      "cached": 256,
+      "completion": 38,
+      "total": 7950
+    },
+    {
+      "event": 232,
+      "utc": "2026-12-28T04:44:14Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2788,
+      "prompt": 7779,
+      "cached": 128,
+      "completion": 37,
+      "total": 7816
+    },
+    {
+      "event": 234,
+      "utc": "2026-12-28T04:44:17Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2804,
+      "prompt": 7209,
+      "cached": 256,
+      "completion": 41,
+      "total": 7250
+    },
+    {
+      "event": 237,
+      "utc": "2026-12-28T04:44:20Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 3218,
+      "prompt": 7348,
+      "cached": 256,
+      "completion": 38,
+      "total": 7386
+    },
+    {
+      "event": 239,
+      "utc": "2026-12-28T04:44:33Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 12605,
+      "prompt": 7443,
+      "cached": 256,
+      "completion": 2084,
+      "total": 9527
+    },
+    {
+      "event": 240,
+      "utc": "2026-12-28T04:52:37Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2878,
+      "prompt": 5312,
+      "cached": 256,
+      "completion": 76,
+      "total": 5388
+    },
+    {
+      "event": 242,
+      "utc": "2026-12-28T04:52:44Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 6712,
+      "prompt": 6431,
+      "cached": 256,
+      "completion": 1202,
+      "total": 7633
+    },
+    {
+      "event": 243,
+      "utc": "2026-12-28T05:04:41Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 3019,
+      "prompt": 6250,
+      "cached": 3200,
+      "completion": 62,
+      "total": 6312
+    },
+    {
+      "event": 245,
+      "utc": "2026-12-28T05:04:43Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2292,
+      "prompt": 7252,
+      "cached": 3200,
+      "completion": 38,
+      "total": 7290
+    },
+    {
+      "event": 247,
+      "utc": "2026-12-28T05:04:45Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1736,
+      "prompt": 8482,
+      "cached": 3200,
+      "completion": 61,
+      "total": 8543
+    },
+    {
+      "event": 249,
+      "utc": "2026-12-28T05:04:47Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1752,
+      "prompt": 8775,
+      "cached": 3200,
+      "completion": 62,
+      "total": 8837
+    },
+    {
+      "event": 251,
+      "utc": "2026-12-28T05:04:49Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1970,
+      "prompt": 8919,
+      "cached": 3200,
+      "completion": 62,
+      "total": 8981
+    },
+    {
+      "event": 253,
+      "utc": "2026-12-28T05:04:51Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2152,
+      "prompt": 9251,
+      "cached": 3200,
+      "completion": 63,
+      "total": 9314
+    },
+    {
+      "event": 255,
+      "utc": "2026-12-28T05:04:53Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1512,
+      "prompt": 8767,
+      "cached": 256,
+      "completion": 39,
+      "total": 8806
+    },
+    {
+      "event": 257,
+      "utc": "2026-12-28T05:05:00Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 6715,
+      "prompt": 8086,
+      "cached": 256,
+      "completion": 1267,
+      "total": 9353
+    },
+    {
+      "event": 258,
+      "utc": "2026-12-28T05:06:32Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2425,
+      "prompt": 7643,
+      "cached": 4864,
+      "completion": 64,
+      "total": 7707
+    },
+    {
+      "event": 260,
+      "utc": "2026-12-28T05:06:34Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1943,
+      "prompt": 8189,
+      "cached": 4864,
+      "completion": 38,
+      "total": 8227
+    },
+    {
+      "event": 262,
+      "utc": "2026-12-28T05:06:36Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1660,
+      "prompt": 9419,
+      "cached": 4864,
+      "completion": 61,
+      "total": 9480
+    },
+    {
+      "event": 264,
+      "utc": "2026-12-28T05:06:38Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1736,
+      "prompt": 10471,
+      "cached": 4864,
+      "completion": 63,
+      "total": 10534
+    },
+    {
+      "event": 266,
+      "utc": "2026-12-28T05:06:40Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1896,
+      "prompt": 10615,
+      "cached": 4864,
+      "completion": 61,
+      "total": 10676
+    },
+    {
+      "event": 268,
+      "utc": "2026-12-28T05:06:42Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2370,
+      "prompt": 10946,
+      "cached": 4864,
+      "completion": 63,
+      "total": 11009
+    },
+    {
+      "event": 270,
+      "utc": "2026-12-28T05:06:51Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 8865,
+      "prompt": 12908,
+      "cached": 4864,
+      "completion": 1878,
+      "total": 14786
+    },
+    {
+      "event": 271,
+      "utc": "2026-12-28T05:07:43Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2521,
+      "prompt": 9536,
+      "cached": 1152,
+      "completion": 38,
+      "total": 9574
+    },
+    {
+      "event": 273,
+      "utc": "2026-12-28T05:07:45Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1611,
+      "prompt": 10802,
+      "cached": 1152,
+      "completion": 62,
+      "total": 10864
+    },
+    {
+      "event": 275,
+      "utc": "2026-12-28T05:07:47Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1785,
+      "prompt": 11873,
+      "cached": 1152,
+      "completion": 61,
+      "total": 11934
+    },
+    {
+      "event": 277,
+      "utc": "2026-12-28T05:07:49Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1872,
+      "prompt": 12039,
+      "cached": 1152,
+      "completion": 62,
+      "total": 12101
+    },
+    {
+      "event": 279,
+      "utc": "2026-12-28T05:07:50Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 1779,
+      "prompt": 12387,
+      "cached": 1152,
+      "completion": 63,
+      "total": 12450
+    },
+    {
+      "event": 281,
+      "utc": "2026-12-28T05:07:53Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 2839,
+      "prompt": 14367,
+      "cached": 1152,
+      "completion": 61,
+      "total": 14428
+    },
+    {
+      "event": 283,
+      "utc": "2026-12-28T05:07:57Z",
+      "stage": "P7",
+      "kind": "model",
+      "ms": 3825,
+      "prompt": 15351,
+      "cached": 1152,
+      "completion": 535,
+      "total": 15886
+    },
+    {
+      "event": 284,
+      "utc": "2026-12-28T05:08:35Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 1404,
+      "prompt": 4436,
+      "cached": 0,
+      "completion": 54,
+      "total": 4490
+    },
+    {
+      "event": 286,
+      "utc": "2026-12-28T05:08:37Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 1700,
+      "prompt": 5434,
+      "cached": 256,
+      "completion": 64,
+      "total": 5498
+    },
+    {
+      "event": 288,
+      "utc": "2026-12-28T05:08:39Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 1754,
+      "prompt": 6282,
+      "cached": 256,
+      "completion": 65,
+      "total": 6347
+    },
+    {
+      "event": 290,
+      "utc": "2026-12-28T05:08:41Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 2164,
+      "prompt": 6493,
+      "cached": 256,
+      "completion": 64,
+      "total": 6557
+    },
+    {
+      "event": 292,
+      "utc": "2026-12-28T05:08:43Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 1872,
+      "prompt": 6876,
+      "cached": 256,
+      "completion": 64,
+      "total": 6940
+    },
+    {
+      "event": 294,
+      "utc": "2026-12-28T05:08:45Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 1645,
+      "prompt": 7417,
+      "cached": 256,
+      "completion": 64,
+      "total": 7481
+    },
+    {
+      "event": 296,
+      "utc": "2026-12-28T05:08:52Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 7436,
+      "prompt": 8000,
+      "cached": 256,
+      "completion": 1265,
+      "total": 9265
+    },
+    {
+      "event": 297,
+      "utc": "2026-12-28T05:42:54Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 3143,
+      "prompt": 5822,
+      "cached": 3072,
+      "completion": 57,
+      "total": 5879
+    },
+    {
+      "event": 299,
+      "utc": "2026-12-28T05:42:59Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 5134,
+      "prompt": 6829,
+      "cached": 3072,
+      "completion": 39,
+      "total": 6868
+    },
+    {
+      "event": 301,
+      "utc": "2026-12-28T05:43:07Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 7862,
+      "prompt": 8125,
+      "cached": 3072,
+      "completion": 1282,
+      "total": 9407
+    },
+    {
+      "event": 302,
+      "utc": "2026-12-28T05:44:11Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 2039,
+      "prompt": 5952,
+      "cached": 4352,
+      "completion": 68,
+      "total": 6020
+    },
+    {
+      "event": 304,
+      "utc": "2026-12-28T05:44:11Z",
+      "stage": "P8",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 305,
+      "utc": "2026-12-28T05:44:13Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 2229,
+      "prompt": 6025,
+      "cached": 256,
+      "completion": 47,
+      "total": 6072
+    },
+    {
+      "event": 307,
+      "utc": "2026-12-28T05:44:15Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 1705,
+      "prompt": 6963,
+      "cached": 4352,
+      "completion": 39,
+      "total": 7002
+    },
+    {
+      "event": 309,
+      "utc": "2026-12-28T05:44:24Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 9095,
+      "prompt": 8259,
+      "cached": 4352,
+      "completion": 1652,
+      "total": 9911
+    },
+    {
+      "event": 310,
+      "utc": "2026-12-28T05:46:55Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 2682,
+      "prompt": 7714,
+      "cached": 4480,
+      "completion": 39,
+      "total": 7753
+    },
+    {
+      "event": 312,
+      "utc": "2026-12-28T05:46:57Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 2085,
+      "prompt": 9100,
+      "cached": 4608,
+      "completion": 47,
+      "total": 9147
+    },
+    {
+      "event": 314,
+      "utc": "2026-12-28T05:47:01Z",
+      "stage": "P8",
+      "kind": "model",
+      "ms": 3450,
+      "prompt": 10082,
+      "cached": 4608,
+      "completion": 462,
+      "total": 10544
+    },
+    {
+      "event": 315,
+      "utc": "2026-12-28T05:49:03Z",
+      "stage": "P9",
+      "kind": "model",
+      "ms": 2760,
+      "prompt": 3961,
+      "cached": 0,
+      "completion": 48,
+      "total": 4009
+    },
+    {
+      "event": 317,
+      "utc": "2026-12-28T05:49:06Z",
+      "stage": "P9",
+      "kind": "model",
+      "ms": 2594,
+      "prompt": 4333,
+      "cached": 128,
+      "completion": 22,
+      "total": 4355
+    },
+    {
+      "event": 319,
+      "utc": "2026-12-28T05:49:10Z",
+      "stage": "P9",
+      "kind": "model",
+      "ms": 3989,
+      "prompt": 4566,
+      "cached": 128,
+      "completion": 380,
+      "total": 4946
+    },
+    {
+      "event": 320,
+      "utc": "2026-12-28T05:55:09Z",
+      "stage": "P9",
+      "kind": "model",
+      "ms": 3178,
+      "prompt": 4486,
+      "cached": 0,
+      "completion": 22,
+      "total": 4508
+    },
+    {
+      "event": 322,
+      "utc": "2026-12-28T05:55:14Z",
+      "stage": "P9",
+      "kind": "model",
+      "ms": 3390,
+      "prompt": 4684,
+      "cached": 256,
+      "completion": 108,
+      "total": 4792
+    },
+    {
+      "event": 323,
+      "utc": "2026-12-28T06:07:44Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 1999,
+      "prompt": 4848,
+      "cached": 0,
+      "completion": 50,
+      "total": 4898
+    },
+    {
+      "event": 325,
+      "utc": "2026-12-28T06:07:47Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 2234,
+      "prompt": 6332,
+      "cached": 256,
+      "completion": 47,
+      "total": 6379
+    },
+    {
+      "event": 327,
+      "utc": "2026-12-28T06:07:50Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 2906,
+      "prompt": 7312,
+      "cached": 256,
+      "completion": 41,
+      "total": 7353
+    },
+    {
+      "event": 329,
+      "utc": "2026-12-28T06:08:00Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 10296,
+      "prompt": 7410,
+      "cached": 256,
+      "completion": 1542,
+      "total": 8952
+    },
+    {
+      "event": 331,
+      "utc": "2026-12-28T06:09:33Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 10629,
+      "prompt": 7246,
+      "cached": 256,
+      "completion": 1919,
+      "total": 9165
+    },
+    {
+      "event": 332,
+      "utc": "2026-12-28T06:13:32Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 2300,
+      "prompt": 7056,
+      "cached": 128,
+      "completion": 77,
+      "total": 7133
+    },
+    {
+      "event": 334,
+      "utc": "2026-12-28T06:13:32Z",
+      "stage": "P10",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 335,
+      "utc": "2026-12-28T06:13:33Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 1534,
+      "prompt": 7129,
+      "cached": 384,
+      "completion": 39,
+      "total": 7168
+    },
+    {
+      "event": 337,
+      "utc": "2026-12-28T06:13:35Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 2054,
+      "prompt": 8599,
+      "cached": 256,
+      "completion": 61,
+      "total": 8660
+    },
+    {
+      "event": 339,
+      "utc": "2026-12-28T06:13:39Z",
+      "stage": "P10",
+      "kind": "model",
+      "ms": 3671,
+      "prompt": 9598,
+      "cached": 256,
+      "completion": 436,
+      "total": 10034
+    },
+    {
+      "event": 340,
+      "utc": "2026-12-28T06:14:31Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 1987,
+      "prompt": 4547,
+      "cached": 0,
+      "completion": 23,
+      "total": 4570
+    },
+    {
+      "event": 342,
+      "utc": "2026-12-28T06:14:33Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 2198,
+      "prompt": 5457,
+      "cached": 256,
+      "completion": 41,
+      "total": 5498
+    },
+    {
+      "event": 344,
+      "utc": "2026-12-28T06:14:36Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 2225,
+      "prompt": 5836,
+      "cached": 256,
+      "completion": 41,
+      "total": 5877
+    },
+    {
+      "event": 346,
+      "utc": "2026-12-28T06:14:39Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 3025,
+      "prompt": 5934,
+      "cached": 256,
+      "completion": 39,
+      "total": 5973
+    },
+    {
+      "event": 349,
+      "utc": "2026-12-28T06:14:42Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 3427,
+      "prompt": 6069,
+      "cached": 256,
+      "completion": 40,
+      "total": 6109
+    },
+    {
+      "event": 351,
+      "utc": "2026-12-28T06:14:48Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 5937,
+      "prompt": 6166,
+      "cached": 256,
+      "completion": 866,
+      "total": 7032
+    },
+    {
+      "event": 352,
+      "utc": "2026-12-28T06:17:57Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 3934,
+      "prompt": 5513,
+      "cached": 128,
+      "completion": 40,
+      "total": 5553
+    },
+    {
+      "event": 354,
+      "utc": "2026-12-28T06:18:01Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 3563,
+      "prompt": 6684,
+      "cached": 256,
+      "completion": 66,
+      "total": 6750
+    },
+    {
+      "event": 356,
+      "utc": "2026-12-28T06:18:03Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 1728,
+      "prompt": 7007,
+      "cached": 256,
+      "completion": 23,
+      "total": 7030
+    },
+    {
+      "event": 358,
+      "utc": "2026-12-28T06:18:09Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 6255,
+      "prompt": 7732,
+      "cached": 256,
+      "completion": 1183,
+      "total": 8915
+    },
+    {
+      "event": 359,
+      "utc": "2026-12-28T06:19:25Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 1680,
+      "prompt": 7096,
+      "cached": 256,
+      "completion": 23,
+      "total": 7119
+    },
+    {
+      "event": 361,
+      "utc": "2026-12-28T06:19:30Z",
+      "stage": "P11",
+      "kind": "model",
+      "ms": 5241,
+      "prompt": 7977,
+      "cached": 256,
+      "completion": 690,
+      "total": 8667
+    },
+    {
+      "event": 362,
+      "utc": "2026-12-28T06:21:03Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 1493,
+      "prompt": 4568,
+      "cached": 0,
+      "completion": 130,
+      "total": 4698
+    },
+    {
+      "event": 364,
+      "utc": "2026-12-28T06:21:03Z",
+      "stage": "P12",
+      "kind": "protocol_recovery",
+      "reason": "batch_overflow"
+    },
+    {
+      "event": 365,
+      "utc": "2026-12-28T06:21:05Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 2069,
+      "prompt": 4641,
+      "cached": 384,
+      "completion": 40,
+      "total": 4681
+    },
+    {
+      "event": 367,
+      "utc": "2026-12-28T06:21:07Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 1857,
+      "prompt": 5382,
+      "cached": 256,
+      "completion": 38,
+      "total": 5420
+    },
+    {
+      "event": 369,
+      "utc": "2026-12-28T06:21:09Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 1850,
+      "prompt": 6675,
+      "cached": 256,
+      "completion": 39,
+      "total": 6714
+    },
+    {
+      "event": 371,
+      "utc": "2026-12-28T06:21:13Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 3882,
+      "prompt": 8197,
+      "cached": 256,
+      "completion": 72,
+      "total": 8269
+    },
+    {
+      "event": 373,
+      "utc": "2026-12-28T06:21:16Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 3771,
+      "prompt": 8493,
+      "cached": 256,
+      "completion": 459,
+      "total": 8952
+    },
+    {
+      "event": 374,
+      "utc": "2026-12-28T07:01:12Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 2278,
+      "prompt": 5170,
+      "cached": 3072,
+      "completion": 40,
+      "total": 5210
+    },
+    {
+      "event": 376,
+      "utc": "2026-12-28T07:01:15Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 2144,
+      "prompt": 6616,
+      "cached": 3072,
+      "completion": 63,
+      "total": 6679
+    },
+    {
+      "event": 378,
+      "utc": "2026-12-28T07:01:17Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 1908,
+      "prompt": 8066,
+      "cached": 3072,
+      "completion": 63,
+      "total": 8129
+    },
+    {
+      "event": 380,
+      "utc": "2026-12-28T07:01:18Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 1915,
+      "prompt": 8467,
+      "cached": 3072,
+      "completion": 22,
+      "total": 8489
+    },
+    {
+      "event": 382,
+      "utc": "2026-12-28T07:01:26Z",
+      "stage": "P12",
+      "kind": "model",
+      "ms": 6641,
+      "prompt": 8628,
+      "cached": 3072,
+      "completion": 1008,
+      "total": 9636
+    },
+    {
+      "event": 383,
+      "utc": "2026-12-28T07:08:03Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 1837,
+      "prompt": 4660,
+      "cached": 0,
+      "completion": 38,
+      "total": 4698
+    },
+    {
+      "event": 385,
+      "utc": "2026-12-28T07:08:06Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 3233,
+      "prompt": 5984,
+      "cached": 256,
+      "completion": 22,
+      "total": 6006
+    },
+    {
+      "event": 387,
+      "utc": "2026-12-28T07:08:09Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2933,
+      "prompt": 6147,
+      "cached": 256,
+      "completion": 41,
+      "total": 6188
+    },
+    {
+      "event": 389,
+      "utc": "2026-12-28T07:08:17Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 7915,
+      "prompt": 6245,
+      "cached": 256,
+      "completion": 1167,
+      "total": 7412
+    },
+    {
+      "event": 390,
+      "utc": "2026-12-28T07:11:48Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2787,
+      "prompt": 5966,
+      "cached": 0,
+      "completion": 38,
+      "total": 6004
+    },
+    {
+      "event": 392,
+      "utc": "2026-12-28T07:11:51Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2124,
+      "prompt": 7290,
+      "cached": 384,
+      "completion": 22,
+      "total": 7312
+    },
+    {
+      "event": 394,
+      "utc": "2026-12-28T07:11:57Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 6628,
+      "prompt": 7408,
+      "cached": 384,
+      "completion": 872,
+      "total": 8280
+    },
+    {
+      "event": 395,
+      "utc": "2026-12-28T07:16:33Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2912,
+      "prompt": 7026,
+      "cached": 128,
+      "completion": 51,
+      "total": 7077
+    },
+    {
+      "event": 397,
+      "utc": "2026-12-28T07:16:35Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2171,
+      "prompt": 8357,
+      "cached": 384,
+      "completion": 22,
+      "total": 8379
+    },
+    {
+      "event": 399,
+      "utc": "2026-12-28T07:16:43Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 7893,
+      "prompt": 8475,
+      "cached": 384,
+      "completion": 1278,
+      "total": 9753
+    },
+    {
+      "event": 400,
+      "utc": "2026-12-28T07:17:37Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 4289,
+      "prompt": 7303,
+      "cached": 5376,
+      "completion": 38,
+      "total": 7341
+    },
+    {
+      "event": 402,
+      "utc": "2026-12-28T07:17:41Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 4206,
+      "prompt": 8634,
+      "cached": 5504,
+      "completion": 22,
+      "total": 8656
+    },
+    {
+      "event": 404,
+      "utc": "2026-12-28T07:17:47Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 5269,
+      "prompt": 8752,
+      "cached": 5504,
+      "completion": 725,
+      "total": 9477
+    },
+    {
+      "event": 405,
+      "utc": "2026-12-28T07:18:56Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 5217,
+      "prompt": 7381,
+      "cached": 5760,
+      "completion": 49,
+      "total": 7430
+    },
+    {
+      "event": 407,
+      "utc": "2026-12-28T07:18:59Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 3124,
+      "prompt": 8712,
+      "cached": 5760,
+      "completion": 22,
+      "total": 8734
+    },
+    {
+      "event": 409,
+      "utc": "2026-12-28T07:19:04Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 5056,
+      "prompt": 8830,
+      "cached": 5760,
+      "completion": 733,
+      "total": 9563
+    },
+    {
+      "event": 410,
+      "utc": "2026-12-28T07:23:23Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 3192,
+      "prompt": 7560,
+      "cached": 640,
+      "completion": 38,
+      "total": 7598
+    },
+    {
+      "event": 412,
+      "utc": "2026-12-28T07:23:27Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 3893,
+      "prompt": 8891,
+      "cached": 640,
+      "completion": 22,
+      "total": 8913
+    },
+    {
+      "event": 414,
+      "utc": "2026-12-28T07:23:33Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 6327,
+      "prompt": 9009,
+      "cached": 640,
+      "completion": 905,
+      "total": 9914
+    },
+    {
+      "event": 415,
+      "utc": "2026-12-28T07:25:26Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 3687,
+      "prompt": 7627,
+      "cached": 6016,
+      "completion": 38,
+      "total": 7665
+    },
+    {
+      "event": 417,
+      "utc": "2026-12-28T07:25:29Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2418,
+      "prompt": 8958,
+      "cached": 6016,
+      "completion": 22,
+      "total": 8980
+    },
+    {
+      "event": 419,
+      "utc": "2026-12-28T07:25:34Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 5014,
+      "prompt": 9076,
+      "cached": 6016,
+      "completion": 770,
+      "total": 9846
+    },
+    {
+      "event": 420,
+      "utc": "2026-12-28T07:25:54Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2958,
+      "prompt": 7704,
+      "cached": 6016,
+      "completion": 38,
+      "total": 7742
+    },
+    {
+      "event": 422,
+      "utc": "2026-12-28T07:25:56Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 2536,
+      "prompt": 9035,
+      "cached": 6016,
+      "completion": 22,
+      "total": 9057
+    },
+    {
+      "event": 424,
+      "utc": "2026-12-28T07:26:03Z",
+      "stage": "P13",
+      "kind": "model",
+      "ms": 6082,
+      "prompt": 9153,
+      "cached": 6016,
+      "completion": 292,
+      "total": 9445
+    },
+    {
+      "event": 425,
+      "utc": "2026-12-28T07:26:36Z",
+      "stage": "项目",
+      "kind": "model",
+      "ms": 4672,
+      "prompt": 8858,
+      "cached": 0,
+      "completion": 53,
+      "total": 8911
+    },
+    {
+      "event": 427,
+      "utc": "2026-12-28T07:26:42Z",
+      "stage": "项目",
+      "kind": "model",
+      "ms": 5766,
+      "prompt": 9385,
+      "cached": 768,
+      "completion": 721,
+      "total": 10106
+    },
+    {
+      "event": 428,
+      "utc": "2026-12-28T07:33:54Z",
+      "stage": "项目",
+      "kind": "model",
+      "ms": 4788,
+      "prompt": 9663,
+      "cached": 6400,
+      "completion": 39,
+      "total": 9702
+    },
+    {
+      "event": 430,
+      "utc": "2026-12-28T07:34:01Z",
+      "stage": "项目",
+      "kind": "model",
+      "ms": 6597,
+      "prompt": 10179,
+      "cached": 6400,
+      "completion": 469,
+      "total": 10648
+    }
+  ]
+}
