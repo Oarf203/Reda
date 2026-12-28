@@ -251,7 +251,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 if report:
                     context['research_report'] = report
         elif stage in stages.IDS and stages.card_for(project,stage)['rule']['kind']=='review':
-            instructions += '\n保存的文档只是草稿。签认缺失时引导用户在本工序点「人工评审」，不可代签或反复执行同一检查。'
+            instructions += ('\n保存的文档只是草稿。仅当本工序文档 ready 且为 unsigned 时才引导用户点「人工评审」。'
+                             '未就绪时先说明上游或实测缺口，不可代签或反复执行同一检查。')
         if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
                 not denied_actions(project,stage,{'read'},include_approval=True)):
             from reda.model.library import discover,preferences

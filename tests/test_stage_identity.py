@@ -38,7 +38,7 @@ class StageIdentityTests(unittest.TestCase):
         self.assertEqual(files(self.project,'stage_dir','P8','')['path'],before)
 
     def test_unsigned_review_does_not_offer_its_missing_output_as_input(self):
-        for status in ('missing','unsigned','stale','signed'):
+        for status in ('missing','unsigned','blocked','skipped','stale','signed'):
             doc = dict(key='P9',stage='P10',status=status,signoff='reviews/P9.json',
                        file='dfm.md',name='可制造性',ready=True)
             def infer(ctx,guide):
@@ -49,6 +49,17 @@ class StageIdentityTests(unittest.TestCase):
             result = orchestrator.respond(self.project,'P9',dict(review_documents=[doc]),infer,None)
             self.assertEqual(result['answer'],'只读复核')
         self.assertIn(doc['signoff'],stage_tools.catalog('P9',self.project)['inputs'])
+
+    def test_pending_retrospective_without_own_document(self):
+        for documents in ([],[dict(key='P11',status='unsigned',signoff='reviews/P11.json')]):
+            def infer(ctx,guide):
+                self.assertIn('review.md',ctx['capabilities']['inputs'])
+                self.assertNotIn('reviews/P12.json',ctx['capabilities']['inputs'])
+                self.assertIn('上游阻断',guide)
+                return dict(answer='复盘正文只读')
+            result = orchestrator.respond(self.project,'P12',dict(review_documents=documents),infer,None)
+            self.assertEqual(result['answer'],'复盘正文只读')
+        self.assertIn('reviews/P12.json',stage_tools.catalog('P12',self.project)['inputs'])
 
     def test_stale_number_is_not_dispatched(self):
         wake, answer = self.dispatch('P9', mutate=True)
