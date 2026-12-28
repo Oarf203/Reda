@@ -259,7 +259,7 @@ def _run(project, stage, cards=None):
             path = (project / name).resolve()
             if not path.is_relative_to(project.resolve()):
                 raise ValueError('artifact outside project')
-            if stage in IDS[:4] and card['rule']['kind']=='review' and not path.is_file():
+            if stage in IDS and card['rule']['kind']=='review' and not path.is_file():
                 if name==names[1]:
                     raise ValueError(f'缺少 {name}：请在本工序点「人工评审」，核对 {names[0]} 并签认当前版本。')
                 raise ValueError(f'缺少 {name}：请先准备本工序文档，再由评审人核对。')
@@ -268,10 +268,15 @@ def _run(project, stage, cards=None):
         if generated:
             state['artifacts'].update(_generated_sources(project,state['artifacts']['schematic.net']))
         result = proof if native and stage=='P4' else evaluate(card['rule'], paths)
-        if stage in IDS[:4] and card['rule']['kind']=='review':
+        if stage in IDS and card['rule']['kind']=='review':
             review = load_json(paths[1])
             if 'upstream_revision' in review and review['upstream_revision'] != state['upstream_revision']:
                 raise ValueError('上游验收版本已变化，请重新人工评审')
+            from reda.core.digest import policy_digest
+            if 'inputs_revision' in review and review['inputs_revision']!=policy_digest(versions):
+                raise ValueError('共享输入版本已变化，请重新人工评审')
+            if 'native_revision' in review and review['native_revision']!=state.get('native_revision'):
+                raise ValueError('原生工程版本已变化，请重新人工评审')
             if stage==catalog.REQUIREMENTS:
                 result['research_sha256'] = evidence.check_joint_review(project,review,parents,versions)
         if native and stage=='P5':

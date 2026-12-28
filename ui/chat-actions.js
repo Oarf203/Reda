@@ -230,9 +230,9 @@ function chatActions(messages,project,stage,session,active,run){
       if(item.kind==='question')ask(panel,item,send,header);
       else approvalCard(panel,item,send,{active,messages});
     }
-    const review=(data?.deliverables||[]).find(d=>['P0','P2','P3'].includes(d.stage)&&
+    const review=(data?.deliverables||[]).find(d=>
       (stage==='project'||stage===d.stage)&&!d.alternate&&d.verification!=='current'&&
-      data.stages.some(s=>s.id===d.stage&&s.rule?.files?.[0]===d.path&&
+      data.stages.some(s=>s.id===d.stage&&(s.engineering?.document?.file||s.rule?.files?.[0])===d.path&&
         s.engineering?.next_action?.action==='human_review'));
     if(review&&!items.some(i=>i.agent===review.stage)){
       const panel=el('section','',box);panel.className='chat-action';panel.dataset.kind='review';

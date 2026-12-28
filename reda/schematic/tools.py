@@ -12,7 +12,24 @@ from . import workflow,layout,native,reflow,draft
 
 def _audit(root):
     result=workflow.inspect(root,allow_candidate=True)
-    revision=result.pop('artifacts')[workflow.POINTER]
+    artifacts=result.pop('artifacts')
+    revision=artifacts[workflow.POINTER]
+    if result['status']=='pass' and 'bom' in result:
+        import csv
+        import io
+        from collections import Counter
+        from reda.core.digest import sha
+        from reda.hardware_ir import checked
+        path=result['bom']
+        raw=checked(root,path).read_bytes()
+        if sha(raw)!=artifacts[path]:
+            raise ValueError('读取期间原生 BOM 已变化')
+        items = Counter(row['Supplier Part'] for row in csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
+        if sum(items.values())!=result['parts']:
+            raise ValueError('原生 BOM 位号数量不一致')
+        result.update(bom_sha256=sha(raw),unique_codes=len(items))
+        if len(items)<=40:
+            result['quantities']=dict(sorted(items.items()))
     return dict(result,revision=revision,next='check_netlist' if result['status']=='pass' else 'draw_native')
 
 

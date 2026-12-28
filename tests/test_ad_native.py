@@ -107,6 +107,39 @@ class Handoff(unittest.TestCase):
         self.assertNotIn('intent.json', view['preflight']['inputs'])
         self.assertNoNative()
 
+    def test_desktop_reviews_native_bom_then_placement(self):
+        from reda.pipeline import human_review, progress
+        from reda.engine.files import deliverable_index
+        result = self.call('draw_native',mode='source')
+        self.assertEqual(self.call('check_netlist')['status'],'passed')
+        audit = self.call('audit_native')
+        self.assertEqual(audit['quantities'],{'C123':2})
+        (self.root/'parts.csv').write_bytes(b'draft')
+        p = human_review.preview(self.root,'P5')
+        self.assertEqual(p['file'],audit['bom'])
+        self.assertEqual(p['artifact_sha256'],audit['bom_sha256'])
+        self.assertEqual(p['native_revision'],result['revision'])
+        self.assertIn(p['file'],[entry['path'] for entry in deliverable_index(self.root)])
+        self.assertEqual(progress.report(self.root)['next_action']['file'],p['file'])
+        credential = dict(approved=True,revision=p['revision'],reviewer='demo')
+        with security.session(self.root,'P5'), self.assertRaises(security.AccessDenied):
+            human_review.submit(self.root,'P5',credential)
+        self.assertEqual(human_review.submit(self.root,'P5',credential)['status'],'passed')
+        self.assertEqual(load_json(self.root/'reviews/P5.json')['native_revision'],result['revision'])
+        file = self.root/'placement.json'
+        store(file,dict(max_decoupling_mm=2.6))
+        old = human_review.preview(self.root,'P6')
+        store(file,dict(max_decoupling_mm=3.1))
+        with self.assertRaisesRegex(ValueError,'重新评审'):
+            human_review.submit(self.root,'P6',dict(credential,revision=old['revision']))
+        new = human_review.preview(self.root,'P6')
+        self.assertEqual(human_review.submit(self.root,'P6',dict(credential,revision=new['revision']))['status'],'failed')
+        store(file,dict(max_decoupling_mm=2.7))
+        new = human_review.preview(self.root,'P6')
+        self.assertEqual(human_review.submit(self.root,'P6',dict(credential,revision=new['revision']))['status'],'passed')
+        (self.root/p['file']).write_bytes(b'changed')
+        self.assertNotEqual(stages.read_stage(self.root,'P6')['status'],'passed')
+
     def test_malformed_input_repair_needs_digest_and_preserves_original(self):
         original = self.design.read_text(encoding='utf8')
         self.design.write_bytes(b'{')

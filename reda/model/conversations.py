@@ -250,7 +250,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 report = reference_turn.handoff(project,stage,context.get('review_documents',[]),snapshot_task)
                 if report:
                     context['research_report'] = report
-        elif stage in stages.IDS[:4]:
+        elif stage in stages.IDS and stages.card_for(project,stage)['rule']['kind']=='review':
             instructions += '\n保存的文档只是草稿。签认缺失时引导用户在本工序点「人工评审」，不可代签或反复执行同一检查。'
         if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
                 not denied_actions(project,stage,{'read'},include_approval=True)):

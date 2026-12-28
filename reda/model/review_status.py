@@ -33,7 +33,7 @@ def is_status_question(text):
 
 def visible_documents(project, stage, full, rows=None):
     """Project scope can see the directory. A scoped worker sees its own document only."""
-    if (stage=='project' and not full) or (stage!='project' and stage not in stages.IDS[:4]):
+    if (stage=='project' and not full) or (stage!='project' and stage not in stages.IDS):
         return []
     if security.denied_actions(project,stage,{'read'},include_approval=True):
         return []
@@ -42,7 +42,8 @@ def visible_documents(project, stage, full, rows=None):
         return []
     if rows is None:
         cards = stages.card_snapshot(project)
-        keys = [key for key in cards if key in stages.IDS[:4]]
+        keys = [key for key,card in cards.items() if key in stages.IDS and
+                card['rule']['kind'] in ('handoff','review')]
         if not keys or (stage!='project' and stage not in keys):
             return []
         rows = progress.reviewed_states(project,cards=cards,through=keys[-1] if stage=='project' else stage)
@@ -169,7 +170,8 @@ def validate_assignment(task, directory):
         return
     docs = [dict(stage=number,name=title,signoff=f'reviews/{key}.json',
                  file=stages.card_for(None,key)['rule']['files'][0])
-            for number,(key,title) in directory.items() if key in stages.IDS[:4]]
+            for number,(key,title) in directory.items() if key in stages.IDS and
+            stages.card_for(None,key)['rule']['kind'] in ('handoff','review')]
     if doc := signoff_assignment(task,docs):
         if doc['file']=='refs/refs.md':
             raise InvalidArguments('调研报告直接交给需求确认，无需单独签认。只能派工准备 refs/refs.md')

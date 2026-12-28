@@ -8,14 +8,18 @@ from reda.core.locks import writer
 from reda.core.preferences import preferences
 from reda.pipeline import progress, shared, stages
 from reda.pipeline.evidence import REPORT, read_review_body
-from reda.pipeline.shared_drafts import checked_path, targets
+from reda.pipeline.shared_drafts import checked_path
+from reda.pipeline import templates
 
 
 def _reviewable(project, stage):
-    if security.ACTIVE.get() is not None or stage not in stages.IDS[:4]:
-        raise security.AccessDenied('仅允许桌面评审人核对调研、需求、架构和电源文档')
+    if security.ACTIVE.get() is not None or stage not in stages.IDS:
+        raise security.AccessDenied('仅允许桌面评审人核对内置工序文档')
     if stage==stages.catalog.RESEARCH:
         raise ValueError('调研报告直接交给需求确认，请在需求确认中一次核对两份文档并签认')
+    template = templates.builtin_for(stage)
+    if not template or template['rule']['kind']!='review':
+        raise security.AccessDenied('自动检查工序不能由人工签认替代')
     if 'check_review' in preferences(project,stage)['disabled']:
         raise ValueError('评审检查插件已停用')
     state = progress.report(project)
@@ -23,8 +27,17 @@ def _reviewable(project, stage):
     if not step or not step['ready']:
         raise ValueError('请先核对上游、已通过或停用的工序')
     name, signoff = stages.card_for(project,stage)['rule']['files']
-    if name!=targets(stage)[0] or signoff!=f'reviews/{stage}.json':
+    if [name,signoff]!=template['rule']['files'] or signoff!=f'reviews/{stage}.json':
         raise ValueError('评审文件与内置模板不匹配')
+    binding = {}
+    if stage in stages.IDS[5:] and (project/'native-schematic.json').exists():
+        from reda.schematic.workflow import inspect, POINTER
+        proof = inspect(project)
+        binding['native_revision'] = proof['artifacts'][POINTER]
+        if stage=='P5':
+            name = proof['bom']
+            if name!=step['document']['file']:
+                raise ValueError('原生物料版本已变化，请刷新后重新评审')
     raw,text = read_review_body(project,name)
     previous = checked_path(project,signoff)
     if previous.exists() and (not previous.is_file() or previous.stat().st_size>65536):
@@ -34,6 +47,7 @@ def _reviewable(project, stage):
     if pending:
         raise ValueError('请先复核变更：'+'、'.join(pending))
     review = dict(stage=stage,number=step['number'],file=name,signoff=signoff,previous=old,
+                  inputs_revision=policy_digest(inputs),**binding,
                   artifact_sha256=sha(raw),upstream_revision=step['upstream_revision'])
     extra = {}
     if stage==stages.catalog.REQUIREMENTS:
@@ -80,7 +94,7 @@ def submit(project,stage,data):
         elif path.exists():
             raise ValueError('已有新的签认，请刷新')
         security.checkpoint()
-        joint = {k:current[k] for k in ('research_sha256','inputs_revision') if k in current}
+        joint = {k:current[k] for k in ('research_sha256','inputs_revision','native_revision') if k in current}
         store(path,dict(reviewer=name.strip(),approved=True,artifact_sha256=current['artifact_sha256'],**joint,
                         upstream_revision=current['upstream_revision'],
                         reviewed_at=datetime.now(timezone.utc).isoformat(),previous=old))

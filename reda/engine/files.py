@@ -56,6 +56,10 @@ def deliverable_index(project, *, states=None):
             outputs.append('engineering-intent.json')
         if stage=='P4':
             outputs.extend(('design.json','native-schematic.json'))
+        if stage=='P5':
+            doc = checks.get(stage,{}).get('engineering',{}).get('document',{})
+            if doc.get('file'):
+                outputs.append(doc['file'])
         for relative in dict.fromkeys((primary, alternate, *outputs)):
             if relative.startswith('reviews/') or not (project/relative).is_file():
                 continue

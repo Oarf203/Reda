@@ -30,9 +30,12 @@ def _document(project, item, card):
         if state=='blocked' and item['requires']:
             doc['hint'] = '、'.join(item['requires'])
         return doc
-    if item['key'] not in stages.IDS[:4] or card['rule']['kind'] != 'review':
+    if item['key'] not in stages.IDS or card['rule']['kind'] != 'review':
+        return None
+    if item['key'] not in stages.IDS[:4] and item['blocked_by'] and item['execution']=='pending':
         return None
     file, signoff = card['rule']['files']
+    file = item['review_file']
     if item['verification']=='PASS' and item['approval']=='approved':
         state = 'signed'
     elif item['execution']=='skipped':
@@ -130,7 +133,7 @@ def _inspect(project, mode, rows, directory, cards):
                    ['请先验收上游工序 '+numbers[blocker]] if blocker else [])
         reasons.extend('已变化：'+path for path in item['changed'])
         for path in dict.fromkeys(item['missing']+item['requires']):
-            if key in stages.IDS[:4] and path==f'reviews/{key}.json':
+            if key in stages.IDS and card['rule']['kind']=='review' and path==f'reviews/{key}.json':
                 reasons.append('文档准备好后由评审人签认，系统自动生成签认记录')
             elif path in item['missing']:
                 reasons.append('缺少：'+path)

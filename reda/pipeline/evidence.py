@@ -1,6 +1,7 @@
 """Check version-bound stage evidence without modifying the project."""
 from hashlib import sha256
 from pathlib import Path
+import re
 from reda.core import security
 from reda.core.digest import policy_digest
 from reda.core.paths import linked
@@ -82,16 +83,30 @@ def upstream_revision(rows):
                           for row in rows])
 
 
+def review_files(key,card,parents):
+    """A verified P4 artifact, never a draft in the project root, owns the native BOM."""
+    files = card['rule']['files']
+    if key=='P5' and card['rule']['kind']=='review':
+        drawing = next((r for r in parents if r['id']=='P4' and r.get('native_revision')),None)
+        if drawing:
+            path = (drawing.get('evidence') or {}).get('bom')
+            if (isinstance(path,str) and re.fullmatch(r'engineering/G-[0-9a-f]{16}/parts\.csv',path)
+                    and path in drawing.get('artifacts',{})):
+                return [path,files[1]]
+    return files
+
+
 def check_evidence(project, row, card, cache, parents, template_hash):
     key = row['id']
     status = row['status']
     proof = row.get('evidence') or {}
     files = row.get('artifacts', {})
-    required = card['rule']['files']
+    required = review_files(key,card,parents)
+    primary = required[0] if card['rule']['kind']=='review' else None
     if row.get('native_revision') and key in ('P4', 'P5'):
         required = ['native-schematic.json']
         if key == 'P5':
-            required += ['reviews/P5.json', next((p for p in files if p.endswith('/parts.csv')), 'parts.csv')]
+            required += ['reviews/P5.json',primary]
     missing, changed = [], []
     for path in dict.fromkeys([*required, *files]):
         if path not in cache:
@@ -131,5 +146,6 @@ def check_evidence(project, row, card, cache, parents, template_hash):
     if status == 'blocked' and proof.get('status') == 'pass':
         execution = 'completed'
     return dict(key=key, execution=execution, verification=verdict, evidence=validity,
+                **({'review_file':primary} if primary else {}),
                 approval=approval, missing=missing, changed=changed, scope=row.get('scope',card['rule']['kind']),
                 requires=row.get('requires', []), revision=policy_digest(files) if files else None)
