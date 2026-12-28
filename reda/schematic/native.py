@@ -97,8 +97,16 @@ def editor(path, visible=False, *, deadline=None):
         lceda.close(driver.call,sid)
 
 
+def _device_term(value):
+    # Normalise only numeric dimensions. Wildcards, paths and non-public
+    # terms still go through the same allowlist before an editor is opened.
+    if isinstance(value, str) and len(value) <= 80:
+        value = re.sub(r'(?<=[0-9])[*×](?=[0-9])', 'x', value)
+    return public_term(value)
+
+
 def lookup(query):
-    query = public_term(query)
+    query = _device_term(query)
     with tempfile.TemporaryDirectory(prefix='Reda-G-') as tmp:
         with editor(seed(Path(tmp).resolve())) as invoke:
             return invoke('lookup',query=query)
@@ -112,8 +120,11 @@ def _queries(queries):
     if not isinstance(queries,list) or not 1<=len(queries)<=32:
         raise ValueError('请提供 1–32 个公开器件检索词的数组')
     unique = {}
-    for query in queries:
-        query = public_term(query)
+    for index, query in enumerate(queries, 1):
+        try:
+            query = _device_term(query)
+        except ValueError as exc:
+            raise ValueError(f'第 {index} 个检索词无效，{exc}') from exc
         if re.fullmatch(r'[cC][0-9]+',query):
             query = query.upper()
         unique.setdefault(query.casefold(),query)

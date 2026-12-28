@@ -65,6 +65,19 @@ class Batch(unittest.TestCase):
         self.assertLess(self.cli_timeout,self.process_timeout*1000)
         self.assertLessEqual(self.process_timeout,10)
 
+    def test_numeric_connector_dimensions_and_invalid_term_position(self):
+        for bad in ('2*P','*20','secret-2*20','1*2/board','3×4.pdf'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '第 2 个'):
+                native.find_devices(['C100', bad])
+        self.driver.assert_not_called()
+        seen = []
+        self.answer = lambda q: seen.append(q) or reply('C100')
+        result = native.find_devices(['2.54 2*20P 排母','2.54 2×20P 排母','2.54 2X20P 排母','C100'])
+        self.assertEqual((result['requested'], result['unique']), (4, 2))
+        self.assertEqual(seen, ['2.54 2x20P 排母', 'C100'])
+        native.lookup('1×8P')
+        self.assertEqual(seen[-1], '1x8P')
+
     def test_partial_failures_and_empty_read(self):
         def answer(query):
             if query=='C2':
