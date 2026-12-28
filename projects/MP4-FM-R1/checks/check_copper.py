@@ -147,7 +147,8 @@ def group_pins(layers, points, pth, vias, apertures):
     shorted = [sorted(nets) for nets in labels.values() if len(nets) > 1]
     opened = [net for net, nodes in islands.items() if len(nodes) > 1]
     require(not shorted and not opened, f'Copper bridges {shorted}, split nets {opened}')
-    require(annulus >= .145, 'Insufficient plated annulus')
+    # R1 has a nominal 0.1500 mm minimum. Only absorb floating-point noise.
+    require(annulus >= .15 - 1e-9, 'Insufficient plated annulus')
     return surfaces, {k: [next(iter(labels[root((k, i))]), '') for i in range(len(v))]
                       for k, v in surfaces.items()}, annulus
 

@@ -1,0 +1,5 @@
+# Offline checks for the R1 snapshot. Tested with CPython 3.14.
+shapely>=2.1,<3
+pypdfium2>=4.30,<6
+# render_layers.py compares the four RGBA views pixel by pixel.
+Pillow>=10,<14
