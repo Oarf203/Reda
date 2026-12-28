@@ -1,0 +1,10 @@
+{
+  "board_file": "board/pcb/PCB1.epcb2",
+  "pcb_sha256": "f812ed204a47679ff6df155b38e1baef8637039bdb1211325df3547054e976b0",
+  "document": "af8cecf8093f4bd0",
+  "state": "passed",
+  "totalCount": 0,
+  "failedItems": 0,
+  "violations": [],
+  "checkedAt": 1798436293198
+}
