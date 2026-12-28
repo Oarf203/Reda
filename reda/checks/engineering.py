@@ -79,7 +79,7 @@ def local(project, relative):
 
 
 def fabrication(project, data):
-    """P10 只核对本次送检的三份制造资料，不推断原生板或 DRC 已通过。"""
+    """Optionally bind the three submitted files to an exact board and independent pin map."""
     from reda.understanding.fabrication import package_details
 
     files = {}
@@ -90,7 +90,38 @@ def fabrication(project, data):
         files[kind] = Path(project) / relative
     if len(set(files.values())) != 3:
         raise ValueError('需要三个不同的制造文件')
-    yield from package_details(files)
+    if not {'board_file','pcb_sha256','intent_sha256'}.intersection(data):
+        yield from package_details(files)
+        return
+    from reda.core.jsonio import parse_json, mapping
+    from reda.understanding.fab_io import read_file
+    from reda.understanding.native import read
+
+    relative = Path(name(data['board_file']))
+    if (relative.anchor or '..' in relative.parts or ':' in str(relative)
+            or relative.suffix.lower()!='.epcb2' or relative.as_posix()!=data['board_file']):
+        raise ValueError('需指定项目内的原生 .epcb2 板文件')
+    pcb = Path(project)/relative
+    source = Path(project)/'engineering-intent.json'
+
+    def verify(path, expected):
+        raw = read_file(path)
+        if hashlib.sha256(raw).hexdigest()!=expected:
+            raise ValueError('送检文件版本不匹配 '+path.name)
+        return raw
+
+    verify(pcb,data['pcb_sha256'])
+    intent = mapping(parse_json(verify(source,data['intent_sha256'])), '接线意图')
+    board = read(pcb)
+    result = package_details(files,board=board,intent=intent)
+    verify(pcb,data['pcb_sha256'])
+    verify(source,data['intent_sha256'])
+    for item in result:
+        if item['kind']=='native':
+            item.update(name=pcb.name,sha256=data['pcb_sha256'],intent_sha256=data['intent_sha256'])
+        elif item['ok']:
+            verify(files[item['kind']],item['sha256'])
+    yield from result
 
 
 REGISTRY = {'P2':voltage,'P3':power,'P5':footprint,'P6':placement,'P10':fabrication}

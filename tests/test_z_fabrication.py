@@ -73,6 +73,81 @@ class Fabrication(unittest.TestCase):
             data = (self.root / self.files[kind]).read_bytes()
             self.assertEqual((file['bytes'], file['sha256']), (len(data), hashlib.sha256(data).hexdigest()))
 
+    def test_board_intent_required_to_resolve_unused_pin(self):
+        self.pins[0]['net'] = ''
+        intent = {'Z8.1':'','Z7.A':'BUS'}
+        def inspect(alias, *, declared=intent):
+            data = probe()
+            for row in data['pins']['rows'][2:4]:
+                row[6] = alias
+            self.write_board({**board(),'FlyingProbeTesting.json':json.dumps(data)})
+            return audit(self.paths,self.parts,self.pins,intent=declared)
+        result = inspect('NET_7')
+        self.assertEqual(result['status'],'pass',result['issues'])
+        self.assertEqual(result['checks']['pins'],dict(matched=3,nets=2,expected=3,explicit_nc=1))
+        self.assertEqual(inspect('NET_7',declared=None)['status'],'unverified')
+        for bad in ({}, {'Z8.1':''},dict(intent,extra=''),dict(intent,**{'Z8.1':'NET_7'}),
+                    {'Z8.1':'','Z7.A':'WRONG'}, {'Z8.1':None,'Z7.A':'BUS'}):
+            self.assertEqual(inspect('NET_7',declared=bad)['status'],'fail')
+        for bad in ('BUS','', 'N/C','NET_0','NET_1A','PIN'):
+            self.assertEqual(inspect(bad)['status'],'fail')
+        for p in self.pins:
+            p['net'] = ''
+        data = probe()
+        for i, row in enumerate(data['pins']['rows'][:4]):
+            row[6] = ['NET_8','NET_7','NET_7','NET_7'][i]
+        self.write_board({**board(),'FlyingProbeTesting.json':json.dumps(data)})
+        result = audit(self.paths,self.parts,self.pins,intent={'Z8.1':'','Z7.A':''})
+        self.assertEqual(result['status'],'fail')
+        self.assertTrue(any('Z8.1' in issue for issue in result['issues']))
+
+    def test_bound_package_checks_exact_board_and_intent(self):
+        from reda.pipeline import board_evidence
+        root = self.root
+        (root/'fab').mkdir()
+        (root/'checks').mkdir()
+        pcb = root/'test.epcb2'
+        pcb.write_bytes(b'board')
+        source = root/'engineering-intent.json'
+        source.write_text('{"Z8.1":"BUS","Z7.A":"BUS"}',encoding='utf8')
+        sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+        refs = dict(board_file=pcb.name,pcb_sha256=sha(pcb))
+        files = write_fabrication(root/'fab')
+        cfg = dict(intent_sha256=sha(source),**refs,**{k:'fab/'+v for k,v in files.items()})
+        spec = root/'checks/fabrication.json'
+        spec.write_text(json.dumps(cfg),encoding='utf8')
+        files = {cfg[k]:sha(root/cfg[k]) for k in files}
+        manifest = dict(format='reda-fab-v1',verification_sha256=sha(spec),files=files,**refs)
+        parent = dict(status='passed',evidence=refs)
+        def check(data=manifest):
+            return board_evidence.verify(root,'P10',json.dumps(data),parent)
+        with patch('reda.understanding.native.read',return_value=dict(parts=self.parts,pins=self.pins)):
+            summary,artifacts = check()
+            self.assertEqual(summary['pin_check']['matched'],3)
+            self.assertEqual(artifacts['checks/fabrication.json'],sha(spec))
+            self.assertEqual(artifacts['engineering-intent.json'],sha(source))
+            self.assertEqual(engineering.check(root,'P10')['status'],'pass')
+            with self.assertRaises(ValueError):
+                check(dict(manifest,files={k:v for k,v in files.items() if k!=cfg['pnp']}))
+            with self.assertRaises(ValueError):
+                check(dict(manifest,verification_sha256='0'*64))
+            original = spec.read_bytes()
+            spec.write_text(json.dumps(dict(cfg,board_file='other.epcb2')),encoding='utf8')
+            with self.assertRaises(ValueError):
+                check(dict(manifest,verification_sha256=sha(spec)))
+            spec.write_bytes(original)
+            self.pins[0]['net'] = 'MISMATCH'
+            self.assertEqual(engineering.check(root,'P10')['status'],'fail')
+            with self.assertRaises(ValueError):
+                check()
+            self.pins[0]['net'] = 'BUS'
+            source.write_bytes(b'{}')
+            self.assertEqual(engineering.check(root,'P10')['status'],'unverified')
+            with self.assertRaises(ValueError):
+                check()
+            spec.write_text(json.dumps(dict(cfg,board_file='../test.epcb2')),encoding='utf8')
+            self.assertEqual(engineering.check(root,'P10')['status'],'unverified')
+
     def test_displaced_ref_x_with_unchanged_mid(self):
         self.pnp.write_text(PNP.replace('2.540mm', '3.540mm', 1), encoding='utf-16')
         self.assert_detected('pnp', 'Z7', 'Ref X', '1 mm')

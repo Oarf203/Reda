@@ -2,7 +2,7 @@
 import json
 import math
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from .fab_io import MB, MAX_ROWS
 from .fab_tables import SCALE, label, number, ref_name, side
@@ -176,14 +176,34 @@ def _matches(index, key, row):
                 yield other
 
 
-def compare_pins(pins, anchors, problem):
+def _explicit_nc(pins, intent):
+    """Only an independently supplied, complete, exact map can explain empty nets."""
+    names = {}
+    for p in pins:
+        key = p['ref'], p['pin']
+        name = '.'.join(key)
+        if names.setdefault(name, key) != key:
+            raise ValueError('引脚意图名称有歧义 '+name)
+    if not isinstance(intent, dict) or not intent or names.keys() != intent.keys():
+        raise ValueError('独立接线意图未完整覆盖原生引脚')
+    for p in pins:
+        name = p['ref']+'.'+p['pin']
+        if intent[name] != p['net']:
+            raise ValueError('独立接线意图与原生网络不一致 '+name)
+    return {names[name] for name, net in intent.items() if net == ''}
+
+
+def compare_pins(pins, anchors, problem, *, intent=None):
     """同引脚允许多物理焊盘，匹配不唯一或复用同一锚点一律诊断。"""
     by_pin = defaultdict(list)
     for row in anchors:
         by_pin[row['ref'], row['pin']].append(row)
     index = _index(((key, p['x'], p['y'], p) for key, group in by_pin.items() for p in group), 8)
     used = set()
-    checked = 0
+    checked = nc = 0
+    explicit = _explicit_nc(pins, intent) if intent is not None else set()
+    aliases = Counter(p['net'].casefold() for p in anchors) if explicit else {}
+    assigned = {p['net'].casefold() for p in pins} if explicit else set()
     for row in pins:
         key = row['ref'], row['pin']
         where = f'原生/飞针 {key[0]}.{key[1]}'
@@ -195,7 +215,16 @@ def compare_pins(pins, anchors, problem):
         used.add(other['line'])
         if 'x' not in row:
             problem(f'{where} 原生缺坐标，无法核实锚点', unknown=True)
-        if not row['net'] or not other['net']:
+        if key in explicit:
+            # LCEDA emits a synthetic NET_n for each unused pad. Repeated
+            # through-hole rows were already deduplicated by parse_probe.
+            alias = other['net'].casefold()
+            if (not re.fullmatch(r'NET_[1-9][0-9]*', other['net']) or alias in assigned
+                    or aliases[alias] != 1 or len(by_pin[key]) != 1):
+                problem(f'{where} NC 飞针网名不是唯一的独立占位符')
+            else:
+                nc += 1
+        elif not row['net'] or not other['net']:
             problem(f'{where} 网络名缺失，未核实', unknown=True)
         elif row['net'] != other['net']:
             problem(f'{where} 网络不一致')
@@ -208,7 +237,10 @@ def compare_pins(pins, anchors, problem):
     for row in anchors:
         if row['line'] not in used:
             problem(f'飞针 {row["ref"]}.{row["pin"]} 第{row["line"]}行缺原生对应锚点')
-    return dict(matched=len(used), nets=checked, expected=len(pins))
+    result = dict(matched=len(used), nets=checked, expected=len(pins))
+    if intent is not None:
+        result.update(explicit_nc=nc)
+    return result
 
 
 def compare_cam(anchors, flashes, holes, problem):

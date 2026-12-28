@@ -190,7 +190,7 @@ class _Audit:
             matched += before == self.count
         self.checks[left + '_' + right] = dict(common=len(common), consistent=matched)
 
-    def cross(self, parts, pins, legacy):
+    def cross(self, parts, pins, legacy, *, intent=None):
         if not legacy:
             try:
                 self.tables['native'] = {p['ref']: p for p in fab_probe.native(parts)}
@@ -246,7 +246,7 @@ class _Audit:
                 if not native_pins:
                     problem('缺少原生引脚，无法核对飞针网络', unknown=True)
                 else:
-                    self.checks['pins'] = fab_probe.compare_pins(native_pins, self.anchors, problem)
+                    self.checks['pins'] = fab_probe.compare_pins(native_pins, self.anchors, problem, intent=intent)
             except ValueError as exc:
                 problem(str(exc))
 
@@ -262,7 +262,7 @@ class _Audit:
                     drills=self.drills, probe=self.probe, checks=self.checks)
 
 
-def audit(paths: list[Path], parts: list[dict], pins: list[dict]) -> dict:
+def audit(paths: list[Path], parts: list[dict], pins: list[dict], *, intent=None) -> dict:
     """只读分析同一版本的文件列表，不搜索目录，不解压到磁盘。缺资料仍返回可提取的 BOM。"""
     check = _Audit()
     if not isinstance(paths, list) or not 1 <= len(paths) <= 32:
@@ -270,18 +270,24 @@ def audit(paths: list[Path], parts: list[dict], pins: list[dict]) -> dict:
     else:
         for path in paths:
             check.read(path)
-        check.cross(parts, pins, legacy=False)
+        check.cross(parts, pins, legacy=False, intent=intent)
     return check.report()
 
 
-def package_details(files):
-    """旧 P10 三文件入口只核对制造资料内部一致性，不能替代原生板核验。"""
+def package_details(files, *, board=None, intent=None):
+    """旧三文件入口只查资料内部。显式送检原生板时另核对位姿、引脚和接线意图。"""
     check = _Audit()
     for kind, path in files.items():
         check.read(path, kind)
-    check.cross([], [], legacy=True)
+    if board is None:
+        check.cross([], [], legacy=True)
+    else:
+        check.cross(board['parts'], board['pins'], legacy=False, intent=intent)
     result = check.report()
     for item in result['files']:
         if item['kind'] == 'gerber':
             item.update(layers=result['layers'], drills=result['drills'], probe=result['probe'])
+    if board is not None:
+        result['files'].append(dict(kind='native', status=result['status'], ok=result['status']=='pass',
+                                    issues=result['issues'], checks=result['checks']))
     return result['files']

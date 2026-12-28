@@ -75,4 +75,35 @@ def verify(project, stage, text, upstream=None):
             names.add(name.casefold())
             artifacts[name] = value
         evidence['checked_files'] = len(files)
+        if 'verification_sha256' in data:
+            evidence['pin_check'] = _fabrication_check(project, data, artifacts)
     return evidence, artifacts
+
+
+def _fabrication_check(project, manifest, artifacts):
+    """An explicitly requested cross-check must cover the files under review."""
+    from hashlib import sha256
+    from reda.checks.engineering import fabrication
+    from reda.understanding.fab_io import read_file
+    name = 'checks/fabrication.json'
+    raw = read_file(project/name,65536)
+    digest = sha256(raw).hexdigest()
+    if digest!=manifest['verification_sha256'] or _digest(project,name)!=digest:
+        raise ValueError('制造检查配置已变化')
+    spec = mapping(parse_json(raw),'制造检查')
+    if any(spec.get(k)!=manifest[k] for k in ('board_file','pcb_sha256')):
+        raise ValueError('制造检查与清单的 PCB 不一致')
+    intent = 'engineering-intent.json'
+    if not spec.get('intent_sha256') or _digest(project,intent)!=spec['intent_sha256']:
+        raise ValueError('缺少同版独立接线意图')
+    for key in ('gerber','bom','pnp'):
+        if not isinstance(spec.get(key),str) or spec[key] not in manifest['files']:
+            raise ValueError('制造检查资料未登记在同版清单 '+key)
+    details = list(fabrication(project,spec))
+    for item in details:
+        if not item['ok']:
+            raise ValueError('制造交叉核验未通过 '+item['name']+' '+str(item['issues'][:1]))
+        if item['kind']!='native' and manifest['files'][spec[item['kind']]]!=item['sha256']:
+            raise ValueError('核对期间制造资料变化')
+    artifacts.update({name:digest,intent:spec['intent_sha256']})
+    return details[-1]['checks']['pins']
