@@ -1,0 +1,59 @@
+{
+  "scope": "Host file decoding and SPI payload only",
+  "file": "MP4-FM-R1-10min.mp4",
+  "sha256": "e717a7611c3bf387b9ceea2033fbd557c6ccfdf077709c37d1448e504a8ea498",
+  "seconds": 600,
+  "pyav": "19.1.0",
+  "decoder": "h264",
+  "fallback": null,
+  "codec": [
+    "H.264 Constrained Baseline",
+    "AAC-LC"
+  ],
+  "fps": 24,
+  "input_size": [
+    640,
+    360
+  ],
+  "video_size": [
+    320,
+    180
+  ],
+  "spi_format": "RGB565 BE",
+  "frames": 14400,
+  "decoded_video_sha256": "37b058b6424d22cb4930e9b1ff30e9b8e038760f50f2106c8663a75209bc078e",
+  "video_decode_and_check_s": 5.223,
+  "host_check_fps": 2756.91,
+  "gray_code_errors": 0,
+  "pts_errors": 0,
+  "sample_rate": 48000,
+  "stereo_samples": 28800000,
+  "pcm_sha256": "2805b5c7f99aac7b7b0ad647619810e1ad8e8783ac3bb7930e89488f62b754ec",
+  "markers": 600,
+  "thresholds_s16": [
+    1200,
+    600
+  ],
+  "first_light_sample": 12000,
+  "first_audio_sample": [
+    12005,
+    12005
+  ],
+  "last_light_sample": 28764000,
+  "last_audio_sample": [
+    28764005,
+    28764005
+  ],
+  "offset_min_samples": [
+    5,
+    5
+  ],
+  "offset_max_samples": [
+    5,
+    5
+  ],
+  "peak_abs_offset_ms": 0.104167,
+  "physical_display": "unmeasured",
+  "analog_audio": "unmeasured",
+  "production": "blocked"
+}

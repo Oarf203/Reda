@@ -1,0 +1,47 @@
+{
+  "scope": "Synthetic bus duration only. Five-second marker, no driver or hardware latency.",
+  "spi_mhz": {
+    "8": {
+      "transmitted_frames": 44,
+      "dropped_frames": 76,
+      "transfer_fps": 8.6797,
+      "peak_abs_end_vs_pts_ms": 135.2917,
+      "flash_markers": 3
+    },
+    "12": {
+      "transmitted_frames": 65,
+      "dropped_frames": 55,
+      "transfer_fps": 13.0,
+      "peak_abs_end_vs_pts_ms": 97.375,
+      "flash_markers": 1
+    },
+    "16": {
+      "transmitted_frames": 87,
+      "dropped_frames": 33,
+      "transfer_fps": 17.3595,
+      "peak_abs_end_vs_pts_ms": 77.6875,
+      "flash_markers": 4
+    },
+    "20": {
+      "transmitted_frames": 109,
+      "dropped_frames": 11,
+      "transfer_fps": 21.6993,
+      "peak_abs_end_vs_pts_ms": 66.8542,
+      "flash_markers": 4
+    },
+    "24": {
+      "transmitted_frames": 120,
+      "dropped_frames": 0,
+      "transfer_fps": 24.0,
+      "peak_abs_end_vs_pts_ms": 38.3958,
+      "flash_markers": 5
+    },
+    "32": {
+      "transmitted_frames": 120,
+      "dropped_frames": 0,
+      "transfer_fps": 23.9999,
+      "peak_abs_end_vs_pts_ms": 28.7917,
+      "flash_markers": 5
+    }
+  }
+}

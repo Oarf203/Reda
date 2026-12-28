@@ -1,0 +1,22 @@
+{
+  "scope": "Desktop timed null PCM + SPI transfer duration. No Pi or physical panel.",
+  "wall_clock": true,
+  "clip": "MP4-FM-R1-10min.mp4",
+  "sha256": "e717a7611c3bf387b9ceea2033fbd557c6ccfdf077709c37d1448e504a8ea498",
+  "decoder": "h264",
+  "spi_hz": 32000000,
+  "payload_bytes": 115200,
+  "clock_seconds": 600.0005,
+  "source_frames": 14400,
+  "transmitted_frames": 14400,
+  "dropped_frames": 0,
+  "submitted_frames_sha256": "37b058b6424d22cb4930e9b1ff30e9b8e038760f50f2106c8663a75209bc078e",
+  "transfer_fps": 24.0,
+  "pcm_underruns": 0,
+  "peak_abs_end_vs_pts_ms": 29.2292,
+  "flash_markers": 600,
+  "peak_flash_end_vs_pts_ms": 16.9583,
+  "physical_av_sync": "unmeasured",
+  "physical_fps": "unmeasured",
+  "production": "blocked"
+}

@@ -1,0 +1,4 @@
+# Desktop decoder and marker tests. No Raspberry Pi GPIO dependencies here.
+av>=14
+numpy>=1.24
+Pillow>=10.1
