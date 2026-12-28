@@ -263,7 +263,10 @@ def _run(project, stage, cards=None):
                 if name==names[1]:
                     raise ValueError(f'缺少 {name}：请在本工序点「人工评审」，核对 {names[0]} 并签认当前版本。')
                 raise ValueError(f'缺少 {name}：请先准备本工序文档，再由评审人核对。')
-            state['artifacts'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            raw = path.read_bytes()
+            if stage=='P11' and evidence.sample_on_hold(name,raw):
+                raise ValueError(evidence.SAMPLE_HOLD)
+            state['artifacts'][name] = hashlib.sha256(raw).hexdigest()
             paths.append(path)
         if generated:
             state['artifacts'].update(_generated_sources(project,state['artifacts']['schematic.net']))

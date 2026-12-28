@@ -7,7 +7,7 @@ from reda.core.jsonio import store
 from reda.core.locks import writer
 from reda.core.preferences import preferences
 from reda.pipeline import progress, shared, stages
-from reda.pipeline.evidence import REPORT, read_review_body
+from reda.pipeline.evidence import REPORT, SAMPLE_HOLD, read_review_body, sample_on_hold
 from reda.pipeline.shared_drafts import checked_path
 from reda.pipeline import templates
 
@@ -39,6 +39,8 @@ def _reviewable(project, stage):
             if name!=step['document']['file']:
                 raise ValueError('原生物料版本已变化，请刷新后重新评审')
     raw,text = read_review_body(project,name)
+    if sample_on_hold(name,raw):
+        raise ValueError(SAMPLE_HOLD)
     if stage in ('P7','P10'):
         from reda.pipeline import board_evidence
         parent = stages.read_stage(project,'P8') if stage=='P10' and 'P8' in stages.catalog.ids(project) else None

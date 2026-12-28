@@ -1,16 +1,21 @@
 """Read-only engineering progress. Never grant release or modify a stage record."""
 from reda.core.digest import policy_digest
 from reda.pipeline import stages
-from reda.pipeline.evidence import REPORT, check_evidence, read_review_body, report_digest, upstream_revision
+from reda.pipeline.evidence import (REPORT, SAMPLE_HOLD, check_evidence, read_review_body,
+                                    report_digest, sample_on_hold, upstream_revision)
+
+SIGNOFF_HINT = '文档准备好后由评审人签认，系统自动生成签认记录'
 
 
 def _review_hint(project, key, file):
     from reda.core.preferences import preferences
     from reda.pipeline import shared
     try:
-        read_review_body(project,file)
+        raw,_ = read_review_body(project,file)
     except (OSError,ValueError):
         return f'请先核对 {file}，正文须为非空的 UTF-8 文本，最多 256 KiB。'
+    if sample_on_hold(file,raw):
+        return SAMPLE_HOLD
     try:
         if 'check_review' in preferences(project,key)['disabled']:
             return '请在本工序打开「技能与插件 → 能力管理 → 插件」，启用「签认核验」。'
@@ -134,7 +139,7 @@ def _inspect(project, mode, rows, directory, cards):
         reasons.extend('已变化：'+path for path in item['changed'])
         for path in dict.fromkeys(item['missing']+item['requires']):
             if key in stages.IDS and card['rule']['kind']=='review' and path==f'reviews/{key}.json':
-                reasons.append('文档准备好后由评审人签认，系统自动生成签认记录')
+                reasons.append(SIGNOFF_HINT)
             elif path in item['missing']:
                 reasons.append('缺少：'+path)
             else:
@@ -149,6 +154,8 @@ def _inspect(project, mode, rows, directory, cards):
         if document:
             item['document'] = document
             if document.get('hint'):
+                if document['hint']==SAMPLE_HOLD:
+                    item['reasons'] = [r for r in item['reasons'] if r not in (SAMPLE_HOLD,SIGNOFF_HINT)]
                 item['reasons'].insert(0,document['hint'])
         if ready:
             item['upstream_revision'] = upstream_revision(parents)

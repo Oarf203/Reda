@@ -7,6 +7,13 @@ from reda.core.digest import policy_digest
 from reda.core.paths import linked
 
 REPORT = 'refs/refs.md'
+SAMPLE_HOLD = '首件标为未实测。请先补齐实物测量记录和结论，再由评审人核对，不可签认演练稿。'
+
+
+def sample_on_hold(name, raw):
+    """An explicit rehearsal marker. Do not infer measurements from free text."""
+    return name == 'first-article.md' and bool(
+        re.search(rb'<!--\s*reda-first-article\s+unmeasured\b', raw, re.I))
 
 
 def read_review_body(project, name):
@@ -129,6 +136,13 @@ def check_evidence(project, row, card, cache, parents, template_hash):
             missing.append('签认记录')
         if key=='P0' and (not report_digest(parents) or proof.get('research_sha256')!=report_digest(parents)):
             changed.append('调研与需求联合签认')
+        if key=='P11' and primary and not missing and not changed:
+            # Also invalidate a pre-existing pass written by an older version.
+            try:
+                if sample_on_hold(primary, read_review_body(project,primary)[0]):
+                    changed.append('首件仍标为未实测')
+            except (ValueError,OSError):
+                changed.append('首件记录不可读')
     if status == 'skipped':
         validity, verdict = 'not_checked', 'UNVERIFIED'
     elif status == 'blocked' or changed or (status == 'passed' and missing):

@@ -4,6 +4,7 @@ import math
 
 from reda.checks import drc, netlist
 from reda.core.jsonio import load_json
+from reda.pipeline.evidence import SAMPLE_HOLD, sample_on_hold
 
 
 def evaluate(rule, paths):
@@ -14,8 +15,11 @@ def evaluate(rule, paths):
     if rule['kind'] != 'review':
         raise ValueError('unknown rule kind')
     artifact, signoff = paths
+    raw = artifact.read_bytes()
+    if sample_on_hold(artifact.name,raw):
+        raise ValueError(SAMPLE_HOLD)
     review = load_json(signoff)
-    fingerprint = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    fingerprint = hashlib.sha256(raw).hexdigest()
     if not (isinstance(review, dict) and isinstance(review.get('reviewer'), str)
             and review['reviewer'].strip() and review.get('artifact_sha256') == fingerprint
             and artifact.stat().st_size and review.get('approved') is True):
