@@ -26,7 +26,7 @@ def _diagram_hint(question):
             '{"id":"b","label":"负载","note":"待核实"}],"edges":[{"from":"a","to":"b","label":"供电"}]}\n```')
 
 
-def _ask(name, profile, question, context, history, memory, instructions):
+def _ask(name, profile, question, context, history, memory, instructions, *, delegation=None):
     from reda.model import adapters
     from .profiles import credential
     from reda.model.recall import encode_context
@@ -105,7 +105,8 @@ def _ask(name, profile, question, context, history, memory, instructions):
     response = None
     streamed = False
     try:
-        with security.guard(active[0],active[1],'local' if local else 'cloud',endpoint,payload,task=task):
+        with security.guard(active[0],active[1],'local' if local else 'cloud',endpoint,payload,
+                            task=task,delegation=delegation if task else None):
             timeout = 15 if context.get('_probe') else 60
             if '_deadline' in context:
                 timeout = min(timeout,context['_deadline']-time.monotonic())

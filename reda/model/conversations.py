@@ -5,9 +5,10 @@ from .thread_store import connection, finish
 import json
 from reda.core.digest import policy_digest
 from reda.model import continuations, segments, coordination, team_budget, mailbox, cloud_tasks
+from . import action_claims, review_status
 
 from reda.model import providers, orchestrator, request_errors, request_recovery
-from reda.model.profiles import binding, binding_names
+from reda.model.profiles import binding, assignment
 from reda.pipeline import stages
 
 SECTIONS = ('长期事实', '决定与理由', '踩过的坑', '未完成的事', '偏好与约束', '操作步骤')
@@ -63,7 +64,7 @@ def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None, 
             with coordination.lease(project,stage,job_id), invocation(payload.get('question') if direct else ''):
                 if continuation and '_claim' in continuation:
                     continuation.pop('_claim')()
-                with cloud_tasks.scope(project,stage,continuation,job_id) as grant:
+                with cloud_tasks.scope(project,stage,continuation,job_id,dispatch_id) as grant:
                     result = _handle(project,stage,action,payload,job_id=job_id,continuation=continuation,dispatch_id=dispatch_id,
                                      snapshot_task=snapshot_task or EngineeringSnapshot(project))
                     grant.paused = any(result.get(k) for k in ('resumable','retry_turn','awaiting_input'))
@@ -73,14 +74,25 @@ def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None, 
 
 def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None, continuation=None, dispatch_id=None):
     master = stage == 'project'
+    rows = None
     if master:
         from reda.pipeline.progress import reviewed_states
-        state = {'id': stage, 'progress': {s['id']:s['status'] for s in reviewed_states(project)}}
+        rows = reviewed_states(project)
+        state = {'id': stage, 'progress': {s['id']:s['status'] for s in rows}}
     else:
         state = stages.read_stage(project, stage)
     with closing(connection(project)) as db, db:
+        def annotate(view):
+            marker = review_status.progress_marker(rows) if master else None
+            for turn in view['turns']:
+                if flag := action_claims.history_flag(turn):
+                    turn['history_flag'] = flag
+                elif review_status.progress_changed(turn,rows,marker):
+                    turn['history_flag'] = 'progress_changed'
+            return view
         if action in ('compress','handoff','archive'):
-            return segments.operation(db, project, stage, action, payload)
+            view = segments.operation(db, project, stage, action, payload)
+            return annotate(view) if action=='archive' else view
         previous = snapshot(db, stage)
         seg = previous['segment']
         config = providers.settings()
@@ -92,16 +104,11 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 if (profile and profile not in config['profiles']) or not isinstance(role, str) or len(role) > 2000:
                     raise ValueError('代理配置无效')
                 db.execute('INSERT OR REPLACE INTO agents VALUES(?,?,?)', (stage, binding(config, profile), role))
-        row = db.execute('SELECT profile,role FROM agents WHERE scope=?', (stage,)).fetchone()
-        parent = db.execute("SELECT profile FROM agents WHERE scope='project'").fetchone()
-        names_by_binding = binding_names(config)
-        ref = row['profile'] if row else ''
-        route_ref = ref or (parent['profile'] if parent else '')
-        profile = names_by_binding.get(ref, '')
-        route = names_by_binding.get(route_ref, '') if route_ref else config['active']
-        role = row['role'] if row else ''
+        agents = {r['scope']:r for r in db.execute("SELECT * FROM agents WHERE scope IN ('project',?)",(stage,))}
+        profile,route,missing = assignment(config,{k:r['profile'] for k,r in agents.items()},stage)
+        role = agents[stage]['role'] if stage in agents else ''
         previous['agent'] = dict(profile=profile, effective=route, role=role)
-        if route_ref and not route:
+        if missing:
             previous['agent']['missing_profile'] = True
         if action in ('thread', 'agent'):
             if action=='thread':
@@ -109,6 +116,12 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 previous['pending'] = pending(project,stage,db)
                 previous['messages'] = mailbox.letters(db,stage)
                 previous['active_jobs'] = mailbox.jobs(db,stage)
+                annotate(previous)
+                if source := action_claims.recovery_source(previous['turns']):
+                    previous['restore_question_turn'] = source['id']
+                    last = previous['turns'][-1]
+                    if last is not source and last['provider']!='Reda':
+                        last['history_flag'] = 'no_retry'
             if action=='thread' and previous['turns'] and previous['turns'][-1].get('outcome',{}).get('retry'):
                 last = previous['turns'][-1]['id']
                 if continuations.resumable(project,stage,last):
@@ -127,7 +140,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 raise ValueError('工序记忆已更新，请重新打开后编辑')
             db.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?)', (stage, text, payload['version']+1))
             return snapshot(db, stage)
-        if not route and route_ref and 'once' not in payload:
+        if missing and 'once' not in payload:
             raise ValueError('已绑定的模型配置不存在，请重新选择代理模型或明确选择继承')
         history = []
         size = 0
@@ -140,7 +153,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             replay=[t for t in replay if t['id']>seg['covered']]
         for turn in reversed(replay[-8:]):
             prefix = '主代理委托（非用户授权）\n' if turn.get('outcome',{}).get('source') else ''
-            pair = [{'role':'user','content':prefix+turn['question']}, {'role':'assistant','content':turn['answer']}]
+            pair = [{'role':'user','content':prefix+turn['question']},
+                    {'role':'assistant','content':action_claims.history_answer(turn)}]
             size += sum(len(message['content']) for message in pair)
             if size > 32000:
                 break
@@ -160,7 +174,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             # A user can leave a question open while adding new requirements.
             # Retain the live history in this case, subject to the normal data scope.
             if not answering or last==continuation['last']:
-                history = continuation['history']
+                history = [dict(m,content=action_claims.history_text(m['content'])) if m['role']=='assistant'
+                           else m for m in continuation['history']]
             for path,digest in continuation['sources'].items():
                 snapshot_task.pin_input(path,digest)
             for key,version in continuation.get('record_heads',{}).items():
@@ -180,10 +195,12 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         if through:
             context['history_hits'] = recall.history_hits(db, stage, question, through)
         if seg['checkpoint']:
-            context['checkpoint'] = seg['checkpoint']
+            context['checkpoint'] = action_claims.history_text(seg['checkpoint'])
         if seg['handoff']:
             handoff = json.loads(seg['handoff'])
             versions = handoff.pop('versions')
+            if handoff.get('summary'):
+                handoff['summary'] = action_claims.history_text(handoff['summary'])
             handoff['updated_since'] = [r['key'] for r in view['records'] if versions.get(r['key']) != r['version']]
             context['handoff'] = handoff
         selected_memory = recall.notes(previous['memory'], question)
@@ -201,6 +218,11 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 raise ValueError('单次模型配置无效')
             route = target
         full = config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full'
+        show_documents = config.get('profiles',{}).get(route,{}).get('data_scope')!='question'
+        if show_documents:
+            documents = review_status.visible_documents(project,stage,full,rows)
+            if documents:
+                context['review_documents'] = documents
         if continuation and route!=continuation['route']:
             raise ValueError('绑定模型已变化，请重新发起')
         context['_question_model'] = continuations._route_digest(route,config)
@@ -219,7 +241,16 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         # request has a continuation instead of a new dispatch_id.
         delegated = dispatch_id or job_id or (continuation and continuation.get('dispatch'))
         origin = '\n主代理委托的任务描述不代表用户授权或人工签认。' if delegated else ''
-        if stage in stages.IDS[:4]:
+        if stage==stages.catalog.RESEARCH:
+            instructions += '\n调研报告保存到 refs/refs.md 后直接交给需求确认，不设单独评审。切勿要求先签认需求。'
+        elif stage==stages.catalog.REQUIREMENTS:
+            instructions += '\n调研摘要和待定项先向用户说明。用户答复用于整理需求草稿。两份文档在「核对调研和需求」一次签认。'
+            if not job_id and show_documents and not continuation:
+                from . import reference_turn
+                report = reference_turn.handoff(project,stage,context.get('review_documents',[]),snapshot_task)
+                if report:
+                    context['research_report'] = report
+        elif stage in stages.IDS[:4]:
             instructions += '\n保存的文档只是草稿。签认缺失时引导用户在本工序点「人工评审」，不可代签或反复执行同一检查。'
         if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
                 not denied_actions(project,stage,{'read'},include_approval=True)):
@@ -255,7 +286,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 labels = {key:n for n,(key,_) in directory.items()}
                 items = mailbox.notices(db,stage,seg['number'])
                 if items:
-                    current['late_receipts'] = [dict(r,stage=labels.get(r['target'])) for r in items]
+                    current['late_receipts'] = [dict(r,stage=labels.get(r['target']),historical=True,
+                        result=action_claims.history_text(r['result'])) for r in items]
                 active = mailbox.jobs(db,stage)
                 if active:
                     current['active_jobs'] = [dict(r,stage=labels.get(r['target'])) for r in active]
@@ -273,6 +305,12 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                     if not row or row[0]!='running':
                         raise ValueError('任务已停止')
             check_job()
+            # On resume the frame may contain a prior view. Never use it to
+            # attest a new draft or sign-off after a worker has run.
+            if current.get('review_documents') and (continuation or current.get('operation_index')):
+                current['review_documents'] = review_status.visible_documents(project,stage,full) if show_documents else []
+            if current.get('review_documents'):
+                guide += '\n'+review_status.GUIDE
             refresh_inbox(current)
             from reda.engine.operations import record, record_request
             if track_drawing:
@@ -347,6 +385,26 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                  and explanation(question,previous['turns'],stage,
                      next((n for n,(key,_) in stages.catalog.directory(project).items() if key==stage),None)
                      if not master and 'p' in str(question).lower() else None))
+        if (master and not (job_id or dispatch_id or continuation or payload.get('drawing') or payload.get('once'))
+                and review_status.is_status_question(question) and context.get('review_documents')
+                and len(context['review_documents'])==sum('document' in r['engineering'] for r in rows)
+                and not denied_actions(project,stage,{'analysis','read'},include_approval=True)):
+            local = review_status.local_progress(project,rows,mailbox.jobs(db,stage))
+        if local and previous['turns']:
+            # A checkpoint binds the last turn. Answer read-only questions
+            # without appending a turn or changing the resume checks.
+            last = previous['turns'][-1]
+            outcome = last.get('outcome',{})
+            if outcome.get('reason')=='approval_required':
+                from .inline_actions import pending
+                card = next((c for c in pending(project,stage,db) if c['kind']=='approval'
+                             and c['agent']==stage and c['turn']==last['id']),None)
+                if card:
+                    if local['model']=='本地诊断' and card['state']=='pending':
+                        local['answer'] += '\n'+card['policy']
+                    return dict(local,preserved_turn=last['id'])
+            if outcome.get('retry') and continuations.resumable(project,stage,last['id']):
+                return dict(local,preserved_turn=last['id'])
         previous_plan = None
         if master and not (job_id or dispatch_id or continuation) and previous['turns']:
             prior = previous['turns'][-1]
@@ -362,6 +420,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                                       first_turn=(continuation['frame'].get('first_turn',False) if continuation else
                                                   not (history or seg['start_id'] or seg['covered'] or dispatch_id)),
                                       question=question,pause=paused,
+                                      approval_resumed=bool(continuation and not (answering or retrying)),
                                       resume=continuation['frame'] if continuation else None,
                                       profile=config.get('profiles',{}).get(route),snapshot=snapshot_task)
         if team and paused.get('frame'):
@@ -395,7 +454,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         displayed = questions.display(continuation['answers']) if answering else '重试' if retrying else question
         turn = db.execute('INSERT INTO turns(stage,question,answer,provider,model,created) VALUES(?,?,?,?,?,?)',
                    (stage,displayed,answer,result['provider'],result['model'],created))
-        outcome = {k:result[k] for k in ('reason','request_error','protocol_recovery','shared_change') if k in result}
+        outcome = {k:result[k] for k in ('reason','request_error','protocol_recovery','shared_change','unsupported_action',
+                                        'progress_marker') if k in result}
         if job_id or dispatch_id:
             outcome.update(source='background' if job_id else 'delegate',dispatch_id=job_id or dispatch_id)
         elif delegated and not answering:

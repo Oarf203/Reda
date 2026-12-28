@@ -19,7 +19,8 @@ _CAUSES = {
     'invalid_arguments':'工具参数未通过校验',
     'protocol_mismatch':'工具调用格式未通过校验',
     'model_error':'后续模型请求中断',
-    'approval_required':'正在等待授权',
+    'approval_required':'这次操作当时需要授权，当前是否仍待处理请查看审批卡片或安全中心',
+    'review_conflict':'当时的答复与文档签认记录不一致，已按实际工序状态更正',
     'input_required':'正在等待你的答复',
     'write_failed':'写入未确认，请先核对文件',
     'record_exists':'同编号记录已经存在，需要按版本提出变更',
@@ -80,6 +81,18 @@ def dispatch_detail(reason,steps,evidence):
 
 
 def explain(question, turns, stage, display=None):
+    if turns and isinstance(question,str) and re.fullmatch(
+            r'[。.…？?！!]+|(?:为什么|为何|怎么)(?:又|还|一直|卡在|显示|在|要|需要|是)*(?:待审批|等待审批|审批|没有派工)[了呢？?。！!]*',
+            question.strip()):
+        from .action_claims import HINTS, history_flag
+        prior = turns[-1]
+        kind = prior.get('outcome',{}).get('unsupported_action')
+        if not kind:
+            kind = {'unverified_approval':'approval','unverified_dispatch':'dispatch'}.get(history_flag(prior))
+        if kind in HINTS:
+            return f"刚才第 {prior['id']} 轮的记录显示，"+HINTS[kind]+' 没有自动重试原问题。'
+        if prior.get('outcome',{}).get('reason')=='approval_required':
+            return f"第 {prior['id']} 轮曾在执行前暂停。"+_CAUSES['approval_required']+'。'
     match = question_kind(question)
     if not match:
         return None
@@ -101,6 +114,10 @@ def explain(question, turns, stage, display=None):
     turn = rows[0]
     steps = turn.get('steps',[])
     reason = turn.get('outcome',{}).get('reason')
+    if action := turn.get('outcome',{}).get('unsupported_action'):
+        from .action_claims import HINTS
+        if action in HINTS:
+            return f"第 {turn['id']} 轮的记录显示，"+HINTS[action]
     delegate = next((s['result'] for s in reversed(steps) if s.get('tool') in ('delegate','followup_task')
                      and (not number or s['result'].get('stage')==number)),None)
     lines = [f"第 {turn['id']} 轮" + ('的工序回执显示，' if delegate else '的记录显示，')]

@@ -1,5 +1,6 @@
 """Keep provider text separate from locally observed tool outcomes."""
 import re
+from . import action_claims
 
 # Never execute XML-like text or try to repair a mixed prose/tool response.
 PROTOCOL = re.compile(
@@ -16,7 +17,6 @@ CLAIMS = {
     '读取': DONE+r'(?:读取|读过|读了|读到|打开了|查阅了|回读)|(?:读取|回读)成功|\bI (?:have )?read\b',
     '绘图': DONE+r'(?:绘制|画好|画完|生成[了好]?(?:原理图|原生工程|PCB))',
     '检查': DONE+r'(?:验证通过|通过(?:了)?(?:检查|验证|DRC|ERC|验收)|核验通过)|(?:DRC|ERC|网表检查|验收|检查)\s*(?:已)?(?:全部)?通过',
-    '派工': DONE+r'(?:派工|派单|委派|下发任务|安排工序)',
 }
 READS = {'read_input','file_read','board_query','draft_read','sim_read','lookup_record',
          'evidence_read','shared_status','reference_inspect','skill_read','audit_native'}
@@ -74,6 +74,8 @@ def targets(steps,key):
 
 def observed(steps):
     result = set()
+    if any(action_claims.dispatched(steps)):
+        result.add('派工')
     for step in steps:
         name, status = step['tool'], str(step['status']).lower()
         if (name=='draw_draft' and status=='unverified' and step['result'].get('file')
@@ -84,8 +86,6 @@ def observed(steps):
         data = step['result']
         if name in ('delegate','followup_task'):
             result.update(data.get('observed',[]))
-        if name.startswith('delegate') or name in ('schedule_stages','followup_task'):
-            result.add('派工')
         if name in READS:
             result.add('读取')
         if name in WRITES:
@@ -99,7 +99,7 @@ def observed(steps):
     return result
 
 
-def verify(result, steps):
+def verify(result, steps, *, approval_resumed=False):
     result['observed'] = sorted(observed(steps))
     if result.get('status')=='unverified':
         return
@@ -109,6 +109,11 @@ def verify(result, steps):
                       answer='模型把工具指令当作文字返回，未执行这条指令。请切换到原生函数调用，或让模型仅返回约定的 JSON。')
         return
     answer = _claims_only(answer)
+    unsupported = action_claims.unsupported(answer,steps,approval_resumed=approval_resumed)
+    if unsupported:
+        result.update(status='unverified',reason='missing_receipt',unsupported_action=unsupported,
+                      answer=action_claims.HINTS[unsupported])
+        return
     missing = [key for key,pattern in CLAIMS.items()
                if key not in result['observed'] and re.search(pattern,answer,re.I)]
     # One successful action cannot vouch for a different named record or file.

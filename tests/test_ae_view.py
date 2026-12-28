@@ -51,7 +51,7 @@ class ProjectReads(unittest.TestCase):
         self.assertLess(len(json.dumps(delta).encode()),8192)
 
     def test_catalog_only_and_pruning(self):
-        custom = catalog.add(self.project,'新工序',anchor='P1')
+        custom = catalog.add(self.project,'新工序',anchor='P0')
         self.ledger.write_text('not json',encoding='utf8')
         with patch('reda.pipeline.stages.read_stage',side_effect=AssertionError):
             rows = dashboard('stage_list','example')
@@ -77,4 +77,4 @@ class ProjectReads(unittest.TestCase):
         (self.project/'spec.md').write_text('v1',encoding='utf8')
         changed = dashboard('deliverables','example','',revision)
         self.assertNotEqual(changed['stage_revision'],revision)
-        self.assertEqual(changed['stages'][0]['id'],'P0')
+        self.assertEqual(changed['stages'][1]['id'],'P0')

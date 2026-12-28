@@ -36,7 +36,9 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(len(tasks),len(plan['tasks']))
         self.assertCountEqual([t['criterion'] for t in plan['tasks'] if t['kind']=='verify'],
                               [r['id'] for r in self.criteria['criteria']])
-        self.assertCountEqual(plan['ready'],['research',*('ask.'+q['field'] for q in self.criteria['questions'])])
+        self.assertEqual(plan['ready'],['research'])
+        for q in self.criteria['questions']:
+            self.assertIn('stage.P1',tasks['ask.'+q['field']]['requires'])
         for row in self.criteria['criteria']:
             task = tasks['verify.'+row['field']]
             self.assertEqual(task['target'],row['target'])
@@ -67,7 +69,9 @@ class PlanningTests(unittest.TestCase):
         plan = planning.build(req,acceptance.build(req))
         tasks = index(plan)
         self.assertNotIn('revise',plan['gates'])
-        self.assertEqual(tasks['stage.P0']['status'],'ready')
+        self.assertEqual(tasks['research']['status'],'ready')
+        self.assertEqual(tasks['stage.P1']['requires'],['research'])
+        self.assertEqual(tasks['stage.P0']['status'],'waiting')
         self.assertEqual(tasks['review']['status'],'waiting')
         self.assertEqual(tasks['stage.P4']['blocked_by'],['approval'])
         self.assertIn('sample',tasks['verify.oled']['blocked_by'])
@@ -78,7 +82,7 @@ class PlanningTests(unittest.TestCase):
             plan = planning.build(req,acceptance.build(req))
             self.assertNotIn('research',index(plan))
             self.assertTrue(plan['ready'])
-            self.assertTrue(all(k.startswith('ask.') for k in plan['ready']))
+            self.assertEqual(plan['ready'],['stage.P1'])
             self.assertTrue(plan['conflicts'] or plan['unparsed'])
 
     def test_skipped_owners_cannot_issue_side_tasks(self):
@@ -100,9 +104,9 @@ class PlanningTests(unittest.TestCase):
             planning.validate(old,self.req,self.criteria,project=self.project)
         tasks = index(self.plan(str(self.project)))
         self.assertEqual(tasks['research']['owner']['stage_key'],'P1')
-        self.assertEqual(tasks['research']['owner']['number'],'P3')
+        self.assertEqual(tasks['research']['owner']['number'],'P2')
         self.assertIn('stage.'+custom,tasks['stage.P1']['requires'])
-        self.assertEqual(tasks['stage.'+custom]['requires'],['stage.P0'])
+        self.assertEqual(tasks['stage.'+custom]['requires'],[])
         self.assertEqual(tasks['stage.'+custom]['outputs'],catalog.custom(self.project)[custom]['rule']['files'])
 
     def test_changed_directory_during_build_is_rejected(self):

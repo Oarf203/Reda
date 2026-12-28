@@ -9,8 +9,10 @@ from reda.core.locks import exclusive
 from reda.core.paths import linked
 from reda.pipeline import templates
 
-BUILTINS = tuple(f'P{i}' for i in range(13))
-NAMES = ('需求规格','参考与对标','架构选型','电源树','原理图','器件封装','布局','布线','电气检查','可制造性','制造包','首件验证','复盘')
+# These are stable storage/route keys, not the numbers shown to the user.
+RESEARCH, REQUIREMENTS = 'P1', 'P0'
+BUILTINS = (RESEARCH, REQUIREMENTS, *(f'P{i}' for i in range(2,13)))
+NAMES = ('调研和可行性分析','需求确认','架构选型','电源树','原理图','器件封装','布局','布线','电气检查','可制造性','制造包','首件验证','复盘')
 
 
 def _audit(project, action, detail):
@@ -39,7 +41,7 @@ def directory(project, *, cards=None):
     return {f'P{i}': (key, names[key] if key in names else cards[key]['name']) for i,key in enumerate(keys,1)}
 
 
-def ordered(cards, overrides=None):
+def ordered(cards, overrides=None, *, include_archived=False):
     overrides = overrides or {}
     sequence = [key for key in BUILTINS if not (overrides.get(key) or {}).get('anchor')]
     moves = list(cards.items())
@@ -61,9 +63,29 @@ def ordered(cards, overrides=None):
             sequence.extend(key for key, _ in rest)
             break
         pending = rest
+    if include_archived:
+        return tuple(sequence)
     hidden = {key for key, card in cards.items() if card.get('archived')}
     hidden.update(key for key, card in overrides.items() if (card or {}).get('archived'))
     return tuple(key for key in sequence if key not in hidden)
+
+
+def _check_order(cards,overrides):
+    # A temporarily hidden stage can be restored at any time.
+    order = ordered(cards,overrides,include_archived=True)
+    if tuple(k for k in order if k in BUILTINS[:3])!=BUILTINS[:3]:
+        raise ValueError('请保持调研、需求确认、架构选型的先后顺序')
+
+
+def missing_step(stage,parents):
+    """Removing a built-in from the catalog must not remove the joint review."""
+    required = {REQUIREMENTS:RESEARCH,'P2':REQUIREMENTS}.get(stage)
+    if required and all(p['id']!=required for p in parents):
+        return required
+
+
+def restore_hint(key):
+    return '请从回收站恢复「'+NAMES[BUILTINS.index(key)]+'」，再核对调研报告和需求规格'
 
 
 def custom(project):
@@ -221,6 +243,7 @@ def update(project, key, **changes):
                 card['side'] = changes['side']
                 if card.get('anchor') is not None:
                     _anchor(order, card['anchor'], card['side'], key)
+            _check_order(cards,{**override_cards,key:card})
             db.execute('INSERT INTO overrides(name,card) VALUES(?,?) '
                        'ON CONFLICT(name) DO UPDATE SET card=excluded.card',
                        (key, json.dumps(card, ensure_ascii=False)))
@@ -259,6 +282,7 @@ def update(project, key, **changes):
             card['side'] = side
             if card.get('anchor') is not None:
                 _anchor(others, card['anchor'], side, key)
+        _check_order({**cards,key:card},override_cards)
         db.execute('UPDATE stages SET card=? WHERE number=?', (json.dumps(card, ensure_ascii=False), number))
         _audit(project, 'edit', dict(stage=key, fields=sorted(changes)))
         return card

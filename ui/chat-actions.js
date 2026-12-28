@@ -1,6 +1,95 @@
 // Only the local dashboard's live checkpoint projection creates interactive controls.
 // Tool text, archived turns and model-provided labels are always plain text.
 const activeChatActions=new Map();
+let visibleChat;
+
+// Both views use the same local checkpoint and emit the same explicit decision.
+function approvalCard(panel,item,send,{active,messages}){
+  const waiting=item.state==='pending',preview=item.preview;
+  const scoped=waiting&&item.action==='cloud'&&item.task_allowed===true;
+  const search=waiting&&item.action==='cloud'&&!scoped&&/^(自动检索|GitHub|research (brave|crossref)) · /.test(item.resource);
+  const label=typeof actionNames==='undefined'?item.action:actionNames[item.action]||item.action;
+  const title=!waiting&&preview?'已批准 · '+(preview.path||preview.record):
+    preview?.kind==='record'?'允许发布记录并更新 '+preview.path+' 草稿吗？':
+    preview?.kind==='draft'?'允许修改独立草稿 '+preview.path+' 吗？':
+    preview?.kind==='proposal'?'允许提交记录 '+preview.record+' 的变更建议吗？':
+    scoped?'允许使用云端模型吗？':search?'允许用这个公开词联网检索吗？':label+' · '+item.resource;
+  el('h3',title,panel);
+  function details(text){
+    const group=el('details','',panel);
+    el('summary',text,group);
+    group.ontoggle=()=>{
+      if(!group.open||!panel.isConnected)return;
+      const tall=messages&&panel.offsetHeight>messages.clientHeight;
+      panel.scrollIntoView({block:tall?(group.className==='approval-team'?'end':'start'):'nearest'});
+    };
+    return group;
+  }
+  if(scoped){
+    const parts=item.resource.split(' · ');
+    if(parts.length===4){
+      const [profile,model,url,scope]=parts;
+      const info=el('div','',panel);info.className='approval-model';
+      el('strong',profile+' · '+model,info);
+      el('small',url,info);
+      el('span','发送内容 · '+scope,info);
+    }else el('p',item.resource,panel);
+    el('p','按任务允许当前代理多次调用，至任务结束或到期。仅允许一次时，下次会再问。每次调用可能收费。',panel);
+  }else if(search){
+    const parts=item.resource.split(' · ');
+    el('strong','公开词 · '+parts.pop(),panel);
+    el('p',parts.join(' · '),panel);
+    el('p','只发送上面的公开词。自动检索按列出的顺序尝试，找到线索后停止。此授权不包含模型调用或下载。',panel);
+  }else if(!waiting){
+    const risk=item.action==='cloud'?'继续会按上方范围发送数据，可能产生费用。':'继续前会重新核对工程输入。';
+    el('p','已经批准，正在等你继续。'+risk,panel);
+  }else el('p',item.policy,panel);
+  if(preview){
+    const detail=details('查看拟写入内容 · '+Array.from(preview.content).length+' 字符');
+    if(preview.record)el('p','记录编号 '+preview.record,detail);
+    if(preview.expected)el('p','基于版本 '+preview.expected,detail);
+    el('pre',preview.content,detail);
+    if(preview.evidence)el('p','依据 · '+preview.evidence,detail);
+    if(preview.alternate)el('small','已有手工文件将保留，备用路径 '+preview.alternate+'。写入后仍需人工签认。',detail);
+  }
+  const selected=new Set();
+  let task;
+  if(scoped&&item.agent==='project'&&item.team?.members?.length){
+    const group=details('同时允许指定工序 · 可选');
+    group.className='approval-team';
+    el('p','所选工序仅在本次直接派工时可发送各自的数据。后台任务、独立续跑和写入另行核对。',group);
+    const grid=el('div','',group);grid.className='approval-members';
+    for(const member of item.team.members){
+      const label=el('label','',grid),check=el('input','',label);
+      check.type='checkbox';check.checked=false;check.autocomplete='off';
+      el('span',member.label,label);
+      check.onchange=()=>{
+        if(check.disabled||!panel.isConnected||!active())return;
+        if(check.checked)selected.add(member.agent);else selected.delete(member.agent);
+        task.textContent=selected.size?'允许主代理和所选 '+selected.size+' 个工序并继续':'允许本次任务并继续';
+        group.querySelector('summary').textContent=selected.size?'已选工序 · '+item.team.members
+          .filter(m=>selected.has(m.agent)).map(m=>m.label).join('、'):'同时允许指定工序 · 可选';
+      };
+    }
+  }
+  const expiry=new Date(item.expires*1000).toLocaleString();
+  el('small','到期 '+expiry+' · 指纹 '+item.digest.slice(0,12),panel);
+  const row=el('div','',panel);row.className='chat-action-row';
+  function button(text,fn,style=''){
+    const b=el('button',text,row);b.type='button';b.className=style;
+    b.onclick=()=>{if(!b.disabled&&active()&&b.isConnected)return fn();};
+    return b;
+  }
+  const decide=choice=>send({choice,digest:item.digest});
+  if(waiting){
+    if(scoped)task=button('允许本次任务并继续',()=>selected.size?
+      send({choice:'team',digest:item.digest,team:{snapshot:item.team.snapshot,agents:[...selected]}}):
+      decide('task'),'primary');
+    button(scoped?'仅允许这次请求':'仅允许本次并继续',()=>decide('once'),scoped?'':'primary');
+    button('拒绝',()=>decide('rejected'));
+  }else button('已批准，继续此任务',()=>send(null),'primary');
+  if(messages)button('安全中心',()=>securityCenter('审批'),'link');
+}
 
 function chatActions(messages,project,stage,session,active,run){
   const box=el('div','',messages);
@@ -17,7 +106,7 @@ function chatActions(messages,project,stage,session,active,run){
       paused.clear();
       return;
     }
-    for(const tag of ['button','textarea'])for(const node of box.querySelectorAll(tag)){
+    for(const tag of ['button','textarea','input'])for(const node of box.querySelectorAll(tag)){
       if(!node.disabled){paused.add(node);node.disabled=true;}
     }
   }
@@ -126,36 +215,6 @@ function chatActions(messages,project,stage,session,active,run){
       action(nav,'返回',paint);
     },'link');
   }
-  function approve(panel,item,send){
-    const preview=item.preview,waiting=item.state==='pending';
-    const label=typeof actionNames==='undefined'?item.action:actionNames[item.action]||item.action;
-    const title=preview?.kind==='record'?'允许发布记录并更新 '+preview.path+' 草稿吗？':
-      preview?.kind==='draft'?'允许修改独立草稿 '+preview.path+' 吗？':label+' · '+item.resource;
-    el('h3',title,panel);
-    const scoped=waiting&&item.action==='cloud'&&item.task_allowed===true;
-    el('p',item.policy,panel);
-    if(scoped){
-      el('p','工具返回结果或你答复后，模型可能再次请求。按任务允许仅覆盖本项目当前代理、上述模型和数据范围，至任务结束或下方到期时间。',panel);
-      el('small','可在安全中心撤销。新消息、其他代理和项目写入不在授权范围内。',panel);
-    }
-    if(preview){
-      const length=Array.from(preview.content).length;
-      const detail=details(panel,'查看拟写入内容 · '+length+' 字符');
-      if(preview.record)el('p','记录编号 '+preview.record,detail);
-      if(preview.expected)el('p','基于版本 '+preview.expected,detail);
-      el('pre',preview.content,detail);
-      if(preview.evidence)el('p','依据 · '+preview.evidence,detail);
-      if(preview.alternate)el('small','已有手工文件将保留，备用路径 '+preview.alternate+'。写入后仍需人工签认。',detail);
-    }
-    el('small','指纹 '+item.digest.slice(0,12)+' · 到期 '+new Date(item.expires*1000).toLocaleString(),panel);
-    const row=line(panel);
-    if(waiting){
-      action(row,scoped?'仅允许这次请求':'仅允许本次并继续',()=>send({choice:'once',digest:item.digest}),'primary');
-      if(scoped)action(row,'允许本次任务并继续',()=>send({choice:'task',digest:item.digest}));
-      action(row,'拒绝',()=>send({choice:'rejected',digest:item.digest}));
-    }else action(row,'已批准，继续此任务',()=>send(null),'primary');
-    action(row,'安全中心',()=>securityCenter('审批'),'link');
-  }
   function paint(reveal=true){
     paused.clear();
     box.replaceChildren();
@@ -169,18 +228,19 @@ function chatActions(messages,project,stage,session,active,run){
       if(item.delegated)el('p','派工 · '+item.task,panel).className='chat-task';
       const send=payload=>run(item,payload);
       if(item.kind==='question')ask(panel,item,send,header);
-      else approve(panel,item,send);
+      else approvalCard(panel,item,send,{active,messages});
     }
-    const review=(data?.deliverables||[]).find(d=>['P0','P1','P2','P3'].includes(d.stage)&&
+    const review=(data?.deliverables||[]).find(d=>['P0','P2','P3'].includes(d.stage)&&
       (stage==='project'||stage===d.stage)&&!d.alternate&&d.verification!=='current'&&
       data.stages.some(s=>s.id===d.stage&&s.rule?.files?.[0]===d.path&&
-        (s.requires||[]).every(id=>data.stages.some(p=>p.id===id&&p.status==='passed'))));
+        s.engineering?.next_action?.action==='human_review'));
     if(review&&!items.some(i=>i.agent===review.stage)){
       const panel=el('section','',box);panel.className='chat-action';panel.dataset.kind='review';
-      el('small',displayStage(data,review.stage)+' · 人工评审',panel);
-      el('h3',review.path+' 等待核对',panel);
+      const joint=review.stage==='P0';
+      el('small',displayStage(data,review.stage)+(joint?' · 两份文档，一次签认':' · 人工评审'),panel);
+      el('h3',joint?'调研报告和需求规格已备好':review.path+' 等待核对',panel);
       const row=line(panel);
-      action(row,'查看全文与签认',()=>reviewDocument(project,review.stage));
+      action(row,joint?'核对调研和需求':'查看全文与签认',()=>reviewDocument(project,review.stage));
       action(row,'提出修改',()=>{
         const composer=messages.parentElement.querySelector('.chat-composer textarea');
         if(!composer.value){composer.value='请修改 '+review.path+'，要求如下\n';composer.oninput();}

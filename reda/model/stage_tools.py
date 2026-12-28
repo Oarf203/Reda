@@ -14,9 +14,8 @@ def catalog(stage, project=None, *, unfiltered=False):
     rule = stages.card_for(project,stage)['rule']
     names = registry.stage_names(stage,rule['kind'])
     inputs = list(rule['files'])
-    if stage=='P1' and 'refs/refs.md' in inputs and 'spec.md' not in inputs:
-        # Upstream specifications may be reviewed files without a shared record.
-        inputs.append('spec.md')
+    if stage==stages.catalog.REQUIREMENTS:
+        inputs.append('refs/refs.md')
     if stage in ('P3','P4','P5'):
         inputs.extend(['design.json','native-schematic.json'])
     if stage=='P2':
@@ -168,9 +167,24 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None):
         if not path.is_relative_to(project.resolve()):
             raise ValueError('文件超出项目目录')
         from reda.model.job_inputs import input_path
-        return input_page(input_path(project,stage,file,path),file,*args.get('_position',()))
+        source = input_path(project,stage,file,path)
+        position = args.get('_position',())
+        if stage==stages.catalog.REQUIREMENTS and file=='refs/refs.md':
+            from .reference_turn import research_input
+            from reda.ops.workspace import SnapshotChanged
+            digest,_ = research_input(project,snapshot)
+            if position and position[1]!=digest:
+                raise SnapshotChanged()
+            position = (position[0] if position else 0,digest)
+        return input_page(source,file,*position)
     if registry.TOOLS[name].group!='check':
         raise ValueError('缺少工序工具执行入口')
+    if name=='check_handoff':
+        from reda.pipeline.progress import reviewed_states
+        row = reviewed_states(project,through=stage)[-1]
+        report = row['engineering']['document']
+        return dict(status=report['status'],file=report['file'],requires=row['engineering']['reasons'],
+                    revision=row['engineering']['revision'],approval='not_required',authorized=False)
     state = stages.run(project, stage)
     result={key:state[key] for key in ('id','status','requires','evidence') if key in state}
     if stage=='P4' and name=='check_netlist' and state['status'] in ('blocked','failed'):

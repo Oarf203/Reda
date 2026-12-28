@@ -15,12 +15,12 @@ def _rule(kind, files, **extra):
 
 
 BUILTIN_TEMPLATES = {
-    'spec': dict(name='需求规格', builtin='P0', description='需求澄清、验收标准与未决问题',
+    'research': dict(name='调研和可行性分析', builtin='P1', description='根据项目想法调研来源、比较方案、判断可行性并列出风险，报告直接交给需求确认',
+                     rule=_rule('handoff', ['refs/refs.md']),
+                     skills=['review'], disabled=[], tags=['research', 'P1']),
+    'spec': dict(name='需求确认', builtin='P0', description='汇总调研结果、询问用户、明确验收标准，合并核对调研与需求后一次签认',
                  rule=_rule('review', ['spec.md', 'reviews/P0.json']),
                  skills=['spec'], disabled=[], tags=['spec', 'P0']),
-    'research': dict(name='参考与对标', builtin='P1', description='参考设计检索、来源与对比',
-                     rule=_rule('review', ['refs/refs.md', 'reviews/P1.json']),
-                     skills=['review'], disabled=[], tags=['research', 'P1']),
     'architecture': dict(name='架构选型', builtin='P2', description='系统方案、模块边界与接口',
                          rule=_rule('review', ['arch.md', 'reviews/P2.json']),
                          skills=['review'], disabled=[], tags=['architecture', 'P2']),
@@ -92,6 +92,8 @@ def _check_name(value):
 
 
 def validate_rule(rule, key=None, strict=False):
+    if key=='P1' and rule==_rule('handoff',['refs/refs.md']) and not strict:
+        return _rule('handoff',['refs/refs.md'])
     if not isinstance(rule, dict) or rule.get('kind') not in KINDS:
         raise ValueError('工序规则类型无效')
     if set(rule) - {'kind', 'files', 'max_decoupling_mm'}:

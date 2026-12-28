@@ -13,7 +13,7 @@ const toolNames = {
   draw_native:'绘制工程原理图并同步 PCB',audit_native:'复核原理图、BOM 和焊盘',
   board_query:'查询位号、引脚与网络',move_candidate:'在候选副本移动器件',generate_schematic:'生成原理图并导出网表',
   delegate:'同步派工',delegate_background:'后台分析',memory_search:'记忆检索',lookup_record:'查询共享记录',
-  read_input:'读取检查输入',check_review:'签认核验',check_netlist:'网表核验',check_drc:'电气规则检查',
+  read_input:'读取检查输入',check_review:'签认核验',check_handoff:'查询调研交接状态',check_netlist:'网表核验',check_drc:'电气规则检查',
   verify_voltage:'电压兼容性',verify_power:'功耗预算',verify_placement:'布局距离',verify_footprint:'封装核验',
   verify_fabrication:'制造包检查',save_lesson:'保存经验',find_lessons:'检索经验',publish_record:'发布记录',
   cite_record:'引用记录',request_change:'提出变更',review_output:'提交复核',resume_change:'恢复工序',shared_status:'共享状态'

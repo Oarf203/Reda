@@ -117,6 +117,11 @@ def clarification(question,context,steps):
     if not questions:
         return None
     known = f"你希望做的是{match['layers']}板。" if match['layers'] else ''
+    # Keep the first planning turn bounded. Open questions become the research
+    # brief, without a premature question card or a second model request.
+    if research := next((doc for doc in context.get('review_documents',[]) if doc.get('handoff_to')),None):
+        return (known+'先在「'+research['stage']+' 调研和可行性分析」比较可选方案、功能接口、供电电压和尺寸限制。'
+                '报告直接交给需求确认，届时再集中回答关键问题、一次核对两份文档。')
     return known+'先确认一下需求，不确定的可以说“待定”：\n'+questions
 
 

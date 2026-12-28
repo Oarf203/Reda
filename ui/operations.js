@@ -195,6 +195,7 @@ function openOperations(initial = 'workflow') {
   const source = el('select','',refs);
   source.ariaLabel = '参考来源';
   source.add(new Option('离线库与 TI 目录','offline'));
+  source.add(new Option('本地无结果时自动联网','auto'));
   source.add(new Option('加搜 GitHub','github'));
   source.add(new Option('TI 手册直链','link'));
   const external = refField(refs,'GitHub 公开关键词',200);
@@ -203,7 +204,11 @@ function openOperations(initial = 'workflow') {
     external.value = '';
     external.hidden = source.value==='offline';
     external.required = !external.hidden;
-    external.placeholder = external.ariaLabel = source.value==='github'?'GitHub 公开关键词':'TI 官方 PDF 链接';
+    external.maxLength=source.value==='link'?200:80;
+    external.placeholder = external.ariaLabel = source.value==='auto'?'单独填写公开型号或关键词':
+      source.value==='github'?'GitHub 公开关键词':'TI 官方 PDF 链接';
+    external.title=source.value==='auto'?'仅发送这里填写的公开词，按授权顺序查找，找到线索即停止':'';
+    if(results?.approval)renderRefs();
   };
   el('button','搜索',refs).type = 'submit';
   let results, comparison, notice = '', busy = false;
@@ -221,11 +226,13 @@ function openOperations(initial = 'workflow') {
       notice = '';
       if (action==='reference_search') {
         results = response;
+        if(results.approval)results.submitted={...args};
         comparison = null;
       } else if (action==='reference_compare') {
         comparison = response;
       } else if (action==='reference_select') {
-        notice = '已生成 refs/refs.md，待人工复核';
+        notice = '已生成调研报告，直接交给需求确认。请核对可行性结论和待定项。';
+        if(typeof refreshDeliverables==='function')await refreshDeliverables(project,response);
       } else {
         const candidate = results.candidates.find(c=>c.id===args.id);
         candidate.detail = response;
@@ -236,6 +243,7 @@ function openOperations(initial = 'workflow') {
         }
       }
     } catch (e) {
+      if(action==='reference_search'){results=null;comparison=null;}
       notice = String(e);
     } finally {
       busy = false;
@@ -245,20 +253,73 @@ function openOperations(initial = 'workflow') {
       }
     }
   }
-  refs.onsubmit = event => {
-    event.preventDefault();
+  function searchFields(){
     const args = {query:queryRef.value.trim()};
     if (voltage.value.trim()) args.voltage = voltage.value.trim();
     if (!external.hidden) args[source.value] = external.value.trim();
-    reference('reference_search',args);
+    return args;
+  }
+  refs.oninput=()=>{
+    if(results?.approval&&!busy)renderRefs();
+  };
+  refs.onsubmit = event => {
+    event.preventDefault();
+    reference('reference_search',searchFields());
   };
   function renderRefs() {
     content.replaceChildren();
     if (notice) el('p',notice,content).className = 'scope-note';
     if (!results) return;
+    if(results.approval){
+      const {approval,submitted}=results;
+      const changed=JSON.stringify(submitted)!==JSON.stringify(searchFields());
+      el('strong',changed?'检索条件已修改，请重新搜索。以下为上次请求。':'本地未匹配，允许用以下公开词联网检索吗？',content);
+      el('p',approval.resource,content);
+      el('p','按上面列出的顺序查找，找到后停止。不会发送本地需求或工程文件。',content).className='scope-note';
+      const bar=el('div','',content);bar.className='reference-row';
+      for(const [label,choice] of [['仅允许本次并检索','once'],['拒绝','rejected']]){
+        const button=el('button',label,bar);
+        button.disabled=changed&&choice==='once';
+        button.onclick=async()=>{
+          if(busy||!body.isConnected||approval!==results?.approval)return;
+          if(choice==='once'&&JSON.stringify(submitted)!==JSON.stringify(searchFields()))return renderRefs();
+          busy=true;
+          const elements=body.querySelectorAll('button:enabled,input:enabled,select:enabled');
+          for(const element of elements)element.disabled=true;
+          try{
+            await invoke('security_decide',project,stage,JSON.stringify({id:approval.id,choice}));
+            if(!body.isConnected||approval!==results?.approval)return;
+            results=null;
+            notice=choice==='once'?'已允许本次公开词检索。':'已拒绝，未发送检索请求。';
+          }catch(e){notice=String(e);results=null;renderRefs();return;}
+          finally{busy=false;for(const element of elements)element.disabled=false;}
+          renderRefs();
+          if(choice==='once')await reference('reference_search',submitted);
+        };
+      }
+      return;
+    }
+    if(results.external_status)el('strong',searchLabel(results),content);
+    if(results.skipped?.some(a=>a.code==='missing_key'))el('p','Brave 未配置，已自动跳过。',content).className='scope-note';
+    if(results.skipped?.some(a=>a.code==='unsupported_term'))el('p','GitHub 不支持这个检索词，已跳过。可改用公开型号或简短关键词。',content).className='scope-note';
     for (const warning of [...results.warnings,...(comparison?.gaps||[])])
       el('p',warning,content).className = 'scope-note';
-    if (!results.candidates.length) return el('p','没有匹配的参考资料',content);
+    if(!results.candidates.length&&results.external?.results?.length){
+      el('p','以下资料只作调研线索。请核对原文和许可后再引用。',content).className='scope-note';
+      for(const doc of results.external.results){
+        const group=el('div','',content);group.className='reference-item';
+        el('strong',doc.title,group);
+        if(doc.excerpt)el('p',doc.excerpt,group);
+        el('p',doc.url,group).className='source';
+      }
+      return;
+    }
+    if (!results.candidates.length){
+      if(!results.external_status&&!results.warnings.length)el('p','没有匹配的参考资料。可以简化型号，或选择「本地无结果时自动联网」。',content);
+      if(['no_match','partial_miss'].includes(results.external_status))
+        el('p','试试器件完整型号或英文关键词。联网只使用单独填写的公开词。',content);
+      return;
+    }
     const head = el('div','',content);
     head.className = 'reference-row';
     el('strong',`${results.query} · ${results.candidates.length} 个候选`,head);

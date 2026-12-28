@@ -24,6 +24,36 @@
 .chat-action details pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;background:var(--accent-soft);padding:8px 10px;margin:4px 0}
 .chat-action textarea {margin-top:10px;min-height:60px;width:100%;box-sizing:border-box;resize:vertical}
 .chat-action[data-kind=approval] {border-left:4px solid var(--warn)}
+.approval-model {display:grid;gap:2px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.chat-action .approval-model>strong:nth-of-type(odd) {margin:0;text-align:left;color:var(--ink)}
+.approval-model small {color:var(--muted);font-size:12px}
+.chat-action .approval-team>.approval-members {display:grid;gap:4px 8px;align-items:stretch;
+  grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));max-height:min(23vh,190px);
+  overflow:auto;padding:4px 2px;border:0}
+.approval-members label {display:flex;align-items:center;gap:7px;cursor:pointer;min-height:32px;
+  padding:4px 7px;border-radius:var(--radius-s);font-size:13px;line-height:1.45}
+.approval-members label:hover,.approval-members label:has(:checked) {background:var(--accent-soft)}
+.approval-members input {margin:0;width:16px;height:16px;flex:none;accent-color:var(--accent)}
+.approval-group {margin:14px 0 8px;font-size:15px}
+#manager[open]:has(.security-center) {width:min(700px,94vw);display:flex;flex-direction:column;overflow:hidden}
+#manager:has(.security-center) .model-head {flex:none;margin-bottom:10px}
+#manager:has(.security-center) #manager-body {overflow:auto;min-height:0;overscroll-behavior:contain}
+#manager:has(.security-center) #manager-error {max-height:16vh;overflow:auto;overflow-wrap:anywhere}
+#manager:has(.security-center) #manager-error:empty {display:none}
+#manager .security-center .approval-group {margin:10px 0 6px}
+#manager .security-center .security-approval {padding:9px 12px}
+#manager .security-center .security-approval p {margin:3px 0}
+#manager .security-center .approval-members {max-height:min(20vh,158px)}
+#manager .security-center .approval-members label {min-height:27px;padding:3px 6px}
+#manager .security-center .chat-action-row {row-gap:5px}
+.security-center>details>summary {cursor:pointer}
+.security-approval {padding:10px 12px;margin:8px 0;border:1px solid var(--line);
+  border-radius:var(--radius-m);overflow-wrap:anywhere;font-size:14px;line-height:1.55}
+.security-approval>small {display:block;color:var(--muted);font-size:12px}
+.security-approval p {margin:5px 0}
+.security-approval .chat-task {color:var(--ink);max-height:14vh;overflow:auto}
+.security-approval.chat-action>details:last-child {margin:10px 0 0;border-top:1px solid var(--line);padding-top:8px}
+.security-approval.chat-action>details:last-child summary {color:var(--muted)}
 .chat-action[data-kind=review] {border-left:4px solid var(--ok)}
 html[data-wallpaper=ark] .chat-action {border-color:var(--black);box-shadow:2px 2px 0 #0002}
 html[data-wallpaper=ark] .chat-action-row b {background:var(--signal-soft);padding:1px 5px}

@@ -11,7 +11,8 @@ wallpaper.onchange = () => {
   try { localStorage.setItem('reda.wallpaper',wallpaper.value); }
   catch { error('壁纸已切换，但无法保存偏好'); }
 };
-const names = ['需求规格','参考与对标','架构选型','电源树','原理图','器件封装','布局','布线','电气检查','可制造性','制造包','首件验证','复盘'];
+const names = ['调研和可行性分析','需求确认','架构选型','电源树','原理图','器件封装','布局','布线','电气检查','可制造性','制造包','首件验证','复盘'];
+const builtinStageKeys = ['P1','P0','P2','P3','P4','P5','P6','P7','P8','P9','P10','P11','P12'];
 const labels = {pending:'待开始',running:'运行中',checking:'检查中',passed:'通过',failed:'未通过',blocked:'受阻',skipped:'已跳过'};
 
 
@@ -64,14 +65,23 @@ function invoke(action,project='',stage='',artifact='') {
   }
   return promise;
 }
-let browseRequest=0;
+let browseRequest=0,listedDirectory=null;
 async function browse(path, action='files') {
   const project=selectedProject, seq=++browseRequest, list=$('#listing');
+  listedDirectory=null;
   list.replaceChildren();
   if(!project)return;
   const view=await invoke(action,project,selectedStage,path);
   if(seq!==browseRequest||project!==selectedProject)return;
   const here=view.path??path;
+  // Loading the tree and listing a directory can finish in either order.
+  // Repaint shortcuts after a review without navigating away from a file.
+  if(action==='stage_dir'||here==='.'||here==='')listedDirectory={project,here,view,action};
+  paintListing(project,here,view,action);
+}
+function paintListing(project,here,view,action){
+  const list=$('#listing'),shortcuts=new Set();
+  list.replaceChildren();
   const owner=folders.get(project)?.data?.stages.find(s=>here===`stages/${s.id}` || here.startsWith(`stages/${s.id}/`));
   if(owner)el('strong',`${owner.number} ${owner.name}`,list);
   el('small',project+'/'+(here==='.'?'':here),list);
@@ -79,20 +89,23 @@ async function browse(path, action='files') {
     const rows=folders.get(project)?.data?.deliverables||[];
     for(const item of rows.filter(d=>!owner||d.stage===owner.id)){
       fileShortcut(list,item);
+      shortcuts.add(item.path);
     }
   }
   if(here && here!=='.')el('button','↑ 上一级',list).onclick=()=>browse(here.split('/').slice(0,-1).join('/')).catch(error);
   for(const item of view.items||[]){
     const child=[here==='.'?'':here,item.name].filter(Boolean).join('/');
+    if(!item.dir&&shortcuts.has(child))continue;
     el('button',(item.dir?'📁 ':'')+item.name,list).onclick=()=>browse(child).catch(error);
   }
   if(view.text!==undefined)el('pre',view.text+(view.truncated?'\n…':''),list);
-  else if(!view.items.length)el('p',owner?'暂无其他工序文件':'暂无文件',list);
+  else if(!view.items.length&&!shortcuts.size)el('p',owner?'暂无其他工序文件':'暂无文件',list);
 }
 function fileShortcut(parent,item){
-  const tag=item.verification==='current'?(item.signed?'已签认':'已核验'):({draft:'草稿 · 未签核',modified:'手工修改 · 待复核',manual:'已有文件'})[item.status]||'待核对';
+  const tag=item.handed_off?(item.joint_signed?'已随需求签认':'已交给需求确认'):
+    item.verification==='current'?(item.signed?'已签认':'已核验'):({draft:'草稿 · 未签核',modified:'手工修改 · 待复核',manual:'已有文件'})[item.status]||'待核对';
   const versions=Object.entries(item.versions||{}).map(([key,n])=>key+' v'+n);
-  const verification=({current:' · 同版检查通过',stale:' · 检查已过期',unverified:' · 未核验'})[item.verification]||'';
+  const verification=item.handed_off?'':({current:' · 同版检查通过',stale:' · 检查已过期',unverified:' · 未核验'})[item.verification]||'';
   const open=el('button',item.title+' · '+item.path+' · '+tag+verification,parent);
   open.title=versions.join('、')+' '+(item.sha256||'').slice(0,12);
   open.onclick=()=>{
@@ -125,7 +138,7 @@ async function refreshDeliverables(project,reply){
     const s=states.get(button.dataset.stage);
     if(!s)continue;
     button.querySelector('i').className=s.status;
-    button.title=s.name+' · '+labels[s.status];
+    button.title=s.name+' · '+(s.engineering?.document?.handoff_to?documentLabel(s.engineering.document):labels[s.status]);
     button.setAttribute('aria-label',`${s.number} ${button.title}`);
   }
   $('#progress').textContent=`${view.stages.filter(s=>s.status==='passed').length} / ${view.stages.length} 通过`;
@@ -151,6 +164,37 @@ function showDeliverables(data,stage){
 $('#jump').disabled=true;
 $('#jump').onclick=()=>browse('','stage_dir').catch(error);
 function error(e) { $('#message').textContent = String(e); }
+async function resolveApproval(row,project,item,payload){
+  if(!row.isConnected||!manager.open||selectedProject!==project)return;
+  const chat=visibleChat;
+  if(chat?.active()&&chat.project===project&&(chat.stage===item.agent||chat.stage==='project'&&item.delegated)){
+    if(!chat.ready(item))return reportError('当前对话正在处理，请稍后再试。');
+    manager.close();
+    return chat.respond(item,payload);
+  }
+  // The security center can also show requests belonging to other stages.
+  // Keep their responses out of the currently selected conversation.
+  const owner=threadKey(project,item.agent);
+  if(activeChatActions.has(owner)||pendingThreads.has(owner))return reportError('此工序正在处理，请稍后再试。');
+  const busy={};
+  activeChatActions.set(owner,busy);
+  for(const control of row.querySelectorAll('button,input'))control.disabled=true;
+  const status=el('p',payload.choice==='rejected'?'正在拒绝操作…':'正在核对版本并继续任务…',row);
+  status.setAttribute('role','status');
+  let message;
+  try{
+    const result=await invoke('chat_respond',project,item.agent,JSON.stringify({id:item.id,...payload}));
+    message=result.rejected?'已拒绝，未执行该操作。':result.awaiting_input?'工序有问题等你答复，请打开该工序。':
+      result.resumable?'下一项操作需要确认。':(result.answer||'请查看工序回执').split('\n\n执行回执\n')[0];
+    if(project===selectedProject)await refreshDeliverables(project,result);
+  }catch(e){message=String(e);}
+  finally{
+    activeChatActions.delete(owner);
+    if(busy.refresh)await busy.refresh();
+  }
+  if(row.isConnected&&manager.open&&selectedProject===project)
+    await securityCenter('审批',false,displayStage(folders.get(project)?.data,item.agent)+' · '+message);
+}
 function resumeControl(row,project,item) {
   if(item.state==='pending'){
     el('small','批准后可从断点继续，不会自动发起请求。',row);
@@ -172,6 +216,11 @@ function resumeControl(row,project,item) {
     } catch(e){state.textContent=String(e);}
   };
 }
+function revealProject(folder){
+  if(!folder?.data||!folder.node.open)return;
+  folder.node.querySelector('summary')?.scrollIntoView({block:'start'});
+  folder.children.querySelector('button[aria-current=true]')?.scrollIntoView({block:'nearest'});
+}
 function select(project,stage='') {
   const changed=project!==selectedProject;
   if (changed||selectedStage!==stage) workbench.leave();
@@ -187,6 +236,7 @@ function select(project,stage='') {
       button.setAttribute('aria-current',String(name===project && button.dataset.stage===stage));
     }
   }
+  if(changed)revealProject(folders.get(project));
   render();
 }
 async function load(project) {
@@ -200,6 +250,7 @@ async function load(project) {
     data.stages=folder.data.stages;
     data.stage_revision=folder.data.stage_revision;
   }
+  const firstLoad=!folder.data;
   folder.data=data;folder.templates=templates;
   folder.children.replaceChildren();
   const lead=el('button','P0　项目主代理',folder.children);
@@ -212,7 +263,7 @@ async function load(project) {
     el('small',s.number,button);el('span',s.name+(s.scope==='logical_draft'?' · 草案':''),button);
     if(s.custom)el('em','自定义',button);
     const dot=el('i','',button);dot.className=s.status;
-    button.title=(s.name)+' · '+labels[s.status];
+    button.title=s.name+' · '+(s.engineering?.document?.handoff_to?documentLabel(s.engineering.document):labels[s.status]);
     button.setAttribute('aria-label',`${s.number} ${button.title}`);
     button.setAttribute('aria-current',String(project===selectedProject&&s.id===selectedStage));
     button.onclick=()=>select(project,s.id);
@@ -241,7 +292,14 @@ async function load(project) {
     try {const card=await invoke('add_stage',project,JSON.stringify({anchor:anchor.value,side:side.value,template:template.value}),input.value);await load(project);select(project,card.id);}
     catch(e){error(e);submit.disabled=false;}
   };
-  if(project===selectedProject)render();
+  if(project===selectedProject){
+    if(firstLoad)revealProject(folder);
+    if(listedDirectory?.project===project){
+      const {here,view,action}=listedDirectory;
+      paintListing(project,here,view,action);
+    }
+    render();
+  }
 }
 function addFolder(project) {
   if(folders.has(project))return folders.get(project);
@@ -353,27 +411,38 @@ async function schematicPreview(project,stage){
   }catch(e){if(body.isConnected)reportError(e);}
 }
 async function reviewDocument(project,stage){
-  const box=modal('人工评审 · '+project);
+  const box=modal((stage==='P0'?'核对调研和需求':'人工评审')+' · '+project);
   const current=()=>box.isConnected&&manager.open&&selectedProject===project;
   const message=el('p','正在核对工序、版本与依赖…',box);
   message.setAttribute('role','status');
   try{
     const view=await invoke('review_preview',project,stage);
     if(!current())return;
-    message.textContent=view.number+' · '+view.file+' · 本次只签认下面的文档，不批准制板。';
-    el('small','SHA-256 · '+view.artifact_sha256,box);
-    const content=el('pre',view.content,box);
-    content.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto';
-    content.tabIndex=0;
+    const joint=!!view.research;
+    if(stage==='P0'&&!joint)throw Error('缺少调研报告，请刷新项目后重新核对。');
+    message.textContent=joint?'对照调研结论与需求规格。一次签认对当前两份文档有效，任一文档修改后需重新核对。':
+      view.number+' · '+view.file+' · 本次只签认下面的文档，不批准制板。';
+    const pair=el('div','',box);pair.className=joint?'review-pair':'review-single';
+    function showDocument(title,file,digest,text){
+      const pane=el('section','',pair);
+      if(joint)el('h3',title,pane);
+      const content=el('pre',text,pane);content.tabIndex=0;content.setAttribute('aria-label',title);
+      const version=el('details','',pane);
+      el('summary',file+' · 查看版本',version);
+      el('small','SHA-256 · '+digest,version);
+    }
+    if(joint)showDocument(view.research.number+' 调研和可行性分析',view.research.file,view.research.sha256,view.research.content);
+    showDocument(view.number+(joint?' 需求规格':' '+view.file),view.file,view.artifact_sha256,view.content);
     if(view.previous)el('p','已有签认将单独留档，本次只对当前版本有效。',box);
     const reviewer=el('input','',box);
     reviewer.placeholder='评审人姓名';reviewer.maxLength=80;reviewer.autocomplete='off';
     reviewer.setAttribute('aria-label','评审人姓名');
-    const row=el('label','',el('p','',box));
+    const row=el('label','',el('p','',box));row.className='review-consent';
     const consent=el('input','',row);
     consent.type='checkbox';consent.autocomplete='off';consent.checked=false;
-    el('span','我已独立核对全文及依据，同意签认此版本并运行工序检查',row);
-    const submit=el('button','签认并检查',box);
+    el('span',joint?'我已核对两份全文和依据，同意签认当前调研报告与需求规格。此操作不批准制板。':
+      '我已独立核对全文及依据，同意签认此版本并运行工序检查',row);
+    const submit=el('button',joint?'一次签认两份文档':'签认并检查',box);submit.className='primary review-submit';
     submit.disabled=true;
     const result=el('p','',box);result.setAttribute('role','status');
     reviewer.oninput=()=>{consent.checked=false;submit.disabled=true;};
@@ -385,13 +454,94 @@ async function reviewDocument(project,stage){
       try{
         const state=await invoke('review_submit',project,stage,JSON.stringify({
           reviewer:reviewer.value.trim(),approved:true,revision:view.revision}));
-        result.textContent=state.status==='passed'?'本工序检查通过。后续工序仍需分别验收。':
+        result.textContent=state.status==='passed'?(joint?'调研和需求已签认，本工序检查通过。':'本工序检查通过。后续工序仍需分别验收。'):
           '签认已记录，工序未通过：'+(state.evidence?.error||state.requires?.join('、')||'请查看检查报告');
-      }catch(e){result.textContent=String(e)+' 请重新打开核对当前状态，勿重复提交。';}
+      }catch(e){
+        result.textContent=String(e)+' 请重新核对当前状态，勿重复提交。';
+        if(current())el('button','重新核对',box).onclick=()=>reviewDocument(project,stage);
+      }
       if(folders.has(project))await load(project).catch(error);
+      if(joint&&current()){
+        const stages=folders.get(project)?.data?.stages||[];
+        const next=stages.find(s=>s.engineering?.next_action);
+        if(next&&stages.find(s=>s.id===stage)?.engineering?.approval==='approved')
+          el('button','进入 '+next.number+' '+next.name,box).onclick=()=>{manager.close();select(project,next.id);};
+      }
     };
   }catch(e){if(current())message.textContent=String(e);}
 }
+function documentLabel(doc){
+  if(!doc)return '';
+  if(doc.status==='signed')return '已签认';
+  if(doc.status==='skipped')return '已跳过';
+  if(doc.handoff_to)return doc.joint_signed?'已随需求签认':doc.status==='handed_off'?'已交给需求确认':doc.status==='missing'?'待调研':'待核对报告';
+  if(doc.joint_file&&doc.status==='missing'&&doc.ready)return '调研报告已就绪';
+  if(doc.joint_file&&doc.status==='unsigned'&&doc.ready)return '待一起核对调研和需求';
+  if(!doc.ready)return '暂不可评审';
+  return {missing:'待准备正文',unsigned:'待人工评审',stale:'版本变化，需重新核对'}[doc.status]||'待核对';
+}
+
+function nextStage(head,project,stages){
+  const target=stages.find(item=>item.engineering?.next_action);
+  if(!target){
+    const missing=stages.find(item=>item.engineering?.blocked_by&&!stages.some(s=>s.id===item.engineering.blocked_by));
+    if(missing){
+      const section=el('div','',head);section.className='stage-next';
+      el('b','下一步',section);
+      el('span',missing.engineering.reasons[0],section);
+      el('button','打开回收站',section).onclick=()=>$('#trash').click();
+    }
+    return;
+  }
+  const {next_action:action,document:doc}=target.engineering;
+  const review=action.action==='human_review';
+  const section=el('div','',head);section.className='stage-next';
+  el('b','下一步',section);
+  const content=el('span','',section);
+  el('span',target.number+' '+target.name,content);
+  const detail=doc?.hint?doc.hint:doc?.handoff_to||doc?.joint_file?
+    (doc.status==='stale'?'文档已变化，请重新核对两份全文。':action.hint):review?(doc?.status==='stale'?'版本已变化，请重新核对 ':'请核对正文 ')+action.file:
+    doc?'准备正文 '+doc.file:action.missing?.length?'待准备 '+action.missing[0]:'核对工序输入和检查结果';
+  el('small',detail,content);
+  const open=el('button',review?(doc?.joint_file?'核对调研和需求':'查看全文与签认'):
+    action.action==='clarify_requirements'?'汇总调研并提问':doc?.handoff_to&&doc.status==='missing'?'开始调研':'进入工序',section);
+  open.setAttribute('aria-label',open.textContent+' · '+target.number+' '+target.name);
+  if(doc?.handoff_to)open.title='把输入框里的项目想法带到调研工序，核对后由你发送';
+  open.onclick=()=>review?reviewDocument(project,target.id):enterDocument(project,target);
+}
+
+function enterDocument(project,target){
+  const doc=target.engineering?.document;
+  const idea=doc?.handoff_to&&selectedProject===project&&!selectedStage?$('.chat-composer textarea')?.value.trim():'';
+  select(project,target.id);
+  if(doc?.joint_file||doc?.handoff_to)prepareDocument(project,target.id,doc,idea);
+}
+
+function prepareDocument(project,stage,doc,idea=''){
+  if(selectedProject!==project||selectedStage!==stage||(!doc.ready&&!doc.handoff_to)||doc.status!=='missing')return;
+  const field=$('.chat-composer textarea');
+  if(!field)return;
+  if(!field.value){
+    const brief='请先调研并分析可行性，保存报告，列出方案、风险和需要我决定的问题。\n'+(idea||'我想做');
+    field.value=doc.handoff_to?(brief.length>field.maxLength?idea:brief):
+      doc.joint_file?'请汇总调研结果，讲清可行性、方案取舍和风险，把需要我决定的问题一起问我。收到答复后整理并保存需求规格。':
+      '请根据项目已有资料起草「'+doc.name+'」（'+doc.file+'）。先核对已有内容，缺少关键条件时一起问我。未核实的信息请标成待确认。';
+    field.oninput();
+  }
+  field.focus();
+}
+
+function pendingDocumentAction(row,kind,label){
+  const btn=el('button',label,row);btn.className='primary stage-pending-'+kind;
+  btn.onclick=()=>{
+    const panel=$('#content .chat-actions .chat-action[data-kind='+kind+']');
+    if(!panel)return;
+    panel.tabIndex=-1;
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:'nearest'});
+  };
+}
+
 function stageHead(center,project,stage,data,s){
   const head=el('section','',center);head.className='stage-head';
   const row=el('div','',head);row.className='stage-row';
@@ -404,40 +554,75 @@ function stageHead(center,project,stage,data,s){
     el('button','决策台账',tools).onclick=()=>showDecisions(data);
     el('button','检查报告',tools).onclick=showProof;
     menu(row,'⋯',[['删除项目',()=>confirmArchive(project,'',project),true]],'更多项目操作');
+    nextStage(head,project,data.stages);
     return;
   }
-  badge(row,labels[s.status],s.status,'工序检查');
+  const doc=s.engineering?.document;
+  const intake=doc?.handoff_to||doc?.joint_file;
+  badge(row,intake?documentLabel(doc):labels[s.status],s.status,intake?'':'工序检查');
   const index=data.stages.indexOf(s);
   const previous=data.stages.slice(0,index).reverse().find(item=>item.status!=='skipped');
   const next=data.stages.slice(index+1).find(item=>item.status!=='skipped');
+  const handoff=doc?.status==='handed_off'&&data.stages.find(item=>item.id===doc.handoff_to&&item.engineering?.next_action);
   const nav=el('div','',row);nav.className='stage-nav';
   for(const [label,target,back] of [['上一工序',previous,true],['下一工序',next,false]]){
-    const text=target?(back?`‹ ${target.number} ${target.name}`:`${target.number} ${target.name} ›`):(back?'‹ 无':'无 ›');
+    if(!target||(!back&&target===handoff))continue;
+    const text=back?`‹ ${target.number} ${target.name}`:`${target.number} ${target.name} ›`;
     const button=el('button',text,nav);
-    button.title=target?`${label} · ${displayStage(data,target.id)}`:label;
+    button.title=`${label} · ${displayStage(data,target.id)}`;
     button.setAttribute('aria-label',button.title);
-    button.disabled=!target;
-    if(target)button.onclick=()=>select(project,target.id);
+    button.onclick=()=>select(project,target.id);
   }
-  const run=el('button','运行 '+s.number,row);run.className='primary stage-run';run.disabled=s.status==='skipped';
-  run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);if(selectedProject===project&&selectedStage===stage)switchPanel('proof');await load(project);}catch(e){error(e);run.disabled=false;}};
+  if((doc?.ready||doc?.handoff_to)&&doc.status==='missing'){
+    const draft=el('button',doc.handoff_to?'填写项目想法':doc.joint_file?'汇总调研并提问':'填写起草请求',row);draft.className='primary stage-draft';
+    draft.title='在输入框准备一条可编辑的消息，核对后由你发送';
+    draft.onclick=()=>prepareDocument(project,stage,doc);
+    if(intake){
+      row.classList.add('stage-intake');
+      pendingDocumentAction(row,'question','查看待答问题');
+      pendingDocumentAction(row,'approval','查看待处理操作');
+    }
+  }
+  let run;
+  if(doc?.handoff_to){
+    if(handoff){
+      const go=el('button','进入 '+handoff.number+' 需求确认',row);go.className='primary stage-handoff';
+      go.onclick=()=>enterDocument(project,handoff);
+    }
+  }else if(doc?.joint_file){
+    if(s.engineering.next_action?.action==='human_review'){
+      const joint=el('button','核对调研和需求',row);joint.className='primary stage-joint';
+      joint.onclick=()=>reviewDocument(project,s.id);
+    }
+  }else{
+    run=el('button','运行 '+s.number+' 检查',row);
+    run.className=doc?.ready?'stage-run':'primary stage-run';run.disabled=s.status==='skipped';
+    run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);if(selectedProject===project&&selectedStage===stage)switchPanel('proof');await load(project);}catch(e){error(e);run.disabled=false;}};
+  }
   menu(row,'⋯',[['编辑工序',()=>editStage(project,stage)],
     [s.custom?'删除工序':'停用内置工序',()=>confirmArchive(project,stage,displayStage(data,stage),!s.custom),true]],'更多工序操作');
   const meta=el('p','',head);meta.className='stage-meta';
   const check=s.engineering;
   if(check){
     const proof={PASS:'同版通过',FAIL:'检查失败',BLOCKED:'受阻',UNVERIFIED:'未核验'}[check.verification];
-    const approval={approved:'已签认',pending:'待签认'}[check.approval];
-    el('span',[proof,approval].filter(Boolean).join(' · '),meta);
-    if(check.reasons.length&&s.id!=='P4'&&s.status!=='skipped'){
+    const approval=documentLabel(check.document)||{approved:'已签认',pending:'待签认'}[check.approval];
+    if(!intake)el('span',[proof,approval].filter(Boolean).join(' · '),meta);
+    const preparing=intake&&s.status==='pending'&&check.next_action&&!doc.hint;
+    if(check.reasons.length&&!preparing&&s.id!=='P4'&&s.status!=='skipped'){
       const detail=el('details','',head);
       el('summary',check.reasons[0],detail);
       for(const reason of check.reasons.slice(1))el('p',reason,detail);
-      if(check.blocked_by)el('button','查看上游工序',detail).onclick=()=>select(project,check.blocked_by);
+      if(check.blocked_by){
+        if(data.stages.some(item=>item.id===check.blocked_by))
+          el('button','查看上游工序',detail).onclick=()=>select(project,check.blocked_by);
+        else el('button','打开回收站',detail).onclick=()=>$('#trash').click();
+      }
     }
   }
-  if(['P0','P1','P2','P3'].includes(s.id)&&!['skipped','passed'].includes(s.status)){
-    const review=el('button','人工评审',meta);review.className='link';
+  if(check?.document?.ready&&!doc.joint_file&&!doc.handoff_to){
+    const missing=check.document.status==='missing';
+    const review=el('button',missing?'已有正文？核对文件':'人工评审',meta);review.className='link';
+    review.title='打开 '+check.document.file+' 全文，核对后可由评审人签认';
     review.onclick=()=>reviewDocument(project,s.id);
   }
   if(s.id==='P4' && !s.custom && s.status!=='skipped'){
@@ -479,8 +664,16 @@ function stageHead(center,project,stage,data,s){
   }
   if(s.scope==='logical_draft')el('span','逻辑草案 · 仅供器件预审',meta);
   if(s.scope==='engineering_schematic')el('span','真实器件与焊盘核对 · 未授权制造',meta);
-  if(s.requires)el('span','前置 '+s.requires.map(k=>displayStage(data,k)).join('、'),meta);
-  el('span','检查输入 '+(s.rule.files.join('、')||'无'),meta);
+  const requires=(s.requires||[]).filter(k=>k!==doc?.signoff);
+  if(requires.length)el('span','前置 '+requires.map(k=>displayStage(data,k)).join('、'),meta);
+  if(intake&&s.status==='skipped')el('span','此工序已跳过。',meta);
+  else if(intake&&doc.hint)el('span',doc.hint,meta);
+  else if(doc?.handoff_to&&!doc.joint_signed)el('span','调研报告直接交给需求确认，无需单独签认。',meta);
+  else if(doc?.joint_file&&doc.ready)el('span',doc.status==='missing'?'回答影响方案的关键问题后，核对调研报告和需求规格。':'核对两份全文，确认无误后一次签认。',meta);
+  else if(intake&&s.status==='passed')el('span','两份文档已一起签认。',meta);
+  else if(intake)el('span','请先核对上游工序。',meta);
+  else if(doc)el('span','正文 '+doc.file+' · 签认记录由系统生成',meta);
+  else el('span','检查输入 '+(s.rule.files.join('、')||'无'),meta);
   if(s.evidence||Object.keys(s.artifacts||{}).length){
     const link=el('button','查看证据',meta);link.className='link';
     link.onclick=showProof;
@@ -523,9 +716,10 @@ function engineeringProgress(parent, project, stage) {
       }
       for(const warning of view.review_warnings)el('p',warning,body);
       if(view.next_check)el('p','下一项检查 · '+view.next_check,body);
+      if(view.next_action?.action==='recheck'&&view.next_action.hint)el('p',view.next_action.hint,body);
       if(view.next_action?.action==='human_review'){
         const owner=view.stages.find(s=>s.number===view.next_action.stage);
-        if(owner)el('button',owner.number+' 人工评审 · '+view.next_action.file,body)
+        if(owner)el('button',owner.number+(view.next_action.joint_file?' 核对调研和需求':' 人工评审 · '+view.next_action.file),body)
           .onclick=()=>reviewDocument(project,owner.key);
       }
       for(const item of view.stages){
@@ -534,13 +728,17 @@ function engineeringProgress(parent, project, stage) {
         row.open=!!stage || item.number===view.next_check;
         const title=el('summary',item.number+' '+item.name+' ',row);
         badge(title,text[item.verification],item.verification,'工序复核');
-        const approval=item.approval==='pending'?'待签认':text[item.approval];
-        el('p',[text[item.execution],approval,text[item.evidence]].join(' · '),row);
+        const approval=documentLabel(item.document)||(item.approval==='pending'?'待签认':text[item.approval]);
+        const evidence=item.document?.status==='unsigned'&&item.evidence==='missing'?'签认后核验':text[item.evidence];
+        el('p',[text[item.execution],approval,evidence].join(' · '),row);
         if(item.revision)el('small',item.scope+' · '+item.revision.slice(0,10),row);
         const upstream=view.stages.find(s=>s.key===item.blocked_by);
         if(upstream)el('p','前置未通过 · '+upstream.number+' '+upstream.name,row);
         if(item.explore)el('p','可在副本上预研，仍需单独授权',row);
-        for(const [label,values] of [['缺失',item.missing],['变化',item.changed],['依赖',item.requires]]){
+        const inputs=values=>values.filter(path=>path!==item.document?.signoff);
+        if(item.document?.status==='unsigned'&&item.document.ready)
+          el('p','请由评审人核对全文，签认记录将自动生成。',row);
+        for(const [label,values] of [['缺失',inputs(item.missing)],['变化',item.changed],['依赖',inputs(item.requires)]]){
           if(values.length)el('p',label+' · '+values.join('、'),row);
         }
       }
@@ -748,7 +946,8 @@ function render() {
       const entry=el('details','',proof);
       badge(el('summary',`${item.number} ${item.name}`,entry),labels[item.status],item.status,item.evidence?'工序检查':'');
       entry.open=Boolean(stage);
-      if(item.requires)el('p','前置：'+item.requires.map(id=>displayStage(data,id)).join('、'),entry);
+      const needed=(item.requires||[]).filter(id=>id!==item.engineering?.document?.signoff);
+      if(needed.length)el('p','前置 '+needed.map(id=>displayStage(data,id)).join('、'),entry);
       if(item.evidence){
         const ev=item.evidence;
         if(ev.error)el('p',ev.error,entry);

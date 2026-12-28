@@ -185,11 +185,18 @@ def summarize(name,result) -> ToolResult:
         return _compact({k:result[k][:3] if isinstance(result.get(k),list) else result[k]
                          for k in keys if k in result},name)
     if name=='engineering_progress':
+        from reda.pipeline.progress import required_inputs
+        def issue(row):
+            item = {k:row[k] for k in ('number','verification','evidence','missing','changed')}
+            if doc := row.get('document'):
+                # A missing desktop signature is not an assignment for a worker.
+                item['missing'] = required_inputs(row)
+                item['document_status'] = doc['status']
+            return item
         return {**{k:v for k,v in result.items() if k!='stages'},
                 'passed':[r['number'] for r in result['stages'] if r['verification']=='PASS'],
                 'signed':[r['number'] for r in result['stages'] if r['verification']=='PASS' and r.get('approval')=='approved'],
-                'issues':[{k:r[k] for k in ('number','verification','evidence','missing','changed')}
-                          for r in result['stages'] if r['ready'] or r['verification'] in ('BLOCKED','FAIL')][:4]}
+                'issues':[issue(r) for r in result['stages'] if r['ready'] or r['verification'] in ('BLOCKED','FAIL')][:4]}
     if name in ('workflow_plan','workflow_propose'):
         criteria = result['acceptance']
         plan = dict(criteria=[c['id'] for c in criteria['criteria']],ready=result['execution_plan']['ready'],
@@ -323,8 +330,20 @@ def operation_index(steps):
     return rows
 
 
-def _brief(step):
+def model_result(step):
+    """Keep raw evidence on disk but never assign a desktop sign-off to a worker."""
     value = _public_questions(step['result'])
+    if step.get('tool') in ('delegate','followup_task') and isinstance(value,dict):
+        delivery = value.get('delivery') or {}
+        doc = delivery.get('document') or {}
+        if doc.get('signoff') and doc['signoff'] in delivery.get('missing',[]):
+            inputs = [p for p in delivery['missing'] if p!=doc['signoff']]
+            return dict(value,delivery=dict(delivery,missing=inputs))
+    return value
+
+
+def _brief(step):
+    value = model_result(step)
     if _has_followups(value,step['tool']):
         return _followup_summary(value,_BRIEF_LIMIT)
     if isinstance(value,dict) and value.get('query_id') and len(json.dumps(value,ensure_ascii=False))>_BRIEF_LIMIT:
@@ -333,7 +352,8 @@ def _brief(step):
             return preview(value,value['query_id'],_BRIEF_LIMIT)
         return dict(abridged=True,**{k:value[k] for k in ('query_id','status','partial','reason','untrusted',
                     'snapshot','revision','sha256','next_offset','authorized','unique','timed_out','external_status',
-                    'external_attempted','counts','release','production','unresolved','detail_limited') if k in value})
+                    'external_attempted','external_source','attempts','skipped','counts','release','production',
+                    'unresolved','detail_limited') if k in value})
     if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>_BRIEF_LIMIT:
         keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',
                 'batch','next_check','trial_review','production','sample','counts','release','reason','untrusted')
@@ -362,7 +382,7 @@ def _brief(step):
 
 
 def _model_wire(wire,steps):
-    # Only scrub question bindings in recent batches. Keep all calls paired.
+    # Scrub machine-only details even in recent batches. Keep all calls paired.
     output = list(wire)
     batches = 0
     index = len(steps)
@@ -373,7 +393,7 @@ def _model_wire(wire,steps):
         else:
             index -= 1
             step = steps[index]
-            brief = _brief(step) if batches>=2 else _public_questions(step['result'])
+            brief = _brief(step) if batches>=2 else model_result(step)
             if brief is not step['result']:
                 output[i] = dict(message,content=json.dumps(brief,ensure_ascii=False,separators=(',',':')))
     return output

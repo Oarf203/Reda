@@ -156,6 +156,7 @@ class Handoff(unittest.TestCase):
             self.assertEqual(result['reason'],'drawing_conflict')
 
     def test_signed_only_by_explicit_desktop_action(self):
+        self.publish('P1','REF','调研草稿')
         self.publish()
         self.assertEqual(stages.run(self.root,'P0')['status'],'failed')
         view = self.call('review_preview','P0')
@@ -168,12 +169,12 @@ class Handoff(unittest.TestCase):
                 self.call('review_submit','P0',**{**args,**change})
         self.assertFalse((self.root/'reviews/P0.json').exists())
         self.assertEqual(self.call('review_submit','P0',**args)['status'],'passed')
-        self.assertEqual(progress.report(self.root)['next_check'],'P2')
+        self.assertEqual(progress.report(self.root)['next_check'],'P3')
         self.assertFalse(progress.report(self.root)['authorized'])
         with self.assertRaises(ValueError):
             self.call('review_submit','P0',**args)
         self.publish('P0','REQ2','增加一路')
-        self.assertEqual(progress.report(self.root)['next_check'],'P1')
+        self.assertEqual(progress.report(self.root)['next_check'],'P2')
         with self.assertRaises(ValueError):
             self.call('review_submit','P0',**args)
         self.assertNotEqual(stages.run(self.root,'P0')['status'],'passed')

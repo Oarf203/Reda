@@ -1,9 +1,11 @@
 """Short-lived, user-initiated continuations. Never trust a project to mint one."""
 from contextlib import ExitStack, closing
 import json
+import sqlite3
 import time
 
 from reda.core import security
+from reda.core.database import session as db_session
 from reda.core.digest import policy_digest
 from reda.core.preferences import preferences
 from reda.pipeline import stages, shared
@@ -38,18 +40,6 @@ def _install(db):
                (int(time.time()),int(time.time())))
 
 
-def annotate(project, approvals):
-    if not approvals:
-        return
-    with security.database() as db:
-        _install(db)
-        ids = {r[0] for r in db.execute("""SELECT id FROM continuations JOIN approvals USING(id)
-                    WHERE project=?""",(security.key(project),))}
-    for item in approvals:
-        if item['id'] in ids:
-            item['resumable'] = True
-
-
 def _inputs(project, stage):
     from .batches import signature
     files = signature(project,stage) if stage!='project' else stages.catalog.directory(project)
@@ -62,6 +52,21 @@ def _route_digest(route,config=None):
     profile = config.get('profiles',{}).get(route)
     fallback = (profile or {}).get('fallback')
     return policy_digest([route,profile,config.get('profiles',{}).get(fallback)])
+
+
+def same_route(thread,state):
+    """A profile may still exist after the project or agent switched to another one."""
+    from .profiles import assignment
+    config = providers.settings()
+    if _route_digest(state['route'],config)!=state['model_digest']:
+        return False
+    if state['job']:
+        return True  # The queue pins and verifies its own provider.
+    refs = dict(thread.execute("SELECT scope,profile FROM agents WHERE scope IN ('project',?)",(state['stage'],)))
+    _,effective,missing = assignment(config,refs,state['stage'])
+    payload = state['payload']
+    return ((not missing or 'once' in payload) and payload.get('provider',effective)==effective
+            and payload.get('once',effective)==state['route'])
 
 
 def save(project, stage, paused, snapshot, route, payload, history, segment, last, job_id, dispatch_id=None,
@@ -192,8 +197,9 @@ def pending_approval(db,project,stage,identifier,digest,*,choice='once'):
     return row[0]
 
 
-def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,choice='once'):
-    if choice not in ('once','task') or (choice=='task' and not decision):
+def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,choice='once',team=None):
+    if (choice not in ('once','task') or (choice=='task' and not decision)
+            or (team is not None and (stage!='project' or choice!='task' or answers is not None))):
         raise ValueError('审批范围无效')
     from reda.ops.workspace import EngineeringSnapshot
     if security.ACTIVE.get() is not None and (answers is not None or decision):
@@ -222,7 +228,9 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
             if (segments.current(db,stage)['number']!=state['segment'] or
                     (answers is None and last!=state['last'])):
                 raise ValueError('对话已有新消息或换段，请先核对已执行步骤')
-        if _inputs(project,stage)!=state['inputs'] or _route_digest(state['route'])!=state['model_digest']:
+            if not same_route(db,state):
+                raise ValueError('工序输入或模型已变化，不能沿用旧断点续跑')
+        if _inputs(project,stage)!=state['inputs']:
             raise ValueError('工序输入或模型已变化，不能沿用旧断点续跑')
         if not state['job'] and stage in ('project','P4','P5') and 'current_draft' in state['frame']['context']:
             from reda.schematic import draft
@@ -245,10 +253,24 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
         # Claim before any side effects; never automatically unlock after an
         # ambiguous failure. The original gate still consumes the actual grant.
         def claim():
-            with security.database() as db:
+            with ExitStack() as claim_stack:
+                if not state['job']:
+                    # The agent lease has now been acquired. Another turn could
+                    # have committed after the first checks and before the lease.
+                    thread = claim_stack.enter_context(db_session(
+                        project/'.pipeline/conversations.sqlite3',readonly=True,timeout=1))
+                    thread.row_factory = sqlite3.Row
+                    last = thread.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
+                    if (last!=state['last'] or segments.current(thread,stage)['number']!=state['segment']
+                            or not same_route(thread,state)):
+                        raise ValueError('对话或模型已变化，请重新核对')
+                db = claim_stack.enter_context(security.database())
                 if raw!=load(db):
                     raise ValueError('任务已变化')
                 if decision:
+                    if team is not None:
+                        from .team_consent import issue
+                        issue(db,project,thread,identifier,state,team)
                     db.execute("UPDATE approvals SET state=? WHERE id=? AND state='pending'",(choice,identifier))
                     security.log(db,security.key(project),stage,'security_decide',identifier,choice)
                 if state['job']:

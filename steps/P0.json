@@ -1,7 +1,9 @@
 {
   "id": "P0",
-  "name": "Requirements",
-  "requires": [],
+  "name": "Requirements confirmation",
+  "requires": [
+    "P1"
+  ],
   "rule": {
     "kind": "review",
     "files": [

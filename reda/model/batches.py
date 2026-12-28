@@ -69,6 +69,9 @@ def submit(project, tasks, directory, enqueue, batch=None):
             or any(k not in directory or not isinstance(t,str) or not 0<len(t.strip())<=8000
                    for k,t in tasks.items())):
         raise InvalidArguments('需要 2 到 4 个不同工序编号和任务')
+    from .review_status import validate_assignment
+    for task in tasks.values():
+        validate_assignment(task,directory)
     batch = batch_name(batch)
     items = []
     for number, task in tasks.items():

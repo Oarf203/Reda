@@ -116,6 +116,30 @@ def _check_basis(dependencies, opened, heads, refs, changes):
             raise InputChanged(f'{stage} 的共享引用或待复核项已变化，请重新查询并核对变更。',stage=stage)
 
 
+def _read_basis(path, dependencies):
+    with db_session(path, readonly=True) as db:
+        db.row_factory = sqlite3.Row
+        db.execute('BEGIN')
+        heads = dict(db.execute('SELECT key,max(version) FROM records GROUP BY key'))
+        refs = db.execute('SELECT stage,key,version FROM refs').fetchall() if dependencies else []
+        return heads, refs, _changes(db,summary=True) if dependencies else []
+
+
+def current_inputs(project, stage):
+    """Read a consistent input revision without creating or migrating a database."""
+    path = shared_drafts.database_path(project)
+    if not path.exists():
+        return {}, []
+    try:
+        return _versions(stage,*_read_basis(path,True))
+    except (sqlite3.Error,KeyError) as exc:
+        raise InputChanged('共享输入已无法核对，请刷新项目后重新查询。') from exc
+
+
+def pending_review(project, stage):
+    return bool(current_inputs(project,stage)[1])
+
+
 def check_inputs(project, dependencies, opened):
     """Read one consistent snapshot without taking the writer lock during inference."""
     if not (dependencies or opened):
@@ -124,12 +148,7 @@ def check_inputs(project, dependencies, opened):
     if not path.exists() and not opened and not any(v or p for v,p in dependencies.values()):
         return
     try:
-        with db_session(path, readonly=True) as db:
-            db.row_factory = sqlite3.Row
-            db.execute('BEGIN')
-            heads = dict(db.execute('SELECT key,max(version) FROM records GROUP BY key'))
-            refs = db.execute('SELECT stage,key,version FROM refs').fetchall() if dependencies else []
-            _check_basis(dependencies,opened,heads,refs,_changes(db,summary=True) if dependencies else [])
+        _check_basis(dependencies,opened,*_read_basis(path,dependencies))
     except (sqlite3.Error,KeyError) as exc:
         raise InputChanged('共享输入已无法核对，请刷新项目后重新查询。') from exc
 
@@ -218,7 +237,7 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
                 raise ValueError('记录版本已变化，请刷新')
             evidence=text(args,'evidence')
             if action=='cite_record':
-                if head['owner']==stage: raise ValueError('不能引用本工序自己的输出')
+                if head['owner']==stage: raise InvalidArguments('不能引用本工序自己的输出。查看正文用 lookup_record，修改已有记录用 request_change')
                 if not any((r['stage'],r['key'])==(stage,key) for r in refs):
                     path = shared_graph.cycle(shared_graph.graph(heads,refs),stage,key,head['owner'])
                     if path:

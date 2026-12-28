@@ -72,12 +72,12 @@ class OrdinaryUserFlowTests(unittest.TestCase):
         self.assertEqual(self.deliverables(), {})
 
         # 1. The user asks the master agent to continue RVP-02. It plans, then hands the
-        #    requirement to the 需求规格 stage (display P1); the stage write needs approval.
+        #    requirement to the 需求确认 stage (display P2); the stage write needs approval.
         question = ('继续实现 RVP-02：四线风扇测速板，USB-C 5V 受电，3V3 稳压，MCU，'
                     '双 NTC 测温，四线风扇 PWM 调速和 TACH 测速。先整理需求和验收项。')
         plan = self.tool('workflow_plan',
                          text='USB-C 5V 受电，3.3V 稳压，MCU，双 NTC 测温，四线风扇 PWM 调速和 TACH 测速')
-        delegate = self.tool('delegate', stage='P1', task='整理并保存 RVP-02 需求与验收项')
+        delegate = self.tool('delegate', stage='P2', task='整理并保存 RVP-02 需求与验收项')
         publish = self.tool('publish_record', key='REQ-RVP02',
                             value='RVP-02 四线风扇测速板：USB-C 5V 受电、3V3 稳压、MCU、双 NTC、四线风扇 PWM/TACH',
                             evidence='用户输入')
@@ -107,7 +107,7 @@ class OrdinaryUserFlowTests(unittest.TestCase):
         record, = self.call('shared_status', 'project')['records']
         self.assertEqual((record['key'], record['owner'], record['version']), ('REQ-RVP02', 'P0', 1))
         draft = self.deliverables()['spec.md']
-        self.assertEqual((draft['stage'], draft['status'], draft['title']), ('P0', 'draft', '需求规格'))
+        self.assertEqual((draft['stage'], draft['status'], draft['title']), ('P0', 'draft', '需求确认'))
         self.assertIn('未签核', (self.project/'spec.md').read_text(encoding='utf8'))
 
         # 2. In the 需求规格 conversation the user records the E01/F01 limits. The same
@@ -129,7 +129,7 @@ class OrdinaryUserFlowTests(unittest.TestCase):
         self.assertEqual([p for p in self.deliverables() if p.endswith('.md')], ['spec.md'])
 
         # 3. The user asks the master to schedule two read-only stage analyses.
-        tasks = json.dumps({'P2': '核对 RVP-02 的 USB-C 5V 受电与 3V3 稳压参考',
+        tasks = json.dumps({'P1': '核对 RVP-02 的 USB-C 5V 受电与 3V3 稳压参考',
                             'P3': '核对 RVP-02 五页架构、双 NTC 与风扇 PWM/TACH 引脚意图'}, ensure_ascii=False)
         schedule = self.tool('schedule_stages', tasks=tasks, batch='rvp02-a')
         with patch.object(jobs.subprocess, 'Popen'), \
@@ -140,9 +140,9 @@ class OrdinaryUserFlowTests(unittest.TestCase):
         dispatched = result['steps'][0]['result']
         self.assertEqual((dispatched['scope'], dispatched['state'], dispatched['authorized']),
                          ('analysis', 'queued', False))
-        self.assertEqual(dispatched['layers'], [['P2', 'P3']])
+        self.assertEqual(dispatched['layers'], [['P1', 'P3']])
         self.assertEqual([(i['number'], i['target'], i['status']) for i in dispatched['items']],
-                         [('P2', 'P1', 'queued'), ('P3', 'P2', 'queued')])
+                         [('P1', 'P1', 'queued'), ('P3', 'P2', 'queued')])
         rows = self.call('jobs', 'project')
         self.assertEqual(sorted(r['target'] for r in rows), ['P1', 'P2'])
         self.assertTrue(all(r['state'] == 'queued' and r['delivered'] is None for r in rows))
@@ -187,13 +187,13 @@ class OrdinaryUserFlowTests(unittest.TestCase):
         self.assertEqual(thread['segment']['number'], 1)
         self.assertEqual(len(thread['turns']), 3)
         last = thread['turns'][-1]['id']
-        self.call('handoff', 'project', number=1, last=last, next='继续核对 RVP-02 的 P2/P3 只读分析回执')
-        with self.model('继续核对 RVP-02 的 P2/P3 回执。'):
+        self.call('handoff', 'project', number=1, last=last, next='继续核对 RVP-02 的 P1/P3 只读分析回执')
+        with self.model('继续核对 RVP-02 的 P1/P3 回执。'):
             self.call('ask', question='继续 RVP-02 的只读分析。')
         thread = self.call('thread', 'project')
         self.assertEqual(thread['segment']['number'], 2)
         self.assertEqual(json.loads(thread['segment']['handoff'])['next'],
-                         '继续核对 RVP-02 的 P2/P3 只读分析回执')
+                         '继续核对 RVP-02 的 P1/P3 只读分析回执')
         self.assertEqual(len(thread['turns']), 1)
         archive = self.call('archive', 'project', number=1)
         self.assertEqual(archive['number'], 1)

@@ -1,14 +1,11 @@
 {
   "id": "P1",
-  "name": "References",
-  "requires": [
-    "P0"
-  ],
+  "name": "Research and feasibility analysis",
+  "requires": [],
   "rule": {
-    "kind": "review",
+    "kind": "handoff",
     "files": [
-      "refs/refs.md",
-      "reviews/P1.json"
+      "refs/refs.md"
     ]
   }
 }

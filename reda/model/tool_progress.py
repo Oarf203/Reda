@@ -46,6 +46,9 @@ class Progress:
             if isinstance(reason,str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,47}',reason):
                 info['reuse_reason'] = reason
         result = step['result']
+        if step['tool']=='engineering_search' and step['status']=='completed' and isinstance(result,dict):
+            info['search'] = {k:result[k] for k in ('reason','external_status','external_source','attempts','skipped')
+                              if k in result}
         if step['tool'] in ('board_query','read_input') and step['status']!='error':
             info['more'] = bool(result.get('next'))
             if step['tool']=='read_input':

@@ -194,7 +194,7 @@ $('#edit-scheme').onclick = () => modelAction($('#edit-scheme'), async () => {
   $('#scheme-review').hidden = !scheme.needs_review;
   const routes = $('#scheme-routes'); routes.replaceChildren();
   for (const [i, name] of ['项目主代理', ...names].entries()) {
-    const scope = i === 0 ? 'project' : `P${i-1}`;
+    const scope = i === 0 ? 'project' : builtinStageKeys[i-1];
     const select = el('select','',el('label',`P${i} ${name}`,routes));
     select.name = scope;
     el('option', i ? '跟随项目主代理' : '请选择项目模型', select).value = '';

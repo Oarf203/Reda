@@ -16,8 +16,8 @@ class Coordination(TestCase):
     thread = fixtures.Dialogue.thread
 
     def test_no_synchronous_race_with_queued_worker(self):
-        self.http.side_effect = [fixtures.call('delegate_background',dict(stage='P1',task='起草')),
-            fixtures.call('delegate',dict(stage='P1',task='整理并保存')),message('稍后再看'),message('不应执行')]
+        self.http.side_effect = [fixtures.call('delegate_background',dict(stage='P2',task='起草')),
+            fixtures.call('delegate',dict(stage='P2',task='整理并保存')),message('稍后再看'),message('不应执行')]
         with patch.object(jobs,'_launch'):
             reply = self.ask()
         first,second = reply['steps']
@@ -40,7 +40,7 @@ class Coordination(TestCase):
     def test_live_result_and_group_usage(self):
         def step(*a,**kw):
             if self.http.call_count==1:
-                return fixtures.call('delegate_background',dict(stage='P2',task='核对'))
+                return fixtures.call('delegate_background',dict(stage='P1',task='核对'))
             if self.http.call_count==2:
                 jobs.run(self.project,jobs.manage(self.project,'jobs')[0]['id'])
                 return fixtures.call('engineering_progress',{})
@@ -57,7 +57,7 @@ class Coordination(TestCase):
 
     def test_partial_delivery_is_visible_and_not_passed(self):
         dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto',rules={})))
-        self.http.side_effect=[fixtures.call('delegate',dict(stage='P1',task='整理')),message(SAVE),
+        self.http.side_effect=[fixtures.call('delegate',dict(stage='P2',task='整理')),message(SAVE),
                                message('我已读取 fake.txt'),message('结束')]
         reply=self.ask()
         self.assertTrue((self.project/'spec.md').is_file())
@@ -67,6 +67,8 @@ class Coordination(TestCase):
         self.assertNotEqual(step['result']['delivery']['verification'],'PASS')
 
     def sign(self):
+        (self.project/'refs').mkdir()
+        (self.project/'refs/refs.md').write_text('test analysis',encoding='utf8')
         (self.project/'spec.md').write_text('test requirement',encoding='utf-8')
         view=dashboard('review_preview','trial','P0')
         approval=dict(approved=True,reviewer='Test reviewer',revision=view['revision'])
@@ -74,15 +76,15 @@ class Coordination(TestCase):
 
     def test_signed_evidence_and_stale_change(self):
         self.sign()
-        self.assertTrue(dashboard('view','trial')['deliverables'][0]['signed'])
+        self.assertTrue(next(d['signed'] for d in dashboard('view','trial')['deliverables'] if d['stage']=='P0'))
         self.http.side_effect=[fixtures.call('engineering_progress',{}),fixtures.call('engineering_progress',{}),
                                message('当前需重新检查')]
         result=self.ask(text='已经确认')
         self.assertIn('已签认',result['answer'])
-        self.assertIn('refs/refs.md',result['answer'])
+        self.assertIn('arch.md',result['answer'])
         self.assertEqual(self.http.call_count,1)
         (self.project/'spec.md').write_text('changed',encoding='utf8')
-        self.assertFalse(dashboard('view','trial')['deliverables'][0]['signed'])
+        self.assertFalse(next(d['signed'] for d in dashboard('view','trial')['deliverables'] if d['stage']=='P0'))
         changed=self.ask(text='已经确认')
         self.assertEqual(changed['steps'][0]['result']['signed'],[])
         self.assertNotIn('已签认',changed['answer'])
@@ -92,7 +94,7 @@ class Coordination(TestCase):
         self.http.side_effect=[fixtures.call('engineering_progress',{}),message('spec.md 已在上轮保存，本轮只做核对。'),
                                message('我已保存 fake.txt')]
         reply=self.ask()
-        self.assertIn('P1 当前版本已签认',reply['answer'])
+        self.assertIn('P2 当前版本已签认',reply['answer'])
         self.assertNotIn('保存',reply['observed'])
         self.assertEqual(self.ask()['reason'],'missing_receipt')
 
@@ -101,20 +103,21 @@ class Coordination(TestCase):
         reply=self.ask()
         self.assertEqual(self.http.call_count,3)
         self.assertEqual([r.get('reused_from') for r in reply['steps']],[None,1,1])
-        self.assertIn('spec.md',reply['answer'])
+        self.assertIn('refs/refs.md',reply['answer'])
         def changes(*a,**k):
             if self.http.call_count==5:
-                (self.project/'spec.md').write_text('new',encoding='utf8')
+                (self.project/'refs').mkdir()
+                (self.project/'refs/refs.md').write_text('new',encoding='utf8')
             if self.http.call_count==6:
                 return message('当前需要人工评审')
             return fixtures.call('engineering_progress',{})
         self.http.side_effect=changes
         reply=self.ask()
         self.assertNotIn('reused',reply['steps'][1])
-        self.assertEqual(reply['steps'][1]['result']['next_action']['action'],'human_review')
+        self.assertEqual(reply['steps'][1]['result']['next_action']['action'],'clarify_requirements')
 
     def test_stage_message_delivery_and_no_redelivery(self):
-        self.http.side_effect=[fixtures.call('send_message',dict(stage='P2',message='核对接口电平')),
+        self.http.side_effect=[fixtures.call('send_message',dict(stage='P1',message='核对接口电平')),
                                message('消息已投递'),message('收到'),message('另一个问题')]
         result=self.ask('P0')
         self.assertEqual(result['steps'][0]['status'],'sent')
@@ -125,7 +128,7 @@ class Coordination(TestCase):
         self.ask('P1')
         payload=json.loads(self.http.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn('核对接口电平',payload)
-        self.assertIn('"sender":"P1"',payload)
+        self.assertIn('"sender":"P2"',payload)
         self.assertTrue(self.thread('P1')['messages'][0]['received'])
         self.ask('P1')
         self.assertNotIn('核对接口电平',json.loads(self.http.call_args.args[0].data)['messages'][-1]['content'])
@@ -133,7 +136,7 @@ class Coordination(TestCase):
     def test_followup_bound_to_background_job(self):
         with patch.object(jobs,'_launch'):
             job=jobs.enqueue(self.project,'P0','只读分析')
-        self.http.side_effect=[fixtures.call('followup_task',dict(stage='P1',task='补充核对接口')),
+        self.http.side_effect=[fixtures.call('followup_task',dict(stage='P2',task='补充核对接口')),
                                message('待接收'),message('完成分析')]
         reply=self.ask()
         self.assertEqual(reply['steps'][0]['result']['job'],job['id'])
@@ -144,7 +147,7 @@ class Coordination(TestCase):
         self.assertEqual(len(self.thread('P0')['turns']),1)
 
     def test_followup_preserves_context_and_reports_delivery(self):
-        self.http.side_effect=[message('上次意见'),fixtures.call('followup_task',dict(stage='P1',task='请复核')),
+        self.http.side_effect=[message('上次意见'),fixtures.call('followup_task',dict(stage='P2',task='请复核')),
                                message('已考虑'),message('缺少输入')]
         self.ask('P0')
         reply=self.ask()
@@ -154,14 +157,14 @@ class Coordination(TestCase):
 
     def test_total_budget_includes_nested_agent(self):
         self.profile['max_tokens_total']=14
-        self.http.side_effect=[fixtures.call('delegate',dict(stage='P1',task='读取')),message('缺少输入')]
+        self.http.side_effect=[fixtures.call('delegate',dict(stage='P2',task='读取')),message('缺少输入')]
         reply=self.ask()
         self.assertEqual(reply['reason'],'budget_limit')
         self.assertEqual(reply['usage']['team_tokens'],14)
         self.assertEqual(self.http.call_count,2)
 
     def test_context_scope_and_message_identity(self):
-        self.http.side_effect=[fixtures.call('send_message',dict(stage='P2',message='禁止泄露')),
+        self.http.side_effect=[fixtures.call('send_message',dict(stage='P1',message='禁止泄露')),
             message('稍后核对'),message('正常答复')]
         self.ask('P0')
         self.profile['data_scope']='stage'
@@ -171,7 +174,7 @@ class Coordination(TestCase):
         from reda.model import mailbox
         from reda.core import security
         with self.assertRaises(security.AccessDenied):
-            mailbox.send(self.project,'project',dict(stage='P1',message='test'),{})
+            mailbox.send(self.project,'project',dict(stage='P2',message='test'),{})
 
     def test_failed_commit_keeps_actual_steps(self):
         from reda.model import conversations
@@ -182,7 +185,7 @@ class Coordination(TestCase):
                 raise ValueError('对话写入冲突')
             return reply
         dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto',rules={})))
-        self.http.side_effect=[fixtures.call('delegate',dict(stage='P1',task='整理')),message(SAVE),message('稿件就绪')]
+        self.http.side_effect=[fixtures.call('delegate',dict(stage='P2',task='整理')),message(SAVE),message('稿件就绪')]
         with patch.object(conversations,'_handle',side_effect=fail):
             reply=self.ask()
         self.assertEqual(reply['reason'],'dispatch_failed')
@@ -193,7 +196,7 @@ class Coordination(TestCase):
         with patch.object(jobs,'_launch'):
             job=jobs.enqueue(self.project,'P0','先核对')
         item,=self.thread()['active_jobs']
-        args=dict(stage='P1',task='追加要求',id=item['id'],revision='0000000000000000')
+        args=dict(stage='P2',task='追加要求',id=item['id'],revision='0000000000000000')
         self.http.side_effect=[fixtures.call('followup_task',args),message('核对版本'),message('工作完成'),
                                fixtures.call('followup_task',dict(args,revision=item['revision'])),message('原任务已结束')]
         self.assertEqual(self.ask()['steps'][0]['code'],'invalid_arguments')
@@ -205,7 +208,7 @@ class Coordination(TestCase):
 
     def test_deferred_usage_refresh_and_cross_process_budget(self):
         self.profile['max_tokens_total']=14
-        self.http.side_effect=[fixtures.call('delegate_background',dict(stage='P2',task='分析')),
+        self.http.side_effect=[fixtures.call('delegate_background',dict(stage='P1',task='分析')),
                                message('待回传')]
         with patch.object(jobs,'_launch') as launch:
             reply=self.ask()
@@ -217,7 +220,7 @@ class Coordination(TestCase):
         self.assertEqual(self.http.call_count,2)
 
     def test_later_background_updates_persisted_team_total(self):
-        self.http.side_effect=[fixtures.call('delegate_background',dict(stage='P2',task='核查参考')),
+        self.http.side_effect=[fixtures.call('delegate_background',dict(stage='P1',task='核查参考')),
                                message('待回传'),message('核查完成')]
         with patch.object(jobs,'_launch') as launch:
             self.ask()
@@ -249,12 +252,12 @@ class Coordination(TestCase):
         self.assertNotIn('缺少输入资料',wire[0]['content'])
 
     def test_same_agent_does_not_message_itself(self):
-        self.http.side_effect=[fixtures.call('send_message',dict(stage='P1',message='test')),message('结束')]
+        self.http.side_effect=[fixtures.call('send_message',dict(stage='P2',message='test')),message('结束')]
         self.assertEqual(self.ask('P0')['steps'][0]['code'],'invalid_arguments')
         self.assertFalse(self.thread('P0')['messages'])
 
     def test_finished_background_identical_request_needs_explicit_followup(self):
-        task=dict(stage='P2',task='核实接口')
+        task=dict(stage='P1',task='核实接口')
         def step(*a,**kw):
             if self.http.call_count==1:
                 return fixtures.call('delegate_background',task)
@@ -276,7 +279,7 @@ class Coordination(TestCase):
         from reda.core.database import session
         from reda.core.digest import sha
         dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto',rules={})))
-        self.http.side_effect=[fixtures.call('delegate',dict(stage='P1',task='整理')),message(SAVE),
+        self.http.side_effect=[fixtures.call('delegate',dict(stage='P2',task='整理')),message(SAVE),
                                message('完成草稿'),message('等待核对')]
         self.ask()
         with closing(connection(self.project)) as db,db:

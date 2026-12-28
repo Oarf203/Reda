@@ -5,6 +5,58 @@ from reda.core import security
 from reda.core.digest import policy_digest
 from reda.core.paths import linked
 
+REPORT = 'refs/refs.md'
+
+
+def read_review_body(project, name):
+    """Use the same file and text limits for progress hints and desktop review."""
+    from reda.pipeline.shared_drafts import checked_path
+    path = checked_path(project,name)
+    if not path.is_file() or not 0 < path.stat().st_size <= 256*1024:
+        raise ValueError(f'请先准备非空且不超过 256 KiB 的 {name}')
+    with path.open('rb') as stream:
+        raw = stream.read(256*1024+1)
+    if len(raw)>256*1024:
+        raise ValueError(f'{name} 超过 256 KiB')
+    text = raw.decode('utf-8-sig')
+    if not text.strip() or '\0' in text:
+        raise ValueError('请提供可阅读的 UTF-8 文档')
+    return raw,text
+
+
+def research_state(project,template_hash):
+    """A derived handoff, never a persisted approval or a technical conclusion."""
+    from reda.pipeline import shared
+    row = dict(id='P1',status='pending',scope='research_handoff')
+    if not (project/REPORT).is_file():
+        return row
+    try:
+        raw,_ = read_review_body(project,REPORT)
+        versions,pending = shared.current_inputs(project,'P1')
+    except (OSError,ValueError):
+        return dict(row,status='blocked',requires=['请核对调研报告、文件权限和共享输入。报告应为 256 KiB 以内的非空 UTF-8 文本。'])
+    if pending:
+        return dict(row,status='blocked',requires=['请先复核调研引用的共享变更：'+'、'.join(pending)])
+    return dict(row,status='passed',template_sha256=template_hash,artifacts={REPORT:sha256(raw).hexdigest()},
+                input_versions=versions,evidence=dict(status='pass',handoff=True,approved=False))
+
+
+def report_digest(parents):
+    upstream = next((r for r in parents if r['id']=='P1'),{})
+    if upstream.get('status')=='passed' and upstream.get('scope')=='research_handoff':
+        return upstream.get('artifacts',{}).get(REPORT)
+
+
+def check_joint_review(project,review,parents,versions):
+    """Even a manually supplied requirements signature must bind both documents."""
+    report = report_digest(parents)
+    if (not report or review.get('research_sha256')!=report or
+            review.get('upstream_revision')!=upstream_revision(parents) or
+            review.get('inputs_revision')!=policy_digest(versions) or
+            sha256(read_review_body(project,REPORT)[0]).hexdigest()!=report):
+        raise ValueError('请在需求确认中一起核对当前调研报告和需求规格，并重新签认')
+    return report
+
 
 def _digest(project, name):
     relative = Path(name)
@@ -60,6 +112,8 @@ def check_evidence(project, row, card, cache, parents, template_hash):
             missing.append('检查记录')
         if card['rule']['kind'] == 'review' and not proof.get('reviewer'):
             missing.append('签认记录')
+        if key=='P0' and (not report_digest(parents) or proof.get('research_sha256')!=report_digest(parents)):
+            changed.append('调研与需求联合签认')
     if status == 'skipped':
         validity, verdict = 'not_checked', 'UNVERIFIED'
     elif status == 'blocked' or changed or (status == 'passed' and missing):

@@ -110,7 +110,8 @@ class References(unittest.TestCase):
                 self.assertTrue((root/name).is_file())
             self.assertFalse((self.project/'reviews/P1.json').exists())
             self.assertFalse(list(root.rglob('*.epcb2')))
-            self.assertEqual(stages.read_stage(self.project,'P1')['status'],'pending')
+            self.assertEqual(stages.read_stage(self.project,'P1')['scope'],'research_handoff')
+            self.assertFalse(stages.read_stage(self.project,'P1')['evidence']['approved'])
             self.call('select',**args)
             (root/'borrows.json').write_text('manual',encoding='utf8')
             with self.assertRaisesRegex(ValueError,'人工'):

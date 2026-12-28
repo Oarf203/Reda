@@ -163,6 +163,10 @@ const runControl=(()=>{
   view(securityCall).catch(error);
   return {view,paint,stop,confirmResume,canStop:()=>!stopped&&!pending};
 })();
+async function refreshApprovalChat(project){
+  if(project&&typeof visibleChat!=='undefined'&&visibleChat?.active()&&visibleChat.project===project)
+    await visibleChat.refresh();
+}
 function projectGrantForm(body,project,state,call){
   const panel=el('details','',body);
   el('summary','项目限时授权 · 减少重复审批',panel);
@@ -243,6 +247,7 @@ function projectGrantForm(body,project,state,call){
         save.disabled=consent.disabled=ttl.disabled=draft.disabled=model.disabled=true;
         try{
           await call('grant',{...selection,confirm:true});
+          await refreshApprovalChat(project);
           if(current())await securityCenter();
         }catch(e){
           if(current())reportError(String(e)+' 请折叠后重新展开核对。');
@@ -251,16 +256,95 @@ function projectGrantForm(body,project,state,call){
     }catch(e){if(current()&&request===ticket)reportError(e);}
   };
 }
-async function securityCenter(page='审批',workspace=false){
+function approvalList(body,project,state,who,change){
+  const items=state.approvals.filter(item=>!item.covered_by||item.resumable);
+  if(!items.length)el('p','暂无待审批或已授权操作',body);
+  const groups=['需要你决定','已批准，等待继续','生效中的授权','无法从原处继续'];
+  const rank=item=>item.state==='pending'?(item.superseded?3:0):item.resumable?1:2;
+  const current=()=>body.isConnected&&manager.open&&(!project||selectedProject===project);
+  function decisions(parent,item,later=false){
+    const buttons=el('div','',parent);buttons.className='chat-action-row';
+    const choices=item.state==='pending'?{once:'仅一次',task:'本任务',project:'本项目当前代理 30 天',rejected:'拒绝'}:
+      {revoked:item.covered_by?'取消此断点':'撤销'};
+    for(const [choice,label] of Object.entries(choices)){
+      if(choice==='task'&&!item.task)continue;
+      if(['task','project'].includes(choice)&&item.once_only)continue;
+      if(later&&choice==='rejected'||item.superseded&&item.state==='pending'&&choice!=='rejected')continue;
+      const b=el('button',label,buttons);
+      b.onclick=async()=>{
+        if(b.disabled||!current()||!b.isConnected)return;
+        b.disabled=true;
+        try{await change('decide',{id:item.id,choice});}
+        finally{if(b.isConnected)b.disabled=false;}
+      };
+    }
+  }
+  for(const [i,title] of groups.entries()){
+    const rows=items.filter(item=>rank(item)===i);
+    if(!rows.length)continue;
+    const holder=i===3?el('details','',body):body;
+    el(i===3?'summary':'h3',title+' · '+rows.length,holder).className='approval-group';
+    for(const item of rows){
+      const row=el('section','',holder);
+      row.className='security-approval';
+      if(item.inline&&item.state==='pending'&&project&&!state.stopped){
+        const card=item.inline;
+        row.className+=' chat-action';
+        row.setAttribute('data-kind','approval');
+        el('small',who(item.agent)+' · #'+card.turn+(card.delegated?' · 主代理派工':''),row);
+        el('p',card.task,row).className='chat-task';
+        approvalCard(row,card,payload=>resolveApproval(row,project,card,payload),{active:current});
+        const later=el('details','',row);
+        el('summary','仅批准，稍后继续',later);
+        el('p','以下操作只保存授权。选择 30 天会覆盖当前代理此后对同一资源的请求。',later);
+        decisions(later,item,true);
+        continue;
+      }
+      const label=item.agents?'项目授权 · '+item.agents.length+' 个代理':
+        who(item.agent)+({once:item.covered_by?' · 已覆盖断点':' · 已批一次',task:' · 本任务',project:' · 本项目当前代理'}[item.state]||'');
+      el('strong',label+' · '+(actionNames[item.action]||item.action),row);
+      el('p',item.resource,row);
+      if(item.agents){
+        const details=el('details','',row);
+        el('summary','查看授权范围',details);
+        el('p',item.agents.map(who).join('、'),details);
+      }
+      if(item.superseded)el('small','对话或模型已变化，原断点不能继续。请核对已执行的步骤后重新发起。',row);
+      if(item.once_only)el('small','仅限此次请求，内容变化须重新审批。',row);
+      if(item.action==='cloud'){
+        el('small','授权后可外发以上范围的数据，可能产生费用。',row);
+        if(item.delegates?.length)
+          el('p','本次主代理直接派工时也允许 '+item.delegates.map(m=>m.label).join('、')+'。不含后台任务或独立续跑。',row);
+        else if(item.task?.startsWith('chat:')&&['pending','task'].includes(item.state))
+          el('small','本任务仅限当前代理按上述范围多次调用模型，最长 30 分钟。新消息需要另行授权。',row);
+      }
+      if(item.covered_by)el('small','由同资源项目授权覆盖。撤销项目授权也会取消此断点。',row);
+      else if(item.state!=='pending')el('small','撤销会中断运行中的任务，其他有效授权保留。',row);
+      el('small','到期 '+new Date(item.expires*1000).toLocaleString()+' · 指纹 '+item.digest.slice(0,12),row);
+      decisions(row,item);
+      if(item.resumable)resumeControl(row,project,item);
+    }
+  }
+}
+async function securityCenter(page='审批',workspace=false,feedback=''){
   const project=workspace?'':selectedProject;
   const agent=project?selectedStage||'project':'project';
   const call=(cmd,args={})=>invoke('security_'+cmd,project,agent,JSON.stringify(args));
   const who=id=>displayStage(folders.get(project)?.data,id);
   const body=modal('安全中心 · '+(project||'工作区'));
+  body.className='security-center';
   try{
     const state=await runControl.view(call);
-    if(!body.isConnected)return;
-    const change=async(cmd,args)=>{try{await call(cmd,args);await securityCenter(page,workspace);}catch(e){reportError(e);}};
+    const current=()=>body.isConnected&&manager.open&&(!project||selectedProject===project);
+    if(!current())return;
+    const change=async(cmd,args)=>{
+      if(!current())return;
+      try{
+        await call(cmd,args);
+        await refreshApprovalChat(project);
+        if(current())await securityCenter(page,workspace);
+      }catch(e){if(current())reportError(e);}
+    };
     const tabs=el('div','',body);
     for(const name of ['审批','策略','记录']){
       const btn=el('button',name,tabs);btn.disabled=name===page;btn.onclick=()=>securityCenter(name,workspace);
@@ -270,39 +354,9 @@ async function securityCenter(page='审批',workspace=false){
     resume.onclick=()=>runControl.confirmResume(call,()=>securityCenter(page,workspace));
     runControl.paint();
     if(page==='审批'){
+      if(feedback)el('p',feedback,body).setAttribute('role','status');
+      approvalList(body,project,state,who,change);
       if(project&&!state.stopped)projectGrantForm(body,project,state,call);
-      if(!state.approvals.length)el('p','暂无待审批或已授权操作',body);
-      const rank=item=>item.state==='pending'?0:item.resumable?1:2;
-      for(const item of [...state.approvals].sort((a,b)=>rank(a)-rank(b))){
-        if(item.covered_by&&!item.resumable)continue;
-        const row=el('section','',body);
-        const label=item.agents?'项目授权 · '+item.agents.length+' 个代理':
-          who(item.agent)+({once:item.covered_by?' · 已覆盖断点':' · 已批一次',task:' · 本任务',project:' · 本项目当前代理'}[item.state]||'');
-        el('h3',`${label} · ${actionNames[item.action]}`,row);
-        el('p',item.resource,row);
-        if(item.agents){
-          const details=el('details','',row);
-          el('summary','查看授权范围',details);
-          el('p',item.agents.map(who).join('、'),details);
-        }
-        if(item.once_only)el('small','仅限此次请求，内容变化须重新审批。',row);
-        if(item.action==='cloud'){
-          el('small','授权后可外发以上范围的数据，可能产生费用。',row);
-          if(item.task?.startsWith('chat:')&&['pending','task'].includes(item.state))
-            el('small','本任务仅限当前代理按上述范围多次调用模型，最长 30 分钟。新消息需要另行授权。',row);
-        }
-        if(item.covered_by)el('small','由同资源项目授权覆盖。撤销项目授权也会取消此断点。',row);
-        else if(item.state!=='pending')el('small','撤销会中断运行中的任务，其他有效授权保留。',row);
-        el('small',`指纹 ${item.digest.slice(0,12)} · 到期 ${new Date(item.expires*1000).toLocaleString()}`,row);
-        const buttons=el('div','',row);
-        const choices=item.state==='pending'?{once:'仅一次',task:'本任务',project:'本项目当前代理 30 天',rejected:'拒绝'}:{revoked:item.covered_by?'取消此断点':'撤销'};
-        for(const [choice,label] of Object.entries(choices)){
-          if(choice==='task'&&!item.task)continue;
-          if(['task','project'].includes(choice)&&item.once_only)continue;
-          el('button',label,buttons).onclick=()=>change('decide',{id:item.id,choice});
-        }
-        if(item.resumable) resumeControl(row,project,item);
-      }
     }else if(page==='记录'){
       for(const row of state.audit){
         const line=el('article','',body);
@@ -375,4 +429,8 @@ async function securityCenter(page='审批',workspace=false){
     }
   }catch(e){reportError(e);}
 }
+// Discard private previews and checkbox state as soon as this dialog closes.
+manager.addEventListener?.('close',()=>{
+  if(!manager.open)$('#manager-body .security-center')?.remove();
+});
 $('#security').onclick=()=>securityCenter();

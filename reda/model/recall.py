@@ -158,6 +158,7 @@ def notes(text, question, limit=1400):
 
 
 def history_hits(db, stage, question, through):
+    from .action_claims import history_text
     wanted = terms(question)
     if not wanted:
         return []
@@ -165,7 +166,7 @@ def history_hits(db, stage, question, through):
     for turn_id, prompt, answer in db.execute(
             'SELECT id,question,answer FROM turns WHERE stage=? AND id<=? ORDER BY id DESC',
             (stage, through)):
-        raw = prompt + '\n' + answer
+        raw = prompt + '\n' + history_text(answer)
         common = wanted & terms(raw)
         if not common:
             continue
@@ -228,7 +229,9 @@ def part_history(db,stage,question):
 
 
 def _turn(row,seen):
+    from .action_claims import history_text
     data = dict(row)
+    data['answer'] = history_text(data['answer'])
     steps = json.loads(data.pop('steps') or '[]')
     parts = []
     for item in _part_rows(steps):
@@ -278,7 +281,7 @@ def _fit_operations(rows, budget):
 
 def _fit_receipts(steps, budget):
     """Keep the newest page intact and reserve one earlier clarification if needed."""
-    from .receipts import _brief, _has_followups, _public_questions
+    from .receipts import _brief, _has_followups, model_result
 
     def priority(step):
         if (not isinstance(step,dict) or not step.get('tool') or
@@ -302,7 +305,7 @@ def _fit_receipts(steps, budget):
         if i and priority(step):
             step = focused(step)
         elif isinstance(step,dict) and 'result' in step:
-            step = dict(step,result=_public_questions(step['result']))
+            step = dict(step,result=model_result(step))
         if len(_encode(page([*recent,step])))>budget:
             if not i and len(_encode([step]))<=budget:
                 return [step]
@@ -348,7 +351,7 @@ def encode_context(context, limit=10000):
             recent.insert(0,row)
         return recent
 
-    budgets = {'id':32,'project':120,'status':36,'tool_error':160,'inbox':1350,'active_jobs':520,'user_inputs':3500,'operation_index':4000,'facts':FACT_BUDGET,
+    budgets = {'id':32,'project':120,'status':36,'tool_error':160,'review_documents':1200,'inbox':1350,'active_jobs':520,'user_inputs':3500,'research_report':2000,'operation_index':4000,'facts':FACT_BUDGET,
                'receipts':1350,'current_draft':560,'requires':150,'progress':350,
                'evidence':1050,'handoff':1100,'shared':1900,
                'record_index':850,'part_history':910,
@@ -444,8 +447,9 @@ def retrieve(project, stage, args):
                                      (stage,turn_id)).fetchone()
                     if not row:
                         raise ValueError('当前对话没有此消息')
-                    raw = row['question'] + '\n' + row['answer']
-                    parts = _turn(row,set()).get('historical_find_devices')
+                    turn = _turn(row,set())
+                    raw = row['question'] + '\n' + turn['answer']
+                    parts = turn.get('historical_find_devices')
                     if parts:
                         raw += '\n历史查料候选（未验证）find_devices: '+_encode(parts)
                     return {'id':turn_id, 'excerpt':raw[offset:offset+1000],

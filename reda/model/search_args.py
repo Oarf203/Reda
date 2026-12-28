@@ -11,8 +11,8 @@ def parameters():
         'kind':dict(type='string',enum=['all','reference','manual','part','module','lesson']),
         'voltage':dict(type='string',maxLength=32),
         'limit':dict(type='integer',minimum=1,maximum=20),
-        'external':dict(type='string',enum=['crossref','brave','github']),
-        'public_query':dict(type='string',minLength=1,maxLength=160),
+        'external':dict(type='string',enum=['auto','crossref','brave','github']),
+        'public_query':dict(type='string',minLength=1,maxLength=80),
     })
 
 

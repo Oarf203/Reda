@@ -55,7 +55,7 @@ class SharedDraftTests(ProjectCase):
                     self.assertIn(marker, preview)
                 self.assertNotIn('![图]', preview)
                 self.assertNotIn('<script>', preview)
-                self.assertEqual(stages.read_stage(self.project, stage)['status'], 'pending')
+                self.assertEqual(stages.read_stage(self.project, stage)['status'], 'passed' if stage=='P1' else 'pending')
         requirement, = specification(self.project)['items']
         self.assertIn('输入 3.3 V', requirement)
         self.assertFalse((self.project / 'reviews').exists())

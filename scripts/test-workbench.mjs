@@ -51,12 +51,22 @@ for (let i=1;i<=4;i++) {
 const probes = [];
 let recoveredRequests=0;
 let ahRequests=0;
+let centerRequests=0;
 let changeWhileAnswering = false;
 let holdReply;
 const gateway = createServer(async (req,res)=>{
   let body='';
   for await (const chunk of req) body+=chunk;
   probes.push({url:req.url,body:JSON.parse(body),localKey:req.headers['x-api-key']==='fixture-direct-only'});
+  if(probes.at(-1).body.messages?.some(m=>typeof m.content==='string'&&m.content.includes('整理独立审批样本'))){
+    centerRequests++;
+    const first=centerRequests%2===1;
+    res.writeHead(200,{'Content-Type':'application/json'});
+    res.end(JSON.stringify({stop_reason:first?'tool_use':'end_turn',content:first?
+      [{type:'tool_use',id:'approval1',name:'publish_record',input:{key:'TEST01',value:'每秒采样十次',evidence:'临时项目'}}]:
+      [{type:'text',text:'独立草稿已整理，等待核对。'}],usage:{input_tokens:12,output_tokens:4}}));
+    return;
+  }
   if(probes.at(-1).body.messages?.some(m=>typeof m.content==='string'&&m.content.includes('核对采集选项'))){
     ahRequests++;
     if(ahRequests===3)await pause(950);
@@ -176,7 +186,9 @@ if(process.env.REDA_WORKBENCH_SMOKE!=='1'){
 const env = {...process.env,REDA_E2_FIXTURE:'fixture-test-only',NO_PROXY:'127.0.0.1',
   REDA_GATEWAY_TOKEN:'workbench-test-only',TEMP:scratch,TMP:scratch,TMPDIR:scratch,
   REDA_PROJECTS:join(root,'projects'),REDA_CONFIG_HOME:join(root,'settings'),REDA_REFERENCE_ROOTS:library,
-  WEBVIEW2_USER_DATA_FOLDER:profile,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0'};
+  // Keep component downloads and their Windows BITS locks out of the disposable test profile.
+  WEBVIEW2_USER_DATA_FOLDER:profile,
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0 --disable-background-networking --disable-component-update'};
 const exe = resolve(process.argv[2] || 'shell/target/release/reda-shell.exe');
 // Fixture commands run outside the launcher. Leave the app's own Python selection intact.
 const fixturePython = env.REDA_PYTHON || 'python';
@@ -340,6 +352,8 @@ async function exerciseWorkbench(){
   await expect('设计工具');
   await wait('产品版本',()=>run("!!document.querySelector('#app-version[title]')"));
   const shownVersion=await run("document.querySelector('#app-version').textContent");
+  assert.equal(await run("(()=>{const v=document.querySelector('#app-version span');return v.clientWidth>0&&v.clientWidth>=v.scrollWidth})()"),
+    true,'产品版本不能被本地构建标识挤掉');
   if(/reda-shell\.exe$/i.test(exe)){
     assert.match(shownVersion,/^开发版 v\d+\.\d+\.\d+/);
   }else{
@@ -408,7 +422,7 @@ async function exerciseWorkbench(){
   await click('.archify-view button');
   await diagramButton('导出');
   const svgPath = await wait('导出工序图',()=>run(`document.querySelector('.archify [role=status]').textContent.match(/diagrams\\/workflow-[a-f0-9]+\\.svg/)?.[0]`));
-  assert.match(readFileSync(join(env.REDA_PROJECTS,'临时验证',svgPath),'utf8'),/需求规格/);
+  assert.match(readFileSync(join(env.REDA_PROJECTS,'临时验证',svgPath),'utf8'),/需求确认/);
   await click('.archify-editor button');
   console.log('PASS: Archify local stage snapshot, SVG preview, zoom and export');
   // Decision previews use the real stdin bridge, but no provider, EDA or board writes.
@@ -691,6 +705,23 @@ async function exerciseWorkbench(){
   assert.equal(readFileSync(sheet,'utf8'),page);
   console.log('PASS: scoped index, library lookup, conflict after sheet edit, source unchanged');
   await click('[data-id=reference_search]');
+  await run(`(()=>{const source=document.querySelector('[aria-label=参考来源]');
+    source.value='auto';source.onchange();
+    document.querySelector('[aria-label=需求或型号]').value='LOCALPRIVATE4321';
+    document.querySelector('[aria-label=单独填写公开型号或关键词]').value='TST321';
+    document.querySelector('.reference-form').requestSubmit();})()`);
+  await expect('本地未匹配，允许用以下公开词联网检索吗？');
+  await expect('GitHub → Crossref · TST321');
+  assert.doesNotMatch(await run("document.querySelector('.operations section').innerText"),/LOCALPRIVATE4321/);
+  if(process.env.REDA_AH8_SEARCH)writeFileSync(process.env.REDA_AH8_SEARCH,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  await run(`(()=>{const term=document.querySelector('[aria-label=单独填写公开型号或关键词]');
+    term.value='TST322';term.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await expect('检索条件已修改，请重新搜索');
+  assert.equal(await run("document.querySelector('.operations section .reference-row button').disabled"),true);
+  await click('.operations section .reference-row button:last-child');
+  await expect('已拒绝，未发送检索请求。');
+  await run(`(()=>{const source=document.querySelector('[aria-label=参考来源]');source.value='offline';source.onchange();})()`);
+  console.log('PASS: explicit public word and provider order, no outgoing request before consent');
   await run(`document.querySelector('[aria-label=需求或型号]').value='fixture';document.querySelector('.reference-form').requestSubmit()`);
   await expect('仅供研究');
   await click('.reference-item button:last-child');
@@ -701,7 +732,7 @@ async function exerciseWorkbench(){
   await expect('可进入复用复核的候选仅 0 项');
   await run(`const reason=document.querySelector('[aria-label=拟选理由]'); reason.value='拓扑核对';reason.dispatchEvent(new Event('input'))`);
   await click('.reference-item button:last-child');
-  await expect('已生成 refs/refs.md');
+  await expect('已生成调研报告');
   await run(`document.querySelector('[aria-label=需求或型号]').value='RedaRank';document.querySelector('.reference-form').requestSubmit()`);
   await expect('RedaRank · 4 个候选');
   for (let i=0;i<4;i++) {
@@ -1030,20 +1061,28 @@ with writer(project):
   console.log('PASS: explicit resume from sidebar and security center, no replay');
   await run(`document.querySelector('#create input').value='对话样本';document.querySelector('#create').requestSubmit()`);
   await wait('新建对话样本',()=>run("selectedProject==='对话样本' && !!folders.get(selectedProject)?.data"));
-  await run("select('对话样本','P0')");
+  const dialogueRefs=join(env.REDA_PROJECTS,'对话样本','refs');
+  mkdirSync(dialogueRefs,{recursive:true});
+  writeFileSync(join(dialogueRefs,'refs.md'),'采样方案初步可行，待确认数据带宽。');
+  await run("select('对话样本','P0');load('对话样本')");
+  await wait('调研自动交接',()=>run("folders.get('对话样本').data.stages[0].engineering.document.status==='handed_off'"));
   await wait('需求代理可用',()=>run("!!document.querySelector('.chat-composer button:enabled')"));
   await run("document.querySelector('.chat-composer textarea').value='核对采集选项'");
   await click('.chat-composer button');
   await expect('按需读取 · 推荐');
   const ahCard='.chat-action[data-kind=question]';
   const visibleCard=kind=>wait('可见的对话操作 '+kind,()=>run(`(()=>{
-    const panel=document.querySelector('.chat-action[data-kind='+${JSON.stringify(kind)}+']');
+    const panel=document.querySelector('.chat-messages .chat-action[data-kind='+${JSON.stringify(kind)}+']');
     if(!panel)return false;
     const card=panel.getBoundingClientRect(),container=panel.closest('.chat-messages').getBoundingClientRect();
     return card.top>=container.top-1&&card.bottom<=container.bottom+1&&
       Array.from(panel.querySelectorAll('button')).every(b=>!b.disabled);
   })()`));
   await visibleCard('question');
+  assert.equal(await run("document.querySelector('.stage-draft').getClientRects().length"),0);
+  await click('.stage-pending-question');
+  assert.equal(await run("document.activeElement.dataset.kind"),'question');
+  assert.equal(ahRequests,1);
   await click(ahCard+' details summary');
   await expect('保留所有更新');
   await visibleCard('question');
@@ -1054,6 +1093,10 @@ with writer(project):
   assert.ok(JSON.stringify(probes.at(-1).body.messages.at(-1)).includes('按需读取'));
   const approvalCard='.chat-action[data-kind=approval]';
   await visibleCard('approval');
+  assert.equal(await run("document.querySelector('.stage-draft').getClientRects().length"),0);
+  await click('.stage-pending-approval');
+  assert.equal(await run("document.activeElement.dataset.kind"),'approval');
+  assert.equal(ahRequests,2);
   await click(approvalCard+' details summary');
   await expect('按需读取最新值');
   await visibleCard('approval');
@@ -1063,7 +1106,7 @@ with writer(project):
   await click(approvalCard+' button.primary');
   await wait('审批续跑实时工具回执',()=>run("!!document.querySelector('.chat-outgoing:not([hidden]) .live-tools:not([hidden]) .live-row')"));
   await expect('采集要求已整理，等待人工核对。');
-  await expect('查看全文与签认');
+  await expect('核对调研和需求');
   await visibleCard('review');
   await expect('已批准操作，接续 #');
   assert.equal(await run(`Array.from(document.querySelectorAll('.chat-turn pre')).filter(p=>p.textContent==='核对采集选项').length`),1);
@@ -1072,6 +1115,71 @@ with writer(project):
   assert.ok(readFileSync(draft,'utf8').includes('按需读取最新值'));
   assert.equal(existsSync(join(env.REDA_PROJECTS,'对话样本','reviews','P0.json')),false);
   console.log('PASS: inline choice, preview, single grant, resume and separate review');
+  await run("document.querySelector('#create input').value='续跑样本';document.querySelector('#create').requestSubmit()");
+  await wait('新建续跑样本',()=>run("selectedProject==='续跑样本' && !!folders.get(selectedProject)?.data"));
+  await run("select('续跑样本','P0')");
+  await wait('续跑样本可用',()=>run("!!document.querySelector('.chat-composer button:enabled')"));
+  await run("document.querySelector('.chat-composer textarea').value='整理独立审批样本'");
+  await click('.chat-composer button');
+  await visibleCard('approval');
+  await click('#security');
+  await expect('仅批准，稍后继续');
+  const centerCard='#manager-body .security-approval[data-kind=approval]';
+  await click(centerCard+' details summary');
+  await expect('每秒采样十次');
+  const centerDraft=join(env.REDA_PROJECTS,'续跑样本','spec.md');
+  assert.equal(existsSync(centerDraft),false);
+  assert.equal(centerRequests,1);
+  assert.equal(await run("document.querySelector('#manager-body .security-approval button.primary').textContent"),'仅允许本次并继续');
+  if(process.env.REDA_AH_CENTER_SCREENSHOT)
+    writeFileSync(process.env.REDA_AH_CENTER_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  await click(centerCard+' button.primary');
+  await wait('批准后回到对话',()=>run("!document.querySelector('#manager').open"));
+  await expect('独立草稿已整理，等待核对。');
+  await wait('无调研时仅保留草稿',()=>run("folders.get('续跑样本')?.data?.deliverables.some(d=>d.path==='spec.md')"));
+  assert.equal(await run("!!document.querySelector('.chat-action[data-kind=review],.stage-joint')"),false);
+  const resumedRefs=join(env.REDA_PROJECTS,'续跑样本','refs');
+  mkdirSync(resumedRefs,{recursive:true});
+  writeFileSync(join(resumedRefs,'refs.md'),'采样带宽分析，仅作样例。');
+  await run("load('续跑样本')");
+  await visibleCard('review');
+  assert.equal(centerRequests,2);
+  assert.ok(readFileSync(centerDraft,'utf8').includes('每秒采样十次'));
+  assert.equal(existsSync(join(env.REDA_PROJECTS,'续跑样本','reviews','P0.json')),false);
+  await click('#security');
+  await expect('暂无待审批或已授权操作');
+  await click('#manager-close');
+  console.log('PASS: approve from security center, resume exactly once and leave review unsigned');
+  // A deliberate delayed approval changes the chat card without starting a task.
+  await run("document.querySelector('#create input').value='延后样本';document.querySelector('#create').requestSubmit()");
+  await wait('新建延后样本',()=>run("selectedProject==='延后样本' && !!folders.get(selectedProject)?.data"));
+  const laterRefs=join(env.REDA_PROJECTS,'延后样本','refs');
+  mkdirSync(laterRefs,{recursive:true});
+  writeFileSync(join(laterRefs,'refs.md'),'采样带宽分析，仅作样例。');
+  await run("select('延后样本','P0');load('延后样本')");
+  await wait('调研交接已刷新',()=>run("folders.get('延后样本').data.stages[0].engineering.document.status==='handed_off'"));
+  await wait('延后样本可用',()=>run("!!document.querySelector('.chat-composer button:enabled')"));
+  await run("document.querySelector('.chat-composer textarea').value='整理独立审批样本'");
+  await click('.chat-composer button');
+  await visibleCard('approval');
+  await click('#security');
+  await expect('仅批准，稍后继续');
+  await click(centerCard+' details:last-child summary');
+  await expect('以下操作只保存授权');
+  await click(centerCard+' details:last-child button');
+  await expect('已批准，等待继续');
+  const laterDraft=join(env.REDA_PROJECTS,'延后样本','spec.md');
+  assert.equal(existsSync(laterDraft),false);
+  assert.equal(centerRequests,3);
+  await click('#manager-close');
+  await expect('已经批准，正在等你继续');
+  await visibleCard('approval');
+  assert.equal(await run("document.querySelector('.chat-messages .chat-action button.primary').textContent"),'已批准，继续此任务');
+  await click('.chat-messages .chat-action button.primary');
+  await wait('延后续跑返回',()=>run("!!document.querySelector('.chat-messages .chat-action[data-kind=review]')"));
+  assert.equal(centerRequests,4);
+  assert.ok(readFileSync(laterDraft,'utf8').includes('每秒采样十次'));
+  console.log('PASS: approve only, refresh chat, no work until explicitly continued');
   if(process.platform==='win32'){
     const callsBeforeCredentials=probes.length;
     await click('#models');
@@ -1120,13 +1228,58 @@ with writer(project):
     const reviewProject='评审测试';
     await run(`document.querySelector('#create input').value='评审测试';document.querySelector('#create').requestSubmit()`);
     await wait('创建评审测试',()=>run("selectedProject==='评审测试' && !!folders.get(selectedProject)?.data"));
+    await wait('项目树显示新项目的首道工序',()=>run(`(()=>{
+      const tree=document.querySelector('#tree').getBoundingClientRect();
+      const stage=folders.get('评审测试').children.querySelector('[data-stage=P1]').getBoundingClientRect();
+      return stage.height>0&&stage.top>=tree.top&&stage.bottom<=tree.bottom;
+    })()`));
     const path=join(env.REDA_PROJECTS,reviewProject);
-    writeFileSync(join(path,'spec.md'),'测试夹具：双探头温控风扇');
-    await run("select('评审测试','P0')");
-    await wait('人工评审入口',()=>run("!!document.querySelector('.stage-meta .link')"));
-    await click('.stage-meta .link');
+    await run("select('评审测试')");
+    await wait('从调研开始',()=>run("document.querySelector('.stage-next')?.textContent.includes('P1 调研和可行性分析')"));
+    await run(`(()=>{const field=document.querySelector('.chat-composer textarea');
+      field.value='想做一个双探头温控风扇';field.oninput();})()`);
+    if(process.env.REDA_AH8_START)writeFileSync(process.env.REDA_AH8_START,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+    await click('.stage-next button');
+    await wait('进入调研工序',()=>run("selectedStage==='P1'"));
+    await wait('准备好项目想法',()=>run("document.querySelector('.chat-composer textarea')?.value.includes('分析可行性')"));
+    assert.match(await run("document.querySelector('.chat-composer textarea').value"),/想做一个双探头温控风扇/);
+    assert.equal(await run("!!document.querySelector('.stage-run,.stage-joint,.chat-action[data-kind=review]')"),false);
+    mkdirSync(join(path,'refs'),{recursive:true});
+    writeFileSync(join(path,'refs','refs.md'),'双探头采样具备可行性。\n\n优先考虑双路独立测温，可保留单路故障时的告警。\n\n待确认风扇供电电压与温控范围。');
+    await run("load('评审测试')");
+    await wait('调研已交接',()=>run("!!document.querySelector('.stage-handoff')"));
+    assert.equal(existsSync(join(path,'reviews')),false);
+    assert.equal(await run("document.querySelectorAll('.stage-nav button').length"),0);
+    if(process.env.REDA_AH8_HANDOFF)writeFileSync(process.env.REDA_AH8_HANDOFF,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+    await click('.stage-handoff');
+    await wait('进入正确的工序',()=>run("selectedStage==='P0'"));
+    await wait('无需重复输入需求',()=>run("document.querySelector('.chat-composer textarea')?.value.includes('汇总调研结果')"));
+    assert.equal(await run("!!document.querySelector('.stage-joint,.chat-action[data-kind=review]')"),false);
+    assert.doesNotMatch(await run("document.querySelector('.stage-head').textContent"),/reviews\/P0/);
+    const beforeDraft=probes.length;
+    await click('.stage-draft');
+    assert.match(await run("document.querySelector('.chat-composer textarea').value"),/汇总调研结果.*需求规格/);
+    await run("document.querySelector('.chat-composer textarea').value='保留原草稿'");
+    await click('.stage-draft');
+    assert.equal(await run("document.querySelector('.chat-composer textarea').value"),'保留原草稿');
+    assert.equal(probes.length,beforeDraft);
+    assert.equal(existsSync(join(path,'spec.md')),false);
+    writeFileSync(join(path,'spec.md'),'测试夹具：双探头温控风扇\n\n采用 12 V 供电。双路温度采集，过温时自动提速。\n\n验收时分别检查两路测温、风扇转速和异常告警。');
+    await run("load('评审测试')");
+    await wait('联合评审入口',()=>run("!!document.querySelector('.stage-joint')"));
+    await click('.stage-joint');
     await expect('测试夹具：双探头温控风扇');
-    const confirmReview="#manager-body section > button";
+    await click('#manager-close');
+    await run("select('评审测试');load('评审测试')");
+    await wait('项目评审入口',()=>run("document.querySelector('.stage-next button')?.textContent==='核对调研和需求'"));
+    await click('.stage-next button');
+    await expect('测试夹具：双探头温控风扇');
+    await expect('双探头采样具备可行性');
+    assert.equal(await run("document.querySelectorAll('#manager-body .review-pair pre').length"),2);
+    assert.equal(await run("document.querySelectorAll('#manager-body input[type=checkbox]').length"),1);
+    assert.ok(await run("document.querySelector('#manager-body .review-consent input').getBoundingClientRect().width<=24"));
+    if(process.env.REDA_AH8_JOINT)writeFileSync(process.env.REDA_AH8_JOINT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+    const confirmReview="#manager-body section > button.primary";
     assert.equal(await run(`document.querySelector('${confirmReview}').disabled`),true);
     assert.equal(existsSync(join(path,'reviews','P0.json')),false);
     await run(`(()=>{const name=document.querySelector('#manager-body input[aria-label="评审人姓名"]');
@@ -1137,9 +1290,18 @@ with writer(project):
     const signed=JSON.parse(readFileSync(join(path,'reviews','P0.json'),'utf8'));
     assert.equal(signed.reviewer,'离线测试夹具');
     assert.equal(signed.approved,true);
+    assert.match(signed.research_sha256,/^[0-9a-f]{64}$/);
     await wait('签认后的文件状态同步',()=>run("folders.get('评审测试')?.data?.deliverables?.some(d=>d.path==='spec.md'&&d.signed&&d.verification==='current')"));
     assert.equal(existsSync(join(path,'reviews','P1.json')),false);
     await click('#manager-close');
+    await wait('通过后推进到架构选型',()=>run("document.querySelector('.stage-next')?.textContent.includes('arch.md')"));
+    assert.doesNotMatch(await run("document.querySelector('.stage-next').textContent"),/reviews|签认/);
+    await wait('右侧文件同步签认状态',()=>run("document.querySelector('#listing').innerText.includes('spec.md · 已签认 · 同版检查通过')"));
+    assert.equal(await run("document.querySelector('#listing').innerText.split('spec.md').length"),2);
+    assert.equal(await run("folders.get('评审测试').children.querySelector('[data-stage=P0] i').className"),'passed');
+    if(process.env.REDA_NEXT_PREVIEW)
+      writeFileSync(process.env.REDA_NEXT_PREVIEW,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+    await run("select('评审测试','P0')");
     console.log('PASS: desktop explicit document review and same-version check via stdin');
     // An existing project can opt in without creating a new one or editing policy.
     const beforeGrant=probes.length;
@@ -1159,7 +1321,8 @@ with writer(project):
     await run(`document.querySelectorAll('${grantBoxes}')[1].click()`);
     await click(grantButton);
     await expect('项目授权 · ');
-    assert.equal(await run("document.querySelectorAll('#manager-body section h3').length"),5);
+    assert.equal(await run("document.querySelectorAll('#manager-body .security-approval').length"),5);
+    await expect('生效中的授权 · 5');
     assert.equal(probes.length,beforeGrant);
     await click('#manager-close');
     console.log('PASS: explicit one-day draft grant for existing project, no external calls');
@@ -1188,10 +1351,37 @@ with writer(project):
       await expect('允许本次任务并继续');
       await expect('https://example.invalid/v1/responses');
       await visibleCard('approval');
+      const teamChecks='.chat-messages .approval-members input';
+      assert.equal(await run("document.querySelectorAll('.chat-messages .approval-members input:checked').length"),0);
+      await click('.chat-messages .approval-team summary');
+      await expect('P1 调研和可行性分析');
+      await click(teamChecks);
+      await expect('允许主代理和所选 1 个工序并继续');
+      await click('#security');
+      await expect('仅批准，稍后继续');
+      assert.equal(await run("document.querySelectorAll('#manager-body .approval-members input:checked').length"),0);
+      await click('#manager-body .approval-team summary');
+      await click('#manager-body .approval-members input');
+      await wait('安全中心按工序授权',()=>run("document.querySelector('#manager-body .security-approval button.primary').textContent.includes('所选 1 个工序')"));
+      await wait('工序授权按钮和关闭按钮完整可见',()=>run("document.querySelector('#manager-body .security-approval button.primary').getBoundingClientRect().bottom<=document.querySelector('#manager-body').getBoundingClientRect().bottom && document.querySelector('#manager-close').getBoundingClientRect().top>=document.querySelector('#manager').getBoundingClientRect().top"));
+      if(process.env.REDA_AH_TEAM_SCREENSHOT)
+        writeFileSync(process.env.REDA_AH_TEAM_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+      await click('#manager-close');
+      await wait('关闭后清除审批预览',()=>run("!document.querySelector('#manager-body .security-center')"));
+      await click(teamChecks);
+      await click('.chat-messages .approval-team summary');
+      await expect('允许本次任务并继续');
+      await visibleCard('approval');
       if(process.env.REDA_AH_CLOUD_SCREENSHOT)
         writeFileSync(process.env.REDA_AH_CLOUD_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+      await run("document.querySelector('.chat-composer textarea').value='项目进度如何'");
+      await click('.chat-composer button');
+      await expect('本地进度 · 临时显示');
+      await wait('原审批仍可处理',()=>run("document.querySelectorAll('.chat-action[data-kind=approval]').length===1 && !!document.querySelector('.chat-action button:enabled')"));
+      assert.equal(await run("document.querySelectorAll('.chat-turn').length"),1);
       await run("Array.from(document.querySelectorAll('.chat-action button')).find(b=>b.textContent==='拒绝').click()");
       await wait('拒绝后撤下操作卡片',()=>run("!document.querySelector('.chat-action[data-kind=approval]') && !!document.querySelector('.chat-composer button:enabled')"));
+      assert.equal(await run("document.querySelector('.chat-outgoing').hidden"),true);
       await click('#security');
       await expect('暂无待审批或已授权操作');
       await click('#manager-close');

@@ -1,4 +1,4 @@
-"""P2 and CS regression. Mock only HTTP, exercise the real conversation and file gates."""
+"""Research and CS regression. Mock only HTTP, exercise the real conversation and file gates."""
 import io
 import json
 import os
@@ -41,9 +41,6 @@ class References(TestCase):
 
     def seed(self):
         shared.operate(self.project,'P0','publish_record',SPEC)
-        view = dashboard('review_preview','trial','P0')
-        approval = dict(approved=True,reviewer='Fixture',revision=view['revision'])
-        self.assertEqual(dashboard('review_submit','trial','P0',json.dumps(approval))['status'],'passed')
         self.spec = (self.project/'spec.md').read_bytes()
 
     def allow(self,stage,action,choice):
@@ -55,7 +52,7 @@ class References(TestCase):
         self.assertIn(DRAFT['value'],(self.project/'refs/refs.md').read_text('utf8'))
         self.assertEqual(self.spec,(self.project/'spec.md').read_bytes())
         self.assertFalse((self.project/'reviews/P1.json').exists())
-        self.assertFalse(dashboard('view','trial')['deliverables'][1]['signed'])
+        self.assertFalse(next(d['signed'] for d in dashboard('view','trial')['deliverables'] if d['stage']=='P1'))
         records = [r for r in shared.operate(self.project,'P1')['records'] if r['owner']=='P1']
         self.assertEqual([(r['key'],r['version']) for r in records],[('REFS',1)])
 
@@ -75,7 +72,7 @@ class References(TestCase):
         self.assertEqual(self.http.call_count,4)
         self.assertEqual(reply['usage']['run_tokens'],28)
         self.assertNotIn('reason',reply)
-        self.assertIn('已保存对标草稿 refs/refs.md',reply['answer'])
+        self.assertIn('已保存调研报告 refs/refs.md',reply['answer'])
         self.assert_draft()
         for i,c in enumerate(self.http.call_args_list):
             req = c.args[0]
@@ -99,18 +96,18 @@ class References(TestCase):
 
     def test_delegation_returns_actual_stage_gap_and_followup_requests_nothing(self):
         self.seed()
-        self.http.side_effect = [fixtures.call('delegate',dict(stage='P2',task='完成 P2 参考与对标')),
+        self.http.side_effect = [fixtures.call('delegate',dict(stage='P1',task='完成 P1 调研和可行性分析')),
             fixtures.call('shared_status',{}),fixtures.call('lookup_record',dict(key='spec.md')),
             fixtures.call('shared_status',{}),fixtures.call('shared_status',{})]
-        reply = self.ask(text='做完P2 参考与对标')
+        reply = self.ask(text='做完P1 调研和可行性分析')
         self.assertEqual(reply['reason'],'dispatch_failed')
         short = reply['answer'].split('执行回执')[0]
-        self.assertIn('spec.md',short)
+        self.assertNotIn('先签认',short)
         self.assertIn('refs/refs.md',short)
         self.assertNotIn('请查看目标工序',short)
         self.assertEqual(len(self.thread('P1')['turns'][0]['steps']),2)
         self.assertFalse((self.project/'refs/refs.md').exists())
-        self.assertIn('refs/refs.md',self.ask(text='P2为什么卡在没有回执')['answer'])
+        self.assertIn('refs/refs.md',self.ask(text='P1为什么卡在没有回执')['answer'])
         self.assertEqual(self.http.call_count,5)
 
     def test_old_turn_48_reuse_explained_without_inference(self):
@@ -170,7 +167,8 @@ class References(TestCase):
             fixtures.call('publish_record',DRAFT)]
         paused = self.ask('P1','请生成对标草稿')
         self.assertTrue(paused['resumable'])
-        self.assertEqual(paused['steps'][0]['status'],'completed')
+        self.assertEqual(paused['steps'][0]['status'],'error')
+        self.assertNotIn('上游用户文件',str(paused))
         self.assertEqual(paused['steps'][1]['code'],'invalid_arguments')
         self.assertFalse((self.project/'refs/refs.md').exists())
         self.allow('P1','project','once')
@@ -179,15 +177,16 @@ class References(TestCase):
     def test_real_stage_from_master_can_deliver_unsigned_draft(self):
         self.seed()
         dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto')))
-        self.http.side_effect = [fixtures.call('delegate',dict(stage='P2',task='完成 P2 参考与对标')),
+        self.http.side_effect = [fixtures.call('delegate',dict(stage='P1',task='完成 P1 调研和可行性分析')),
             fixtures.call('lookup_record',dict(key='spec.md')),fixtures.call('publish_record',DRAFT),
-            message('已保存 refs/refs.md，待人工评审。')]
-        reply = self.ask(text='做完P2 参考与对标')
+            message('已保存 refs/refs.md，交给需求确认。')]
+        reply = self.ask(text='做完P1 调研和可行性分析')
         self.assertNotIn('reason',reply)
         delivery = reply['steps'][0]['result']['delivery']
-        self.assertNotEqual(delivery['verification'],'PASS')
+        self.assertEqual(delivery['verification'],'PASS')
+        self.assertEqual(delivery['approval'],'not_required')
         self.assertNotIn('refs/refs.md',delivery['missing'])
-        self.assertIn('reviews/P1.json',delivery['missing'])
+        self.assertNotIn('reviews/P1.json',delivery['missing'])
         self.assert_draft()
 
     def test_explanation_and_false_claim_are_separated(self):

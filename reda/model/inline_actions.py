@@ -1,11 +1,13 @@
 """Desktop projections of private checkpoints. Project transcripts cannot mint buttons."""
 import json
+import sqlite3
 
 from reda.core import security
+from reda.core.database import session
 from reda.core.digest import policy_digest
 from reda.core.jsonio import parse_json
 from reda.pipeline import shared_drafts
-from . import dialogue, segments, cloud_tasks
+from . import dialogue, segments, cloud_tasks, team_consent
 
 
 def _preview(row,state):
@@ -46,15 +48,81 @@ def _policy(db,path,agent,action,resource):
     return '此操作需要单独授权。'
 
 
-def _present(db,path,row,state,approval):
+def _present(db,path,row,state,approval,project,thread):
     item = dict(id=row['id'],agent=state['stage'],turn=state['last'],expires=row['expiry'],
                 route=state['route'],delegated=bool(state['dispatch']),task=state['payload']['question'][:140])
     if not approval:
         return dict(item,kind='question',questions=state['questions'])
     preview = _preview(row,state)
-    return dict(item,kind='approval',action=row['action'],resource=row['resource'],state=row['state'],
+    item.update(kind='approval',action=row['action'],resource=row['resource'],state=row['state'],
                 digest=row['digest'],preview=preview,task_allowed=cloud_tasks.matches(row,state),
                 policy=_policy(db,path,row['agent'],row['action'],row['resource']))
+    if team := team_consent.preview(db,project,thread,row,state):
+        item['team'] = team
+    return item
+
+
+def _current(thread,state,approval):
+    stage = state['stage']
+    if segments.current(thread,stage)['number']!=state['segment']:
+        return False
+    if approval:
+        return thread.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]==state['last']
+    return bool(thread.execute('SELECT 1 FROM turns WHERE stage=? AND id=?',(stage,state['last'])).fetchone())
+
+
+def _readable(db,path,state):
+    return all(security.verdict(db,path,actor,'read')=='allow'
+               for actor in {state['stage'],*state['ancestors']})
+
+
+def _same_route(thread,state):
+    from .continuations import same_route
+    try:
+        return same_route(thread,state)
+    except (ValueError,KeyError,OSError,TypeError,AttributeError):
+        return False
+
+
+def _approvals(db,path):
+    return db.execute("""SELECT a.*,c.body,min(c.expires,a.expires) AS expiry
+        FROM continuations c JOIN approvals a USING(id) JOIN control ON control.epoch=a.epoch
+        WHERE project=? AND stopped=0 ORDER BY expiry""",(path,))
+
+
+def annotate(project,approvals):
+    """Only expose a quick action for a current, readable foreground checkpoint."""
+    from .continuations import _install
+    if not approvals:
+        return
+    by_id = {item['id']:item for item in approvals}
+    path = security.key(project)
+    with security.database() as db:
+        _install(db)
+        rows = _approvals(db,path).fetchall()
+        if not rows:
+            return
+        try:
+            with session(project/'.pipeline/conversations.sqlite3',readonly=True,timeout=1) as thread:
+                thread.row_factory = sqlite3.Row
+                for row in rows:
+                    item = by_id.get(row['id'])
+                    if not item or item['state']!=row['state']:
+                        continue
+                    state = json.loads(row['body'])
+                    if not _readable(db,path,state):
+                        continue
+                    if not _current(thread,state,True) or not _same_route(thread,state):
+                        item['superseded'] = True
+                        continue
+                    item['resumable'] = True
+                    if row['state']=='pending' and not state['job']:
+                        card = _present(db,path,row,state,True,project,thread)
+                        if card['task_allowed'] or card['preview']:
+                            item['inline'] = card
+        except sqlite3.Error:
+            # Even if the project is unavailable, revocation must still work.
+            return
 
 
 def pending(project,stage,thread):
@@ -66,27 +134,17 @@ def pending(project,stage,thread):
         dialogue.install(db)
         questions = db.execute("""SELECT question_frames.id,body,expires AS expiry FROM question_frames JOIN control USING(epoch)
                 WHERE project=? AND stopped=0 ORDER BY expires""",(path,))
-        approvals = db.execute("""SELECT a.*,c.body,min(c.expires,a.expires) AS expiry
-                FROM continuations c JOIN approvals a USING(id) JOIN control ON control.epoch=a.epoch
-                WHERE project=? AND stopped=0 ORDER BY expiry""",(path,))
+        approvals = _approvals(db,path)
         for rows,approval in ((questions,False),(approvals,True)):
             for row in rows:
                 state = json.loads(row['body'])
                 owner = state['stage']
                 if state['job'] or (owner!=stage and not (stage=='project' and state['dispatch'])):
                     continue
-                if security.verdict(db,path,owner,'read')!='allow':
+                if (not _readable(db,path,state) or not _current(thread,state,approval)
+                        or (approval and not _same_route(thread,state))):
                     continue
-                if segments.current(thread,owner)['number']!=state['segment']:
-                    continue
-                original = thread.execute('SELECT id FROM turns WHERE stage=? AND id=?',(owner,state['last'])).fetchone()
-                if not original:
-                    continue
-                if approval:
-                    last = thread.execute('SELECT MAX(id) FROM turns WHERE stage=?',(owner,)).fetchone()[0]
-                    if last!=state['last']:
-                        continue
-                result.append(_present(db,path,row,state,approval))
+                result.append(_present(db,path,row,state,approval,project,thread))
     return sorted(result,key=lambda item:item['turn'],reverse=True)
 
 
@@ -107,6 +165,10 @@ def respond(project,stage,artifact,*,retry,handle):
             db.execute('DELETE FROM question_frames WHERE id=?',(identifier,))
             security.log(db,security.key(project),stage,'answer_question',identifier,'dismissed')
         return dict(dismissed=True)
+    if (set(data)=={'id','digest','choice','team'} and data['choice']=='team'
+            and isinstance(data['digest'],str) and data['digest'] and isinstance(data['team'],dict)):
+        return resume(project,stage,identifier,retry=retry,handle=handle,decision=data['digest'],
+                      choice='task',team=data['team'])
     if (set(data)!={'id','digest','choice'} or not isinstance(data['digest'],str)
             or not data['digest'] or data['choice'] not in ('once','task','rejected')):
         raise ValueError('请核对审批范围或答复内容')

@@ -58,6 +58,9 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         if name not in allowed or not contracts.in_scope(name,scope):
             raise security.AccessDenied('当前代理或外发范围不允许使用此工具')
         args = contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
+        if master and name in ('delegate','followup_task','delegate_background'):
+            from .review_status import validate_assignment
+            validate_assignment(args['task'],directory)
         if name=='ask_user_question':
             from . import dialogue, continuations
             return dialogue.propose(project,stage,args['questions'],context,scope,continuations._inputs)

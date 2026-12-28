@@ -1,4 +1,4 @@
-"""Local desktop review of the four pre-schematic text documents, never a model tool."""
+"""Desktop-only review. Requirements and their research report share one signature."""
 from datetime import datetime, timezone
 
 from reda.core import security
@@ -7,12 +7,15 @@ from reda.core.jsonio import store
 from reda.core.locks import writer
 from reda.core.preferences import preferences
 from reda.pipeline import progress, shared, stages
+from reda.pipeline.evidence import REPORT, read_review_body
 from reda.pipeline.shared_drafts import checked_path, targets
 
 
 def _reviewable(project, stage):
     if security.ACTIVE.get() is not None or stage not in stages.IDS[:4]:
-        raise security.AccessDenied('仅允许桌面评审人核对需求、参考、架构和电源文档')
+        raise security.AccessDenied('仅允许桌面评审人核对调研、需求、架构和电源文档')
+    if stage==stages.catalog.RESEARCH:
+        raise ValueError('调研报告直接交给需求确认，请在需求确认中一次核对两份文档并签认')
     if 'check_review' in preferences(project,stage)['disabled']:
         raise ValueError('评审检查插件已停用')
     state = progress.report(project)
@@ -22,13 +25,7 @@ def _reviewable(project, stage):
     name, signoff = stages.card_for(project,stage)['rule']['files']
     if name!=targets(stage)[0] or signoff!=f'reviews/{stage}.json':
         raise ValueError('评审文件与内置模板不匹配')
-    path = checked_path(project,name)
-    if not path.is_file() or not 0 < path.stat().st_size <= 256*1024:
-        raise ValueError(f'请先准备非空且不超过 256 KiB 的 {name}')
-    raw = path.read_bytes()
-    text = raw.decode('utf-8-sig')
-    if not text.strip() or '\0' in text:
-        raise ValueError('请提供可阅读的 UTF-8 文档')
+    raw,text = read_review_body(project,name)
     previous = checked_path(project,signoff)
     if previous.exists() and (not previous.is_file() or previous.stat().st_size>65536):
         raise ValueError('签认文件异常，请人工核对')
@@ -38,8 +35,17 @@ def _reviewable(project, stage):
         raise ValueError('请先复核变更：'+'、'.join(pending))
     review = dict(stage=stage,number=step['number'],file=name,signoff=signoff,previous=old,
                   artifact_sha256=sha(raw),upstream_revision=step['upstream_revision'])
+    extra = {}
+    if stage==stages.catalog.REQUIREMENTS:
+        upstream = next((s for s in state['stages'] if s['key']==stages.catalog.RESEARCH),None)
+        report,body = read_review_body(project,REPORT)
+        if (not upstream or upstream['verification']!='PASS' or
+                upstream['revision']!=policy_digest({REPORT:sha(report)})):
+            raise ValueError('调研报告已变化，请刷新后一起核对两份文档')
+        review.update(research_sha256=sha(report),inputs_revision=policy_digest(inputs))
+        extra['research'] = dict(file=REPORT,number=upstream['number'],content=body,sha256=sha(report))
     revision = policy_digest([review,inputs,stages.card_hash(project,stage,stages.CARDS)])
-    return dict(review,revision=revision,content=text)
+    return dict(review,revision=revision,content=text,**extra)
 
 
 def preview(project,stage):
@@ -74,7 +80,8 @@ def submit(project,stage,data):
         elif path.exists():
             raise ValueError('已有新的签认，请刷新')
         security.checkpoint()
-        store(path,dict(reviewer=name.strip(),approved=True,artifact_sha256=current['artifact_sha256'],
+        joint = {k:current[k] for k in ('research_sha256','inputs_revision') if k in current}
+        store(path,dict(reviewer=name.strip(),approved=True,artifact_sha256=current['artifact_sha256'],**joint,
                         upstream_revision=current['upstream_revision'],
                         reviewed_at=datetime.now(timezone.utc).isoformat(),previous=old))
     # The ordinary gate re-reads both files and verifies every upstream dependency.

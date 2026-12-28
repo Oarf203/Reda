@@ -1,4 +1,4 @@
-const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',
+const traceToolNames={board_query:'工程查询',read_input:'读取输入',lookup_record:'查询记录',shared_status:'共享状态',check_handoff:'调研交接状态',
   ask_user_question:'询问需求与方案',send_message:'发送代理消息',followup_task:'追加工序任务',engineering_progress:'核对工程进度',
   python_calc:'数值计算',workflow_plan:'需求与验收规划',engineering_decide:'工程决策',
   activate_tools:'加载本轮专用工具',schedule_stages:'按依赖调度工序',find_devices:'批量查料',
@@ -12,8 +12,39 @@ const toolStates={blocked:'缺少条件',error:'失败',completed:'完成',pass:
   input_required:'等待答复',duplicate_task:'已有任务回执',sent:'消息已入箱',
   invalid_arguments:'参数待修正',unknown_board:'未找到指定板',missing_input:'缺少输入',approval_required:'等待审批',access_denied:'未获授权',transient_read:'暂时无法读取',busy:'工程占用中',
   snapshot_changed:'快照已失效',reconcile_pending:'副本待核对',record_exists:'记录已存在',write_failed:'写入未确认',dispatch_failed:'派工未完成'};
-const needsReview=s=>['error','fail','failed','unverified','select_board','stale','blocked','partial'].includes(String(s.status).toLowerCase());
-const toolLabel=s=>toolStates[s.status==='stale'?'stale':s.code]||toolStates[String(s.status).toLowerCase()]||s.status;
+function partLookupLabel(step){
+  if(step.tool!=='find_devices'||step.status!=='completed')return '';
+  const data=step.result;
+  if(!data)return '查询已返回';
+  const counts=data.counts||{};
+  const count=state=>Number.isSafeInteger(counts[state])?counts[state]:
+    (Array.isArray(data.results)?data.results.filter(r=>r.status===state).length:0);
+  const timeouts=count('timeout'),skipped=count('skipped');
+  if(data.partial||timeouts||skipped){
+    const full=Number.isSafeInteger(data.unique)&&data.unique>0&&timeouts+skipped===data.unique;
+    return [full?'未取得查询结果':'结果不完整',timeouts?timeouts+' 项超时':'',skipped?skipped+' 项跳过':'',
+      count('no_match')?count('no_match')+' 项无匹配':''].filter(Boolean).join(' · ');
+  }
+  return '查询已返回';
+}
+function searchLabel(data){
+  const labels={missing_key:'未配置密钥，未发送请求',not_needed:'本地已找到，未联网',local_incomplete:'本地检索不完整，未联网',
+    hit:'找到资料线索',no_match:'没有匹配结果',partial:'仅取得部分资料',unavailable:'连接或服务不可用',
+    partial_miss:'部分来源不可用，其余未匹配',pending:'等待联网授权'};
+  const sources={brave:'Brave',github:'GitHub',crossref:'Crossref'};
+  const status=data?.external_status;
+  if(!status||status==='not_requested')return {local_hit:'本地已找到',local_miss:'本地无匹配',local_incomplete:'本地检索不完整'}[data?.reason]||'';
+  const route=Array.isArray(data.attempts)?data.attempts.map(a=>sources[a.source]).filter(Boolean).join(' → '):'';
+  const failed=data.attempts?.find?.(a=>a.status==='unavailable');
+  const issue={timeout:'连接超时',tls_expired:'证书已过期',tls_verify:'证书校验失败',dns:'域名解析失败',http_429:'请求限流',
+    http_403:'访问受限',http_401:'认证失败',network:'连接失败'}[failed?.code];
+  return [route||sources[data.external_source],labels[status],issue?sources[failed.source]+' '+issue:''].filter(Boolean).join(' · ');
+}
+const needsReview=s=>['error','fail','failed','unverified','select_board','stale','blocked','partial'].includes(String(s.status).toLowerCase())||
+  s.tool==='engineering_search'&&['missing_key','unavailable','local_incomplete','partial','partial_miss'].includes((s.search||s.result)?.external_status)||
+  s.tool==='find_devices'&&!!s.result?.partial;
+const toolLabel=s=>(s.tool==='engineering_search'&&s.status==='completed'&&searchLabel(s.search||s.result))||
+  partLookupLabel(s)||toolStates[s.status==='stale'?'stale':s.code]||toolStates[String(s.status).toLowerCase()]||s.status;
 
 const turnReasons={
   duplicate_call:'重复调用',duplicate_read:'重复读取',duplicate_write:'重复写入',previous_plan:'沿用上轮同版规划',
@@ -101,13 +132,18 @@ function renderToolTrace(parent,steps) {
     else if(result.boards?.[0]?.topology_limited)progress='';
     const delegated=['delegate','followup_task'].includes(s.tool);
     if(delegated&&s.status==='completed'&&result.delivery){
-      progress=result.delivery.verification==='PASS'?'同版通过':'已返回 · 交付未通过';
+      progress=result.delivery.document?.status==='handed_off'?'调研报告已交给需求确认':
+        result.delivery.verification==='PASS'?'同版通过':'已返回 · 交付未通过';
     }
     const paused=delegated&&['approval_required','input_required'].includes(s.code);
     const text=[name,s.query||s.file,paused?result.operation:'',delegated&&result.delivery&&s.status==='completed'?'':label,s.parallel?'并发读取':'',s.attempts>1?`已重试 ${s.attempts-1} 次`:'',s.ms==null?'':(paused?'暂停前执行 ':'')+`${s.ms} ms`,
       version?`快照 ${version.slice(0,10)}`:'',range,progress,result.boards?.[0]?.topology_limited?'拓扑仅展示部分记录':''].filter(Boolean).join(' · ');
     el('summary',text,row).dataset.error=String(needsReview(s));
     if(s.code && s.result?.hint)el('p',s.result.hint,row);
+    if(s.tool==='engineering_search'){
+      for(const warning of (result.warnings||[]).slice(0,3))el('p',warning,row);
+      if(result.skipped?.some?.(item=>item.code==='missing_key'))el('p','Brave 未配置，自动跳过。',row);
+    }
     el('pre',JSON.stringify(s.result,null,2),row);
   }
 }

@@ -14,7 +14,7 @@ FAMILIES = {
     'simulation': ('sim_', r'仿真|波形|spice|模拟'),
     'draft': ('draft_', r'草[图稿]|文件|编辑|修改|修复|保存|写入'),
     'plan': ('task_', r'计划|继续|恢复|续跑|任务'),
-    'reference': ('reference_', r'参考|检索|搜|查|对标|手册'),
+    'reference': ('reference_', r'调研|可行性|参考|检索|搜|查|对标|手册'),
     'skills': ('skill_', r'技能|插件|skill|^\s*/'),
     'evidence': ('evidence_', r'证据|回执|历史|复查|复核|核对|验证|回读|追溯|evidence'),
 }

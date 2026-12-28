@@ -65,7 +65,10 @@ def progress_text(value):
         lines.append('、'.join(other)+' 同版工序检查结果为通过。')
     action = value.get('next_action') or {}
     number = action.get('stage')
-    if number and action.get('action')=='human_review':
+    if number and action.get('hint') and (action.get('joint_file') or action.get('action')=='clarify_requirements'
+                                          or 'refs/refs.md' in action.get('missing',[])):
+        lines.append(f"下一步 {number} "+action['hint'])
+    elif number and action.get('action')=='human_review':
         lines.append(f"下一步请在 {number} 人工评审 {action['file']}。")
     elif number and action.get('missing'):
         lines.append(number+' 仍缺少 '+'、'.join(action['missing'])+'。')
@@ -105,7 +108,10 @@ def delivery(project,target):
         if security.denied_actions(project,target,{'read'},include_approval=True):
             return dict(verification='UNVERIFIED')
         row = next(r for r in report(project)['stages'] if r['key']==target)
-        return dict(verification=row['verification'],approval=row['approval'],
-                    missing=row['missing'][:4],changed=row['changed'][:4],revision=row['revision'])
+        result = dict(verification=row['verification'],approval=row['approval'],
+                      missing=row['missing'][:4],changed=row['changed'][:4],revision=row['revision'])
+        if 'document' in row:
+            result['document'] = row['document']
+        return result
     except (StopIteration,KeyError,ValueError,OSError):
         return dict(verification='UNVERIFIED')

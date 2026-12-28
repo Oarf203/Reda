@@ -2,7 +2,7 @@
   "id": "P2",
   "name": "Architecture",
   "requires": [
-    "P1"
+    "P0"
   ],
   "rule": {
     "kind": "review",

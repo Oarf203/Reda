@@ -38,7 +38,7 @@ class ApprovalJobs(unittest.TestCase):
         return dashboard('jobs','trial')
 
     def batch(self):
-        return jobs.schedule_stages(self.project,{'P2':'查参考','P3':'架构','P4':'汇合'},self.directory,'ad')
+        return jobs.schedule_stages(self.project,{'P1':'查参考','P3':'架构','P4':'汇合'},self.directory,'ad')
 
     def pause(self):
         job = jobs.enqueue(self.project,'P1','查参考')
@@ -92,7 +92,7 @@ class ApprovalJobs(unittest.TestCase):
 
     def test_parallel_replay_resolves_multiple_pauses(self):
         def batch():
-            return jobs.parallel(self.project,{'P2':'查参考','P3':'架构'},self.directory,'pair')
+            return jobs.parallel(self.project,{'P1':'查参考','P3':'架构'},self.directory,'pair')
         first = batch()['jobs'][0]['id']
         jobs.run(self.project,first)
         second = self.resume(self.decision())['id']

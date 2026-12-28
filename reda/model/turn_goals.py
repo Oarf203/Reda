@@ -142,6 +142,8 @@ def _draft(text, step, key):
                     rf'(?:(?:把|将)(?:这份|上述|以上)?(?:{subject}|内容))?先?保存(?:为|成)?'
                     rf'(?:[一1]份)?(?:{subject}的?)?草稿(?:到{re.escape(path)})?(?:即可)?', text)
     if goal and (_limits(text[goal.end():]) or _DEFER.fullmatch(text[goal.end():])):
+        if stage=='P1' and path=='refs/refs.md':
+            return f'已保存调研报告 {path}（{key} v{data["version"]}）。请在「需求确认」汇总调研结果，最后一起核对两份文档。'
         return f'已保存草稿 {path}（{key} v{data["version"]}）。待人工复核，未签认、未放行。'
     return None
 

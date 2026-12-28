@@ -24,12 +24,16 @@ class Progress(unittest.TestCase):
         stages.init(self.project, skip=['P11'])
 
     def sign(self,key):
-        file, approval = [self.project/n for n in stages.card_for(self.project,key)['rule']['files']]
+        from reda.pipeline import human_review
+        report = self.project/'refs/refs.md'
+        report.parent.mkdir(parents=True,exist_ok=True)
+        report.write_bytes(b'research')
+        file = self.project/stages.card_for(self.project,key)['rule']['files'][0]
         file.parent.mkdir(parents=True,exist_ok=True)
-        approval.parent.mkdir(parents=True,exist_ok=True)
         file.write_bytes(b'v1')
-        store(approval,dict(reviewer='tester',approved=True,artifact_sha256=sha(file.read_bytes())))
-        self.assertEqual(stages.run(self.project,key)['status'],'passed')
+        revision = human_review.preview(self.project,key)['revision']
+        state = human_review.submit(self.project,key,dict(reviewer='tester',approved=True,revision=revision))
+        self.assertEqual(state['status'],'passed')
         return file
 
     def test_progress_no_promotion(self):
@@ -65,30 +69,28 @@ class Progress(unittest.TestCase):
 
     def test_stale_signoff_and_impact(self):
         file = self.sign('P0')
-        self.sign('P1')
         initial = report(self.project)
         self.assertEqual(initial['next_check'],'P3')
-        self.assertEqual(initial['stages'][0]['approval'],'approved')
+        self.assertEqual(initial['stages'][1]['approval'],'approved')
         file.write_bytes(b'v2')
         changed = report(self.project)
         self.assertNotEqual(changed['revision'],initial['revision'])
-        self.assertEqual(changed['next_check'],'P1')
-        self.assertEqual(changed['stages'][0]['changed'],['spec.md'])
+        self.assertEqual(changed['next_check'],'P2')
+        self.assertEqual(changed['stages'][1]['changed'],['spec.md'])
         self.assertEqual(changed['stages'][1]['verification'],'BLOCKED')
-        self.assertEqual(changed['stages'][1]['blocked_by'],'P0')
+        self.assertEqual(changed['stages'][2]['blocked_by'],'P0')
         self.assertEqual(changed['stages'][1]['approval'],'pending')
         file.unlink()
-        self.assertEqual(report(self.project)['stages'][0]['evidence'],'missing')
+        self.assertEqual(report(self.project)['stages'][1]['evidence'],'missing')
         file.write_bytes(b'v1')
         self.assertEqual(report(self.project)['revision'],initial['revision'])
 
     def test_custom_stage_invalidates_dependencies(self):
         self.sign('P0')
-        self.sign('P1')
-        stages.catalog.add(self.project,'extra','P0')
+        stages.catalog.add(self.project,'extra','P1')
         rows = report(self.project)['stages']
         self.assertEqual(rows[2]['number'],'P3')
-        self.assertEqual(rows[2]['key'],'P1')
+        self.assertEqual(rows[2]['key'],'P0')
         self.assertIn('工序模板',rows[2]['changed'])
 
     def test_restore_r3_netlist_in_separate_copy(self):
@@ -114,7 +116,7 @@ class Progress(unittest.TestCase):
         self.assertEqual(netlist.check(recovered/board.name,recovered/intent.name)['status'],'pass')
         self.assertEqual(netlist.check(board,intent)['status'],'pass')
         self.assertEqual(approval.read_bytes(),signed)
-        self.assertEqual(report(self.project)['stages'][0]['approval'],'approved')
+        self.assertEqual(report(self.project)['stages'][1]['approval'],'approved')
         self.assertFalse((recovered/'.pipeline').exists())
 
     def queue(self):
@@ -124,9 +126,9 @@ class Progress(unittest.TestCase):
 
     def test_retry_partial_after_completed(self):
         popen = self.queue()
-        tasks = {'P1':'requirements','P2':'search','P3':'review'}
+        tasks = {'P1':'search','P2':'requirements','P3':'review'}
         directory = stages.catalog.directory(self.project)
-        busy = jobs.enqueue(self.project,'P1','other')
+        busy = jobs.enqueue(self.project,'P0','other')
         a = jobs.parallel(self.project,tasks,directory,'run-1')
         self.assertEqual([x['status'] for x in a['items']],['queued','failed','not_attempted'])
         first = a['jobs'][0]['id']
@@ -147,10 +149,10 @@ class Progress(unittest.TestCase):
 
     def test_reject_changed_worker_input(self):
         self.queue()
-        tasks = {'P1':'spec','P2':'refs'}
+        tasks = {'P2':'spec','P1':'refs'}
         directory = stages.catalog.directory(self.project)
         result = jobs.parallel(self.project,tasks,directory)
-        key = result['jobs'][0]['id']
+        key = next(r['id'] for r in result['jobs'] if r['target']=='P0')
         (self.project/'spec.md').write_bytes(b'changed')
         with self.assertRaises(ValueError):
             jobs.parallel(self.project,tasks,directory,result['batch'])
@@ -161,7 +163,7 @@ class Progress(unittest.TestCase):
 
     def test_directory_changed_after_enqueue(self):
         self.queue()
-        result = jobs.parallel(self.project,{'P1':'spec','P2':'refs'},stages.catalog.directory(self.project))
+        result = jobs.parallel(self.project,{'P2':'spec','P1':'refs'},stages.catalog.directory(self.project))
         key = result['jobs'][0]['id']
         stages.catalog.add(self.project,'extra','P9')
         with patch('reda.model.providers.ask') as infer:

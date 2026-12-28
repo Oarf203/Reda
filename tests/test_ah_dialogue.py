@@ -88,7 +88,7 @@ class Dialogue(unittest.TestCase):
         self.assertNotIn('token',last['content'])
 
     def test_delegate_question_approval_resume_and_review(self):
-        self.http.side_effect=[call('delegate',dict(stage='P1',task='整理需求草稿')),
+        self.http.side_effect=[call('delegate',dict(stage='P2',task='整理需求草稿')),
                                call(questions.NAME,ASK),message(SAVE),message('完成草稿')]
         self.assertEqual(self.ask()['reason'],'input_required')
         question,=self.thread()['pending']
@@ -130,16 +130,21 @@ class Dialogue(unittest.TestCase):
         self.assertFalse(self.thread('P0')['pending'])
         self.assertEqual(self.http.call_count,1)
 
-    def test_default_plan_questions(self):
+    def test_default_plan_defers_questions_until_research(self):
         prompt='我想要一块六层开发板'
-        self.http.side_effect=[call('workflow_plan',dict(text=prompt)),message('收到')]
-        self.ask(text=prompt)
-        card,=self.thread()['pending']
-        self.assertTrue(card['questions'][0]['field'])
-        result=self.reply(card,answers={q['id']:dict(text='USB 供电') for q in card['questions']})
+        self.http.side_effect=[call('workflow_plan',dict(text=prompt)),call(questions.NAME,ASK),message('收到')]
+        result=self.ask(text=prompt)
+        self.assertEqual(result['steps'][0]['tool'],'workflow_plan')
+        self.assertIn('调研和可行性分析',result['answer'])
+        self.assertFalse(self.thread()['pending'])
+        (self.project/'refs').mkdir()
+        (self.project/'refs/refs.md').write_text('调研结论，待明确采集方式',encoding='utf8')
+        self.ask('P0','请汇总调研后确认需求')
+        card,=self.thread('P0')['pending']
+        result=self.reply(card,answers=CHOICE)
         self.assertIn('收到',result['answer'])
         self.assertIn('user_inputs',json.loads(self.http.call_args.args[0].data)['messages'][-1]['content'])
-        self.assertEqual(self.http.call_count,2)
+        self.assertEqual(self.http.call_count,3)
 
     def test_native_policy_and_reject(self):
         dashboard('security_policy','trial','project',json.dumps(dict(scope='project',mode='auto',rules={})))

@@ -28,7 +28,7 @@ class SchedulerTests(unittest.TestCase):
         self.enterContext(patch.object(providers,'settings',return_value=dict(active='mock',profiles={'mock':{}})))
         self.reply = dict(provider='mock',model='offline',answer='仅分析')
         self.ask = self.enterContext(patch.object(providers,'ask',return_value=self.reply))
-        self.tasks = {'P4':'电源','P3':'架构','P2':'参考'}
+        self.tasks = {'P4':'电源','P3':'架构','P1':'参考'}
 
     def submit(self, tasks=None, batch='ac11'):
         return jobs.schedule_stages(self.project,self.tasks if tasks is None else tasks,self.directory,batch)
@@ -43,19 +43,20 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(state['state'],expected,state['result'])
         return row['id']
 
-    def test_fork_join_and_replay(self):
-        tasks = dict(self.tasks,P1='需求',P5='逻辑')
+    def test_full_chain_and_replay(self):
+        tasks = dict(self.tasks,P2='需求',P5='逻辑')
         first = self.submit(json.dumps(tasks))
-        self.assertEqual(first['layers'],[['P1'],['P2','P3'],['P4'],['P5']])
-        self.assertEqual([r['after'] for r in first['items']],[[],['P1'],['P1'],['P2','P3'],['P4']])
-        self.assertEqual([r['target'] for r in first['jobs']],['P0'])
+        self.assertEqual(first['layers'],[['P1'],['P2'],['P3'],['P4'],['P5']])
+        self.assertEqual([r['after'] for r in first['items']],[[],['P1'],['P2'],['P3'],['P4']])
+        self.assertEqual([r['target'] for r in first['jobs']],['P1'])
         self.assertEqual(self.submit(tasks)['state'],'existing')
-        self.run_target('P0')
-        self.assertEqual({r['target'] for r in self.rows() if r['state']=='queued'},{'P1','P2'})
-        self.run_target('P2')
-        self.assertEqual(len(self.rows()),3)
-        self.assertEqual(self.submit(tasks)['items'][3]['waiting_for'],['P2'])
         self.run_target('P1')
+        self.assertEqual({r['target'] for r in self.rows() if r['state']=='queued'},{'P0'})
+        self.run_target('P0')
+        self.assertEqual({r['target'] for r in self.rows() if r['state']=='queued'},{'P2'})
+        self.assertEqual(len(self.rows()),3)
+        self.assertEqual(self.submit(tasks)['items'][3]['waiting_for'],['P3'])
+        self.run_target('P2')
         self.assertEqual(len(self.rows()),4)
         self.run_target('P3')
         self.run_target('P4')
@@ -66,7 +67,7 @@ class SchedulerTests(unittest.TestCase):
         self.assertTrue(all(row['reused'] for row in finished['jobs']))
         self.assertEqual(self.start.call_count,5)
         self.assertEqual(self.ask.call_count,5)
-        self.assertEqual(stages.card_for(self.project,'P2')['requires'],['P1'])
+        self.assertEqual(stages.card_for(self.project,'P2')['requires'],['P0'])
         self.assertTrue(all(stages.read_stage(self.project,k)['status']=='pending' for k in stages.IDS))
         self.assertFalse((self.project/'reviews').exists())
         self.assertEqual((self.project/'.pipeline/ledger.jsonl').read_bytes(),b'')
@@ -104,7 +105,7 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(tool_registry.TOOLS[tool].action,'dispatch')
         self.assertNotIn(tool,tool_registry.BATCH_READS)
         self.assertNotIn(tool,tool_registry.stage_names('P0','review'))
-        args = dict(tasks=json.dumps({'P1':'审核规格'}),batch='agent')
+        args = dict(tasks=json.dumps({'P2':'审核规格'}),batch='agent')
         calls = iter([json.dumps(dict(tool=tool,args=args)),'记录编号'])
         result = orchestrator.respond(self.project,'project',{},lambda *_:dict(answer=next(calls)),None)
         receipt = result['steps'][0]['result']
@@ -157,9 +158,10 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaises(InvalidArguments):
             self.submit()
         self.directory = catalog.directory(self.project)
+        self.tasks={'P1':'调研','P2':'自定义评审','P4':'架构'}
         first = self.submit()
         self.assertEqual([r['target'] for r in first['items']],['P1',custom,'P2'])
-        self.assertEqual([r['after'] for r in first['items']],[[],['P2'],['P3']])
+        self.assertEqual([r['after'] for r in first['items']],[[],['P1'],['P2']])
         self.run_target('P1')
         catalog.add(self.project,'另一个工序','P0')
         self.run_target(custom,'failed')
@@ -170,11 +172,11 @@ class SchedulerTests(unittest.TestCase):
             self.submit()
 
     def test_parallelism_follows_keys_not_display_numbers(self):
-        catalog.add(self.project,'预备步骤','P0','before')
+        catalog.add(self.project,'预备步骤','P1','before')
         self.directory = catalog.directory(self.project)
-        result = self.submit({'P3':'参考','P4':'架构','P5':'电源'})
+        result = self.submit({'P2':'参考','P4':'架构','P5':'电源'})
         self.assertEqual({j['target'] for j in result['jobs']},{'P1','P2'})
-        self.assertEqual(result['items'][2]['after'],['P3','P4'])
+        self.assertEqual(result['items'][2]['after'],['P2','P4'])
 
     def test_input_change_while_queued_during_execution_and_before_retry(self):
         self.submit()
@@ -330,7 +332,7 @@ class SchedulerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'跳过'):
             self.submit()
         self.start.assert_not_called()
-        pair = {'P2':'a','P3':'b'}
+        pair = {'P1':'a','P3':'b'}
         legacy = jobs.parallel(self.project,pair,self.directory,'legacy')
         with self.assertRaisesRegex(ValueError,'批次'):
             self.submit(pair,'legacy')

@@ -81,7 +81,9 @@ class TurnGuidance(unittest.TestCase):
         for known in ('六层','功能','电压','尺寸'):
             self.assertIn(known,answer)
         self.assertNotIn('token',answer)
-        self.assertEqual(self.events('turn_control')[0]['reason'],'clarification_ready')
+        self.assertEqual(self.events('turn_control')[0]['reason'],'research_brief_ready')
+        self.assertIn('调研和可行性分析',answer)
+        self.assertNotIn('？',answer)
         self.assertNotIn('tools',self.sent()[0])
 
     def test_no_early_exit_for_other_or_existing_requests(self):

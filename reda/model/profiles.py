@@ -9,6 +9,7 @@ from uuid import uuid4
 from reda.core.config import settings_path
 from reda.core.jsonio import store
 from reda.core.locks import exclusive
+from .adapters import endpoint, official_deepseek
 
 
 DEFAULT = {'active': '', 'profiles': {}}
@@ -17,19 +18,6 @@ DEFAULT = {'active': '', 'profiles': {}}
 def _read():
     path = settings_path()
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else json.loads(json.dumps(DEFAULT))
-
-
-def official_deepseek(profile):
-    """Only apply the supplier's wire rules to its documented first-party endpoints."""
-    if not isinstance(profile,dict) or profile.get('model') not in ('deepseek-flash','deepseek-v4-pro'):
-        return False
-    base = profile.get('base_url')
-    if not isinstance(base,str):
-        return False
-    paths = {'responses':('','/responses','/v1','/v1/responses'),
-             'chat':('','/chat/completions','/v1','/v1/chat/completions')}
-    return any(base.rstrip('/')=='https://api.deepseek.com'+path
-               for path in paths.get(profile.get('protocol','chat'),()))
 
 
 def effective_mode(profile):
@@ -66,6 +54,15 @@ def binding(config, name):
 
 def binding_names(config):
     return {binding(config, name): name for name in config.get('profiles', {})}
+
+
+def assignment(config,refs,stage):
+    """Resolve saved bindings identically for the chat, preview and resume."""
+    names = binding_names(config)
+    own = refs.get(stage,'')
+    ref = own or refs.get('project','')
+    effective = names.get(ref,'') if ref else config['active']
+    return names.get(own,''),effective,bool(ref and not effective)
 
 
 def credential(name, profile):
@@ -126,7 +123,6 @@ def profile_fields(profile):
         raise ValueError('启用费用上限须填写输入和输出单价')
     protocol=profile.get('protocol','chat')
     if protocol not in ('chat','responses','messages'):raise ValueError('未知模型协议')
-    from reda.model.adapters import endpoint
     endpoint(base,protocol)
     if scope=='question':mode='text'
     if not isinstance(profile.get('fallback',''),str):raise ValueError('备用模型配置无效')

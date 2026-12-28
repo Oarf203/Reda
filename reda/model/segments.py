@@ -3,6 +3,7 @@ import json
 from uuid import uuid4
 
 from reda.pipeline import shared
+from .action_claims import history_text
 
 
 def install(db):
@@ -25,7 +26,7 @@ def ensure(db, stage):
 
 
 def excerpt(rows):
-    return '\n'.join(f"#{r['id']} {r['question'][:120]} → {r['answer'][:200]}" for r in rows[-5:])
+    return '\n'.join(f"#{r['id']} {r['question'][:120]} → {history_text(r['answer'])[:200]}" for r in rows[-5:])
 
 
 def replay(turns,covered):
@@ -45,7 +46,7 @@ def compact(db, stage, rows, seg):
     if not older:
         return seg
     ensure(db, stage)
-    summary = (seg['checkpoint']+'\n'+excerpt(older)).strip()[-2200:]
+    summary = (history_text(seg['checkpoint'])+'\n'+excerpt(older)).strip()[-2200:]
     db.execute('UPDATE segments SET covered=?,checkpoint=? WHERE stage=? AND number=?',
                (older[-1]['id'],summary,stage,seg['number']))
     return current(db,stage)
@@ -81,9 +82,10 @@ def search(db,stage,query,before=None):
     if (not isinstance(query,str) or not 1<=len(query.strip())<=100 or
             before is not None and (type(before) is not int or not 1<=before<2**63)):
         raise ValueError('请输入 1–100 字的对话关键词')
-    rows = db.execute('''SELECT t.*,s.data AS steps_json,
+    rows = db.execute('''SELECT t.*,s.data AS steps_json,o.data AS outcome_json,
         COALESCE((SELECT MAX(number) FROM segments WHERE stage=t.stage AND start_id<t.id),1) AS segment
         FROM turns t LEFT JOIN turn_tools s ON t.id=s.turn_id
+        LEFT JOIN turn_outcomes o ON t.id=o.turn_id
         WHERE t.stage=? AND (? IS NULL OR t.id<?)
         AND (instr(lower(t.question),lower(?)) OR instr(lower(t.answer),lower(?)))
         ORDER BY t.id DESC LIMIT 21''',(stage,before,before,query.strip(),query.strip()))
@@ -93,6 +95,9 @@ def search(db,stage,query,before=None):
         steps = item.pop('steps_json')
         if steps:
             item['steps'] = json.loads(steps)
+        outcome = item.pop('outcome_json')
+        if outcome:
+            item['outcome'] = json.loads(outcome)
     return dict(turns=items[:20],before=more)
 
 
@@ -130,7 +135,7 @@ def operation(db, project, stage, action, args):
     records=shared.operate(project,stage)['records']
     active_tasks=[dict(r) for r in db.execute('SELECT id,target,task FROM dispatches WHERE parent=? AND delivered IS NULL',(stage,))]
     recent = [r for r in rows if r['id'] > seg['covered']]
-    handoff=dict(source=seg['number'],through=last,next=next_step,summary='\n'.join(filter(None,(seg['checkpoint'],excerpt(recent)))),
+    handoff=dict(source=seg['number'],through=last,next=next_step,summary='\n'.join(filter(None,(history_text(seg['checkpoint']),excerpt(recent)))),
                  versions={r['key']:r['version'] for r in records},tasks=active_tasks)
     db.execute('INSERT INTO segments(stage,number,start_id,handoff) VALUES(?,?,?,?)',(stage,seg['number']+1,last,json.dumps(handoff,ensure_ascii=False)))
     return current(db,stage)

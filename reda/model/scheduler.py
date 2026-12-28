@@ -45,15 +45,18 @@ def _digest(directory, tasks):
 
 def _graph(directory, tasks):
     """Project the live order onto the requested stages, retaining the fork/join."""
+    chosen = {directory[n][0]:n for n in tasks}
     layers = []
     for key,_ in directory.values():
-        # Stable keys P1 and P2 are references and architecture. Never bypass
-        # an inserted intermediate stage or infer identity from a display label.
+        # Independent read-only research and architecture probes may share
+        # a layer only when no requirements task was requested. A full batch
+        # always runs research -> requirements -> architecture in that order.
+        if key=='P0' and key not in chosen and layers and layers[-1]==['P1']:
+            continue
         if key=='P2' and layers and layers[-1]==['P1']:
             layers[-1].append(key)
         else:
             layers.append([key])
-    chosen = {directory[n][0]:n for n in tasks}
     previous, graph = [], {}
     for layer in layers:
         selected = [k for k in layer if k in chosen]
@@ -298,6 +301,9 @@ def submit(project, tasks, directory, batch, *, provider, reconcile, queue, laun
             any(n not in directory or not isinstance(t,str) or not t.strip() or len(t)>8000
                 for n,t in tasks.items())):
         raise InvalidArguments('需要当前目录中 1–16 个不同工序编号和任务')
+    from .review_status import validate_assignment
+    for task in tasks.values():
+        validate_assignment(task,directory)
     requested = batch
     batch = batches.batch_name(batch)
     graph = _graph(current,tasks)

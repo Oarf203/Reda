@@ -60,7 +60,7 @@ class ReferenceChanges(unittest.TestCase):
                                              refs=self.project/'refs',changes=proposal))
         self.assertEqual([i['basis'] for i in proposal['items']],[0,1])
         self.assertTrue(all(row['linked'] for row in report['coverage']))
-        self.assertEqual(stages.read_stage(self.project,'P1')['status'],'pending')
+        self.assertEqual(stages.read_stage(self.project,'P1')['scope'],'research_handoff')
 
     def test_open_questions_and_restricted_license(self):
         req,criteria = self.publish('呼吸灯，周期约4秒',license_id='unknown')

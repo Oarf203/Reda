@@ -211,7 +211,6 @@ class Gate(unittest.TestCase):
 
     def test_desktop_snapshot(self):
         file=self.sign('P0')
-        self.sign('P1')
         v=dashboard('engineering_decide','board','','{}')
         self.assertFalse(v['authorized'])
         self.assertNotEqual(v['native_drc'],'PASS')
@@ -220,7 +219,7 @@ class Gate(unittest.TestCase):
         stale=dashboard('engineering_decide','board','',json.dumps(dict(revision=v['revision'])))
         self.assertEqual(stale['status'],'STALE')
         self.assertEqual(stale['production'],'BLOCKED')
-        self.assertEqual(stale['cards'][1]['approval'],'pending')
+        self.assertEqual(stale['cards'][0]['approval'],'pending')
         file.write_bytes(b'v1')
         self.assertEqual(dashboard('engineering_decide','board','','{}'),v)
         with self.assertRaises(ValueError):

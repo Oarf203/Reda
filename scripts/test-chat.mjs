@@ -543,6 +543,26 @@ test('只用实时待办生成审批按钮，预览按文本显示，拒绝只�
   assert.equal(ui.requests.length,0);
 });
 
+test('查看本地进度保留当前审批，不提示同步失败，处理后撤下临时回复',async()=>{
+  const data=thread(1,[turn(8,{provider:'Reda',answer:'下一步 P1',outcome:{progress_marker:'snapshot'}}),turn(9)]);
+  data.pending=[{kind:'approval',id:'trusted',agent:'project',action:'cloud',state:'pending',
+    digest:'abcdef',resource:'fixture',route:'local',turn:9,expires:12345}];
+  const ui=fixture(data),view=await ui.open();
+  assert.equal(view.messages.querySelectorAll('.ref-link').length,0);
+  view.question.input('项目进度如何');
+  const sent=view.send.click();
+  ui.requests[0].resolve({provider:'Reda',model:'本地进度',answer:'下一步 P1 调研和可行性分析',preserved_turn:9});
+  await sent;
+  assert.match(view.outgoing.textContent,/临时显示.*P1 调研和可行性分析/);
+  assert.equal(view.outgoing.querySelectorAll('.ref-link').length,0);
+  assert.ok(view.reload.hidden);
+  assert.equal(view.messages.querySelectorAll('.chat-action').length,1);
+  ui.handle=async action=>action==='chat_respond'?{rejected:true}:thread(1,data.turns);
+  await view.messages.button('拒绝').click();
+  assert.ok(view.outgoing.hidden);
+  assert.equal(ui.requests.length,1);
+});
+
 test('按任务外发只在服务端确认的云端模型卡片上显示，其他审批保留单次',async()=>{
   for(const [action,grant,choice] of [['cloud',true,'task'],['cloud',true,'once'],['cloud',false,'once'],['project',true,'once']]){
     const data=thread(1,[turn(1)]);
@@ -558,6 +578,73 @@ test('按任务外发只在服务端确认的云端模型卡片上显示，其�
     ui.handle=async action=>action==='chat_respond'?{}:thread();
     await (choice==='task'?task:one).click();
     assert.deepEqual(ui.calls.find(c=>c.action==='chat_respond').data,{id:'trusted',choice,digest:'abcdef'});
+  }
+});
+
+test('代理改绑后更新待办，旧按钮不能提交，输入草稿保留',async()=>{
+  const data=thread(1,[turn(1)]);
+  data.pending=[{kind:'approval',id:'old',agent:'project',action:'cloud',state:'pending',
+    task_allowed:true,digest:'digest',resource:'old model',route:'local',turn:1,expires:12345}];
+  const ui=fixture(data),view=await ui.open();
+  const old=view.messages.button('允许本次任务并继续');
+  view.question.input('尚未发送的草稿');
+  const picker=view.options.querySelector('select');
+  picker.value='other';picker.onchange();
+  const updated=thread(1,data.turns);
+  updated.agent={effective:'other',profile:'other',role:''};
+  ui.handle=async action=>action==='agent'?{agent:updated.agent}:updated;
+  await view.options.button('保存代理配置').click();
+  assert.equal(view.messages.querySelectorAll('.chat-action').length,0);
+  assert.equal(view.question.value,'尚未发送的草稿');
+  await old.onclick();
+  assert.deepEqual(ui.calls.map(c=>c.action),['thread','agent','thread']);
+});
+
+test('指定工序默认不勾选，按名单提交一次，处理中锁住勾选和其他审批',async()=>{
+  const data=thread(1,[turn(1)]);
+  data.pending=[{kind:'approval',id:'gate',agent:'project',action:'cloud',state:'pending',task_allowed:true,
+    digest:'digest',resource:'配置 · 模型 · https://example.invalid/v1 · 历史和问题',route:'配置',turn:1,expires:12345,
+    team:{snapshot:'scope',members:[{agent:'P0',label:'P2 需求确认'},{agent:'custom',label:'P2 <样本>'}]}}];
+  const ui=fixture(data),view=await ui.open();
+  const checks=view.messages.querySelectorAll('input');
+  assert.equal(checks.length,2);
+  assert.ok(checks.every(c=>!c.checked&&!c.disabled));
+  assert.match(view.messages.textContent,/https:\/\/example.invalid\/v1/);
+  assert.match(view.messages.textContent,/P2 <样本>/);
+  assert.ok(view.messages.button('允许本次任务并继续'));
+  const select=(i,value)=>{checks[i].checked=value;checks[i].onchange();};
+  select(0,true);select(1,true);
+  assert.ok(view.messages.button('允许主代理和所选 2 个工序并继续'));
+  select(1,false);select(0,false);
+  assert.ok(view.messages.button('允许本次任务并继续'));
+  select(0,true);
+  const reply=Promise.withResolvers();
+  ui.handle=async action=>action==='chat_respond'?reply.promise:thread();
+  const send=view.messages.button('允许主代理和所选 1 个工序并继续');
+  const sent=send.click();
+  assert.ok(send.disabled&&checks.every(c=>c.disabled));
+  assert.ok(view.messages.button('仅允许这次请求').disabled);
+  await send.onclick();
+  const calls=ui.calls.filter(c=>c.action==='chat_respond');
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].data,{id:'gate',choice:'team',digest:'digest',team:{snapshot:'scope',agents:['P0']}});
+  reply.resolve({});await sent;
+  assert.equal(view.messages.querySelectorAll('.chat-action').length,0);
+});
+
+test('指定工序只随明确的任务选择发送，单次、拒绝、旧式卡片没有联合权限',async()=>{
+  for(const [agent,choice] of [['project','once'],['project','rejected'],['P0','task']]){
+    const data=thread(1,[turn(1)]);
+    data.pending=[{kind:'approval',id:'gate',agent,action:'cloud',state:'pending',task_allowed:true,
+      digest:'digest',resource:'模型',route:'配置',turn:1,expires:12345,
+      team:{snapshot:'scope',members:[{agent:'P0',label:'P2 需求确认'}]}}];
+    const ui=fixture(data),view=await ui.open();
+    const check=view.messages.querySelector('input');
+    assert.equal(!!check,agent==='project');
+    if(check){check.checked=true;check.onchange();}
+    ui.handle=async action=>action==='chat_respond'?{}:thread();
+    await view.messages.button({once:'仅允许这次请求',rejected:'拒绝',task:'允许本次任务并继续'}[choice]).click();
+    assert.deepEqual(ui.calls.find(c=>c.action==='chat_respond').data,{id:'gate',choice,digest:'digest'});
   }
 });
 
@@ -591,7 +678,7 @@ test('推荐项快捷键仅限问题卡片，刷新不打断阅读，撤回取�
 test('自主写入后立即出现人工评审入口，审批续跑在对话里只显示一次原问题',async()=>{
   const ui=fixture(thread(),{
     refreshDeliverables:async project=>{
-      ui.api.folders.get(project).data={stages:[{id:'P0',rule:{files:['spec.md']}}],
+      ui.api.folders.get(project).data={stages:[{id:'P0',rule:{files:['spec.md']},engineering:{next_action:{action:'human_review'}}}],
         deliverables:[{stage:'P0',path:'spec.md',verification:'unverified'}]};
     }
   });
@@ -601,7 +688,7 @@ test('自主写入后立即出现人工评审入口，审批续跑在对话里�
   const reply=turn(1,{question:'准备规格',steps:[step]});
   ui.current=thread(1,[reply]);
   ui.requests[0].resolve(reply);await sent;
-  assert.ok(view.messages.button('查看全文与签认'));
+  assert.ok(view.messages.button('核对调研和需求'));
   ui.current.turns.push(turn(2,{question:'准备规格',outcome:{approved_turn:1}}));
   await view.reload.onclick();
   assert.equal(view.messages.textContent.split('准备规格').length,2);
@@ -620,4 +707,80 @@ test('区分派单来源和当时记录，迟到的团队用量更新原位置',
   data.turns[0].usage.team_tokens=133;
   await view.reload.onclick();
   assert.match(view.messages.textContent,/含派工共 133 tokens/);
+});
+
+test('历史审批文字可回看，不会产生操作按钮。重新提问不自动发送，也不覆盖草稿',async()=>{
+  const data=thread(1,[turn(5,{answer:'待审批：cloud · demo',history_flag:'unverified_approval'})]);
+  data.restore_question_turn=5;
+  const ui=fixture(data),view=await ui.open();
+  const box=view.messages.querySelector('.chat-answer');
+  assert.match(box.textContent,/没有对应的审批凭据/);
+  assert.match(box.querySelector('details').textContent,/待审批：cloud/);
+  assert.ok(!box.querySelector('details').open);
+  assert.equal(view.messages.querySelectorAll('.chat-action').length,0);
+  const restore=view.messages.button('将原问题放回输入框');
+  view.question.input('新问题');restore.click();
+  assert.equal(view.question.value,'新问题');
+  view.question.input('');restore.click();
+  assert.equal(view.question.value,'问题5');
+  data.turns.push(turn(6,{question:'。。。',answer:'历史提示',history_flag:'no_retry'}));
+  await view.reload.onclick();
+  view.question.input('');restore.click();
+  assert.equal(view.question.value,'问题5');
+  assert.equal(ui.requests.length,0);
+  data.turns.push(turn(7,{outcome:{unsupported_action:'queue'},steps:[step]}));
+  delete data.restore_question_turn;
+  await view.reload.onclick();
+  assert.ok(restore.hidden);
+});
+
+test('流式回复里的模拟审批会先等核对，最终显示本地结论',async()=>{
+  const ui=fixture(),view=await ui.open();
+  view.question.input('查找资料');
+  const sent=view.send.click(),req=ui.requests[0];
+  req.frame({delta:'待审'});req.frame({delta:'批：cloud · demo'});
+  assert.doesNotMatch(view.outgoing.textContent,/待审批：cloud/);
+  assert.match(view.outgoing.textContent,/正在核对操作记录/);
+  const reply=turn(1,{question:'查找资料',answer:'本轮没有对应的审批请求',outcome:{unsupported_action:'approval'}});
+  ui.current=thread(1,[reply]);req.resolve(reply);await sent;
+  assert.match(view.messages.textContent,/本轮没有对应的审批请求/);
+  assert.equal(view.messages.querySelectorAll('.chat-action').length,0);
+});
+
+test('项目进度变化时保留工具展开状态，查料全部超时或跳过时不显示完成',async()=>{
+  const partial={tool:'find_devices',status:'completed',result:{unique:7,partial:true,counts:{timeout:5,skipped:2}}};
+  const data=thread(1,[turn(1,{steps:[partial]})]);
+  const ui=fixture(data),view=await ui.open();
+  const trace=view.messages.querySelector('.tool-trace');
+  trace.open=true;
+  assert.match(trace.textContent,/未取得查询结果 · 5 项超时 · 2 项跳过/);
+  assert.doesNotMatch(trace.textContent,/批量查料 · 完成/);
+  data.turns[0].history_flag='progress_changed';
+  await view.reload.onclick();
+  assert.equal(view.messages.querySelector('.tool-trace'),trace);
+  assert.ok(trace.open);
+  assert.match(view.messages.textContent,/项目进度已有变化/);
+});
+
+test('调研报告即使收到旧评审提示也不能单独签认',async()=>{
+  const ui=fixture(),view=await ui.open('A','P1');
+  const stage={id:'P1',rule:{files:['refs/refs.md']},engineering:{document:{ready:false,status:'blocked'}}};
+  ui.api.folders.get('A').data={stages:[stage],deliverables:[{stage:'P1',path:'refs/refs.md',verification:'unverified'}]};
+  await view.reload.onclick();
+  assert.equal(view.messages.button('查看全文与签认'),undefined);
+  stage.engineering.next_action={action:'human_review'};
+  await view.reload.onclick();
+  assert.equal(view.messages.button('查看全文与签认'),undefined);
+  assert.equal(view.messages.button('核对调研和需求'),undefined);
+});
+
+test('联合评审只采用同版检查给出的下一步，受阻时隐藏',async()=>{
+  const ui=fixture(),view=await ui.open('A','P0');
+  const stage={id:'P0',rule:{files:['spec.md']},engineering:{document:{ready:false,status:'blocked'}}};
+  ui.api.folders.get('A').data={stages:[stage],deliverables:[{stage:'P0',path:'spec.md',verification:'unverified'}]};
+  await view.reload.onclick();
+  assert.equal(view.messages.button('核对调研和需求'),undefined);
+  stage.engineering.next_action={action:'human_review',joint_file:'refs/refs.md'};
+  await view.reload.onclick();
+  assert.ok(view.messages.button('核对调研和需求'));
 });

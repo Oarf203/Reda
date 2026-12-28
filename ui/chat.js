@@ -20,6 +20,36 @@ function readableChatText(value){
   }).join('\n').trim();
 }
 
+function chatAnswer(box,turn){
+  const notes={
+    approval_record:'当时操作暂停。当前待办请看审批卡片或安全中心。',
+    unverified_approval:'这条历史回复没有对应的审批凭据，无需按原文操作。',
+    unverified_dispatch:'这条历史回复没有派工回执，任务进度请看「全部任务」。',
+    no_retry:'这轮没有执行工具，也没有继续前一轮操作。可取回原问题，核对后再发。',
+    progress_changed:'项目进度已有变化，当前步骤请看项目顶部。'
+  };
+  const flag=turn.history_flag||'';
+  if(box.dataset.flag===flag)return;
+  box.dataset.flag=flag;
+  box.replaceChildren();
+  if(notes[flag]){
+    el('p',notes[flag],box).className='history-note';
+    const detail=el('details','',box);
+    el('summary','查看当时的回复',detail);
+    workbench.answer(el('pre','',detail),turn);
+  }else if(turn.provider==='Reda'&&turn.outcome?.progress_marker){
+    // Display P1, P2... as workflow stages, not as PCB reference links.
+    el('pre',turn.answer,box);
+  }else workbench.answer(el('pre','',box),turn);
+}
+
+function streamingText(value,interrupted=false){
+  const text=readableChatText(value);
+  if(/待审批|等待审批|approval_required|已(?:经)?(?:入队|派工|派发|委派)|派了\s*P\d+|状态\s*[:：]?\s*queued/i.test(text))
+    return interrupted?'回复已中断，相关操作未核实。':'正在核对操作记录…';
+  return text;
+}
+
 function showChatTurn(parent,turn){
   const row=el('article','',parent);
   row.className='chat-turn';row.dataset.turn=String(turn.id);
@@ -32,8 +62,10 @@ function showChatTurn(parent,turn){
   el('pre',turn.outcome?.approved_turn?'已批准操作，接续 #'+turn.outcome.approved_turn:turn.question,row);
   if(turn.outcome?.resumed_from)el('small','接续 #'+turn.outcome.resumed_from+'，沿用前 '+turn.outcome.prior_steps+' 步回执',row);
   if(turn.outcome?.answered_turn)el('small','答复 #'+turn.outcome.answered_turn+' · 当时的需求草稿，签认状态见工序',row);
-  el('strong',[turn.provider,turn.model].filter(Boolean).join(' · ')||'代理',row);
-  workbench.answer(el('pre','',row),turn);
+  const title=turn.history_flag==='approval_record'?'Reda · 审批记录':[turn.provider,turn.model].filter(Boolean).join(' · ');
+  el('strong',title||'代理',row);
+  const box=el('div','',row);box.className='chat-answer';
+  chatAnswer(box,turn);
   if(turn.steps?.length)renderToolTrace(row,turn.steps);
   const u=turn.usage;
   if(!u)return;
@@ -181,10 +213,11 @@ function chatHistory(messages,archives,project,stage,session,active){
     // Completed turns are immutable. Append only new ones to preserve expanded traces and old pages.
     opening(current.intro,data.segment,data);
     for(const turn of data.turns.slice(current.turns.length))showChatTurn(current.body,turn);
-    const totals=new Map(data.turns.filter(t=>t.usage).map(t=>[String(t.id),t.usage]));
+    const turns=new Map(data.turns.map(t=>[String(t.id),t]));
     for(const node of current.body.querySelectorAll('.chat-turn')){
-      const label=node.querySelector('.team-tokens'),usage=totals.get(node.dataset.turn);
-      if(label&&usage)label.textContent=teamUsage(usage);
+      const label=node.querySelector('.team-tokens'),turn=turns.get(node.dataset.turn);
+      if(label&&turn?.usage)label.textContent=teamUsage(turn.usage);
+      if(turn)chatAnswer(node.querySelector('.chat-answer'),turn);
     }
     current.turns=data.turns;
   };
@@ -220,10 +253,10 @@ function renderAssistant(box,project,stage,options) {
   let token,loading=false,changing=false,refreshId=0,jobTimer;
   function watchJobs(thread){
     if(jobTimer)clearTimeout(jobTimer);
-    const pending=(thread.active_jobs||[]).filter(row=>['queued','running'].includes(row.state));
+    const states={queued:'排队中',running:'分析中',approval_required:'等待授权，请打开后台任务',ready_to_resume:'已获授权，等待继续'};
+    const pending=(thread.active_jobs||[]).filter(row=>states[row.state]);
     activity.hidden=!pending.length;
-    activity.textContent=pending.map(r=>displayStage(folder?.data,r.target)+' · '+
-      (r.state==='running'?'分析中':'排队中')).join('　');
+    activity.textContent=pending.map(r=>displayStage(folder?.data,r.target)+' · '+states[r.state]).join('　');
     if(!pending.length)return;
     // Read local task states only. Never re-submit a model request to poll a worker.
     const check=async()=>{
@@ -278,6 +311,23 @@ function renderAssistant(box,project,stage,options) {
   status.setAttribute('role','status');
   const reload=el('button','重新加载对话',messages);reload.hidden=true;
   const resume=el('button','从中断处继续',messages);resume.hidden=true;
+  const restore=el('button','将原问题放回输入框',messages);restore.hidden=true;
+  function showRestore(thread){
+    const latest=thread.turns.at(-1);
+    const turn=thread.restore_question_turn&&thread.turns.slice(-2).find(t=>t.id===thread.restore_question_turn);
+    restore.hidden=!turn?.question||!!turn.steps?.length||!!turn.outcome?.source||
+      !!turn.outcome?.approved_turn||!!turn.outcome?.answered_turn||!!turn.outcome?.resumed_from;
+    restore.onclick=()=>{
+      if(restore.hidden||!active()||token?.last!==latest.id||loading||changing||
+         pendingThreads.has(key)||activeChatActions.has(key))return;
+      if(question.value)status.textContent='输入框已有草稿，已保留。';
+      else{
+        question.value=turn.question;question.oninput();
+        status.textContent='请核对原问题，确认后再发送。';
+      }
+      question.focus();
+    };
+  }
   const sharedRecovery=el('article','',messages);sharedRecovery.hidden=true;
   function showSharedRecovery(turn){
     const change=turn?.outcome?.shared_change;
@@ -359,10 +409,15 @@ function renderAssistant(box,project,stage,options) {
   once.onchange=updateRoute;
   const binding=workbench.bindComposer(key,question,composer);
   const actions=chatActions(messages,project,stage,session,active,respond);
+  function ready(item){
+    const owner=threadKey(project,item.agent);
+    return active()&&token&&!loading&&!changing&&!pendingThreads.has(key)&&!pendingThreads.has(owner)&&
+      !activeChatActions.has(key)&&!activeChatActions.has(owner);
+  }
+  visibleChat={project,stage,active,ready,respond,refresh:()=>refreshThread(true)};
   async function respond(item,payload){
     const owner=threadKey(project,item.agent);
-    if(!active()||!token||loading||changing||pendingThreads.has(key)||pendingThreads.has(owner)||
-       activeChatActions.has(key)||activeChatActions.has(owner))return;
+    if(!ready(item))return;
     const busy={};
     activeChatActions.set(key,busy);activeChatActions.set(owner,busy);
     changing=true;updateRoute();
@@ -426,13 +481,16 @@ function renderAssistant(box,project,stage,options) {
     showRequest(result.request);
     if(result.error){
       showLiveTools(liveTools,result);
-      response.textContent=readableChatText(result.text);
+      response.textContent=streamingText(result.text,true);
       problem.textContent='请求中断，'+result.error;
       if(result.steps.size)problem.textContent+='。请先核对已执行的工具，避免重复写入。';
       else if(token&&!result.request.retry_turn&&!canRetry(result))problem.textContent+='。对话或模型已变化，请核对后再发。';
       retry.hidden=!canRetry(result);
     }else{
-      workbench.answer(response,result.reply);
+      if(result.reply.preserved_turn){
+        routeText.textContent=result.reply.model+' · 临时显示，原任务仍可处理';
+        response.textContent=result.reply.answer;
+      }else workbench.answer(response,result.reply);
       if(result.reply.steps?.length)renderToolTrace(traces,result.reply.steps);
     }
   }
@@ -442,7 +500,7 @@ function renderAssistant(box,project,stage,options) {
       if(!active())return;
       const scroll=atBottom();
       if(toolsChanged)showLiveTools(liveTools,run);
-      response.textContent=run.text?readableChatText(run.text):run.steps.size?'':'等待模型回复…';
+      response.textContent=run.text?streamingText(run.text):run.steps.size?'':'等待模型回复…';
       if(scroll)messages.scrollTop=messages.scrollHeight;
     };
     run.tick=()=>{
@@ -491,7 +549,9 @@ function renderAssistant(box,project,stage,options) {
       if(!active())return;
       if(payload.inherit_only||choice.value===payload.profile)modelEdited=false;
       if(role.value===payload.role)roleEdited=false;
+      const changed=provider!==agent.effective||missingProfile!==!!agent.missing_profile;
       setAgent(agent);
+      if(changed&&(!await refreshThread()||!active()))return;
       status.textContent=payload.inherit_only?'已跟随项目主代理模型：'+provider:'代理配置已保存';
     }catch(e){status.textContent=String(e);}
     finally{changing=false;updateRoute();}
@@ -523,6 +583,7 @@ function renderAssistant(box,project,stage,options) {
       actions(thread.pending);
       token={number:seg.number,last:thread.turns.at(-1)?.id??seg.start_id,retry:thread.retry_turn};
       resume.hidden=!token.retry||token.retry!==token.last;
+      showRestore(thread);
       showSharedRecovery(thread.turns.at(-1));
       heading.textContent=`当前第 ${seg.number} 段 · 历史 ${seg.number-1} 段`;
       notes.placeholder=thread.sections.join('\n');
@@ -534,7 +595,12 @@ function renderAssistant(box,project,stage,options) {
       if(!pendingThreads.has(key)){
         const result=session.result;
         // The transport can fail after the new turn was committed. Never replay a saved reply.
-        if(result&&thread.turns.some(t=>t.id>result.token.last&&t.question===result.request.question)){
+        if(result?.reply?.preserved_turn){
+          const last=result.reply.preserved_turn;
+          if(token.number!==result.token.number||token.last!==last||
+             (token.retry!==last&&!thread.pending?.some(p=>p.kind==='approval'&&p.agent===stage&&p.turn===last)))
+            delete session.result;
+        }else if(result&&thread.turns.some(t=>t.id>result.token.last&&t.question===result.request.question)){
           delete session.result;
         }else if(result?.reply){
           status.textContent='已收到回复，历史记录尚未同步。';
@@ -544,7 +610,8 @@ function renderAssistant(box,project,stage,options) {
       }
       if(scroll){
         messages.scrollTop=messages.scrollHeight;
-        actions.reveal();
+        if(session.result?.reply?.preserved_turn)outgoing.scrollIntoView?.({block:'nearest'});
+        else actions.reveal();
       }
       return true;
     }catch(e){

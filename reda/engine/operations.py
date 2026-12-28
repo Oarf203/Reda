@@ -213,8 +213,15 @@ def perform(project, stage, action, arg=''):
         raise ValueError('工序不存在')
     if action.startswith('reference_'):
         from reda.references.service import run
-        result = run(project,stage,action,arg)
-        record(project,stage,'tool',dict(name=action,status='completed'))
+        if action=='reference_search' and isinstance(arg,str):
+            from reda.core.jsonio import parse_json
+            arg = parse_json(arg)
+        if action=='reference_search' and isinstance(arg,dict) and 'auto' in arg:
+            from reda.references.external_search import desktop
+            result = desktop(project,stage,arg)
+        else:
+            result = run(project,stage,action,arg)
+        record(project,stage,'tool',dict(name=action,status=result.get('external_status','completed')))
         return result
     if action == 'doctor':
         return doctor(project)

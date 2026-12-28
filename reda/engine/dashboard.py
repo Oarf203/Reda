@@ -55,7 +55,7 @@ def dashboard(action, project='', stage='', artifact=''):
             return project_grants(directory,action,parse_json(artifact or '{}'))
         result=security.manage(directory, stage or 'project',action,json.loads(artifact or '{}'))
         if project and action=='security_view':
-            from reda.model.continuations import annotate
+            from reda.model.inline_actions import annotate
             annotate(directory,result['approvals'])
         if action=='security_stop' and root.is_dir():
             from reda.model.jobs import stop_all

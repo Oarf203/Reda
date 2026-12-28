@@ -5,11 +5,11 @@ import json
 import os
 from pathlib import PurePosixPath
 import re
-from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
 from reda.core import security
+from . import network
 from .catalog import Candidate, LIMIT, MIB, kind, local_bytes, sha
 
 API = 'https://api.github.com'
@@ -40,11 +40,6 @@ def ti(link=''):
         yield Candidate(title,'ti',origin,'pin-on-fetch',[file],'TI terms',tags).record()
 
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 def request(url, raw=False):
     security.checkpoint()
     headers = {'User-Agent':'Reda-reference/1'}
@@ -56,26 +51,22 @@ def request(url, raw=False):
     elif not url.startswith(TI) or not re.fullmatch(TI_PATH, url[len(TI):]):
         raise ValueError('不允许的参考来源')
     try:
-        with build_opener(NoRedirect()).open(Request(url, headers=headers), timeout=8) as response:
+        with build_opener(*network.handlers()).open(Request(url, headers=headers), timeout=8) as response:
             if int(response.headers.get('Content-Length',0)) > LIMIT:
                 raise ValueError('资料超过 16 MiB')
             data = response.read(LIMIT+1)
             if len(data)>LIMIT:
                 raise ValueError('资料超过 16 MiB')
             return data
-    except HTTPError as exc:
-        exc.close()
-        hint = {401:'认证失败',403:'受限或配额不足',429:'请求限流'}.get(exc.code,'请求失败或重定向')
-        raise ValueError(f'HTTP {exc.code} {hint}') from exc
-    except (OSError,HTTPException) as exc:
-        raise ValueError(f'网络不可用或超时 · {type(exc).__name__}') from exc
+    except (OSError,HTTPException,UnicodeError) as exc:
+        raise network.failure(exc) from None
 
 
 def github(query, errors):
     params = urlencode(dict(q=query+' is:public',per_page=6))
     result = json.loads(request(API+'/search/repositories?'+params))
     if result.get('incomplete_results'):
-        errors.append('GitHub 检索未完成，返回部分结果')
+        errors.append(network.SourceWarning('GitHub',network.SearchFailure('incomplete','检索未完成，返回部分结果')))
     for item in result['items'][:6]:
         try:
             name = item['full_name']
@@ -109,8 +100,10 @@ def github(query, errors):
         except (security.AccessDenied,security.ApprovalRequired):
             raise
         except (OSError,ValueError,TypeError,AttributeError,KeyError,RecursionError) as exc:
-            errors.append(f'GitHub 目录 · {exc}')
-            if str(exc).startswith(('HTTP 403','HTTP 429')):
+            problem = network.failure(exc)
+            errors.append(network.SourceWarning('GitHub 目录',problem))
+            if (problem.code in ('http_401','http_403','http_429','tls_expired','tls_verify','dns')
+                    or problem.code in ('timeout','network') and len(errors)>=2):
                 break
 
 

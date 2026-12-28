@@ -57,13 +57,26 @@ def card_snapshot(project):
     return cards
 
 
-def read_stage(project, stage, *, cards=None):
+def _stored_stage(project,stage,cards):
     if stage not in (cards if cards is not None else catalog.ids(project)):
         raise ValueError('unknown stage')
     path = project / '.pipeline' / f'{stage}.json'
     if stage not in IDS and not path.exists():
         return {'id':stage,'status':'pending'}
-    state = load_json(path)
+    return load_json(path)
+
+
+def is_skipped(project,stage,*,cards=None):
+    """Inspect only the skip flag, never treat stored 'passed' as verification."""
+    return _stored_stage(project,stage,cards)['status']=='skipped'
+
+
+def read_stage(project, stage, *, cards=None):
+    state = _stored_stage(project,stage,cards)
+    if stage==catalog.RESEARCH and state['status']!='skipped':
+        from reda.pipeline.evidence import research_state
+        card = cards[stage] if cards is not None else card_for(project,stage)
+        return research_state(project,card_hash(project,stage,CARDS,card=card))
     if stage=='P4' and state.get('generated_schematic'):
         state.setdefault('scope','logical_draft')
     if state['status']=='passed' and stage in IDS[4:]:
@@ -172,7 +185,7 @@ def run(project, stage, cards=None):
 
 def _run(project, stage, cards=None):
     state = read_stage(project, stage)
-    if state['status'] == 'skipped':
+    if state['status'] == 'skipped' or stage==catalog.RESEARCH:
         return state
     root = project / '.pipeline'
     state_path = root / f'{stage}.json'
@@ -201,10 +214,14 @@ def _run(project, stage, cards=None):
                     if checked['verification'] != 'PASS':
                         missing.append(dep)
                 parents.append(parent)
+        if not missing and (absent := catalog.missing_step(current,parents)):
+            missing.append(catalog.restore_hint(absent))
         return missing
     from reda.pipeline.shared import inputs
     versions, unresolved = inputs(project, stage)
     missing = blockers(stage, set()) + unresolved
+    if stage==catalog.REQUIREMENTS and not missing and not evidence.report_digest(parents):
+        missing.append('请先完成调研和可行性分析')
     if stage in IDS[5:] and 'P4' in catalog.ids(project):
         drawing = read_stage(project,'P4')
         if drawing.get('scope')=='logical_draft' or (native and drawing.get('scope')!='engineering_schematic'):
@@ -255,6 +272,8 @@ def _run(project, stage, cards=None):
             review = load_json(paths[1])
             if 'upstream_revision' in review and review['upstream_revision'] != state['upstream_revision']:
                 raise ValueError('上游验收版本已变化，请重新人工评审')
+            if stage==catalog.REQUIREMENTS:
+                result['research_sha256'] = evidence.check_joint_review(project,review,parents,versions)
         if native and stage=='P5':
             if load_json(paths[1]).get('native_revision')!=state['native_revision']:
                 raise ValueError('物料签认需要绑定当前工程版本 native_revision')

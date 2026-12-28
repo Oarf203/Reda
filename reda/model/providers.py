@@ -11,7 +11,18 @@ from .transport import PROBE_QUESTION, _ask
 
 
 def ask(name, question, context, history=(), memory='', instructions=''):
-    return route(settings()['profiles'], _ask, name, question, context, history, memory, instructions)
+    from . import cloud_tasks
+    from reda.core.digest import policy_digest
+    profiles = settings()['profiles']
+    parent = cloud_tasks.PARENT.get()
+    send = _ask
+    if parent:
+        # Bind consent to the same config snapshot used to route this request.
+        # A fallback or a model selected for another task is independent.
+        def send(target,profile,*args):
+            delegation = (parent,policy_digest([target,profiles[target]])) if target==name else None
+            return _ask(target,profile,*args,delegation=delegation)
+    return route(profiles, send, name, question, context, history, memory, instructions)
 
 
 def health_summary():

@@ -100,7 +100,7 @@ class WorkflowTests(unittest.TestCase):
             dashboard('continue_run','trial','P0',ident)
 
     def test_ready_step_only_with_approved_child_identity(self):
-        delegate = json.dumps(dict(tool='delegate',args=dict(stage='P1',task='保存需求')))
+        delegate = json.dumps(dict(tool='delegate',args=dict(stage='P2',task='保存需求')))
         with self.model(delegate,self.publish()):
             result=self.call('ask','project',question='建立需求')
         self.assertEqual(result['reason'],'approval_required')
@@ -115,7 +115,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(json.loads(child['result'])['steps'][0]['tool'],'publish_record')
 
     def test_worker_approval_follows_parent_handoff_without_reposting(self):
-        delegate = json.dumps(dict(tool='delegate',args=dict(stage='P1',task='保存需求')))
+        delegate = json.dumps(dict(tool='delegate',args=dict(stage='P2',task='保存需求')))
         with self.model(delegate,self.publish()):
             self.call('ask','project',question='建立需求')
         last=self.call('thread','project')['turns'][-1]['id']
@@ -205,7 +205,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_typed_worker_receipts_and_unrelated_checks(self):
         self.call('security_policy',scope='project',mode='auto')
-        delegate=json.dumps(dict(tool='delegate',args=dict(stage='P1',task='请记下需求')))
+        delegate=json.dumps(dict(tool='delegate',args=dict(stage='P2',task='请记下需求')))
         with self.model(delegate,self.publish('P1-SPEC'),'已保存 P1-SPEC 到 spec.md','已保存 spec.md'):
             result=self.call('ask','project',question='记下需求')
         self.assertNotIn('reason',result)
@@ -247,7 +247,7 @@ class WorkflowTests(unittest.TestCase):
         def search(**options):
             return json.dumps(dict(tool='engineering_search',args=dict(params=json.dumps(
                 dict(query='EX100',kind='part',**options)))))
-        with patch.object(jobs.subprocess,'Popen'),patch('reda.references.hub._fallback') as external:
+        with patch.object(jobs.subprocess,'Popen'),patch('reda.references.external_search.lookup') as external:
             job=jobs.enqueue(self.project,'P1','本地资料查询')
             with self.model(search(),search(external='github',public_query='EX100'),'资料不足'):
                 jobs.run(self.project,job['id'])
@@ -297,10 +297,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(self.call('archive','P0',query='旧问题')['turns'])
 
     def test_dispatch_and_draft_adapters(self):
-        payload=json.dumps(dict(tool='schedule_stages',args=dict(tasks='{"P2":"参考","P3":"架构"}')))
+        payload=json.dumps(dict(tool='schedule_stages',args=dict(tasks='{"P1":"调研","P3":"架构"}')))
         with self.model(payload,'排队中'),patch.object(jobs.subprocess,'Popen'):
             result=self.call('ask','project',question='安排分析')
-        self.assertEqual(result['steps'][0]['result']['layers'],[['P2','P3']])
+        self.assertEqual(result['steps'][0]['result']['layers'],[['P1','P3']])
         self.call('security_policy',scope='project',mode='auto')
         args=dict(level='L0',data='{"blocks":["输入","负载"]}')
         result=self.call('draw_draft','P4',**args)

@@ -48,7 +48,7 @@ def differences(row, spec, voltage):
         plan['verify'].append(f'在目标输入 {voltage} V 两端验证电源树及各芯片供电')
     plan['verify'].extend('逐条对照规格 · '+s for s in spec['items'])
     if not spec['items']:
-        plan['verify'].append('补充 spec.md 的验收条件')
+        plan['verify'].append('交给需求确认工序，与用户明确可验证的验收条件')
     return plan
 
 
@@ -80,9 +80,17 @@ def text(value):
 
 
 def render(snapshot, selected, reason, plans, practices, sources):
-    lines = ['# 参考与对标 · 待人工复核','',f"需求 · {text(snapshot['query'])}",
+    risks = list(dict.fromkeys([*selected.get('gates',[]),*selected.get('pending',[])]))
+    finding = ('现有证据不足以支持直接复用。可先研究设计思路，并核实以下风险。' if risks or selected['policy']=='research_only'
+               else '该方案可作为进一步验证的候选。尚需按最终需求复算和实测。')
+    lines = ['# 调研和可行性分析','',f"项目想法 · {text(snapshot['query'])}",
              f"拟选 · {text(selected['title'])} · {text(reason)}",
              '所有引用限于研究。许可、规格与首件测试须独立复核。','',
+             '## 可行性与风险','',finding,*('- '+text(s) for s in risks[:8]),'',
+             '## 交给需求确认','',
+             '请结合下面的对比，向用户说明取舍，确认尚未明确的使用场景、供电、成本及验收条件。',
+             '调研报告和需求规格在需求确认工序一起核对并签认。','',
+             '## 参考方案对比','',
              '|候选|来源|许可|证据评分|供电检查|','|---|---|---|---|---|']
     for row in snapshot['rows']:
         info = sources[row['id']]

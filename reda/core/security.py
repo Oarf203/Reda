@@ -28,7 +28,7 @@ def classify(name):
     if name=='resolve_cycle':return 'archive'
     if name in ('send_message','followup_task'):return 'dispatch'
     if name=='ask_user_question':return 'analysis'
-    if name=='review_preview':return 'read'
+    if name in ('review_preview','check_handoff'):return 'read'
     if name=='review_submit':return 'check'
     if name=='archify_preview':return 'analysis'
     if name=='archify_export':return 'project'
@@ -99,6 +99,9 @@ def database():
             digest TEXT,task TEXT,state TEXT,expires INTEGER,epoch INTEGER);
         CREATE TABLE IF NOT EXISTS approval_agents(approval TEXT,agent TEXT,PRIMARY KEY(approval,agent));
         CREATE TABLE IF NOT EXISTS approval_links(approval TEXT PRIMARY KEY,grant_id TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS approval_delegates(
+            approval TEXT NOT NULL,agent TEXT NOT NULL,label TEXT NOT NULL,profile TEXT NOT NULL,
+            PRIMARY KEY(approval,agent));
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at INTEGER,project TEXT,agent TEXT,action TEXT,resource TEXT,outcome TEXT);''')
         db.execute('BEGIN IMMEDIATE')
         yield db
@@ -273,7 +276,22 @@ def used_copy(project, actor, approval: str, digest: str) -> bool:
             AND action='copy' AND digest=? AND state='used'""",(approval,key(project),actor,digest)).fetchone())
 
 
-def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
+def _delegated(db,project,agent,resource,task,delegation,epoch,now):
+    """Only the model transport supplies a direct foreground parent's grant."""
+    active = ACTIVE.get()
+    if (not delegation or not active or active[1]!=agent or active[3] or agent=='project'
+            or key(active[0])!=project or 'project' not in active[4] or not task.startswith('chat:')):
+        return False
+    parent,profile = delegation
+    if not parent.startswith('chat:') or parent==task:
+        return False
+    return db.execute("""SELECT 1 FROM approvals a JOIN approval_delegates d ON d.approval=a.id
+        WHERE a.project=? AND a.agent='project' AND a.action='cloud' AND a.resource=?
+          AND a.epoch=? AND a.expires>? AND a.state='task' AND a.task=?
+          AND d.agent=? AND d.profile=?""",(project,resource,epoch,now,parent,agent,profile)).fetchone()
+
+
+def authorize(project,agent,action,resource='',payload=None,task='',epoch=None,*,delegation=None):
     project=key(project)
     active=ACTIVE.get()
     if active:
@@ -299,7 +317,9 @@ def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
                 OR (state IN ('once','pending','rejected') AND digest=? AND task=?))
                 ORDER BY state='rejected' DESC,state='once' DESC,state='project' DESC,state='task' DESC,rowid DESC LIMIT 1''',
                 (project,action,resource,current,now,agent,agent,not _once_only(action,resource),task,digest,task)).fetchone()
-            if not row:
+            if not row and action=='cloud' and _delegated(db,project,agent,resource,task,delegation,current,now):
+                effect='allow'
+            elif not row:
                 approval_id = uuid4().hex
                 db.execute('INSERT INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)',
                            (approval_id,project,agent,action,resource,digest,task,'pending',now+1800,current))
@@ -317,8 +337,8 @@ def authorize(project,agent,action,resource='',payload=None,task='',epoch=None):
 
 
 @contextmanager
-def guard(project,agent,action,resource='',payload=None,*,task=''):
-    epoch=authorize(project,agent,action,resource,payload,task=task)
+def guard(project,agent,action,resource='',payload=None,*,task='',delegation=None):
+    epoch=authorize(project,agent,action,resource,payload,task=task,delegation=delegation)
     outcome='error'
     try:
         if action!='read':ensure(epoch)
@@ -343,8 +363,10 @@ def _affected(db,scope,policy,epoch,now):
     rows=db.execute("""SELECT a.id,a.project,a.action,a.resource,a.agent,a.state,a.task,g.agent AS member
         FROM approvals a LEFT JOIN approval_agents g ON a.id=g.approval
         WHERE a.epoch=? AND a.expires>? AND a.state IN ('pending','once','task','project')
-        AND (?='*' OR a.project=?) AND (?='*' OR COALESCE(g.agent,a.agent)=?)""",
-        (epoch,now,path,path,agent,agent))
+        AND (?='*' OR a.project=?) AND (?='*' OR COALESCE(g.agent,a.agent)=? OR
+            (a.state='task' AND EXISTS (SELECT 1 FROM approval_delegates d
+                                        WHERE d.approval=a.id AND d.agent=?)))""",
+        (epoch,now,path,path,agent,agent,agent))
     by_actor={}
     for row in rows:
         if row['state']=='task' and row['action']=='cloud' and row['task'].startswith('chat:'):
@@ -426,6 +448,10 @@ def manage(project,agent,command,args):
                 item['once_only']=_once_only(item['action'],item['resource'])
                 if item['agent']=='*':
                     item['agents']=[r[0] for r in db.execute('SELECT agent FROM approval_agents WHERE approval=?',(item['id'],))]
+                elif item['state']=='task' and item['agent']=='project' and item['action']=='cloud':
+                    delegates=rows('SELECT agent,label FROM approval_delegates WHERE approval=? ORDER BY rowid',(item['id'],))
+                    if delegates:
+                        item['delegates']=delegates
             return dict(stopped=bool(stopped),levels=LEVELS,
                 policies=rows('SELECT * FROM policy WHERE project IN (?,?)',('*',path)),
                 approvals=approvals,
@@ -441,7 +467,11 @@ def manage(project,agent,command,args):
             if choice in ('task','project') and _once_only(row['action'],row['resource']):raise ValueError('此操作仅限单次授权')
             if choice=='revoked' and row['state'] not in ('once','task','project'):
                 raise ValueError('仅可撤销生效中的授权')
-            db.execute('UPDATE approvals SET state=?,expires=? WHERE id=?',(choice,now+(PROJECT_TTL if choice=='project' else 1800),row['id']))
+            expires=now+(PROJECT_TTL if choice=='project' else 1800)
+            if choice in ('once','task') and row['action']=='cloud' and row['task'].startswith('chat:'):
+                # Waiting to approve a foreground request cannot restart the clock.
+                expires=min(expires,row['expires'])
+            db.execute('UPDATE approvals SET state=?,expires=? WHERE id=?',(choice,expires,row['id']))
             if choice=='revoked':
                 # An approved continuation must never outlive its project grant.
                 db.execute("""UPDATE approvals SET state='revoked' WHERE state='once' AND id IN (

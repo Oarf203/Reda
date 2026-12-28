@@ -10,8 +10,8 @@ from reda.pipeline import catalog, stages
 
 
 WORK = {
-    'P0': '复核需求、验收标准和未决条件',
-    'P1': '对比候选的适用性、来源、许可及修改差异',
+    'P0': '汇总调研结果，询问用户、整理需求和验收标准，一次核对两份文档并签认',
+    'P1': '调研和可行性分析，比较方案、来源、许可、风险和待确认项，报告直接交给需求确认',
     'P2': '确认设计方案、模块边界和接口',
     'P3': '核算各电源轨的工作区间与功耗余量',
     'P4': '在独立副本核对原理图、接线意图与网表',
@@ -108,25 +108,28 @@ def build(requirements,criteria,*,project=None):
                           gates=limits,outputs=list(outputs),**detail))
 
     questions = {q['field']:q['question'] for q in criteria['questions']}
-    for field,question in questions.items():
-        add('ask.'+field,question,'P0','clarify',outputs=['确认答复'],field=field)
     if questions:
         gates['revise'] = '补齐待确认项，更新 H1、H2 并重新规划'
     gates['approval'] = '需独立审查修改计划、许可和回退方案，并取得本次副本操作授权'
     gates['sample'] = '需提供与本版设计对应的首件和实测记录'
     search = requirements['reference_search']
     if search:
-        add('research','按已知需求预查本地参考设计','P1','research',outputs=['候选来源与版本'],
+        add('research','按项目想法预查本地参考设计','P1','research',outputs=['候选来源与版本'],
             params=dict(search),scope='local_only')
 
     by_stage = {key:[] for key in owners}
     for row in criteria['criteria']:
         key = OWNERS.get(row['field'],'P11')
+        # Open requirements may depend on research, never the other way around.
+        if key=='P1' and row['blocked_by']:
+            key = 'P0'
         by_stage[key].append(row)
     previous = []
     for key,_,name,_ in directory:
         guards = []
         if key=='P0':
+            for field,question in questions.items():
+                add('ask.'+field,question,'P0','clarify',requires=previous,outputs=['确认答复'],field=field)
             previous.extend('ask.'+field for field in questions)
             if questions: guards.append('revise')
         if key=='P1' and search:

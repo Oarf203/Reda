@@ -21,6 +21,9 @@
 | AA → AG | v1.1.0 → v1.7.0 | 第二轮开始 |
 | AH → AH.4 | v1.8.0 → **v1.8.4** | 新规则从 AH.4 启用 |
 | AH.5 | **v1.8.5** | [四项核心修复](AH5-CORE-FIXES.md) |
+| AH.6 | **v1.8.6** | [当前进度、派工与审批](AH6-STATUS.md) |
+| AH.7 | **v1.8.7** | [审批与工序协作](AH7-APPROVALS.md) |
+| AH.8 | **v1.8.8** | [调研、需求确认与外部检索](AH8-RESEARCH.md) |
 | AI → AY | v1.9.0 → v1.25.0 | 若进入下一专题，从 AI 开始 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
@@ -37,10 +40,10 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-本次交付采用 AH.5，换版和核对命令如下。进入下一个专题时把 `AH.5` 换为 `AI`。
+本次交付采用 AH.8。进入下一个专题时把 `AH.8` 换为 `AI`。
 
 ```powershell
-python -B scripts/release_version.py --set AH.5
+python -B scripts/release_version.py --set AH.8
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```
@@ -49,7 +52,7 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 
 ## 发布和历史
 
-- 正式版 Git 标签采用 `v主版本.次版本.修订号`。本地单文件包可存为 `dist/v1.8.5/Reda.exe`，数字版本为 `1.8.5`，Windows 文件版本为 `1.8.5.0`。本地构建标识随产品版本显示。
+- 正式版 Git 标签采用 `v主版本.次版本.修订号`。本地单文件包可存为 `dist/v1.8.7/Reda.exe`，数字版本为 `1.8.7`，Windows 文件版本为 `1.8.7.0`。本地构建标识随产品版本显示。
 - 换版命令只更新本地文件。打包、打标签和对外发布分别执行。README 的 Windows 下载区指向已有公开包，可以与源码版不同。
 - 表中早期版本为规则对照，后续版本为规划。历史 Git 标签、下载地址、旧包和校验值原样保留。原有 `0.5.2+AH.4` 与新打包的 `1.8.4` 对应同一专题修订，核对文件时要使用各自的校验值。
 

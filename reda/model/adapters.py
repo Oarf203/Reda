@@ -27,6 +27,19 @@ def endpoint(base, protocol):
     return base + suffix
 
 
+def official_deepseek(profile):
+    """Only apply the supplier's wire rules to its documented first-party endpoints."""
+    if not isinstance(profile,dict) or profile.get('model') not in ('deepseek-flash','deepseek-v4-pro'):
+        return False
+    base = profile.get('base_url')
+    if not isinstance(base,str):
+        return False
+    paths = {'responses':('','/responses','/v1','/v1/responses'),
+             'chat':('','/chat/completions','/v1','/v1/chat/completions')}
+    return any(base.rstrip('/')=='https://api.deepseek.com'+path
+               for path in paths.get(profile.get('protocol','chat'),()))
+
+
 def convert_history(messages, protocol):
     items = []
     results = None
@@ -68,7 +81,6 @@ def prepare(profile, payload, key):
     protocol = profile.get('protocol', 'chat')
     headers = {'Content-Type':'application/json','Authorization':'Bearer '+key}
     messages = payload['messages']
-    from .profiles import official_deepseek
     # This stateless client retains tool IDs and results, never private reasoning.
     # DeepSeek's thinking mode requires replaying that reasoning on tool turns.
     tool_round = bool(payload.get('tools') or any(m.get('tool_calls') for m in messages))

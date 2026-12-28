@@ -8,8 +8,9 @@ from reda.core import security
 from reda.core.jsonio import unique_object
 from reda.core.arguments import REFERENCE_FIELDS as FIELDS, reference_schema, validate_fields
 from reda.pipeline import lessons
-from . import analysis, content, handoff, sources
+from . import analysis, content, handoff, network, sources
 from .catalog import Index, fingerprint, local
+from .keywords import public_term
 
 def parse_voltage(text):
     if not text:
@@ -20,19 +21,31 @@ def parse_voltage(text):
     return electrical._interval([float(match[1]),float(match[2] or match[1])])
 
 
+def _github_term(keyword):
+    keyword = public_term(keyword)
+    if not re.fullmatch(r'[\w+ -]{1,80}',keyword):
+        raise ValueError('GitHub 仅接受公开关键词，请勿填写路径、链接、密钥或项目内容')
+    return keyword
+
+
 def github_candidates(project, actor, keyword, warnings):
     """The same approval boundary for explicit and fallback repository searches."""
-    if not re.fullmatch(r'[\w+ -]{1,80}',keyword) or not keyword.strip():
-        raise ValueError('GitHub 仅接受公开关键词，请勿填写路径、链接、密钥或项目内容')
-    rows = []
+    keyword = _github_term(keyword)
     with security.guard(project,actor,'cloud','GitHub · '+keyword,keyword):
-        try:
-            rows.extend(sources.github(keyword,warnings))
-        except (security.ApprovalRequired,security.AccessDenied):
-            raise
-        except (OSError,ValueError,AttributeError,KeyError,TypeError,RecursionError) as exc:
-            security.checkpoint()
-            warnings.append('GitHub · '+str(exc)[:180])
+        return _github_candidates(keyword,warnings)
+
+
+def _github_candidates(keyword,warnings):
+    """Called inside an approved single-provider or automatic lookup."""
+    rows = []
+    security.checkpoint()
+    try:
+        rows.extend(sources.github(keyword,warnings))
+    except (security.ApprovalRequired,security.AccessDenied):
+        raise
+    except (OSError,ValueError,AttributeError,KeyError,TypeError,RecursionError) as exc:
+        security.checkpoint()
+        warnings.append(network.SourceWarning('GitHub',network.failure(exc)))
     return rows
 
 

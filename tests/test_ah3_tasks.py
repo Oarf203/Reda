@@ -70,7 +70,7 @@ class Review(Flow):
             result = self.ask()
         evaluate.assert_called_once()
         answer = result['answer'].split('执行回执')[0]
-        self.assertIn('spec.md',answer)
+        self.assertIn('refs/refs.md',answer)
         self.assertIn('第 1 步',answer)
         self.assertEqual([s.get('reused_from') for s in result['steps']],[None,1,1])
 
@@ -212,7 +212,7 @@ class Cloud(Flow):
         self.assertFalse(self.rows())
 
     def test_delegated_cloud_needs_independent_scope(self):
-        self.http.side_effect = [fixtures.call('delegate',dict(stage='P1',task='核对缺项')),message('收到')]
+        self.http.side_effect = [fixtures.call('delegate',dict(stage='P2',task='核对缺项')),message('收到')]
         lead = self.start()
         self.assertEqual(self.allow(lead)['reason'],'approval_required')
         child = self.card()

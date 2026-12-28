@@ -81,6 +81,8 @@ def deliverable_index(project, *, states=None):
                                path=relative, bytes=size, sha256=digest, status=status, verification=verification,
                                signed=verification=='current' and row.get('engineering',{}).get('approval')=='approved',
                                alternate=relative == alternate, versions=versions if status == 'draft' else {}))
+            if stage=='P1' and relative=='refs/refs.md' and verification=='current':
+                result[-1].update(handed_off=True,joint_signed=bool(row.get('engineering',{}).get('document',{}).get('joint_signed')))
     if 'P4' in names:
         from reda.schematic import draft
         try:
