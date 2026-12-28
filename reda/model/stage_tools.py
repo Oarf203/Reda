@@ -62,7 +62,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         if pages is None or name not in ('board_query','read_input'):
             if 'cursor' in args:
                 raise registry.InvalidArguments('续读仅限原问答')
-            return _execute(project,stage,name,args,snapshot,turn_id=turn_id)
+            return _execute(project,stage,name,args,snapshot,turn_id=turn_id,pages=pages)
         params = dict(args)
         cursor = params.pop('cursor',None)
         source = (snapshot,stage,name,params)
@@ -80,7 +80,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         return result
 
 
-def _execute(project,stage,name,args,snapshot,*,turn_id=None):
+def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
     spec = catalog(stage,project)
     if name not in spec['tools'] or not isinstance(args, dict):
         raise ValueError('该工序未登记此工具或参数无效')
@@ -139,6 +139,19 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None):
         return workspace.move(project,args,snapshot=snapshot)
     if name in ('find_device','record_intent','prepare_design','draw_draft','draw_native','audit_native'):
         from reda.schematic.tools import execute as native_execute
+        if name=='prepare_design':
+            data = parse_json(args['data'])
+            if isinstance(data,dict) and ('sheets' in data or 'query_ids' in data):
+                from reda.core import security
+                from .catalog_design import expand_rows
+                if pages is None or not {'find_devices','query_detail'} <= set(spec['tools']):
+                    raise registry.InvalidArguments('紧凑设计需要本轮查料及详情读取能力')
+                with security.guard(project,stage,'read','query_detail',data.get('query_ids')):
+                    expanded = expand_rows(data,pages.device_history())
+                raw = json.dumps(expanded,ensure_ascii=False,separators=(',',':'))
+                if len(raw.encode())>512*1024:
+                    raise registry.InvalidArguments('展开设计过大，请拆分模块')
+                args = dict(args,data=raw)
         result=native_execute(project,name,args)
         if name=='prepare_design' and stage=='P4':
             from reda.schematic.preflight import assess, guide

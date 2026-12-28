@@ -220,6 +220,8 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                           'query_detail' not in preferences(project,stage)['disabled']) else {}
                 return pages.cache(name,lookup(project,stage,args,history,search))
             return pages.cache(name,stage_tools.execute(project,stage,name,args,deadline=run.deadline))
+        if name=='prepare_design' and 'query_detail' in allowed:
+            return stage_tools.execute(project,stage,name,args,pages=pages)
         if name in ('board_query','read_input','pcb_quality'):
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
         if name=='move_candidate':
