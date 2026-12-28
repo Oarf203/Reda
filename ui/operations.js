@@ -1,3 +1,22 @@
+// A synced PCB and its routed revision can have identical part, pin and net counts.
+// Show what the native records contain without inferring connectivity or sign-off.
+function boardInventoryLabels({file,inventory:f}) {
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  if (!f || ![f.enabled_copper,f.lines,f.vias,f.pours].every(count)) return {option:file,detail:''};
+  const order = f.physical_order;
+  const known = Array.isArray(order) && order.length >= 2 && order.length === f.enabled_copper
+    && order.every(count) && new Set(order).size === order.length;
+  const layers = known ? `${order.length} 层` : f.enabled_copper ? `启用 ${f.enabled_copper} 层` : '层数待核';
+  const size = f.outline_mm;
+  const outline = Array.isArray(size) && size.length===2 && size.every(n=>Number.isFinite(n)&&n>0)
+    ? size.join(' × ')+' mm' : f.outline_polys===0 ? '未识别到板框' : '板框尺寸待核';
+  const stack = known ? `${layers}铜 · 自顶向下 ${order.join(' / ')}` : layers+' · 物理顺序待核';
+  return {
+    option:`${layers} · ${f.lines} 段 · ${file}`,
+    detail:`${outline}　${stack}　${f.lines} 段线 · ${f.vias} 个过孔 · ${f.pours} 个铺铜区`
+  };
+}
+
 // Keep the project and permanent stage key fixed for the lifetime of the dialog.
 // Tools are grouped by purpose: design work, records, and diagnostics.
 function openOperations(initial = 'workflow') {
@@ -93,7 +112,10 @@ function openOperations(initial = 'workflow') {
     } else if (action==='project_index') {
       if (!scope.value) {
         scope.length = 1;
-        for (const b of result.boards) scope.add(new Option(b.file,b.file));
+        for (const b of result.boards) scope.add(new Option(boardInventoryLabels(b).option,b.file));
+      } else {
+        const board = result.boards.find(b=>b.file===scope.value);
+        if (board) scope.selectedOptions[0].text = boardInventoryLabels(board).option;
       }
       if (!result.boards.length) el('p','没有 PCB 文件。输入工程清单路径即可导入副本。',content);
       const links = {matched:'实例匹配',candidate:'仅位号候选',ambiguous:'关联不唯一',missing:'缺少关联',conflict:'属性冲突'};
@@ -104,6 +126,8 @@ function openOperations(initial = 'workflow') {
         el('button','打开工程视图',content).onclick = () => openProjectView(b.file,b.snapshot,arg);
         const counts = Object.entries(b.link_counts).map(([k,n])=>`${links[k]} ${n}`).join('，');
         el('p',`${b.components} 器件 · ${b.nets} 网络 · ${b.pins} 焊盘　${counts}`,content).className = 'source';
+        const inventory = boardInventoryLabels(b).detail;
+        if (inventory) el('p',inventory,content).className = 'source';
         for (const warning of b.warnings) el('p',warning,content).className = 'scope-note';
         const graph = b.topology;
         if (graph) {
