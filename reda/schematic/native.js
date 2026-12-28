@@ -37,6 +37,21 @@ async function device(d){
     footprint:d.footprintUuid,library:d.libraryUuid,source:prop.Datasheet||prop['Supplier Part'],
     description:d.description,box:g.fullBBox,pins};
 }
+async function restoreValueName(actual,device) {
+  const properties={...actual.properties};
+  // Some Source placements replace the library's dynamic value label by a literal MPN.
+  // Restrict correction to an exact, still-matching catalogue part and an equal Value.
+  const library=device?.otherProperty;
+  if(library?.Name!=='={Value}' || !properties.Value || properties.Value!==library.Value ||
+     !properties['Supplier Part'] || properties['Supplier Part']!==library['Supplier Part'] ||
+     !library['Manufacturer Part'] || properties['Manufacturer Part']!==library['Manufacturer Part'] ||
+     properties.Name!==library['Manufacturer Part'])return false;
+  for(const k of ['Symbol','SymbolName','Device','DeviceName','Devices','Footprint','FootprintName',
+                  'Footprints','Unique ID'])delete properties[k];
+  properties.Name=library.Name;
+  checked(await eda.sch_SourcePrimitiveComponent.update({...id,primitiveId:actual.primitiveId,properties}));
+  return true;
+}
 if(a.action==='lookup'||a.action==='devices'){
   const groups={source:['sch_SourcePrimitiveComponent.add','sch_SourcePin.getGeometry','sch_SourcePrimitiveWire.add',
     'sch_SourcePrimitiveAttribute.addNetLabel','sch_SourcePin.setNoConnect','sch_SourceDocument.waitForPersistReady'],
@@ -93,7 +108,7 @@ if(a.action==='export'){
   return {enet,drc};
 }
 if(a.action==='place'||a.action==='wire'){
-  const geometry={},cache=new Map();
+  const geometry={},cache=new Map(),selected=new Map();
   if(a.live)await open(a.page);
   async function active(){
     if(a.live && (await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid!==a.page)throw Error('Active page changed');
@@ -103,6 +118,7 @@ if(a.action==='place'||a.action==='wire'){
     if(!cache.has(code))cache.set(code,await eda.lib_Device.getByLcscIds(code));
     const d=cache.get(code);
     if(!d || d.uuid!==uuid)throw Error('Device changed '+code);
+    selected.set(designator,d);
     let primitiveId;
     if(a.live){
       const c=await eda.sch_PrimitiveComponent.create(d,x,y,undefined,0,false,true,true);
@@ -139,13 +155,19 @@ if(a.action==='place'||a.action==='wire'){
     await eda.sch_Document.save();
     await eda.sch_Document.waitForAllDocsConsistent({timeoutMs:20000});
   }
-  const persist=await eda.sch_SourceDocument.waitForPersistReady({projectId:project.uuid,timeoutMs:45000});
-  if(persist===false||persist?.ok===false)throw Error('Write not persisted');
+  async function persist(){
+    const result=await eda.sch_SourceDocument.waitForPersistReady({projectId:project.uuid,timeoutMs:45000});
+    if(result===false||result?.ok===false)throw Error('Write not persisted');
+  }
+  await persist();
+  let changed=false;
   for(const [ref,item] of Object.entries(geometry)){
     const actual=checked(await eda.sch_SourcePrimitiveComponent.get({...id,designator:ref}));
+    if(!a.live && await restoreValueName(actual,selected.get(ref)))changed=true;
     item.primitiveId=actual.primitiveId;
     item.pins=checked(await eda.sch_SourcePin.getGeometry({...id,primitiveId:actual.primitiveId}));
   }
+  if(changed)await persist();
   return {geometry};
 }
 throw Error('Unknown operation');

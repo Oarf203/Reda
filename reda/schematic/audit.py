@@ -44,13 +44,27 @@ def manifest_csv(parts):
     return output.getvalue().encode('utf8')
 
 
+def _drc_summary(drc):
+    if not isinstance(drc,list):
+        return '原生检查未返回列表'
+    rows = []
+    for row in drc[:4]:
+        if not isinstance(row,dict) or not isinstance(row.get('primitives'),list):
+            rows.append(str(row)[:80])
+            continue
+        items = row['primitives']
+        names = [str(p.get('name','?')).split('(')[0][:20] for p in items[:20] if isinstance(p,dict)]
+        rows.append(f"{row.get('type','?')} {row.get('rule','?')} ({len(items)}) "+','.join(names))
+    return (str(len(drc))+' 项 · '+' / '.join(rows))[:280]
+
+
 def verify_net(ir, enet, intent, drc, devices=None):
     review.freeze(ir,intent)
     result=netlist.compare(enet,intent)
     if result['status']!='pass':
         raise ValueError('网表差异 '+str(result['differences'][:5]))
     if drc!=[]:
-        raise ValueError('原理图 DRC 未通过 '+str(drc)[:280])
+        raise ValueError('原理图 DRC 未通过 '+_drc_summary(drc))
     actual={}
     for c in enet['components'].values():
         p=c['props']

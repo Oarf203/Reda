@@ -209,6 +209,40 @@ class Parts(unittest.TestCase):
         self.assertTrue(data['result']['limited'] and data['result']['board'])
         self.assertIn('C1',data['result']['devices'])
 
+    @unittest.skipUnless(shutil.which('node'),'Node required to run installed adapter offline')
+    def test_source_placement_repairs_matching_value_formulas_only(self):
+        adapter = Path(native.__file__).with_name('native.js').read_text(encoding='utf8')
+        setup = """
+        const rows=['C1','C2','C3','C4'],updates=[];
+        let persists=0;
+        const __CLI__={args:{action:'place',page:'p',parts:rows.map(r=>[r,r,0,0,r])}};
+        const props=c=>({'Supplier Part':c,'Manufacturer Part':'CC',Name:'={Value}',Value:'100nF'});
+        const ok=value=>({ok:true,value});
+        const eda={
+          dmt_Project:{getCurrentProjectInfo:async()=>({uuid:'s'})},
+          dmt_Schematic:{getAllSchematicsInfo:async()=>[{page:[{uuid:'p'}],parentProjectUuid:'s'}]},
+          lib_Device:{getByLcscIds:async c=>({uuid:c,otherProperty:props(c)})},
+          sch_SourceDocument:{waitForPersistReady:async()=>{persists++;return ok({})}},
+          sch_SourcePrimitiveComponent:{
+            add:async r=>ok({primitiveId:r.designator}),
+            get:async({designator:c})=>ok({primitiveId:c,properties:{
+              ...props(c),Name:c==='C2'?'custom':'CC',Value:c==='C3'?'1nF':'100nF',
+              'Supplier Part':c==='C4'?'C999':c,Symbol:'reserved','Unique ID':'uuid',Tolerance:'10%'}}),
+            update:async args=>{updates.push(args);return ok({})}},
+          sch_SourcePin:{getGeometry:async()=>ok([])}
+        };
+        (async()=>{
+        """
+        program = setup+adapter+'\n})().then(()=>console.log(JSON.stringify({updates,persists})));'
+        out = subprocess.run([shutil.which('node'),'-'],input=program,capture_output=True,encoding='utf8',
+                             cwd=self.root,timeout=10,check=True)
+        response = json.loads(out.stdout)
+        self.assertEqual(response['persists'],2)
+        update, = response['updates']
+        self.assertEqual(update['primitiveId'],'C1')
+        self.assertEqual(update['properties'],{'Name':'={Value}','Value':'100nF','Tolerance':'10%',
+                                               'Supplier Part':'C1','Manufacturer Part':'CC'})
+
     def test_oversize_result_keeps_index_not_fake_geometry(self):
         self.answer = lambda term:self.device(term,extra=2**20)
         data = self.batch('C1')
