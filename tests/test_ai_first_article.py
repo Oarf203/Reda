@@ -82,3 +82,50 @@ class FirstArticle(unittest.TestCase):
         self.assertEqual(view['next_action']['hint'],SAMPLE_HOLD)
         self.assertEqual(stages.run(self.project,'P12')['status'],'blocked')
         self.assertEqual(load_json(path),state)
+
+    def test_full_fixture_can_recheck_from_sample_and_never_authorizes_production(self):
+        # Deliberately unrelated to the MP4 project. Only the two-pin fixture
+        # has synthetic approvals. Exercise the ordinary 13-stage path on disk.
+        p = self.project.parent/'two-pin-fixture'
+        stages.init(p)
+        (p/'refs').mkdir()
+        (p/'refs/refs.md').write_bytes(b'fixture handoff')
+        store(p/'schematic.net', {'components':{'one':{
+            'props':{'Designator':'J1'},'pinInfoMap':{'1':{'net':'A'},'2':{'net':'B'}}}}})
+        store(p/'intent.json', {'J1.1':'A','J1.2':'B'})
+        store(p/'pcb-drc.json', dict(state='passed',totalCount=0,violations=[],failedItems=0))
+        store(p/'placement.json', dict(max_decoupling_mm=2.0))
+        def sign(key):
+            preview = human_review.preview(p,key)
+            result = human_review.submit(p,key,dict(reviewer='Test fixture',approved=True,
+                                                    revision=preview['revision']))
+            self.assertEqual(result['status'],'passed',result)
+        for key in stages.IDS:
+            if key=='P1':
+                self.assertEqual(stages.read_stage(p,key)['status'],'passed')
+            elif key in ('P4','P8'):
+                self.assertEqual(stages.run(p,key)['status'],'passed')
+            elif key=='P11':
+                (p/'first-article.md').write_bytes(self.hold)
+                self.assertEqual(stages.run(p,key)['status'],'failed')
+                self.assertEqual(stages.run(p,'P12')['status'],'blocked')
+                hold = progress.report(p,'manufacturing')
+                self.assertEqual(hold['gaps'],['P12','P13'])
+                self.assertEqual(hold['production'],'BLOCKED')
+                (p/'first-article.md').write_bytes(b'Synthetic result for the two-pin fixture')
+                sign(key)
+            else:
+                file = p/stages.card_for(p,key)['rule']['files'][0]
+                if not file.exists():
+                    file.write_bytes(b'Test fixture only')
+                sign(key)
+        final = progress.report(p,'manufacturing')
+        self.assertEqual([s['verification'] for s in final['stages']],['PASS']*13)
+        self.assertEqual(final['gaps'],[])
+        self.assertEqual(final['production'],'PENDING_REVIEW')
+        self.assertFalse(final['authorized'])
+        (p/'first-article.md').write_bytes(self.hold)
+        stale = progress.report(p,'manufacturing')
+        self.assertEqual(stale['gaps'],['P12','P13'])
+        self.assertEqual(stale['production'],'BLOCKED')
+        self.assertFalse(stale['authorized'])
