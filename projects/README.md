@@ -4,6 +4,7 @@
 
 | 项目 | 说明 | 状态 | 入口 |
 |---|---|---|---|
+| [MP4-FM-R1](MP4-FM-R1/README.md) | 四层 MP4 播放器与 FM 收音机 | 文件同版核验至 P11，首件未测，未授权生产 | [查板](MP4-FM-R1/docs/board.html) · [可编辑工程](MP4-FM-R1/board/board.eprj3) · [问题记录](MP4-FM-R1/engineering-log.md) |
 | [BREATH-555-R3](BREATH-555-R3/README.md) | 单节锂电呼吸灯首件评审版 | 网表与 PCB DRC 通过，实物未验证 | [工程包](BREATH-555-R3.zip) · [制造文件](BREATH-555-R3/fab/) · [验收记录](../docs/验收报告.md) |
 | [INV48-CN](INV48-CN/README.md) | 48 W 离网逆变器预研 | R10 主板已布通，整机未验证，禁止投板上电 | [R10 审查记录](INV48-CN/R10/README.md) · [快照核验脚本](INV48-CN/verify_snapshot.py) |
 

@@ -1,6 +1,6 @@
 # Reda（许愿机）· 嘉立创 EDA 硬件开发 Agent
 
-**源码版 v1.8.8（AH.8）** · [版本规划与换版命令](docs/VERSIONING.md)
+**源码版 v1.9.0（AI）** · [版本规划与换版命令](docs/VERSIONING.md)
 
 Reda 是一款面向硬件开发者的 Windows 桌面工作台。你可以从一句话开始。
 
@@ -64,6 +64,14 @@ python -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
 ## 工程样板
 
 所有项目统一收纳在 [projects/](projects/README.md) 目录，每个项目一个文件夹。
+
+### MP4-FM-R1 四层播放器与调频收音机
+
+[项目与离线复核](projects/MP4-FM-R1/README.md) · [分层查板](projects/MP4-FM-R1/docs/board.html) · [五页原理图](projects/MP4-FM-R1/docs/MP4-FM-R1-schematic.pdf) · [问题记录](projects/MP4-FM-R1/engineering-log.md)
+
+已配置模型参与了全部 13 道工序，工程人员按演练需求完成坐标设计和布线。98 × 76 mm 四层载板有 67 件器件、46 个网络、217 个焊盘。查看布线版请选工程索引中的 `4 层 · 309 段 · board/pcb/PCB1.epcb2`。在本机打开分层查板可逐网定位器件与焊盘。
+
+前 11 道完成同版核验，其中 8 份为模拟评审。电脑完成了十分钟计时播放，屏幕、声卡和收音读回为模拟。**首件未测，正式复盘受阻，未授权生产。**
 
 ### BREATH-555 R3 单节锂电呼吸灯
 
@@ -135,6 +143,8 @@ Reda 支持 Chat Completions、Responses 和 Messages 三种协议。可在模�
 每个代理每轮默认最多调用 12 次工具，运行 300 秒。Token 和费用按供应商返回的用量核算，单次请求可能超出预算。可在「工作区设置 → 安全中心」查看操作策略、云端授权和审计记录。
 
 ## 近期更新
+
+v1.9.0 · [四层板项目与工序复核](docs/AI-MP4-FM.md)。从本轮查料结果按页展开接线，核对同版 BOM、布线、DRC 和制造附件。工程索引区分同步板和布线板。未实测的首件演练稿可显式禁止签认。
 
 v1.8.8 · [先调研，再确认需求](docs/AH8-RESEARCH.md)。P1 的报告和 P2 的需求规格合并签认。参考检索可选择「本地无结果时自动联网」，确认公开词与来源后按顺序查找。未配置密钥、连接失败和没有匹配结果会分别说明。
 

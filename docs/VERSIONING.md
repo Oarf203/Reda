@@ -24,7 +24,8 @@
 | AH.6 | **v1.8.6** | [当前进度、派工与审批](AH6-STATUS.md) |
 | AH.7 | **v1.8.7** | [审批与工序协作](AH7-APPROVALS.md) |
 | AH.8 | **v1.8.8** | [调研、需求确认与外部检索](AH8-RESEARCH.md) |
-| AI → AY | v1.9.0 → v1.25.0 | 若进入下一专题，从 AI 开始 |
+| AI | **v1.9.0** | [四层 MP4 / FM 样机与同版工序复核](AI-MP4-FM.md) |
+| AJ → AY | v1.10.0 → v1.25.0 | 下一专题从 AJ 开始 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
 | BZ | **v3.0.0** | 第三轮完成 |
@@ -40,10 +41,10 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-本次交付采用 AH.8。进入下一个专题时把 `AH.8` 换为 `AI`。
+本次源码交付采用 AI。修订时使用 `AI.1`，进入下一个专题时使用 `AJ`。本轮没有更新 Windows 下载包。
 
 ```powershell
-python -B scripts/release_version.py --set AH.8
+python -B scripts/release_version.py --set AI
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```

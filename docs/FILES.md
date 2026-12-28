@@ -203,6 +203,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | `reda/ops/workspace.py` | 限定可导入的 EDA 文件，管理工程快照、只读索引、查看副本与坐标修改。 |
+| `reda/ops/board_facts.py` | AI-10 单独统计启用铜层、物理层序、矩形板框、线段、过孔和铺铜区。 |
 | `reda/ops/evidence.py` | 关联板级实例、器件库属性和原理图页证据，保留缺失与冲突信息。 |
 | `reda/ops/edit_journal.py` | 登记候选写入意图与发布状态，阻止未完成对账时重复修改。 |
 | `reda/ops/canvas.py` | 从指定板和关联页面生成只读绘图数据，分派工程视图操作。 |
@@ -243,6 +244,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/batches.py` | 只读派工批次去重、缺项补派和执行前输入版本核对。 |
 | `reda/model/library.py` | 统一旧版指令、技能包和 H-05 推荐条目，提供工具元数据与分组、按代理选择与禁用、多代理复制、全局默认值、能力预设、管理审计、版本生命周期、差异、自测与反馈汇总。 |
 | `reda/model/native.py` | 生成原生函数声明，校验调用 ID、工具名、参数与只读批次。 |
+| `reda/model/catalog_design.py` | AI-05 将当轮完整查料结果与分组接线行展开为原有器件和模块输入。 |
 | `reda/model/orchestrator.py` | 驱动推理循环，控制可用工具、调用去重和最终回复。 |
 | `reda/model/decide_args.py` | 工程决策的模型参数声明、旧输入合并、冲突检查、逐模式校验和原生调用历史转换。 |
 | `reda/model/search_args.py` | 工程联合检索的同层字段、旧版输入兼容和外发参数配对检查。 |
@@ -264,7 +266,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/request_recovery.py` | 限时重试当前模型请求，流式中断时切换响应方式。 |
 | `reda/model/thread_store.py` | 初始化会话与任务表，并在同一事务交付后台任务回执。 |
 | `reda/model/job_inputs.py` | 绑定后台任务独享的输入副本，拒绝其他项目或工序读取。 |
-| `reda/model/pages.py` | 为工程输入和板级查询生成有大小限制的证据页，续读凭据仅在本轮有效。 |
+| `reda/model/pages.py` | 为工程输入、共享记录和板级查询分页，区分文件字节数、全文行数和本页字符数，保留当轮查料结果。 |
 | `reda/model/providers.py` | 保留原模型调用入口，连接配置、路由、传输和健康探测。 |
 | `reda/model/recall.py` | 相关性检索、长上下文预算和历史分页。 |
 | `reda/model/review_status.py` | AH-44 工序正文、签认归属、当前进度和历史对照。 |
@@ -276,6 +278,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/tool_progress.py` | 向桌面发送当前工序的工具开始、重试与完成事件。 |
 | `reda/model/tool_registry.py` | 统一文本和原生工具的参数、代理范围、只读批次、外发范围及权限过滤。 |
 | `reda/pipeline/catalog.py` | 固定存储键与可变显示编号、插入及归档顺序。 |
+| `reda/pipeline/board_evidence.py` | AI-13～17 核对布线、DRC 和制造资料中的同版 PCB、制造附件、配置与独立引脚意图。 |
+| `reda/pipeline/evidence.py` | 复核工序依赖、文件摘要、原生 BOM 来源与未实测标记，不改写项目状态。 |
+| `reda/pipeline/human_review.py` | 桌面预览及签认，绑定正文、旧版签认、原生工程、上游、共享输入及附件。 |
 | `reda/pipeline/dashboard.py` | 旧版桌面命令兼容入口。 |
 | `reda/pipeline/lessons.py` | 从已闭环变更保存和检索跨项目经验。 |
 | `reda/pipeline/progress.py` | 按当前工序目录复核工程证据、签认、前置阻断与审查缺项。 |
@@ -608,7 +613,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_ah2_coordination.py` | 派工冲突、消息回传、预算与签认的离线回归。 |
 | `tests/test_ah4_references.py` | 参考工序的原生工具、实际草稿、权限和追问短回归。 |
 | `tests/test_ah3_tasks.py` | 任务授权隔离、提问校验和重复复核的离线回归。 |
-| `tests/test_ah_dialogue.py` | 询问、续答、只读派工、跨项目隔离、审批与评审分离的离线验证。 |
+| `tests/test_ah_dialogue.py` | 询问、续答、派工、跨项目策略或撤权时的问答隔离、停止和过期检查。 |
 | `scripts/rvp02.py` | RVP-02 离线故障实验入口。 |
 | `scripts/t_external.py`、`scripts/t_replay.py`、`scripts/t_repour.js` | T 系列外部验收、离线回放与器件重放辅助。 |
 | `scripts/vw_acceptance.py`、`scripts/x_acceptance.py`、`scripts/y_acceptance.py`、`scripts/y_benchmark.py`、`scripts/z_acceptance.py` | V/W、X、Y、Z 各系列验收与基准脚本。 |
@@ -651,6 +656,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_ah6_status.py` | AH-44～48 进度、签认、审批、派工、历史提示、断点保留与签认前检查的隔离测试。 |
 | `tests/test_ah8_research.py` | P1 报告交接、权限与分页、P2 问答及两份文档联合签认。 |
 | `tests/test_ah8_search.py` | 检索授权、来源切换、敏感词拦截和证书校验。 |
+| `tests/test_ai_catalog_design.py` | 当轮查料、紧凑接线、冲突来源、漏脚和显式针号。 |
+| `tests/test_ai_board_evidence.py` | PCB 与制造附件变更、清单路径、旧版文档和过期签认。 |
+| `tests/test_ai_first_article.py` | 首件演练禁签、旧通过失效、独立两脚样例的全部工序和补件复核。 |
 | `tests/test_ah7_approvals.py` | AH-49～51 前台工序授权、断点核对、界面待办和到期时间的隔离测试。 |
 | `tests/test_ac15_16_schematic.py` | AC-15/16：L0/L1 草图与 L2/L3 原生复验（离线合成数据）。 |
 | `tests/test_ac18_user_flow.py` | AC-18：普通用户对话全流程回归，以脚本化模型和临时工程继续 RVP-02。 |
@@ -768,6 +776,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/AH5-CORE-FIXES.md` | AH.5 工程变更、过孔对比、循环引用和中断恢复说明。 |
 | `docs/AH6-STATUS.md` | AH.6 当前进度、起草与评审、派工回执和历史审批提示说明。 |
 | `docs/AH8-RESEARCH.md` | AH.8 先调研再确认需求、一次签认和外部检索排障。 |
+| `docs/AI-MP4-FM.md` | AI 四层播放器的真实模型流程、评审接口、原生板绑定和离线复核。 |
 | `docs/AH7-APPROVALS.md` | AH.7 选择本次同步派工范围、批准并继续、撤销与重新审批的说明。 |
 | `docs/AF-CONVERGENCE.md` | AF-01～AF-24 工具调用收敛、工程决策参数兼容、协议纠错和隔离回放结果。 |
 | `docs/AG-RECOVERY.md` | AG-01～AG-12 请求重试、回执复用、断点与真实固定样本验证。 |
@@ -803,6 +812,23 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/topology.md` | 电路支路、引脚查询、电源网络与路径判断的适用范围。 |
 | `examples/breath555/r3.topology.json` | R3 拓扑分析使用的来源、供电电压与器件参数。 |
 | `examples/schematic-v1.esch2` | 离线原理图结构评测的基础图页。 |
+
+## 四层 MP4 播放器与 FM 收音机
+
+从 [MP4-FM-R1](../projects/MP4-FM-R1/README.md) 进入。下列路径均相对于项目目录，完整文件名及摘要在 [files.sha256](../projects/MP4-FM-R1/verification/files.sha256)。工程与软件已保存，首件仍未实测。
+
+| 路径 | 用途 |
+|---|---|
+| `engineering-log.md`、`verification/model-runs.*` | 按工序记录问题、根因、修法及脱敏调用计数。 |
+| `refs/refs.md`、`spec.md`、`arch.md`、`power.md` | 调研、指标、架构及电源假设。 |
+| `design.json`、`connections.txt`、`engineering-intent.json` | 原理图输入、分组接线与独立逐脚核对依据。 |
+| `native-schematic.json`、`engineering/` | 原理图工序的原生基线和同步板。 |
+| `board/board.eprj3`、`board/pcb/PCB1.epcb2` | 正式布线工程与四层板。完整工程需保留相邻的原理图目录。 |
+| `placement.json`、`routing.md`、`pcb-drc.json`、`dfm.md` | 版图与去耦、走线与回流、原生电气检查和工艺约束。 |
+| `fab-manifest.json`、`fab/`、`reviews/` | 制造清单、13 份评审附件和 8 份研发演练的模拟签认。 |
+| `docs/` | 原理图 PDF、离线查板、四层重绘和播放界面示例。 |
+| `software/`、`media/`、`simulation/` | 播放器、台架条件控制、自制标记样片、两个无源 AC 模型。 |
+| `checks/`、`verification/`、`first-article.md`、`review.md` | 离线复核、逐网线长、模拟与台架记录、首件计划和复盘草案。 |
 
 ## 逆变器示例与需求评审稿
 
