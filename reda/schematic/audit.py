@@ -4,7 +4,7 @@ import io
 from reda.checks import netlist,schematic
 from reda.ops import evidence
 from reda.core.digest import sha
-from reda.core.jsonio import load_json
+from reda.core.jsonio import load_json, parse_json
 from reda.components import verify_device
 from reda.hardware_ir.document import Document
 from reda.hardware_ir.symbol_units import units
@@ -58,7 +58,40 @@ def _drc_summary(drc):
     return (str(len(drc))+' 项 · '+' / '.join(rows))[:280]
 
 
-def verify_net(ir, enet, intent, drc, devices=None):
+def library_sources(paths):
+    """Source-mode LCEDA can re-key library UUIDs per project. Bind by kind and library."""
+    sources = {}
+    for path in paths:
+        key = None
+        seen = set()
+        for line in path.read_text(encoding='utf-8-sig').splitlines():
+            if not line.strip():
+                continue
+            head,raw = line.strip().removesuffix('|').split('||',1)
+            tag = parse_json(head)['type']
+            if tag=='DOCHEAD':
+                header = parse_json(raw)
+                kind = header['docType']
+                key = (kind,header.get('uuid')) if kind in ('DEVICE','SYMBOL','FOOTPRINT') else None
+            elif tag=='META' and key:
+                source = parse_json(raw).get('source')
+                if key in seen or sources.setdefault(key,source)!=source:
+                    raise ValueError('原生工程库来源冲突 '+str(key)[:64])
+                seen.add(key)
+    return sources
+
+
+def _identity(sources,kind,uid,device):
+    expected = device[kind.lower()]
+    if uid==expected and (kind.upper(),uid) not in sources:
+        return True
+    if uid==expected and not sources.get((kind.upper(),uid)):
+        return True  # Older native files embed the library UUID directly.
+    return bool(uid and sources and device.get('library') and
+                sources.get((kind.upper(),uid))==expected+'|'+device['library'])
+
+
+def verify_net(ir, enet, intent, drc, devices=None, *, folder=None):
     review.freeze(ir,intent)
     result=netlist.compare(enet,intent)
     if result['status']!='pass':
@@ -66,6 +99,7 @@ def verify_net(ir, enet, intent, drc, devices=None):
     if drc!=[]:
         raise ValueError('原理图 DRC 未通过 '+_drc_summary(drc))
     actual={}
+    sources = library_sources((folder/'sch').rglob('*.esch2')) if folder else {}
     for c in enet['components'].values():
         p=c['props']
         ref=p['Designator']
@@ -84,7 +118,7 @@ def verify_net(ir, enet, intent, drc, devices=None):
             device=devices[chosen['code']]
             verify_device(chosen,device)
             for key in ('Device','Symbol','Footprint'):
-                if p[key]!=device[key.lower()]:
+                if not _identity(sources,key,p[key],device):
                     raise ValueError('网表与器件库身份不符 '+ref+' '+key)
         for n,pin in c['pinInfoMap'].items():
             if str(pin.get('number',n))!=n or str(pin.get('props',{}).get('Pin Number',n))!=n:
@@ -109,6 +143,7 @@ def native_parts(folder,ir,report,parts=None):
             raise ValueError('原生图页与清单不符')
         seen.add(page['page'])
         doc = Document(path.read_bytes(),'SCH_PAGE')
+        sources = library_sources([path])
         symbols = {a['parentId']:a['value'] for _,a in doc.all('ATTR') if a['key']=='Symbol'}
         if set(symbols)!={p['object'] for p in page['parts']} or set(symbols)!=set(dict(doc.all('COMPONENT'))):
             raise ValueError('原生符号归属不明')
@@ -117,12 +152,14 @@ def native_parts(folder,ir,report,parts=None):
             chosen = ir['components'][ref]['chosen']
             device = report['devices'][chosen['code']]
             verify_device(chosen,device)
-            expected = dict(supplier_part=chosen['code'],mpn=chosen['mpn'],package=chosen['package'],
-                            device=device['device'],footprint=device['footprint'])
+            expected = dict(supplier_part=chosen['code'],mpn=chosen['mpn'],package=chosen['package'])
             if parts is not None:
                 expected.update(parts[ref])
             if (ref in refs or not item.get('instance') or item['instance'] in instances
-                    or symbols[key]!=device['symbol'] or any(item.get(k)!=v for k,v in expected.items())
+                    or not _identity(sources,'Symbol',symbols[key],device)
+                    or not _identity(sources,'Device',item.get('device'),device)
+                    or not _identity(sources,'Footprint',item.get('footprint'),device)
+                    or any(item.get(k)!=v for k,v in expected.items())
                     or sorted(pin[0] for pin in pins)!=sorted(ref+'.'+n for n in chosen['pins'])):
                 raise ValueError('原理图器件来源或引脚不一致 '+ref)
             refs.add(ref)
@@ -140,7 +177,7 @@ def audit(folder,ir,intent):
     if report.get('reopen')!=dict(enet_sha256=sha((folder/'actual.json').read_bytes()),
                                   intent_sha256=review.freeze(ir,intent)['intent_sha256']):
         raise ValueError('缺少同版重开网表证据，请重新生成并检查')
-    parts=verify_net(ir,enet,intent,report['drc'],report['devices'])
+    parts=verify_net(ir,enet,intent,report['drc'],report['devices'],folder=folder)
     native_parts(folder,ir,report,parts)
     pages=sorted((folder/'sch').rglob('*.esch2'))
     for path in pages:

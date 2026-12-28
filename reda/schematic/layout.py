@@ -240,7 +240,7 @@ def label_box(pt, text):
     return [pt[0],pt[1],pt[0]+6*len(text),pt[1]+9]
 
 
-def route(ir,geometry,boxes,stubs=False,*,prefer_short=False):
+def route(ir,geometry,boxes,stubs=False,*,prefer_short=False,native_labels=False):
     if not geometry or set(geometry)!=set(boxes):
         raise ValueError('放置后位号不全')
     ends, nc, points = defaultdict(list), [], {}
@@ -392,7 +392,9 @@ def route(ir,geometry,boxes,stubs=False,*,prefer_short=False):
             visible = total>len(local) or kind in ('power','ground','bus','differential')
             if len(local)>=3 and branch(local,net,visible):
                 continue
-            if len(local)==2 and pair(local,net,visible):
+            # The Source wire API supplies a visible midpoint name even on
+            # local pairs. Reserve an explicit safe anchor before routing.
+            if len(local)==2 and pair(local,net,visible or native_labels):
                 continue
             for pin in local:
                 stub(pin,net)

@@ -64,7 +64,7 @@ def render(root,folder,ir,intent,live,retry):
             local = not affected.isdisjoint(refs)
             parts,boxes=layout.place(placement,refs,devices,220 if retry else 120,local=local)
             geometry=go('place',page=index,parts=parts)['geometry']
-            routes,nc=layout.route(ir,geometry,boxes,retry,prefer_short=local)
+            routes,nc=layout.route(ir,geometry,boxes,retry,prefer_short=local,native_labels=not live)
             planned[index]=review.planned(ir,intent,geometry,boxes,routes,nc,ports)
             labels=[[net,line[1]] for net,line,visible in routes if visible]
             if live and (nc or labels):
@@ -102,7 +102,7 @@ def render(root,folder,ir,intent,live,retry):
                       intent_sha256=frozen['intent_sha256']))
         store(folder/'report.json',report)
         enet=parse_json(result['enet'])
-        actual=audit.verify_net(ir,enet,intent,result['drc'],devices)
+        actual=audit.verify_net(ir,enet,intent,result['drc'],devices,folder=folder)
         progress(root,'pcb',count=len(actual))
         if sorted(go('sync')['refs'])!=sorted(actual):
             raise ValueError('PCB 导入位号不全')

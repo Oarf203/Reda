@@ -94,6 +94,41 @@ class Semantics(unittest.TestCase):
 
 
 class Routes(unittest.TestCase):
+    def test_library_aliases_are_bound_to_kind_and_library(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        def write(name,source):
+            file = folder/name
+            file.write_text('{"type":"DOCHEAD"}||{"docType":"DEVICE","uuid":"local"}|\n'
+                            '{"type":"META"}||'+json.dumps(dict(source=source))+'|\n',encoding='utf8')
+            return file
+        a = write('sheet.esch2','device|lib')
+        b = write('other.esch2','device|elsewhere')
+        mapping = audit.library_sources([a])
+        actual = dict(device='device',footprint='device',library='lib')
+        self.assertTrue(audit._identity(mapping,'Device','local',actual))
+        self.assertFalse(audit._identity(mapping,'Footprint','local',actual))
+        self.assertFalse(audit._identity(mapping,'Device','other',actual))
+        self.assertFalse(audit._identity(mapping,'Device','local',dict(actual,library='other')))
+        with self.assertRaisesRegex(ValueError,'来源冲突'):
+            audit.library_sources([a,b])
+
+    def test_source_pairs_reserve_the_native_name(self):
+        ir,geometry,boxes = fixture()
+        for table in (ir['components'],geometry,boxes):
+            del table['U3']
+        ir['nets']['DATA'] = ['U1.1','U2.1']
+        routes,nc = layout.route(ir,geometry,boxes,native_labels=True)
+        self.assertTrue(all(row[2] for row in routes))
+        review.planned(ir,{'U1.1':'DATA','U2.1':'DATA'},geometry,boxes,routes,nc,
+                       semantics.port_index(ir,[list(geometry)]))
+
+    def test_drc_warning_keeps_designators_instead_of_internal_identifiers(self):
+        items = [dict(name=f'C{i}($2I{i})',primitiveId='a'*64) for i in range(1,13)]
+        summary = audit._drc_summary([dict(type='warn',rule='ATTRMATCHCODE',primitives=items)])
+        self.assertIn('ATTRMATCHCODE',summary)
+        self.assertIn('C12',summary)
+        self.assertNotIn('primitiveId',summary)
+
     def test_three_terminal_trunk_is_split_at_junction(self):
         ir,geom,boxes = fixture()
         paths,nc = layout.route(ir,geom,boxes)
