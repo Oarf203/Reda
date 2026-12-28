@@ -201,6 +201,7 @@ def compare_pins(pins, anchors, problem, *, intent=None):
     index = _index(((key, p['x'], p['y'], p) for key, group in by_pin.items() for p in group), 8)
     used = set()
     checked = nc = 0
+    matched_nets = set()
     explicit = _explicit_nc(pins, intent) if intent is not None else set()
     aliases = Counter(p['net'].casefold() for p in anchors) if explicit else {}
     assigned = {p['net'].casefold() for p in pins} if explicit else set()
@@ -230,6 +231,7 @@ def compare_pins(pins, anchors, problem, *, intent=None):
             problem(f'{where} 网络不一致')
         else:
             checked += 1
+            matched_nets.add(row['net'])
         if 'layer' not in row:
             problem(f'{where} 原生缺层面，未核实', unknown=True)
         elif row['layer'] != other['layer']:
@@ -239,7 +241,8 @@ def compare_pins(pins, anchors, problem, *, intent=None):
             problem(f'飞针 {row["ref"]}.{row["pin"]} 第{row["line"]}行缺原生对应锚点')
     result = dict(matched=len(used), nets=checked, expected=len(pins))
     if intent is not None:
-        result.update(explicit_nc=nc)
+        # "nets" is the legacy count of physical pads with matching nets.
+        result.update(explicit_nc=nc, connected_pads=checked, distinct_nets=len(matched_nets))
     return result
 
 

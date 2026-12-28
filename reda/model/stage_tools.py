@@ -161,7 +161,7 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         from reda.ops.schematic_generation import generate
         return generate(project,args['wiring'])
     if name.startswith('verify_'):
-        return engineering.check(project,stage)
+        return engineering.check(project,stage,snapshot=snapshot)
     if name in registry.SHARED:
         if snapshot is None:
             return shared.operate(project,stage,name,args,turn_id=turn_id)

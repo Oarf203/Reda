@@ -163,7 +163,7 @@ def verify_part_limits(project, stage, versions, details):
             raise ValueError(f'{ref} 与共享记录 {key} v{versions[key]} 不符，请更新 checks/voltage.json')
 
 
-def check(project, stage):
+def check(project, stage, *, snapshot=None):
     fn = REGISTRY[stage]
     relative = f'checks/{fn.__name__}.json'
     project = Path(project).resolve()
@@ -176,7 +176,8 @@ def check(project, stage):
             path = project / relative
             raw = read_file(path, 65536)
             digest = hashlib.sha256(raw).hexdigest()
-            details = list(fn(project,parse_json(raw)))
+            config = parse_json(raw)
+            details = list(fn(project,config))
         else:
             path = local(project,relative)
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -191,6 +192,15 @@ def check(project, stage):
         status = 'pass' if all(d['ok'] for d in details) else 'fail'
         if fn is fabrication and status == 'fail' and not any(d['status']=='fail' for d in details):
             status = 'unverified'
+        if fn is fabrication and snapshot is not None:
+            snapshot.pin_input(relative,digest)
+            for row in details:
+                if row.get('sha256'):
+                    kind = row['kind']
+                    if kind=='native':
+                        snapshot.pin_input('engineering-intent.json',row['intent_sha256'])
+                        kind = 'board_file'
+                    snapshot.pin_input(Path(name(config[kind])).as_posix(),row['sha256'])
         return dict(result,status=status,
                     sha256=digest,details=details,input_versions=versions)
     except (OSError,ValueError,KeyError,TypeError,OverflowError,zipfile.BadZipFile,sqlite3.Error) as exc:

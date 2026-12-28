@@ -238,6 +238,8 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
         if shared_write:
             turn_id = control.turn_id if name=='request_change' and control is not None else None
             receipt = stage_tools.execute(project,stage,name,args,snapshot=snapshot,turn_id=turn_id)
+        elif name=='verify_fabrication':
+            receipt = stage_tools.execute(project,stage,name,args,snapshot=snapshot)
         else:
             receipt = stage_tools.execute(project,stage,name,args)
         if name.startswith('check_'):

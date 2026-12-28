@@ -238,6 +238,39 @@ def _shared_summary(value):
     return summary
 
 
+def _fabrication_summary(value):
+    """Keep the last pin and placement checks ahead of bulky layer statistics."""
+    summary = {k:value[k] for k in ('check','source','status','sha256') if k in value}
+    summary.update(truncated=True,details=[],authorized=False)
+    issues, drills = [], []
+    for row in value['details']:
+        item = {k:row[k] for k in ('kind','status','sha256','intent_sha256','rows','checks') if k in row}
+        if 'probe' in row:
+            item['probe'] = {k:row['probe'][k] for k in ('rows','anchors','duplicates','components')
+                             if k in row['probe']}
+        if row.get('drills'):
+            drills = row['drills']
+        item['issue_count'] = len(row.get('issues',[]))
+        if row.get('issues'):
+            issues.append(row['issues'][0])
+        summary['details'].append(item)
+    if issues:
+        summary['first_issue'] = str(issues[0])[:135]
+    if drills:
+        summary.update(drill_files=len(drills),drills=[])
+        for d in drills:
+            summary['drills'].append({k:d[k] for k in ('file','holes','slots','via') if k in d})
+            if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
+                summary['drills'].pop()
+                break
+    for row,item in zip(value['details'],summary['details']):
+        if 'name' in row:
+            item['name'] = row['name']
+            if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
+                del item['name']
+    return summary
+
+
 def _compact(value, name=None):
     # Read-only calls may bypass the durable evidence adapter.
     if (name in ('workflow_plan','workflow_propose') and isinstance(value,dict) and
@@ -249,6 +282,10 @@ def _compact(value, name=None):
     raw = json.dumps(value,ensure_ascii=False)
     if len(raw)<=_RECEIPT_LIMIT:
         return value
+    if name=='verify_fabrication' and isinstance(value,dict) and isinstance(value.get('details'),list):
+        short = _fabrication_summary(value)
+        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+            return short
     if name=='prepare_design' and isinstance(value,dict) and 'error' not in value:
         # A long choices table must not hide the versioned drawing command.
         short = {k:value[k] for k in ('file','revision','parts','nets','can_draw','next','actions',
@@ -517,7 +554,7 @@ def current(snapshot, receipts, updates, result, project, stage):
         return True
     except SnapshotChanged as error:
         for number,step in enumerate(receipts,1):
-            if (step['tool'] in ('board_query','read_input','lookup_record','pcb_quality','delegate','followup_task','file_read','file_search',
+            if (step['tool'] in ('board_query','read_input','lookup_record','pcb_quality','verify_fabrication','delegate','followup_task','file_read','file_search',
                                    'hardware_inspect_hardware','hardware_verify_design','task_plan','task_resume',
                                    'engineering_progress','engineering_decide','hardware_system_check','hardware_engineering_check',
                                    'hardware_screen_parts','hardware_module_plan','hardware_pcb_plan',

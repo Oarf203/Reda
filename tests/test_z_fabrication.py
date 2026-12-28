@@ -84,7 +84,8 @@ class Fabrication(unittest.TestCase):
             return audit(self.paths,self.parts,self.pins,intent=declared)
         result = inspect('NET_7')
         self.assertEqual(result['status'],'pass',result['issues'])
-        self.assertEqual(result['checks']['pins'],dict(matched=3,nets=2,expected=3,explicit_nc=1))
+        self.assertEqual(result['checks']['pins'],dict(matched=3,nets=2,expected=3,explicit_nc=1,
+                                                      connected_pads=2,distinct_nets=1))
         self.assertEqual(inspect('NET_7',declared=None)['status'],'unverified')
         for bad in ({}, {'Z8.1':''},dict(intent,extra=''),dict(intent,**{'Z8.1':'NET_7'}),
                     {'Z8.1':'','Z7.A':'WRONG'}, {'Z8.1':None,'Z7.A':'BUS'}):
@@ -102,8 +103,11 @@ class Fabrication(unittest.TestCase):
         self.assertTrue(any('Z8.1' in issue for issue in result['issues']))
 
     def test_bound_package_checks_exact_board_and_intent(self):
-        from reda.pipeline import board_evidence
+        from reda.pipeline import board_evidence, stages
+        from reda.model import receipts
+        from reda.ops.workspace import EngineeringSnapshot, SnapshotChanged
         root = self.root
+        stages.init(root)
         (root/'fab').mkdir()
         (root/'checks').mkdir()
         pcb = root/'test.epcb2'
@@ -126,7 +130,29 @@ class Fabrication(unittest.TestCase):
             self.assertEqual(summary['pin_check']['matched'],3)
             self.assertEqual(artifacts['checks/fabrication.json'],sha(spec))
             self.assertEqual(artifacts['engineering-intent.json'],sha(source))
-            self.assertEqual(engineering.check(root,'P10')['status'],'pass')
+            snapshot = EngineeringSnapshot(root)
+            checked = engineering.check(root,'P10',snapshot=snapshot)
+            self.assertEqual(checked['status'],'pass')
+            self.assertEqual(snapshot.sources,artifacts)
+            snapshot.validate()
+            checked['details'][0]['layers']['top']['file']='verbose'*2000
+            sent = receipts._compact(checked,'verify_fabrication')
+            self.assertTrue(sent['truncated'])
+            self.assertFalse(sent['authorized'])
+            self.assertEqual(sent['details'][-1]['checks']['pins'],summary['pin_check'])
+            self.assertEqual(sent['details'][0]['probe']['anchors'],3)
+            self.assertEqual(sent['drill_files'],1)
+            self.assertEqual(sent['drills'][0]['holes'],1)
+            self.assertEqual(sent['details'][1]['sha256'],sha(root/cfg['bom']))
+            self.assertLessEqual(len(json.dumps(sent,ensure_ascii=False)),2200)
+            for path in snapshot.sources:
+                data = (root/path).read_bytes()
+                changed = EngineeringSnapshot(root)
+                checked = engineering.check(root,'P10',snapshot=changed)
+                (root/path).write_bytes(data+b' ')
+                with self.assertRaises(SnapshotChanged):
+                    changed.validate()
+                (root/path).write_bytes(data)
             with self.assertRaises(ValueError):
                 check(dict(manifest,files={k:v for k,v in files.items() if k!=cfg['pnp']}))
             with self.assertRaises(ValueError):
@@ -137,7 +163,12 @@ class Fabrication(unittest.TestCase):
                 check(dict(manifest,verification_sha256=sha(spec)))
             spec.write_bytes(original)
             self.pins[0]['net'] = 'MISMATCH'
-            self.assertEqual(engineering.check(root,'P10')['status'],'fail')
+            failed = engineering.check(root,'P10')
+            self.assertEqual(failed['status'],'fail')
+            failed['details'][0]['layers']['top']['file']='verbose'*2000
+            sent = receipts._compact(failed,'verify_fabrication')
+            self.assertEqual(sent['status'],'fail')
+            self.assertIn('Z8.1',sent['first_issue'])
             with self.assertRaises(ValueError):
                 check()
             self.pins[0]['net'] = 'BUS'
