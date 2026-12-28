@@ -127,9 +127,8 @@ def apply(frame,rows):
         if frame['wire'] and frame['wire'][-1].get('role')=='tool':
             frame['wire'][-1]['content'] = json.dumps(step['result'],ensure_ascii=False)
     if not frame['wire']:
-        from .receipts import _brief
-        context['receipts'] = [dict(s,result=_brief(s)) if i else s
-                               for i,s in enumerate(reversed(frame['receipts']))]
+        from .receipts import text_receipts
+        context['receipts'] = text_receipts(frame['receipts'])
     frame['first_turn'] = False
     frame['redirect'] = False
 

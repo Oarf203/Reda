@@ -34,7 +34,7 @@ TOOLS = {
     'memory_search': Tool('records 跨工序搜索项目生效记录，按 ref 用 lookup_record 核对。changes、notes、turns 只查本代理可见历史；仅 turns 支持消息 id。offset 从 0 开始。',
                           'kind query? offset? id?','memory',batch=True,full_only=True),
     'read_input': Tool('读取本工序登记的 UTF-8 输入。续读保持 file 不变，cursor 取 next.excerpt。','file cursor?',batch=True,retry_read=True),
-    'board_query': Tool('按位号、PCB 引脚 U2.3、网络、型号、料号或封装精确查询。留空看拓扑概览，按位号或网络查支路和引脚证据，用 U1.2 -> GND 查同网或电阻路径。多板时用返回的相对路径 board_file 指定板。仅 matched 确认实例，标签不证明引脚连通，拓扑推断不证明铜箔导通和实际波形。按需续读时保持原参数，cursor 取 next 中对应字段的值；fragment 为单条 JSON 分片。',
+    'board_query': Tool('按位号、PCB 引脚 U2.3、网络、型号、料号或封装精确查询。查看板层、板框和布线清点时留空 query，读返回的 inventory；留空也给拓扑概览。按位号或网络查支路和引脚证据，用 U1.2 -> GND 查同网或电阻路径。多板时用返回的相对路径 board_file 指定板。仅 matched 确认实例，标签不证明引脚连通，拓扑推断不证明铜箔导通和实际波形。按需续读时保持原参数，cursor 取 next 中对应字段的值；fragment 为单条 JSON 分片。',
                         'query? board_file? cursor?',batch=True,retry_read=True),
     'move_candidate': Tool('仅移动工程副本器件，manifest 为 engineering 下的清单，坐标单位 mil。',
                            'manifest ref x y','P6'),

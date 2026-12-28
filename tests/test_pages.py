@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from reda.model import library, orchestrator, recall, stage_tools
+from reda.model import library, orchestrator, recall, receipts, stage_tools
 from reda.model.pages import Pages, record_page
 from reda.model.tool_registry import InvalidArguments, validate
 from reda.ops import workspace
@@ -26,6 +26,39 @@ def board(count,part=''):
 
 
 class Paging(unittest.TestCase):
+    def test_finished_small_review_keeps_inner_pages_and_board_inventory(self):
+        self.pcb.write_text(board(40))
+        first = self.request(query='BUS')
+        self.assertIn('inventory',first['boards'][0])
+        steps = [dict(tool='board_query',result=first,status='completed')]
+        original = '左' * 460 + '中段不可省略' + 'xy\\n' * 1150
+        self.file.write_bytes(codecs.BOM_UTF8+original.encode())
+        args = dict(file=self.file.name)
+        while True:
+            page = self.request('read_input',**args)
+            steps.append(dict(tool='read_input',status='completed',result=page))
+            if not page.get('next'):
+                break
+            args['cursor'] = page['next']['excerpt']
+        self.assertGreater(len(steps),3)
+        wire = []
+        for i,step in enumerate(steps):
+            wire.extend((dict(tool_calls=[dict(id=i)]),
+                         dict(tool_call_id=i,content=json.dumps(step['result']))))
+        native = [json.loads(m['content']) for m in receipts._model_wire(wire,steps)[1::2]]
+        text = [s['result'] for s in reversed(receipts.text_receipts(steps))]
+        for values in [native,text]:
+            short = values[0]
+            self.assertTrue(short['abridged'])
+            for key in ('file','sha256','components','nets','pins','inventory'):
+                self.assertEqual(short['boards'][0][key],first['boards'][0][key])
+            self.assertEqual(''.join(r['excerpt'] for r in values[1:]),original)
+        self.assertFalse(receipts._intact_reads(steps,budget=2000))
+        self.assertFalse(receipts._intact_reads(steps[:-1]))
+        self.assertFalse(receipts._intact_reads(steps[:2]+steps[3:]))
+        steps[2]['result']['sha256'] = 'b'*64
+        self.assertFalse(receipts._intact_reads(steps))
+
     def test_board_inventory_separates_enabled_layers_from_physical_order(self):
         def row(tag,ident,**body):
             return json.dumps(dict(type=tag,id=ident))+'||'+json.dumps(body)+'|'

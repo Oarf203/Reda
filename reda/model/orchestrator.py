@@ -7,7 +7,7 @@ from reda.model import stage_tools, tool_errors, tool_registry as contracts
 from reda.model.budget import RunBudget
 from reda.model.dispatch import _dispatch, execute, retry_read
 from reda.model.receipts import (_compact, _brief, _model_wire, current as validate_snapshot,
-                                 operation_index, record_step)
+                                 operation_index, record_step, text_receipts)
 from reda.model.turn_control import TurnControl, Reuse
 from reda.model.turn_goals import completion
 from reda.caba.turn_progress import assess
@@ -450,8 +450,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                                      if progress['action']=='redirect' else 'duplicate_read'))
             redirect = needs_hint
             if not native:
-                context['receipts'] = [dict(r,result=_brief(r)) if i>=1 else r
-                                       for i,r in enumerate(reversed(receipts))]
+                context['receipts'] = text_receipts(receipts)
             continue
         break
     if recovery:

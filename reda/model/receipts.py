@@ -377,7 +377,8 @@ def _brief(step):
         summary['preview'] = text[:80]+'…'+text[-80:]
     if value.get('boards'):
         row = value['boards'][0]
-        board = {k:row[k] for k in ('file','snapshot','link_counts','match_count','link_count','topology_limited') if k in row}
+        board = {k:row[k] for k in ('file','sha256','snapshot','components','nets','pins','inventory',
+                                    'link_counts','match_count','link_count','topology_limited') if k in row}
         if row.get('matches'):
             board['matches'] = row['matches'][:2]
         if row.get('links'):
@@ -390,9 +391,53 @@ def _brief(step):
     return summary
 
 
+def _intact_reads(steps, budget=12000):
+    """Keep complete, bounded input reads across calls, newest file first.
+
+    A cursor points past an entire page. A preview of that page cannot be
+    stitched back into the document, even if the last cursor reached EOF.
+    """
+    groups = {}
+    for i in range(len(steps)-1,-1,-1):
+        step = steps[i]
+        if step.get('tool')!='read_input' or step.get('status')!='completed':
+            continue
+        row = step.get('result')
+        if not isinstance(row,dict) or not isinstance(row.get('excerpt'),str):
+            continue
+        key = (row.get('file'),row.get('sha256'),row.get('total_bytes'))
+        if not all(isinstance(v,str) and v for v in key[:2]) or type(key[2]) is not int:
+            continue
+        start,end = row.get('start_byte'),row.get('end_byte')
+        if (type(start) is int and type(end) is int and 0<=start<end<=key[2]
+                and len(row['excerpt'].encode('utf-8'))==end-start):
+            groups.setdefault(key,{}).setdefault(start,(end,i))
+    keep = set()
+    for (_,_,total),pages in groups.items():
+        pos = min(pages)
+        if pos not in (0,3):  # A UTF-8 BOM is skipped by input_page.
+            continue
+        ids, cost = [], 0
+        while pos in pages:
+            pos,i = pages[pos]
+            ids.append(i)
+            cost += len(json.dumps(steps[i]['result'],ensure_ascii=False))
+        if pos==total and cost<=budget:
+            keep.update(ids)
+            budget -= cost
+    return keep
+
+
+def text_receipts(steps):
+    keep = _intact_reads(steps)
+    return [dict(step,result=model_result(step) if i==len(steps)-1 or i in keep else _brief(step))
+            for i,step in reversed(list(enumerate(steps)))]
+
+
 def _model_wire(wire,steps):
     # Scrub machine-only details even in recent batches. Keep all calls paired.
     output = list(wire)
+    keep = _intact_reads(steps)
     batches = 0
     index = len(steps)
     for i in range(len(wire)-1,-1,-1):
@@ -402,7 +447,7 @@ def _model_wire(wire,steps):
         else:
             index -= 1
             step = steps[index]
-            brief = _brief(step) if batches>=2 else model_result(step)
+            brief = _brief(step) if batches>=2 and index not in keep else model_result(step)
             if brief is not step['result']:
                 output[i] = dict(message,content=json.dumps(brief,ensure_ascii=False,separators=(',',':')))
     return output
