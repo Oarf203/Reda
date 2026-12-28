@@ -408,26 +408,27 @@ def _save_policy(db,path,agent,args,epoch,now,preview):
     mode,rules=policy
     db.execute('INSERT OR REPLACE INTO policy VALUES(?,?,?,?)',(path,agent,mode,json.dumps(rules,sort_keys=True)))
     db.execute('INSERT INTO policy_changes VALUES(?,?,?)',(epoch+1,path,agent))
-    # Only a policy change in a different project is unconditionally unrelated.
-    # Delegated questions inherit their parent's policy in the same project.
-    if path!='*':
-        for table in ('question_frames','question_answers'):
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
-                db.execute('UPDATE '+table+' SET epoch=epoch+1 WHERE epoch=? AND project<>? AND expires>?',
-                           (epoch,path,now))
     # A project-wide creation grant can lose one stage without losing the others.
     db.executemany('DELETE FROM approval_agents WHERE approval=? AND agent=?',
                    ((ident,member) for ident,member in affected if member))
     db.executemany("""UPDATE approvals SET state='invalidated' WHERE id=? AND NOT EXISTS
                    (SELECT 1 FROM approval_agents WHERE approval=approvals.id)""",
                    ((ident,) for ident in {ident for ident,_ in affected}))
-    _advance(db,epoch,now)
+    _advance(db,epoch,now,path)
     log(db,path,agent,'security_policy',scope,mode)
     return result
 
 
-def _advance(db,epoch,now):
-    """Carry only live decisions forward. Used revisions remain historical evidence."""
+def _advance(db,epoch,now,path):
+    """Carry live decisions and other projects' unexpired dialogue across this change."""
+    # Delegated questions can inherit any actor's policy in the same project.
+    # A revoke is still a hard boundary in _current for in-flight operations.
+    # Never extend an expiry, revive a stale row or carry across a global stop.
+    if path!='*':
+        for table in ('question_frames','question_answers'):
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                db.execute('UPDATE '+table+' SET epoch=epoch+1 WHERE epoch=? AND project<>? AND expires>?',
+                           (epoch,path,now))
     db.execute('UPDATE control SET epoch=epoch+1')
     db.execute("""UPDATE approvals SET epoch=epoch+1 WHERE epoch=? AND expires>?
                AND state IN ('pending','once','task','project','rejected')""",(epoch,now))
@@ -476,7 +477,7 @@ def manage(project,agent,command,args):
                 # An approved continuation must never outlive its project grant.
                 db.execute("""UPDATE approvals SET state='revoked' WHERE state='once' AND id IN (
                               SELECT approval FROM approval_links WHERE grant_id=?)""",(row['id'],))
-                _advance(db,epoch,now)
+                _advance(db,epoch,now,path)
             outcome=choice
         elif command in ('security_stop','security_resume'):
             db.execute('UPDATE control SET epoch=epoch+1,stopped=?',(command=='security_stop',))

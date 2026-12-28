@@ -219,6 +219,58 @@ class Dialogue(unittest.TestCase):
             self.reply(card,answers=CHOICE)
         self.assertEqual(self.http.call_count,1)
 
+    def revoke_fixture(self, project):
+        with self.assertRaises(security.ApprovalRequired) as request:
+            security.authorize(self.project.parent/project, 'project', 'cloud', 'offline fixture')
+        for choice in ('project','revoked'):
+            dashboard('security_decide',project,'project',json.dumps(dict(
+                id=request.exception.approval_id,choice=choice)))
+
+    def test_revoke_preserves_only_unrelated_private_dialogues(self):
+        dashboard('create','other')
+        follow=dict(questions=[*ASK['questions'],dict(question='预算是多少？')])
+        self.http.side_effect=[call(questions.NAME,ASK),call(questions.NAME,follow)]
+        self.ask()
+        first,=self.thread()['pending']
+        self.assertTrue(self.reply(first,answers=CHOICE)['awaiting_input'])
+        second,=self.thread()['pending']
+        def expiry():
+            with security.database() as db:
+                return [db.execute('SELECT expires FROM '+table+' JOIN control USING(epoch) WHERE project=?',
+                                   (security.key(self.project),)).fetchone()[0]
+                        for table in ('question_frames','question_answers')]
+        before=expiry()
+        # Revocation remains a hard boundary for running tasks. An unrelated
+        # idle dialogue is private data, not permission to make a model request.
+        with security.session(self.project,'project'):
+            self.revoke_fixture('other')
+            with self.assertRaises(ValueError):
+                security.checkpoint()
+        self.assertEqual(self.thread()['pending'],[second])
+        self.assertEqual(expiry(),before)
+        self.revoke_fixture('trial')
+        self.assertFalse(self.thread()['pending'])
+        with self.assertRaises(ValueError):
+            self.reply(second,answers=dict(q1=dict(text='50 元')))
+        with security.database() as db:
+            self.assertFalse(db.execute('SELECT 1 FROM question_answers JOIN control USING(epoch)').fetchone())
+        self.assertEqual(self.http.call_count,2)
+
+    def test_unrelated_revocation_never_revives_stopped_or_expired_questions(self):
+        dashboard('create','other')
+        self.http.side_effect=[call(questions.NAME,ASK),call(questions.NAME,ASK)]
+        self.ask()
+        with security.database() as db:
+            db.execute('UPDATE question_frames SET expires=0')
+        self.revoke_fixture('other')
+        self.assertFalse(self.thread()['pending'])
+        self.ask()
+        self.assertTrue(self.thread()['pending'])
+        for cmd in ('security_stop','security_resume'):
+            security.manage(self.project,'project',cmd,{})
+        self.revoke_fixture('other')
+        self.assertFalse(self.thread()['pending'])
+
     def test_expired_or_mismatched_approval(self):
         self.http.side_effect=[message(SAVE)]
         self.ask('P0')
