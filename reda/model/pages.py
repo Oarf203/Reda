@@ -164,6 +164,8 @@ def _overview(boards):
     b, = boards
     row = {k:b[k] for k in ('file','manifest','sha256','snapshot','cached','board_id','components','nets','pins',
                              'link_counts','link_count','match_count')}
+    if b.get('inventory'):
+        row['inventory'] = b['inventory']
     pages = [dict(page=p['page'],structure=p['audit']['status'],net_labels=p['net_labels']) for p in b['pages']]
     fields = dict(matches=b['matches'],links=b['links'],warnings=b['warnings'],placements=b['placements'],
                   pages=pages,related=b['related'])

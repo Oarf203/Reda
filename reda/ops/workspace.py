@@ -88,7 +88,8 @@ def _manifest(project, file):
 
 def _read_index(cache, file, digest):
     from reda.ops import evidence
-    cached = cache / f'v5-{digest}{file.suffix.lower()}.json'
+    version = 'v6' if file.suffix.lower()=='.epcb2' else 'v5'
+    cached = cache / f'{version}-{digest}{file.suffix.lower()}.json'
     if cached.resolve() != cached:
         raise ValueError('索引路径无效')
     if cached.is_file():
@@ -96,7 +97,7 @@ def _read_index(cache, file, digest):
             return load_json(cached), True
         except (ValueError, PermissionError, FileNotFoundError):
             pass
-    data = evidence.parse(file)
+    data = evidence.parse(file,inventory=True) if file.suffix.lower()=='.epcb2' else evidence.parse(file)
     if driver.sha(file) != digest:
         raise SnapshotChanged()
     try:
@@ -238,7 +239,8 @@ class EngineeringSnapshot:
         snapshot = hashlib.sha256(json.dumps(sources,sort_keys=True).encode()).hexdigest()
         info = dict(file=key,manifest=manifest,board_id=board_id,sha256=digest,
                     snapshot=snapshot,cached=reused,components=len(board['components']),
-                    nets=len(board['nets']),pins=len(board['pads']),warnings=warnings)
+                    nets=len(board['nets']),pins=len(board['pads']),warnings=warnings,
+                    inventory=board.get('inventory',{}))
         self.boards[key] = (info,board,pages,correlate(board,pages))
 
     def board_files(self):

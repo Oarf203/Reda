@@ -83,20 +83,26 @@ class Metadata:
         return parts
 
 
-def parse(path, *, geometry=None):
+def parse(path, *, geometry=None, inventory=False):
     meta = Metadata()
     if path.suffix.lower()=='.epcb2':
+        from .board_facts import BoardFacts
+        facts = BoardFacts() if inventory else None
         active = False
         def collect(head,body,line):
             nonlocal active
             meta(head,body,line)
             if head['type']=='DOCHEAD':
                 active = body['docType']=='PCB'
-            elif active and head['type'] in ('LINE','VIA'):
+            elif active and facts is not None:
+                facts.add(head,body)
+            if active and geometry is not None and head['type'] in ('LINE','VIA'):
                 if head['id'] in geometry:
                     raise ValueError('PCB 走线或过孔 ID 重复')
                 geometry[head['id']] = body
-        board = parse_eprj3.read_pcb(path,collect=meta if geometry is None else collect)
+        board = parse_eprj3.read_pcb(path,collect=meta if geometry is None and not inventory else collect)
+        if facts is not None:
+            board['inventory']=facts.summary()
         board['parts'] = meta.parts(meta.pcb)
         for (kind,uuid),body in meta.meta.items():
             if kind=='PCB':

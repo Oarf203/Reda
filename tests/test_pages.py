@@ -26,6 +26,26 @@ def board(count,part=''):
 
 
 class Paging(unittest.TestCase):
+    def test_board_inventory_separates_enabled_layers_from_physical_order(self):
+        def row(tag,ident,**body):
+            return json.dumps(dict(type=tag,id=ident))+'||'+json.dumps(body)+'|'
+        rows = [board(2)]
+        for lid in (2,16,15,1):
+            rows.append(row('LAYER',str(lid),layerId=lid,layerType='SIGNAL',use=True))
+        rows += [row('LAYER_PHYS',json.dumps(['LAYER_PHYS',lid]),zIndex=pos)
+                 for pos,lid in enumerate((1,15,16,2))]
+        rows += [row('POLY','outline',layerId=11,path=[0,0,'L',0,500,1000,500,1000,0,0,0]),
+                 row('LINE','trace',layerId=1),row('POUR','plane',layerId=15)]
+        self.pcb.write_text('\n'.join(rows))
+        result = self.request(query='J0')['boards'][0]['inventory']
+        self.assertEqual(result,dict(enabled_copper=4,physical_order=[1,15,16,2],outline_polys=1,
+                                     outline_mm=[25.4,12.7],lines=1,vias=0,pours=1,line_or_pour_layers=[1,15]))
+        self.snapshot = workspace.EngineeringSnapshot(self.project)
+        self.pcb.write_text('\n'.join(r for r in rows if 'LAYER_PHYS' not in r))
+        partial = self.request(query='J0')['boards'][0]['inventory']
+        self.assertIsNone(partial['physical_order'])
+        self.assertEqual(partial['enabled_copper'],4)
+
     def test_records_page_by_version_and_offset_for_both_readers(self):
         old = dict(key='方案', value='中𠀀\n\\"'*760, evidence='待核'*600)
         shared.operate(self.project,'P0','publish_record',old)
