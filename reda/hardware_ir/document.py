@@ -25,7 +25,7 @@ def encode(obj):
 
 class Document:
     """Preserve unrelated documents and library records byte for byte."""
-    def __init__(self,data,kind):
+    def __init__(self,data,kind, *, extra_tags=()):
         self.bom = b'\xef\xbb\xbf' if data.startswith(b'\xef\xbb\xbf') else b''
         text = data.decode('utf-8-sig')
         self.lines = list(io.StringIO(text))
@@ -53,7 +53,7 @@ class Document:
             self.last = i+1
             self.ticket = max(self.ticket,head.get('ticket',0))
             if tag not in ('COMPONENT','PAD_NET','ATTR','WIRE','LINE','NET','VIA','POLY','POUR',
-                           'PREFERENCE','PRIMITIVE'):
+                           'PREFERENCE','PRIMITIVE',*extra_tags):
                 continue
             # Preserve tombstones and superseded objects byte for byte, scoped to this document.
             if i+1<=removed.get((document,tag,head['id']),0):
@@ -104,6 +104,20 @@ class Document:
         elif field not in local:
             self.append('ATTR',dict(parentId=parent,key=field,value=value,keyVisible=False,
                                     valueVisible=False,x=None,y=None))
+
+    def normalize_display(self):
+        """Fill optional omissions emitted by native folder saves."""
+        count = 0
+        for _,body in self.all('PREFERENCE'):
+            if 'preferenceConfig' not in body:
+                body['preferenceConfig'] = ''
+                count += 1
+        for key,body in self.all('PRIMITIVE'):
+            if 'display' not in body and json.loads(key) in (
+                    ['PRIMITIVE','DRC',0],['PRIMITIVE','PROHIBITEDREGION',0],['PRIMITIVE','PARTITION',0]):
+                body['display'] = True
+                count += 1
+        return count
 
     def render(self):
         lines = self.lines.copy()

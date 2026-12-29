@@ -1,5 +1,5 @@
 // Installed code only. The isolated copy must contain exactly the requested PCB.
-const {uuid,count,pages}=__CLI__.args;
+const {uuid,count,pages,repour,plots}=__CLI__.args;
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const step=async(label,operation,limit=5000)=>{
   let timer;
@@ -13,7 +13,7 @@ await pause(1500);
 let project;
 // A cold editor may not answer the first project queries. Bound only this
 // read-only handshake; never retry a failed check or accept a different PCB.
-const deadline=Date.now()+32000;
+const deadline=Date.now()+(repour||plots?65000:32000);
 while(!project?.uuid && Date.now()<deadline){
   try{project=await step('project',eda.dmt_Project.getCurrentProjectInfo(),Math.min(10000,deadline-Date.now()));}
   catch(e){if(e.message!=='project timeout')throw e;}
@@ -48,7 +48,7 @@ if(pages?.length){
   schematic={pages,erc,netlist:await file.text()};
   await verify();
 }
-const tab=await step('open PCB',editor.openDocument(uuid),13000);
+const tab=await step('open PCB',editor.openDocument(uuid),repour||plots?45000:13000);
 if(!tab||!await step('load PCB',editor.waitForDocumentReady(uuid,12000),13000))throw Error('PCB not ready');
 await step('activate PCB',editor.activateDocument(tab));
 const check=async()=>{
@@ -58,6 +58,37 @@ const check=async()=>{
      components.length!==count)throw Error('PCB changed');
 };
 await check();
+if(repour){
+  const pours=await step('pours',eda.pcb_PrimitivePour.getAll());
+  const refs=await step('references',eda.pcb_PrimitiveComponent.getAll());
+  if(pours.length!==repour.count||JSON.stringify(refs.map(c=>c.designator).sort())!==JSON.stringify(repour.refs))
+    throw Error('Unexpected components or pour count');
+  const rebuilt=await step('rebuild',eda.pcb_PrimitivePour.rebuildAllCopperRegions(),90000);
+  if(rebuilt?.length!==repour.count)throw Error('Missing copper fills');
+  await check();
+  if(!await step('save',eda.pcb_Document.save(),25000))throw Error('Save not confirmed');
+  await check();
+  return {uuid,rebuilt:rebuilt.length,saved:true};
+}
 const report=await step('DRC',eda.pcb_Drc.checkDetailed(),40000);
 await check();
+// Keep structured errors available for a bounded repair even when export is
+// unavailable on a failing board. The Python caller validates the full report.
+if(plots&&report?.state==='passed'&&report.totalCount===0&&report.failedItems===0){
+  const read=async file=>{
+    if(!file?.size||file.size>12000000)throw Error('Unexpected plot size');
+    return await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result.split(',')[1]);
+      reader.onerror=()=>reject(Error('Unable to read plot'));
+      reader.readAsDataURL(file);
+    });
+  };
+  const data=eda.pcb_ManufactureData;
+  const gerber=await read(await step('Gerber',data.getGerberFile('Reda.zip'),90000));
+  await check();
+  const ipc=await read(await step('IPC',data.getIpcD356AFile('Reda.356a'),30000));
+  await check();
+  return {uuid,report,schematic,gerber,ipc};
+}
 return {uuid,report,schematic};

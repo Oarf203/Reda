@@ -1,0 +1,2 @@
+# The preview includes the SHA-256 of the input file, including line endings.
+board-constraints.json text eol=lf

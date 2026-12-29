@@ -88,17 +88,7 @@ class Revision:
     def normalize_display(self):
         """Only fill omitted LCEDA display settings, never replace explicit choices."""
         self.once(('display',))
-        count = 0
-        for _,body in self.board.all('PREFERENCE'):
-            if 'preferenceConfig' not in body:
-                body['preferenceConfig'] = ''
-                count += 1
-        for key,body in self.board.all('PRIMITIVE'):
-            if 'display' not in body and json.loads(key) in (
-                    ['PRIMITIVE','DRC',0],['PRIMITIVE','PROHIBITEDREGION',0],['PRIMITIVE','PARTITION',0]):
-                body['display'] = True
-                count += 1
-        require(count,'未发现可补齐的 PCB 显示配置')
+        require(self.board.normalize_display(),'未发现可补齐的 PCB 显示配置')
 
     def _change(self,ref,updates,inherit=()):
         target = self.part(ref)

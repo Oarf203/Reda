@@ -180,6 +180,9 @@ def run(action,project,source,snapshot,options=None,plan_id=None,other=None,drc_
         report=dfm.check((project/source).parent/ir['pcb'],ir,board,options)
         return dict(report,source=source,pcb=ir['pcb'],snapshot=snapshot)
     if action in ('pcb_plan','pcb_apply'):
+        if isinstance(options,dict) and 'autoboard' in options:
+            from .autoboard.publish import run as build
+            return build(action,project,source,snapshot,options,plan_id)
         report=review(project,source,snapshot,options)
         if action=='pcb_plan':
             return report
