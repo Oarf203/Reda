@@ -211,9 +211,12 @@ def execute(project,name,params,*,actor='project'):
         actor = active[1]
     action,handler = TOOLS[name]
     scope = 'hardware.'+name
-    with security.guard(project,actor,action,scope,params),security.session(project,actor):
+    paired=active and name=='pcb_apply' and isinstance(params.get('options'),dict) and 'autoboard' in params['options']
+    gate=(security.pcb_candidate_guard(project,actor,scope,params,params) if paired else
+          security.guard(project,actor,action,scope,params))
+    with gate,security.session(project,actor):
         # Model-invoked edits need explicit project authorization in addition to copy policy.
-        if active and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native','synthesis_publish','module_apply'):
+        if active and not paired and name in ('apply','restore','pcb_apply','pcb_export','pcb_drc','schematic_apply','engineering_native','synthesis_publish','module_apply'):
             security.authorize(project,actor,'project',scope,params)
         try:
             return handler(project,**params)

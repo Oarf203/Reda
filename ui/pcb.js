@@ -44,6 +44,13 @@ function pcbWorkbench(project,actor,data,openCandidate){
                           ['standard','标准求解'],['full','完整求解']])profile.add(new Option(label,key));
   const engineName=k=>({astar:'A*',channel:'正交通道'})[k]||k;
   const calc=el('button','重新计算',analysis);calc.className='pcb-recalculate';
+  const auto=el('button','四层自动布局布线',analysis);auto.className='pcb-auto';
+  const brief=el('details','',body);
+  el('summary','四层同步空板约束 · mm',brief);
+  el('small','默认读取项目根目录 board-constraints.json。也可直接粘贴 reda.autoboard.v1 约束。只处理尚未画板框和布线的双层同步 PCB。',brief);
+  const autoInput=el('textarea','',brief);autoInput.rows=6;
+  autoInput.setAttribute('aria-label','四层自动布局布线约束');
+  autoInput.placeholder='board-constraints.json';
   const verify=el('button','离线联合检查',inspect);verify.className='pcb-check';
   const native=el('button','立创联合复验',inspect);
   const schematic=el('button','预览原理图重排',output);
@@ -172,17 +179,19 @@ function pcbWorkbench(project,actor,data,openCandidate){
     for(const node of body.querySelectorAll('button,textarea,select'))node.disabled=busy;
     compare.disabled=busy||!peer.value;
   }
-  async function run(action,plan_id){
+  async function run(action,plan_id,automatic=false){
     if(busy||!alive())return;
     busy=true;controls();message.textContent='正在核对工程快照…';
     try{
       const own={pcb_drc:undefined,pcb_ibom:{},pcb_dfm:{copper_oz:Number(copper.value)}};
-      const options=action in own?own[action]:JSON.parse(input.value);
-      if(options&&profile.value&&['pcb_plan','pcb_apply'].includes(action)){
+      if(automatic)message.textContent=plan_id?'正在校验预览、重铺并重开副本，原生复验可能需要数分钟…':'正在比较四层布局与布线方案…';
+      const options=automatic?{autoboard:autoInput.value.trim()?JSON.parse(autoInput.value):'board-constraints.json'}:
+                    action in own?own[action]:JSON.parse(input.value);
+      if(!automatic&&options&&profile.value&&['pcb_plan','pcb_apply'].includes(action)){
         options.solver={...options.solver,mode:profile.value};
       }
-      if(options&&!(action in own)&&engines.value)options.engines=engines.value==='both'?['astar','channel']:['channel'];
-      if(options&&!(action in own)&&change.value.trim())options.mechanical=JSON.parse(change.value);
+      if(!automatic&&options&&!(action in own)&&engines.value)options.engines=engines.value==='both'?['astar','channel']:['channel'];
+      if(!automatic&&options&&!(action in own)&&change.value.trim())options.mechanical=JSON.parse(change.value);
       const args={board:current,options,plan_id};
       if(action.startsWith('schematic')){
         delete args.options;
@@ -196,7 +205,10 @@ function pcbWorkbench(project,actor,data,openCandidate){
       const result=await call(action,args);
       if(!alive())return;
       message.textContent='';
-      if(action.startsWith('engineering')){
+      if(result.schema==='reda.autoboard.plan.v1'){
+        results.replaceChildren();
+        autoBoardPreview(results,result,details,()=>run('pcb_apply',result.id,automatic));
+      }else if(action.startsWith('engineering')){
         results.replaceChildren();
         el('strong','联合检查 · '+result.status+' · '+result.snapshot.slice(0,10),results);
         badge(results,result.status,result.status,action==='engineering_native'?'立创原生复验':'离线联合检查');
@@ -214,8 +226,16 @@ function pcbWorkbench(project,actor,data,openCandidate){
       else if(action==='pcb_apply'||action==='schematic_apply'){
         results.replaceChildren();
         el('strong','候选副本已回读 · '+result.source,results);
-        badge(results,'待原生复验','unverified','副本回读');
-        el('p',result.quality?metric(result.quality)+' · 仍需原生 DRC':'原理图引脚已回读 · 等待原生复验',results);
+        if(result.engine==='autoboard'){
+          badge(results,'原生 DRC · '+result.native_drc,result.native_drc,'原生回读');
+          badge(results,'光绘 · '+result.cam.status,result.cam.status,'Gerber 与 IPC');
+          el('p',result.cam.nets+' 网 · '+result.cam.opens+' 断路 · '+result.cam.shorts+' 短路 · '+
+             result.cam.vias+' 过孔 · 原理图 ERC '+result.erc+' · 未签认生产',results);
+          details(results,'检查材料与摘要',result.evidence);
+        }else{
+          badge(results,'待原生复验','unverified','副本回读');
+          el('p',result.quality?metric(result.quality)+' · 仍需原生 DRC':'原理图引脚已回读 · 等待原生复验',results);
+        }
         details(results,'恢复记录和变更',result);
         if(openCandidate){
           const open=el('button','打开候选板',results);
@@ -235,7 +255,8 @@ function pcbWorkbench(project,actor,data,openCandidate){
     }catch(e){message.textContent=String(e);}
     finally{busy=false;controls();}
   }
-  profile.onchange=engines.onchange=rules.oninput=()=>{results.replaceChildren();message.textContent='约束已变化，请重新计算';};
+  profile.onchange=engines.onchange=rules.oninput=autoInput.oninput=()=>{results.replaceChildren();message.textContent='约束已变化，请重新计算';};
+  auto.onclick=()=>run('pcb_plan',undefined,true);
   peer.onchange=controls;
   compare.onclick=()=>run('pcb_compare');
   calc.onclick=()=>run('pcb_plan');

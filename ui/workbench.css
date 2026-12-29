@@ -32,6 +32,10 @@
 .pcb-lab label {font-size:13px;margin-left:12px}
 .pcb-lab input[type=checkbox] {width:auto;vertical-align:middle}
 .pcb-lab .pcb-result {color:var(--accent);font-size:15px}
+.pcb-lab .auto-head {justify-content:space-between;margin:12px 0}
+.pcb-lab .auto-view select {max-width:170px}
+.pcb-lab .auto-view small {margin-left:auto;color:var(--muted)}
+.pcb-lab .pcb-auto {color:var(--accent);font-weight:600}
 .pcb-lab pre {max-height:320px;overflow:auto}
 .inspector select {max-width:100%;font-size:13px}
 .inspector pre {white-space:pre-wrap}

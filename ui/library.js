@@ -3,7 +3,7 @@ const toolNames = {
   activate_tools:'加载本轮专用工具',schedule_stages:'按依赖调度工序',find_devices:'批量查料',
   draw_draft:'绘制预审草图',engineering_search:'工程联合检索',verify_part_evidence:'器件证据核查',query_detail:'读取本轮检索详情',
   skill_discover:'推荐匹配技能',skill_read:'读取技能与附件',skill_run:'运行技能数值公式',
-  pcb_quality:'PCB 几何与布线质量',
+  pcb_quality:'PCB 几何与布线质量',pcb_build:'生成并复核四层 PCB 候选',
   engineering_decide:'待决定与证据复核',
   workflow_plan:'需求与验收规划',workflow_find:'项目经验',workflow_preview:'修改预览',
   workflow_verify:'候选复验',workflow_check:'交付复核',workflow_capabilities:'能力目录',

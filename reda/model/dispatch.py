@@ -224,7 +224,7 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             return stage_tools.execute(project,stage,name,args,pages=pages)
         if name in ('board_query','read_input','pcb_quality'):
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
-        if name=='move_candidate':
+        if name in ('move_candidate','pcb_build'):
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot)
         if name=='publish_record':
             # Only use locators already disclosed to this stage. The database

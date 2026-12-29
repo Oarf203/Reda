@@ -143,6 +143,10 @@ def summarize(name,result) -> ToolResult:
                     layers={k:v['status'] for k,v in checks.items()},
                     revision=checks.get('inverter',{}).get('revision'),
                     failures={k:v.get('failures',[])[:5] for k,v in checks.items() if v['status']=='FAIL'})
+    if (name=='hardware_pcb_plan' and result.get('schema')=='reda.autoboard.plan.v1' or
+            name=='hardware_pcb_apply' and result.get('engine')=='autoboard'):
+        from .board_tools import summarize as board_summary
+        return board_summary(result)
     if name=='hardware_pcb_plan' and 'engines' in result:
         return dict(status=result['status'],snapshot=result['snapshot'],id=result['id'],
                     selected=result['selected'],selected_engine=result['selected_engine'],

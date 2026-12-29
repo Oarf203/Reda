@@ -21,6 +21,9 @@ def _preview(row,state):
     if not call or call[0]!=row['resource'] or policy_digest(call[1])!=row['digest']:
         return None
     name,args = call
+    if name=='pcb_build':
+        return dict(path=args['board_file'],kind='pcb_build',plan_id=args['plan_id'],
+                    content='在候选副本重铺、复验并导出检查资料。原板不变。')
     if name=='publish_record':
         primary,alternate = shared_drafts.targets(row['agent'])
         return dict(path=primary,alternate=alternate,record=args['key'],content=args['value'],

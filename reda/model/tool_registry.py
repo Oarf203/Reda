@@ -25,8 +25,10 @@ TOOLS = {
     'generate_schematic': Tool('在新目录生成嘉立创原理图草案并用原生编辑器导出 ENET。先读取 schematic-parts.json，wiring 每行是位号及按引脚顺序排列的大写网络名，空格分隔。独立 intent.json 用于比对，禁止照抄。生成后另调 check_netlist。','wiring','P4'),
     'module_preview': Tool('只读组合本项目已入库模块。query 按功能位置给出逗号分隔的名称关键词，例如 电源,传感器,显示。仅核对逻辑网表，不能写板。',
                            'query','P1',batch=True),
-    'pcb_quality': Tool('只读分析已导入 PCB 几何、断网、净距和自动布局布线候选。board_file 为工程查询返回路径。不能代替原生 DRC 或制造签认。',
-                        'board_file','pcb',batch=True,stages=('P6','P7','P8','P9')),
+    'pcb_quality': Tool('只读分析 PCB 几何和布线质量。board_file 为工程查询返回路径。同步空板需要自动四层布局布线时，传 constraints="board-constraints.json" 读取项目根约束，返回可复算的 plan_id 和按网失败原因。预览未做原生复验。',
+                        'board_file constraints?','pcb',batch=True,stages=('P6','P7','P8','P9')),
+    'pcb_build': Tool('按 pcb_quality 返回的原始 board_file 和 plan_id 生成四层候选副本。按项目 board-constraints.json 自动重铺、重开、DRC、光绘复核。只适用于已获授权的候选生成，不能覆盖源板或批准生产。',
+                      'board_file plan_id','pcb',stages=('P6','P7')),
     'send_message': Tool('向本项目其他代理发送信息，stage 用显示编号，P0 为主代理。最多 400 字，仅入信箱，不代表已执行。','stage message','master',full_only=True,stages=('*',)),
     'followup_task': Tool('沿用目标工序会话追加任务，运行中的后台任务只收消息，建议传 active_jobs 的 id 和 revision 限定版本。最多 400 字。','stage task id? revision?','master',full_only=True),
     'delegate': Tool('按 stage_directory 显示编号派工，等待工序答复。','stage task','master',full_only=True),
@@ -149,6 +151,10 @@ def parameters(name,inputs=None):
                 field['enum'] = list(inputs)
             if key=='cursor':
                 field.update(minLength=16,maxLength=16)
+            if name=='pcb_quality' and key=='constraints':
+                field['enum']=['board-constraints.json']
+            if name=='pcb_build' and key=='plan_id':
+                field.update(minLength=64,maxLength=64)
             if name=='query_detail':
                 field['maxLength']=64
             elif name=='find_devices':

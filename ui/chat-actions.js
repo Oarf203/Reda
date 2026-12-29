@@ -10,6 +10,7 @@ function approvalCard(panel,item,send,{active,messages}){
   const search=waiting&&item.action==='cloud'&&!scoped&&/^(自动检索|GitHub|research (brave|crossref)) · /.test(item.resource);
   const label=typeof actionNames==='undefined'?item.action:actionNames[item.action]||item.action;
   const title=!waiting&&preview?'已批准 · '+(preview.path||preview.record):
+    preview?.kind==='pcb_build'?'允许生成并复验四层候选副本吗？':
     preview?.kind==='record'?'允许发布记录并更新 '+preview.path+' 草稿吗？':
     preview?.kind==='draft'?'允许修改独立草稿 '+preview.path+' 吗？':
     preview?.kind==='proposal'?'允许提交记录 '+preview.record+' 的变更建议吗？':
@@ -45,7 +46,11 @@ function approvalCard(panel,item,send,{active,messages}){
     el('p','已经批准，正在等你继续。'+risk,panel);
   }else el('p',item.policy,panel);
   if(preview){
-    const detail=details('查看拟写入内容 · '+Array.from(preview.content).length+' 字符');
+    const detail=details(preview.kind==='pcb_build'?'查看源板与方案编号':'查看拟写入内容 · '+Array.from(preview.content).length+' 字符');
+    if(preview.kind==='pcb_build'){
+      el('p','源板 · '+preview.path,detail);
+      el('p','方案 · '+preview.plan_id,detail);
+    }
     if(preview.record)el('p','记录编号 '+preview.record,detail);
     if(preview.expected)el('p','基于版本 '+preview.expected,detail);
     el('pre',preview.content,detail);
@@ -230,10 +235,13 @@ function chatActions(messages,project,stage,session,active,run){
       if(item.kind==='question')ask(panel,item,send,header);
       else approvalCard(panel,item,send,{active,messages});
     }
+    // Older progress payloads may still offer a standalone review for the
+    // research handoff. Only the requirements step signs that report.
     const review=(data?.deliverables||[]).find(d=>
+      d.stage!=='P1'&&d.path!=='refs/refs.md'&&
       (stage==='project'||stage===d.stage)&&!d.alternate&&d.verification!=='current'&&
       data.stages.some(s=>s.id===d.stage&&(s.engineering?.document?.file||s.rule?.files?.[0])===d.path&&
-        s.engineering?.next_action?.action==='human_review'));
+        !s.engineering?.document?.handoff_to&&s.rule?.kind!=='handoff'&&s.engineering?.next_action?.action==='human_review'));
     if(review&&!items.some(i=>i.agent===review.stage)){
       const panel=el('section','',box);panel.className='chat-action';panel.dataset.kind='review';
       const joint=review.stage==='P0';

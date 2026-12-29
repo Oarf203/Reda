@@ -45,7 +45,7 @@ def classify(name):
     if name=='module_list':return 'read'
     if name=='synthesis_publish':return 'copy'
     if name in ('engineering_check','schematic_plan','parts_review','synthesis_plan','module_preview'):return 'analysis'
-    if name in ('canvas_connect','reuse_save','pcb_apply','pcb_export','pcb_drc'):return 'copy'
+    if name in ('canvas_connect','reuse_save','pcb_apply','pcb_export','pcb_drc','pcb_build'):return 'copy'
     if name in ('pcb_plan','pcb_compare','pcb_quality','pcb_ibom','pcb_dfm'):return 'analysis'
     if name in ('canvas_view','canvas_sync','canvas_locate','canvas_disconnect','canvas_3d',
                 'canvas_sessions','design_model','reuse_plan','workbench_status'):return 'analysis'
@@ -292,48 +292,75 @@ def _delegated(db,project,agent,resource,task,delegation,epoch,now):
 
 
 def authorize(project,agent,action,resource='',payload=None,task='',epoch=None,*,delegation=None):
+    return _authorize(project,agent,[(action,resource,payload)],task,epoch,delegation)
+
+
+def _authorize(project,agent,checks,task='',epoch=None,delegation=None):
+    """Consume single-use decisions only when all checks pass in the same transaction."""
     project=key(project)
     active=ACTIVE.get()
     if active:
         epoch=active[2];task=task or active[3]
-    digest=policy_digest(payload)
+    consume=[]
     with database() as db:
         now=int(time.time())
         current, stopped=db.execute('SELECT epoch,stopped FROM control').fetchone()
-        effect=verdict(db,project,agent,action,resource)
-        if (stopped or (epoch is not None and not _current(db,epoch,current,project,agent))) and action!='read':effect='deny'
-        if active:
-            for ancestor in (*active[4],active[1]):
-                if ancestor==agent:continue
-                inherited=verdict(db,project,ancestor,action,resource)
-                if inherited=='deny': effect='deny'
-                if inherited=='ask' and effect=='allow': effect='ask'
-        if effect=='ask':
-            row=db.execute('''SELECT id,state FROM approvals WHERE project=? AND action=? AND resource=?
-                AND epoch=? AND expires>? AND ((agent=? AND agent!='*') OR
-                    (agent='*' AND state='project' AND EXISTS (
-                        SELECT 1 FROM approval_agents WHERE approval=approvals.id AND agent=?)))
-                AND ((? AND (state='project' OR (state='task' AND task=? AND task!='')))
-                OR (state IN ('once','pending','rejected') AND digest=? AND task=?))
-                ORDER BY state='rejected' DESC,state='once' DESC,state='project' DESC,state='task' DESC,rowid DESC LIMIT 1''',
-                (project,action,resource,current,now,agent,agent,not _once_only(action,resource),task,digest,task)).fetchone()
-            if not row and action=='cloud' and _delegated(db,project,agent,resource,task,delegation,current,now):
-                effect='allow'
-            elif not row:
-                approval_id = uuid4().hex
-                db.execute('INSERT INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)',
-                           (approval_id,project,agent,action,resource,digest,task,'pending',now+1800,current))
-            elif row['state']=='pending':approval_id=row['id']
-            elif row['state']=='rejected':effect='deny'
-            else:
-                if row['state']=='once':db.execute("UPDATE approvals SET state='used' WHERE id=?",(row['id'],))
-                effect='allow'
-        log(db,project,agent,action,resource,effect)
+        for action,resource,payload in checks:
+            digest=policy_digest(payload)
+            effect=verdict(db,project,agent,action,resource)
+            if (stopped or (epoch is not None and not _current(db,epoch,current,project,agent))) and action!='read':effect='deny'
+            if active:
+                for ancestor in (*active[4],active[1]):
+                    if ancestor==agent:continue
+                    inherited=verdict(db,project,ancestor,action,resource)
+                    if inherited=='deny': effect='deny'
+                    if inherited=='ask' and effect=='allow': effect='ask'
+            if effect=='ask':
+                row=db.execute('''SELECT id,state FROM approvals WHERE project=? AND action=? AND resource=?
+                    AND epoch=? AND expires>? AND ((agent=? AND agent!='*') OR
+                        (agent='*' AND state='project' AND EXISTS (
+                            SELECT 1 FROM approval_agents WHERE approval=approvals.id AND agent=?)))
+                    AND ((? AND (state='project' OR (state='task' AND task=? AND task!='')))
+                    OR (state IN ('once','pending','rejected') AND digest=? AND task=?))
+                    ORDER BY state='rejected' DESC,state='once' DESC,state='project' DESC,state='task' DESC,rowid DESC LIMIT 1''',
+                    (project,action,resource,current,now,agent,agent,not _once_only(action,resource),task,digest,task)).fetchone()
+                if not row and action=='cloud' and _delegated(db,project,agent,resource,task,delegation,current,now):
+                    effect='allow'
+                elif not row:
+                    approval_id = uuid4().hex
+                    db.execute('INSERT INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)',
+                               (approval_id,project,agent,action,resource,digest,task,'pending',now+1800,current))
+                elif row['state']=='pending':approval_id=row['id']
+                elif row['state']=='rejected':effect='deny'
+                else:
+                    if row['state']=='once':consume.append(row['id'])
+                    effect='allow'
+            if effect!='allow':
+                log(db,project,agent,action,resource,effect)
+                break
+        else:
+            for identifier in consume:
+                db.execute("UPDATE approvals SET state='used' WHERE id=?",(identifier,))
+            for action,resource,_ in checks:log(db,project,agent,action,resource,'allow')
+            return current
     if effect=='ask':
         raise ApprovalRequired(f'待审批：{action} · {resource}', approval_id=approval_id)
-    if effect!='allow':
-        raise AccessDenied(f'策略拒绝或已停止：{action} · {resource}')
-    return current
+    raise AccessDenied(f'策略拒绝或已停止：{action} · {resource}')
+
+
+@contextmanager
+def pcb_candidate_guard(project,agent,resource,args,params):
+    """A model's PCB candidate requires both the copy and project decisions."""
+    scope='hardware.pcb_apply'
+    checks=[('copy',resource,args),('project',scope,params)]
+    epoch=_authorize(project,agent,checks)
+    outcome='error'
+    try:
+        ensure(epoch)
+        yield epoch
+        outcome='completed'
+    finally:
+        with database() as db:log(db,key(project),agent,'copy',resource,outcome)
 
 
 @contextmanager

@@ -28,8 +28,12 @@ def register_hardware():
         'inverter {file:本版配置路径,measurements:可选实测报告路径}。主机仿真不代替实测。',False)
     TOOLS['hardware_pcb_plan'] = ('analysis','params',
         '预览 PCB 布局布线。params 为 JSON 字符串，含 source、snapshot、可选 options。'
+        '同步空板自动四层使用 options={"autoboard":"board-constraints.json"}，按项目根约束输出 plan_id。'
         'options.engines 可用 ["astar","channel"]。electrical 规则含 kind、source 及 '
         'isolation 的 area、loop 的 refs 和 max_mil 或 sense 的 net 和 max_mil。',False)
+    TOOLS['hardware_pcb_apply'] = ('copy','params',
+        '按预览生成候选副本。params 为 JSON 字符串，传相同 source、snapshot、options 和预览的 plan_id。'
+        '自动四层会后台重铺、原生 DRC、导出核对。不会改变源板或签认生产。',False)
     TOOLS['hardware_screen_parts'] = ('analysis','params',
         '候选料手册复核。params 为 JSON 字符串，含 source、snapshot、ref 和 candidates 料号列表。'
         '按项目报价、封装、引脚与复核过的手册供电范围筛选。',False)
@@ -70,8 +74,12 @@ def execute(project,actor,name,args,snapshot,directory):
             if name.startswith('hardware_'):
                 from reda.hardware_ir.service import execute as hardware
                 result = hardware(project,name.removeprefix('hardware_'),params,actor=actor)
+                if name=='hardware_pcb_apply' and result.get('engine')=='autoboard':
+                    from .board_tools import pin_candidate
+                    pin_candidate(snapshot,result)
                 if name in ('hardware_system_check','hardware_screen_parts','hardware_module_plan',
-                            'hardware_pcb_compare','hardware_engineering_check','hardware_engineering_native'):
+                            'hardware_pcb_compare','hardware_pcb_plan','hardware_pcb_apply',
+                            'hardware_engineering_check','hardware_engineering_native'):
                     for path,digest in result.get('inputs',{}).items():
                         snapshot.pin_input(path,digest)
                 if name in ('hardware_inspect_hardware','hardware_verify_design','hardware_engineering_check',

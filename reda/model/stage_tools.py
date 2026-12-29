@@ -50,7 +50,10 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         shared.validate_new_key(args['key'])
     if name=='read_input':
         resource=security.safe_path(project,args.get('file','')).relative_to(project.resolve()).as_posix()
-    with security.guard(project,stage,security.classify(name),resource,args):
+    # The paired copy/project check for pcb_build binds the resolved PCB
+    # snapshot in board_tools after this read-only lookup.
+    action='analysis' if name=='pcb_build' else security.classify(name)
+    with security.guard(project,stage,action,resource,args):
         if name=='find_devices' and deadline is not None:
             import time
             from reda.schematic.native import find_devices
@@ -116,6 +119,9 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         return dict(status=plan['status'],scope=plan['scope'],missing=plan['missing'],
                     attempts=len(plan['attempts']),choice=best.get('choice'),authorized=False,
                     issues=[(r['failures']+r['unknown']+r['blocked'])[:3] for r in plan['attempts'][:3]])
+    if name=='pcb_build' or name=='pcb_quality' and 'constraints' in args:
+        from .board_tools import run_board
+        return run_board(project,stage,name,args,snapshot)
     if name=='pcb_quality':
         from reda.ops.workspace import EngineeringSnapshot
         from reda.ops.workbench import run
