@@ -412,6 +412,25 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## PCB 布局布线与机械协同
 
+### AJ 四层自动布局布线
+
+从[使用与验收记录](AJ-AUTOBOARD.md)进入。下表中未写目录的 Python 文件均在 `reda/pcb/autoboard/`。
+
+| 文件 | 用途 |
+|---|---|
+| `__init__.py`、`design.py` | 四层候选包入口，解析同步器件、封装、规则、机械限制与网络类别。 |
+| `placement.py`、`grid.py`、`routing.py` | 多方案布局、走线避障、地与电源面接入、分网重布和地缝合。 |
+| `verify.py`、`planning.py` | 独立矢量检查、评分、快照绑定与原生错误对象定位。 |
+| `render.py`、`artwork.py` | 写四层叠层、板框、铜区、线孔和标识，在副本中调整封装丝印与钢网。 |
+| `native_review.py`、`publish.py` | 关后重开、跨文档身份复验、原生检查、发布副本和复用凭据。 |
+| `plot_reader.py`、`cam.py` | 解析受支持的 Gerber 与 Excellon，按 IPC-D-356A 检查铜、孔与掩膜。 |
+| `reda/model/board_tools.py`、`ui/autoboard.js` | P6/P7 调用与摘要、候选图层切换和逐网高亮。 |
+| `examples/mp4-fm/board-constraints.json`、`.gitattributes` | 四层 MP4 工程约束及该文件的 LF 行尾规则。 |
+| `scripts/aj_acceptance.py`、`scripts/aj_plots.py`、`scripts/aj_review.html` | 空板回放、生成和验收，局部故障测试、光绘渲染与离线查板页模板。 |
+| `tests/test_aj_autoboard.py`、`tests/test_aj_cam.py`、`tests/test_aj_permissions.py`、`scripts/test-autoboard.mjs` | 定向验证几何、光绘、返工、授权与桌面交互。 |
+
+### PCB 工作台与通用能力
+
 | 文件 | 用途 |
 |---|---|
 | `reda/pcb/__init__.py` | PCB 操作入口，按需加载几何计算依赖。 |

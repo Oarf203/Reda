@@ -25,7 +25,8 @@
 | AH.7 | **v1.8.7** | [审批与工序协作](AH7-APPROVALS.md) |
 | AH.8 | **v1.8.8** | [调研、需求确认与外部检索](AH8-RESEARCH.md) |
 | AI | **v1.9.0** | [四层 MP4 / FM 样机与同版工序复核](AI-MP4-FM.md) |
-| AJ → AY | v1.10.0 → v1.25.0 | 下一专题从 AJ 开始 |
+| AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](AJ-AUTOBOARD.md) |
+| AK → AY | v1.11.0 → v1.25.0 | 下一专题从 AK 开始 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
 | BZ | **v3.0.0** | 第三轮完成 |
@@ -41,10 +42,10 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-本次源码与 [Windows 单文件版](../README.md#windows-单文件版)均采用 AI，对应 v1.9.0。修订时使用 `AI.1`，进入下一个专题时使用 `AJ`。
+本次源码为 AJ，对应 v1.10.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AI 对应的 v1.9.0。AJ 修订时使用 `AJ.1`，进入下一个专题时使用 `AK`。
 
 ```powershell
-python -B scripts/release_version.py --set AI
+python -B scripts/release_version.py --set AJ
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```

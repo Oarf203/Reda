@@ -2,7 +2,7 @@
 import re
 
 
-MILESTONE = 'AI'
+MILESTONE = 'AJ'
 
 
 def version_for(milestone: str) -> str:
