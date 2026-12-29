@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>MP4 + FM · 四层板审查 | Reda</title>
+<style>
+:root{color-scheme:light;--paper:#f3f5f4;--ink:#193534;--soft:#58716f;--line:#d8e2df;--green:#00634f;--mint:#dbf4e7}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+main,header{width:min(1490px,95%);margin:auto}
+header,nav,.pair,.tools,.switches,.counter,.title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:14px 0;border-bottom:1px solid var(--line)}
+.logo{font:800 23px/1 "Segoe UI",sans-serif;letter-spacing:-1px}
+.logo b{color:#069f77}
+.sub{font:600 12px/1.4 Consolas,monospace;letter-spacing:1px;color:var(--soft)}
+a{color:var(--green);text-underline-offset:4px}
+nav{gap:19px}
+nav a{font-weight:600;text-decoration:none}
+nav a:hover{text-decoration:underline}
+.title{margin:20px 0 16px}
+h1,h2,p,h3{margin:0}
+h1{font-size:clamp(22px,2.5vw,32px);line-height:1.38;letter-spacing:-.5px}
+p,small{color:var(--soft)}
+.status{background:#fff0d9;border:1px solid #f5d4a4;color:#805113;border-radius:6px;font-weight:600;padding:6px 11px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 352px;align-items:start;gap:16px}
+section,.table{border-radius:14px;background:white;border:1px solid var(--line);min-width:0;overflow:hidden}
+section+section{margin-top:13px}
+aside section,.table{padding:17px 18px}
+h2{font-size:16px;letter-spacing:.3px}
+h3{font-size:13px;margin-bottom:6px}
+button,select,input{font:inherit;cursor:pointer;border-radius:7px;min-width:0}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px}
+button:hover{background:#eff7f4}
+button[aria-pressed=true]{background:#086653;border-color:#086653;color:white}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #d09926;outline-offset:1px}
+.tools{padding:11px 14px}
+.switches{gap:5px}
+.zoom button{min-width:36px;font-size:15px;padding:4px 8px}
+.viewer{background:#0d2429;overflow:auto;position:relative;height:clamp(420px,67vh,870px);scrollbar-color:#60897d #132a2f;overscroll-behavior:contain}
+.stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#sheet{position:relative;flex-shrink:0;line-height:0;box-shadow:0 9px 22px #05151788}
+img,svg{width:100%;height:100%;display:block}
+svg{position:absolute;inset:0;pointer-events:none}
+#board{transition:opacity .15s}
+.caption{padding:11px 16px;color:#455e5c;font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}
+.metric{padding:9px 12px;border-radius:8px;background:#f2f7f4;color:var(--soft);font-size:12px}
+.metric b{display:block;font:650 23px/1.3 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.good{background:var(--mint);color:#086049;border-radius:5px;padding:3px 8px;font-weight:600;font-size:12px}
+.pair{font-variant-numeric:tabular-nums}
+.row{margin:5px 0}
+.row span{color:var(--soft)}
+select{margin:10px 0 7px;width:100%;color:var(--ink);padding:7px 10px;border:1px solid #c8d8d3;background:#f8fbfa}
+.quick{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 12px}
+.quick button{padding:4px 8px;font:600 12px/1.3 Consolas,monospace}
+#pinlist{font-family:Consolas,monospace;color:var(--green);max-height:80px;overflow:auto;word-break:break-word}
+#netinfo{min-height:24px;font-weight:600}
+#hint{font-size:12px;margin-top:5px}
+.review{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin:16px 0}
+.table p{margin-top:7px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:8px}
+td,th{text-align:right;padding:7px;border-bottom:1px solid #e6efeb}
+td:first-child,th:first-child,td:last-child,th:last-child{text-align:left}
+th{font-weight:500;color:var(--soft)}
+.chosen{background:#e3f7ed;color:#005e49;font-weight:600}
+footer{margin:12px 0 30px;color:var(--soft);font-size:12px;overflow-wrap:anywhere}
+@media(max-width:1120px){.grid{grid-template-columns:minmax(0,1fr) 301px}.switches button{font-size:13px;padding:5px 8px}.review{grid-template-columns:1fr}.tools{padding:9px}}
+@media(max-width:900px){.grid{display:flex;flex-direction:column}.grid>*,aside{width:100%}.viewer{height:clamp(250px,72vw,610px)}.title{margin:12px 0}nav{gap:12px}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(263px,1fr));gap:10px}aside section+section{margin-top:0}.caption{font-size:12px}.sub{font-size:11px}}
+</style>
+<header>
+<div class="pair"><span class="logo">Reda<b>.</b></span><span class="sub">AJ &nbsp; / &nbsp; PCB REVIEW</span></div>
+<nav><a href="review/review.json">核验总表</a><a href="review/native-drc.json">原生 DRC</a><a href="review/cam.json">光绘复核</a><a href="review/solution.json">走线明细</a></nav>
+</header>
+<main>
+<div class="title"><div><h1>MP4 + FM 四层板</h1><p>98 × 76 mm　·　板厚 1.60 mm　·　嘉立创 EDA 专业版　·　可编辑候选</p></div>
+<div class="status">仅供审查　实板未测 · 暂缓投产</div></div>
+<div class="grid">
+<section>
+<div class="tools">
+<div class="switches" id="layers" role="group" aria-label="铜层"></div>
+<div class="switches zoom"><button id="less" aria-label="缩小">−</button><button id="fit">适应窗口</button><button id="more" aria-label="放大">＋</button></div>
+</div>
+<div class="viewer" id="viewer"><div class="stage" id="stage"><div id="sheet">
+<img id="board" alt="从候选 Gerber 绘制的 PCB" src="images/GTL.png">
+<svg viewBox="0 0 98 76" id="overlay" aria-hidden="true"></svg></div></div></div>
+<div class="pair caption"><span id="caption"></span><a href="images/GTL.png" id="large" target="_blank" rel="noopener">打开原图 ↗</a></div>
+</section>
+<aside>
+<section><div class="pair"><h2>追踪网络</h2><small>光绘 + 走线叠加</small></div>
+<select id="net" aria-label="查看网络"></select>
+<div id="quick" class="quick"></div>
+<div id="netinfo" aria-live="polite"></div><div id="pinlist"></div><p id="hint"></p>
+</section>
+<section>
+<div class="pair"><h2>工程复核</h2><span class="good">ERC · DRC · CAM 通过</span></div>
+<div class="metrics" id="metrics"></div>
+<div id="counts"></div>
+</section>
+<section><h2>关键网络</h2><div id="critical"></div>
+<p>长度按走线中心线统计。尚需复核阻抗、回流、射频匹配、音频噪声和时序。</p></section>
+</aside>
+</div>
+<div class="review"><div class="table"><h2 id="summary"></h2>
+<div class="scroll"><table><thead><tr><th>方案</th><th>预检</th><th>线长 / mm</th><th>过孔</th><th>代价 ↓</th><th>未通网或选择</th></tr></thead><tbody id="variants"></tbody></table></div>
+<p id="iterations"></p>
+</div>
+<div class="table"><h2>如何读这块板</h2>
+<p>底图来自本次导出的四层 Gerber、钻孔、阻焊与丝印。L1 至 L4 使用同一顶视坐标，背面视图左右镜像。颜色仅用于区分图形。</p>
+<p>独立接线表、原理图导出网表与实际光绘已对照。正式候选与故障实验分别记录，预检通过的其他方案没有逐一送做原生复验。</p>
+<p>安装孔、插接空间和封装调整需要实物复核。播放、调频接收、射频灵敏度、电源及音质均未实测。请勿直接下单。</p>
+</div></div>
+<footer id="id"></footer></main>
+<script id="data" type="application/json">/*AJ_DATA*/</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el('data').textContent),q=data.quality,c=data.cam;
+const append=(parent,tag,text,css='')=>{
+  const n=document.createElement(tag);
+  n.textContent=text;n.className=css;parent.append(n);
+  return n;
+};
+const pair=(parent,title,value)=>{
+  const row=append(el(parent),'div','','pair row');
+  append(row,'span',title);append(row,'b',value);
+};
+const metric=(value,name)=>{
+  const block=append(el('metrics'),'div','','metric');
+  append(block,'b',value);append(block,'span',name);
+};
+metric(q.parts,'器件');metric(c.pins,'核对焊盘');metric(c.nets,'连通网络');metric(c.vias,'过孔 · 含地缝合 '+q.stitching);
+pair('counts','开路 / 短路 / 无归属铜',[c.opens,c.shorts,c.unassigned_copper].join(' / '));
+pair('counts','走线',q.lines+' 段 · '+q.length_mm.toFixed(2)+' mm');
+pair('counts','异网最小间距',Math.min(...Object.values(c.copper).map(s=>s.different_net_clearance_mm))+' mm');
+pair('counts','最小铜距板边',Math.min(...Object.values(c.copper).map(s=>s.board_edge_mm))+' mm');
+pair('counts','最小孔环宽度',c.annulus_min_mm+' mm');
+for(const [k,t] of [['rf','射频相关'],['clock','时钟类']]){
+  const r=q.classes[k];pair('critical',t+' · '+r.nets+' 网',r.length_mm+' mm · '+r.vias+' 过孔');
+}
+pair('critical','去耦 · '+q.decoupling+' 对','最远 '+q.max_decoupling_mm.toFixed(2)+' mm');
+el('summary').textContent=data.total+' 套布局布线对比 · '+data.passed+' 套通过预检';
+for(const v of data.versions){
+  const win=v.variant+1===data.variant;
+  const row=append(el('variants'),'tr','',win?'chosen':'');
+  const names=Object.keys(v.unresolved||{}).join('、')||v.error||'—';
+  for(const s of [v.variant+1,v.status==='PASS'?'通过':'未通过',v.length_mm?.toFixed(3)??'—',v.vias??'—',v.cost?.toFixed(3)??'—',win?'选中 · 最低代价':names])append(row,'td',s);
+}
+el('iterations').textContent='选中方案每轮连通 '+data.rounds.map(r=>r.completed).join(' → ')+' 网。'+
+  data.rounds.slice(1).map((r,i)=>'第 '+(i+1)+' 次局部返工保留 '+r.retained+' 网。').join('')+
+  '原生 DRC 触发返工 '+data.repairs+' 次。代价综合网络类别、长度、孔数与线段数，未通方案不参与排名。';
+el('id').textContent='方案 '+data.plan+'　 /　候选快照 '+data.snapshot;
+const layers=[
+  ['GTL','L1 顶层','顶视 · 顶层走线、地铜、焊盘与丝印'],
+  ['G1','L2 地','顶视 · GND 参考面'],
+  ['G2','L3 电源','顶视 · 蓝色 V33，橙色 V30'],
+  ['GBL','L4 底层','顶视 · 底层走线、地铜及通孔焊盘'],
+  ['rear','背面','底视 · 水平镜像，可正读背面丝印']
+];
+let current='GTL',zoom=1;
+const net=el('net'),viewer=el('viewer'),sheet=el('sheet'),stage=el('stage');
+const buttons=new Map(),shortcuts=new Map();
+function resize(next=zoom){
+  const x=(viewer.scrollLeft+viewer.clientWidth/2)/stage.offsetWidth;
+  const y=(viewer.scrollTop+viewer.clientHeight/2)/stage.offsetHeight;
+  zoom=Math.max(1,Math.min(next,5));
+  const scale=Math.min((viewer.clientWidth-26)/98,(viewer.clientHeight-26)/76)*zoom;
+  sheet.style.width=scale*98+'px';sheet.style.height=scale*76+'px';
+  stage.style.width=Math.max(viewer.clientWidth,scale*98+26)+'px';
+  stage.style.height=Math.max(viewer.clientHeight,scale*76+26)+'px';
+  viewer.scrollTo(stage.offsetWidth*x-viewer.clientWidth/2,stage.offsetHeight*y-viewer.clientHeight/2);
+  el('fit').textContent=zoom===1?'适应窗口':Math.round(zoom*100)+'% · 复位';
+}
+el('more').onclick=()=>resize(zoom*1.5);el('less').onclick=()=>resize(zoom/1.5);el('fit').onclick=()=>resize(1);
+window.addEventListener('resize',()=>resize());
+function draw(){
+  const name=net.value,r=data.routes[name],svg=el('overlay');
+  svg.replaceChildren();
+  el('board').style.opacity=name?'.46':'1';
+  for(const [n,b] of shortcuts)b.setAttribute('aria-pressed',String(n===name));
+  if(!name){
+    el('netinfo').textContent='全部 '+c.nets+' 网 · '+c.isolated_nc+' 个独立 NC 焊盘';
+    el('pinlist').textContent='';
+    el('hint').textContent='选网络查看器件引脚和过孔。放大后可滚动查看局部。';
+    return;
+  }
+  const top=current==='GTL',inner=current==='G1'||current==='G2';
+  const x=v=>current==='rear'?98-v:v, y=v=>76-v;
+  const mark=(kind,fields)=>{
+    const obj=document.createElementNS('http://www.w3.org/2000/svg',kind);
+    for(const [k,v] of Object.entries(fields))obj.setAttribute(k,v);
+    svg.append(obj);
+  };
+  let count=0;
+  for(const [l,a,b,u,v] of r.lines){
+    if(inner||l!==(top?1:2))continue;
+    count++;
+    mark('line',{x1:x(a),y1:y(b),x2:x(u),y2:y(v),stroke:'#8dff96','stroke-width':r.width+.14,'stroke-linecap':'round'});
+  }
+  const pads=data.pads.filter(p=>p.net===name);
+  for(const p of pads){
+    if(!top&&!p.through)continue;
+    const [a,b,u,v]=p.bounds;
+    mark('rect',{x:Math.min(x(a),x(u)),y:y(v),width:u-a,height:v-b,fill:'#ffe680',stroke:'#fff6c1','stroke-width':.09,rx:.09});
+  }
+  for(const [a,b] of r.vias)mark('circle',{cx:x(a),cy:y(b),r:.32,fill:'#152929',stroke:'#8dff96','stroke-width':.16});
+  const info=q.nets[name];
+  el('netinfo').textContent=name+' · '+info.length_mm.toFixed(2)+' mm · '+info.vias+' 过孔';
+  el('pinlist').textContent=pads.map(p=>p.key).join(' · ');
+  el('hint').textContent=inner?'内层仅标出通孔和过孔，铜面以光绘底图为准。':'当前层 '+count+' / 全网 '+info.lines+' 段。亮绿为走线和孔，黄色为焊盘范围。';
+}
+function switchLayer(id){
+  current=id;
+  for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(key===id));
+  el('large').href=el('board').src='images/'+id+'.png';
+  el('caption').textContent=layers.find(row=>row[0]===id)[2];
+  draw();
+}
+for(const [id,title] of layers){
+  const b=append(el('layers'),'button',title);
+  b.onclick=()=>switchLayer(id);buttons.set(id,b);
+}
+net.add(new Option('全部网络',''));
+for(const n of Object.keys(data.routes).sort())net.add(new Option(n,n));
+net.onchange=draw;
+for(const name of ['ANT','FMIN','BCK','MOSI','GND','']){
+  const b=append(el('quick'),'button',name||'清除');
+  b.onclick=()=>{net.value=name;draw();};shortcuts.set(name,b);
+}
+switchLayer('GTL');resize();
+</script>
+</html>
