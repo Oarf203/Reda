@@ -29,6 +29,40 @@ assert.equal(events.find(e=>e.phase==='tool').project,'B');
 assert.ok(!JSON.stringify(events).includes('private'));
 console.log('UI stream isolation passed');
 
+// Simulate an invisible tab, re-mounted panel, and a late callback after cancellation.
+const frames=new Map(), paints=[];
+let sequence=0;
+const batched=runInNewContext(source+'\n({beginThread,finishThread,receiveFrame})',{
+  performance,EventTarget,CustomEvent,
+  requestAnimationFrame(fn){const id=sequence++;frames.set(id,fn);return id;},
+  cancelAnimationFrame(id){frames.delete(id);}
+});
+const run=batched.beginThread(a);
+run.paint=()=>assert.fail('a stale panel painted');
+for(let i=0;i<1000;i++)batched.receiveFrame(a,run,{delta:String(i%10)});
+assert.equal(run.text,'0123456789'.repeat(100));
+assert.equal(frames.size,1);
+run.paint=tools=>paints.push([tools,run.text]);
+const paint=frames.get(0);frames.delete(0);paint();
+assert.deepEqual(paints,[[false,run.text]]);
+batched.receiveFrame(a,run,{reset:true,delta:'新'});
+const late=frames.get(1);
+batched.receiveFrame(a,run,{tool_progress:{number:1,tool:'read_input',phase:'running'}});
+assert.equal(frames.size,0);
+assert.deepEqual(paints.at(-1),[true,'']);
+batched.receiveFrame(a,run,{delta:'末'});
+batched.receiveFrame(a,run,{delta:'字'});
+late();
+assert.equal(paints.length,2);
+const last=frames.get(2);
+run.error='中断';
+batched.finishThread(a,run);
+assert.deepEqual(paints.at(-1),[false,'末字']);
+assert.equal(frames.size,0);
+batched.beginThread(a);last();
+assert.equal(paints.length,3);
+console.log('UI frame batching and final flush passed');
+
 const operations = readFileSync(new URL('../ui/operations.js',import.meta.url),'utf8');
 const labels = runInNewContext(operations+'\nboardInventoryLabels',{$:()=>({})});
 const file = 'board/pcb/PCB1.epcb2';
