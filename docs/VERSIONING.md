@@ -27,7 +27,8 @@
 | AI | **v1.9.0** | [四层 MP4 / FM 样机与同版工序复核](AI-MP4-FM.md) |
 | AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](AJ-AUTOBOARD.md) |
 | AK | **v1.11.0** | [工程交付追溯与长对话体验](AK-TRACE.md)，源码版 |
-| AL → AY | v1.12.0 → v1.25.0 | 后续专题 |
+| AL | **v1.12.0** | [工作台布局与离线硬件学堂](AL-LEARNING.md)，源码版 |
+| AM → AY | v1.13.0 → v1.25.0 | 后续专题 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
 | BZ | **v3.0.0** | 第三轮完成 |
@@ -43,10 +44,10 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-当前源码为 AK，对应 v1.11.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AJ，对应 v1.10.0。AK 修订使用 `AK.1`，进入下一专题使用 `AL`。
+当前源码为 AL，对应 v1.12.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AJ，对应 v1.10.0。AL 修订使用 `AL.1`，进入下一专题使用 `AM`。
 
 ```powershell
-python -B scripts/release_version.py --set AK
+python -B scripts/release_version.py --set AL
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```

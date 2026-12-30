@@ -33,6 +33,12 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 
 界面先加载 `turn-deliveries.js`、`turn-inspector.js` 和 `chat-history.js`，再加载 `chat.js`。文字刷新由 `state.js` 按运行对象调度。参见[绑定规则、接口和验收](AK-TRACE.md)。
 
+## AL 离线硬件学堂
+
+桌面入口 `ui/index.html` 与本地入口 `ui/learn.html` 共用课程、实验、图形和阅读器。先加载 `hardware-lessons.js`、`hardware-labs.js`、`hardware-figures.js`，再加载 `learning.js`。课程目录按稳定工序键推荐。进度只写 `reda.learning.v1`，保存课程 ID 和每题状态。独立页面的内容安全策略限制资源来源。
+
+`app.js` 管理工序推荐与空工作区，`workbench.js` 恢复学习页签，`palette.js` 处理命令入口。`canvas.js` 在用户单选并点击时，从现有画布模型提取器件摘要和有上限的焊盘练习。`turn-deliveries.js` 只传入候选课的入口信息。课程层不持有工程写入、模型请求或签认接口。参见[数据边界和验收](AL-LEARNING.md#数据与工程边界)。
+
 ## 本地验证
 
 在仓库根目录执行。桌面交互测试需要 Windows、Node.js 22+、WebView2 和本地 Rust 构建依赖。先运行 `cargo fetch --locked --manifest-path shell/Cargo.toml` 准备依赖。`--desktop` 检查工作台脚本和四层板交互，按锁文件离线构建调试版，再用隔离配置运行桌面测试。
@@ -41,6 +47,7 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 python -B -X utf8 scripts/check_architecture.py
 python -B -X utf8 scripts/isolated_regression.py test_structure
 node scripts/test-ui-state.mjs
+node --test scripts/test-learning.mjs scripts/test-chat.mjs
 python -B -X utf8 -m scripts.agent_eval
 python -B -X utf8 -m scripts.agent_eval --skills
 python -B -X utf8 scripts/isolated_regression.py --all

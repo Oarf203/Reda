@@ -4,7 +4,11 @@
 
 Reda 是一款面向硬件开发者的 Windows 桌面工作台。默认的 13 道工序串起调研、需求、选型、原理图、PCB 和首件复核。你可以在同一窗口查看图纸、追踪设计变更，并检查每份报告对应的工程版本。
 
-**源码版新增[查看来路与交付核对](docs/AK-TRACE.md)。** 从回复回查原始委托、用户答复和审批续跑，打开草稿或 PCB 候选前核对当前版本。下方 Windows 下载仍为已发布的 v1.10.0。
+**源码版可以边看图边学硬件。** 从「学习」进入[硬件学堂](docs/AL-LEARNING.md)，在工程视图选中器件后点「学一学」，或从候选 PCB 的[交付核对](docs/AK-TRACE.md)读懂 DRC 与 CAM。下方 v1.10.0 Windows 下载不含这些源码版入口。
+
+只想试电路实验时，下载源码并保留整个 `ui/` 目录，双击 [ui/learn.html](ui/learn.html)。调节 LED 的限流电阻、拖动去耦电容、练习判断网络和封装方向。无需配置模型或连接 EDA。实际工程的认网练习需在桌面版选中器件。
+
+[![工作台中的 C12 认网练习和去耦示意图](docs/proofs/al-learning.png)](docs/AL-LEARNING.md)
 
 > 我想做一块呼吸灯板，用单节锂电池供电，支持 USB-C 充电。
 
@@ -112,6 +116,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
+- **v1.12.0 源码版** 精简工序头和对话工具栏，加入[硬件学堂](docs/AL-LEARNING.md)。15 节课覆盖 13 个内置工序，包含 10 个交互实验、5 组案例、30 个术语和 30 道练习。
 - **v1.11.0 源码版** 加入[来路侧栏、交付卡与本段目录](docs/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
 - **v1.10.0** 支持[从同步空板生成四层候选](docs/AJ-AUTOBOARD.md)。按[工程约束](examples/mp4-fm/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。
 - **v1.9.0** 加入[四层 MP4 / FM 原始项目](docs/AI-MP4-FM.md)，可核对 BOM、布线、DRC 和制造附件是否属于同一版工程。
@@ -125,6 +130,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 ```powershell
 python -B -X utf8 scripts/release_version.py --check
 python -B -X utf8 scripts/check_architecture.py
+node --test scripts/test-learning.mjs scripts/test-chat.mjs
 python -B -X utf8 -m scripts.agent_eval
 python -B -X utf8 -m scripts.agent_eval --skills
 python -B -X utf8 scripts/isolated_regression.py --all

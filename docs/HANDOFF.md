@@ -1,6 +1,12 @@
 # Reda 开发交接
 
-## 当前交接 · v1.11.0 源码
+## 当前交接 · v1.12.0 源码
+
+- [AL 工作台与硬件学堂](AL-LEARNING.md)涵盖 15 课、工序推荐、器件认网、候选交付入口和本机错题记录。用浏览器直接打开本地 [ui/learn.html](../ui/learn.html) 即可检查课程。完整工程入口需启动开发版。
+- 执行 `node --test scripts/test-learning.mjs scripts/test-chat.mjs` 检查课程、公式、进度、焊盘筛选和交付入口。桌面回归见[架构说明](ARCHITECTURE.md#本地验证)。课程键与题目顺序关联已存进度，调整题序时需要同步考虑旧进度。
+- 使用测试工作区时分别设置 `REDA_CONFIG_HOME`、`REDA_PROJECTS` 和 `WEBVIEW2_USER_DATA_FOLDER`。项目迁移后交付索引按目录变化，需重新核对原记录。学习演示不需要真实模型或原生绘图。
+
+## v1.11.0 源码与历史回查
 
 - [AK 来路侧栏与交付卡](AK-TRACE.md)覆盖长对话分页、跨工序追溯、版本核对和流式刷新。[工作台操作](WORKBENCH.md#从回复回查交付)列出入口。
 - 执行 `python -B -X utf8 scripts/ak_acceptance.py` 核对千轮读取与翻页。提供 AJ 原始 ZIP 时可额外核对真实板文件和报告。测试只写临时项目。

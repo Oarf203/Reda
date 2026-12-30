@@ -13,6 +13,7 @@
 | 技能为何未出现或无法调用 | 先查[技能引擎](#技能引擎-n-01n-10)的工序范围、版本和手动限制，再查[代理偏好](#本地数据位置)与模型的数据范围。具体操作见[技能使用说明](SKILL-ENGINE.md)。 |
 | 如何从需求走到工程交付 | [项目工作流](#项目工作流-h-01h-08) 负责阶段衔接，[参考检索](#参考设计检索-f-01f-08) 负责证据交接，[统一硬件模型](#统一硬件模型与模块组合) 负责工程读取与候选变更。 |
 | 一份交付来自哪次委托、是否仍为同版 | [AK 操作与验收](AK-TRACE.md)。先看 `turn_evidence.py` 的原回执和 `turn_trace.py` 的关联，再查 `delivery_review.py` 的版本核对。 |
+| 想改课程、出题或图上的互动 | [硬件学堂](AL-LEARNING.md)。先看 `hardware-lessons.js`，再按需修改 `hardware-labs.js`、`hardware-figures.js` 和 `learning.js`。 |
 | 如何核查板上连接和性能 | 分别查[逻辑拓扑](#电路分析与手册)、[铜箔与布线](#pcb-布局布线与机械协同)、[逆变器分析](#单相逆变器-m-01m-10)和[工程视图](ENGINEERING-VIEW.md)。 |
 | 如何复现问题 | 从[回归测试](#回归测试)找对应模块，用[评测脚本与基线](#评测脚本与基线)比较结果。 |
 
@@ -51,6 +52,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 所在目录 | 相对路径 | 内容 |
 |---|---|---|
 | 用户配置 | `providers.json`、`project-model-scheme.json`、`model-health.sqlite3` | 模型配置与环境变量名或 Windows 当前用户加密的密钥、新建项目的模型方案、端点冷却与恢复记录。请勿分享配置文件。 |
+| 浏览器或桌面 WebView2 | `localStorage` 的 `reda.learning.v1` | 最近课程 ID、每题答题状态。跨项目共用，独立网页另存，不含工程器件信息。 |
 | 用户配置 | `security.sqlite3` | 策略、审批指纹、停止状态、审计记录，以及短期续跑断点和重试帧。 |
 | 用户配置 | `skills.json`、`skills/*.json` | 界面新建的短指令和用户手动放入的旧版 JSON 技能。 |
 | 用户配置 | `skill-engine.sqlite3` | 外部技能快照、激活版本、切换历史、管理变更审计、读取与计算记录、人工反馈。内置硬件技能随源码提供。 |
@@ -75,7 +77,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | `.gitignore` | 排除本地工程、运行数据、配置与构建缓存。 |
 | `LICENSE` | 项目 MIT 授权条款。 |
-| `README.md` | 用户入口、运行依赖和离线案例。 |
+| `README.md` | 下载与源码启动、离线硬件学堂、工程样板、近期更新和回归入口。 |
 | `requirements-datasheet.txt` | 本地 PDF 文本与表格提取的可选依赖 pdfplumber。 |
 | `requirements-pcb.txt` | PCB 几何计算与四层布线依赖 Shapely、NumPy。 |
 | `scripts/PortableLauncher.cs` | 按内置包哈希释放运行时并启动桌面程序。 |
@@ -85,13 +87,13 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/release_version.py` | 预览专题对应版本，检查并同步源码、桌面、Cargo 与 README 的产品版本。 |
 | `scripts/m0-recycle-test.ps1` | 连续启动并关闭窗口，验证引擎就绪和子进程退出。 |
 | `shell/.gitignore` | 忽略 Rust 构建和生成目录。 |
-| `shell/Cargo.lock` | 锁定 Rust 依赖的具体版本。 |
-| `shell/Cargo.toml` | 声明 Rust 包、依赖和构建特性。 |
+| `shell/Cargo.lock` | 锁定 Rust 依赖的具体版本，随发布脚本更新桌面包自身版本。 |
+| `shell/Cargo.toml` | 声明 Rust 包、产品版本、依赖和构建特性。 |
 | `shell/build.rs` | 调用 Tauri 构建辅助程序。 |
 | `shell/icons/icon-small.svg` | 16–24 px 用的简化图标：走线加粗、焊盘实心、无钻孔。 |
 | `shell/icons/icon.ico` | Windows 程序图标，含 16–256 px 共 9 个尺寸，由 `scripts/build-icon.py` 生成，勿手改。 |
 | `shell/src/main.rs` | 窗口启动、Python 子进程调用、流式消息通道。 |
-| `shell/tauri.conf.json` | 应用标识、窗口尺寸（默认 1280×800，最小 960×600）与前端资源路径。 |
+| `shell/tauri.conf.json` | 桌面产品版本、应用标识、窗口尺寸（默认 1280×800，最小 960×600）与前端资源路径。 |
 
 ## Archify 本地图解
 
@@ -117,13 +119,19 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
-| `ui/index.html` | 三栏页面骨架、工程视图、模型与管理弹窗，按依赖顺序加载交付、追溯、分段和聊天脚本。 |
-| `ui/app.js` | 工作台启动、项目树与工序切换、跨段搜索、证据与动态页、交付草稿入口、分级草图预览、菜单及快捷键。 |
+| `ui/index.html` | 三栏工作台、工程视图、学习页签和管理弹窗，按依赖顺序加载学堂、交付、追溯、分段与聊天脚本。 |
+| `ui/learn.html` | 浏览器本地入口，限制资源来源，复用桌面课程和实验，无需 Tauri。 |
+| `ui/hardware-lessons.js` | 15 课、术语、案例、练习解析、搜索与推荐。按打开时的焊盘快照出认网题，单独管理本机进度。 |
+| `ui/hardware-labs.js` | 十项实验的控件、单位、默认值、范围与步长验证、教学公式和适用条件。 |
+| `ui/hardware-figures.js` | 根据当前参数绘制 SVG 电路、充电曲线、封装和回流图，附文字描述。 |
+| `ui/learning.js` | 空工作区引导、推荐卡、目录和课程阅读器。处理拖动、案例切换、术语、认网、答题、复习及返回焦点。 |
+| `ui/learning.css` | 学堂的侧栏、阅读器、独立页面、窄屏目录、实验控件、错题反馈与主题样式。 |
+| `ui/app.js` | 启动与项目树、紧凑工序头、折叠输入、搜索、证据与动态页、交付草稿、草图预览和学习上下文。 |
 | `ui/state.js` | 按项目与稳定工序键保存草稿和当前请求，按帧合并文字显示，刷新工具进度，过滤迟到消息并保留结束前的文字。 |
 | `ui/providers.js` | 编辑模型、接口参数和工序分配方案，展示健康状态。 |
-| `ui/chat.js` | 处理代理选择、记忆、问答、历史提示、流式发送、断流恢复和视图引用，为交付卡和来路侧栏提供入口。 |
+| `ui/chat.js` | 区分提问者与回复，处理代理选择、记忆、历史、流式发送、恢复、图纸引用、交付卡和来路侧栏入口。 |
 | `ui/chat-history.js` | 显示当前段、归档、交接和回执，按游标翻页，按轮次追加入库的新回复并保留阅读位置。 |
-| `ui/turn-deliveries.js` | 渲染方案预览、交付草稿和 PCB 候选卡，按步骤核对当前版本并显示只读文件和报告。 |
+| `ui/turn-deliveries.js` | 渲染方案、草稿和候选交付卡，按步骤核对当前版本和报告，从候选详情进入 DRC 与 CAM 课。 |
 | `ui/turn-inspector.js` | 在独立侧栏查看原文、关联轮次、工序委托、消息和分段目录，维护返回栈并丢弃过期结果。 |
 | `ui/turn-inspector.css` | 设置只读侧栏、交付卡、关联条目、文件预览和搜索结果的布局，适配三种主题。 |
 | `ui/chat-actions.js` | 根据本机待办显示问题、写入预览、单次审批和人工评审入口。 |
@@ -137,8 +145,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `ui/library.js` | 能力管理弹窗（技能、插件、预设、记录页签）、停靠分析面板、技能选择与版本操作、预览自测、反馈、插件开关、默认值与预设、删除确认与回收站。 |
 | `ui/security.js` | 安全中心的审批、策略差异预览与保存、待续跑任务、记录，全局停止及 Ctrl+Alt+Esc。 |
 | `ui/operations.js` | 组织设计流程、逆变器波形和工况、参考检索、工程索引、时间线、断点检查、环境体检与离线评测。 |
-| `ui/canvas.js` | 组织工程文档导航、选中项和联动会话，核对画布同步版本。 |
-| `ui/workbench.js` | 多项目标签、全部项目、全部任务、模型分配与费用，器件引用、回答中的位号回链和查询跟随。 |
+| `ui/canvas.js` | 工程文档、选区与联动会话，检查画布同步版本。单选时传递学习快照，保留器件引用和跨图定位。 |
+| `ui/workbench.js` | 多项目标签、全部项目与任务、模型分配和费用，器件引用、位号回链、查询跟随及学习页签恢复。 |
 | `ui/decisions.js` | 「待决定 · 查证与修复」面板：工程预审、决策中心、许愿与参考、器件与订单、层叠与布线、铺铜与装配等只读预览入口。 |
 | `ui/understanding.js` | 「工程理解」弹窗：选择本机图纸与资料，查看只读解析、对照结果与未验证项。 |
 | `ui/understanding.css` | 工程理解弹窗与报告样式。 |
@@ -148,18 +156,18 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `ui/archify.css` | 图解卡片、预览弹窗和导出菜单样式。 |
 | `ui/inspector.js` | BOM 与替代料核对、交互式装配图入口、电路拓扑、工程对比、模块匹配与组合、立创查看会话管理。 |
 | `ui/pcb.js` | PCB 布局布线工作台：重算、版本比较与差异图、交互式装配图、联合检查、原生 DRC 与 DFM 预检、原理图重排和 FreeCAD 导出，结果带来源标记。 |
-| `ui/palette.js` | Ctrl+K 命令面板，按当前项目、工序和工程视图状态生成命令。 |
+| `ui/palette.js` | Ctrl+K 命令面板，按项目、工序和画布状态生成命令。未选项目也能打开硬件学堂。 |
 | `ui/tokens.css` | 强调色、状态色和圆角变量，状态标记样式。各主题只覆盖这些变量。 |
-| `ui/style.css` | 基础布局、表单、工序状态与模型卡片。 |
-| `ui/glass.css` | 默认玻璃主题、三栏尺寸和响应式样式。 |
+| `ui/style.css` | 工作台基础布局、表单、状态与模型卡片的通用样式。 |
+| `ui/glass.css` | 默认玻璃主题的三栏尺寸、输入区、提问与回复区分、交付提示和响应式样式。 |
 | `ui/library.css` | 工作区设置、菜单、管理窗口、技能正文与附件预览、工程工具窗口样式。 |
-| `ui/pixel.css` | 像素主题的控件、纹理和色彩覆盖。 |
-| `ui/canvas.css` | 工程视图停靠、分隔条、最大化和窄屏布局。 |
-| `ui/workbench.css` | 项目标签栏、全部项目与任务窗口、分析窗口和 PCB 工作台分组按钮。 |
-| `ui/layout.css` | 工序头、新建项目折叠、动态页、工具分组、分析面板和命令面板。 |
+| `ui/pixel.css` | 像素主题的控件、纹理、选中状态和按角色区分的聊天内容。 |
+| `ui/canvas.css` | 图纸停靠、分隔条、最大化与器件操作。窄栏下协调搜索框、列表与详情的布局。 |
+| `ui/workbench.css` | 项目与任务页、分析窗口、PCB 分组按钮和低窗口下的对话工具栏。 |
+| `ui/layout.css` | 工序头、相邻导航、可展开的检查输入、窄栏操作、项目创建、动态页、分析面板和命令面板。 |
 | `ui/icon.svg` | Reda 图标：字母 R 画成一条 45° 倒角走线，连接两个金色通孔焊盘，底色为应用青绿。用于 32 px 以上尺寸、左栏标志和页面图标。 |
 | `ui/icon-ark.svg` | 方舟风格主题的图标变体：信号黄底、黑色走线与焊盘。 |
-| `ui/ark.css` | 方舟风格主题，使用黄底黑字、直角分隔线、方括号工序编号和点阵标记。 |
+| `ui/ark.css` | 方舟主题的信号色、工序标记、点阵背景和提问区分。 |
 
 ## 引擎与工程
 
@@ -179,7 +187,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/core/database.py` | 统一 SQLite 连接、只读模式、超时、提交、回滚和关闭。 |
 | `reda/core/http.py` | 禁止带凭据或受限内容的请求自动重定向。 |
 | `reda/core/text.py` | 为技能匹配和历史检索切分中文词组与英文标识。 |
-| `reda/core/version.py` | 当前产品里程碑与 A–Z 版本换算，网关握手和打包共用。 |
+| `reda/core/version.py` | 里程碑与字母序号到产品版本的换算，供引擎、桌面换版脚本、网关与便携包共同使用。 |
 | `reda/core/pagination.py` | 按字符偏移和 JSON 编码长度生成限长摘录。 |
 | `reda/core/expression.py` | 在节点数和长度限制内解释数值表达式，拒绝任意代码。 |
 | `reda/core/paths.py` | 限制工程相对路径、隐私文件、扩展名和链接。 |
@@ -689,7 +697,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/y_benchmark.py` | 在独立解释器中按同一编辑序列成对测量调度策略和冷、热耗时。 |
 | `scripts/z_acceptance.py` | 按清单盲测图纸解析，比较位号、引脚及拓扑预期，输出去路径报告。 |
 | `scripts/check-native.py` | 检查原生编辑器与工具链可用性。 |
-| `scripts/test-chat.mjs` | 离线检查对话发送、跨段翻页、来路跳转、目录、Esc 关闭行为、交付预览失效、草稿和迟到回包。 |
+| `scripts/test-chat.mjs` | 对话发送、跨段翻页、来路、目录、Esc、草稿、交付预览失效、候选学堂入口与迟到回包回归。 |
+| `scripts/test-learning.mjs` | 校验课程、术语、工序和位号映射、焊盘练习、实验边界、SVG、错题复习及存储降级。 |
 | `scripts/test-decisions.mjs` | 检查「待决定 · 查证与修复」面板脚本。 |
 | `scripts/test-gateway.mjs` | 检查实时 EDA 对话框的授权、视图与失效处理。 |
 | `scripts/test-understanding.mjs` | 检查工程理解弹窗的解析与对照流程。 |
@@ -708,11 +717,11 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 验证对象 |
 |---|---|
-| `scripts/isolated_regression.py` | 在临时目录运行指定测试。`--all` 执行全量回归与基准，`--desktop` 运行四层交互等检查，按 Cargo 锁文件离线构建调试版并验证桌面工作台。 |
+| `scripts/isolated_regression.py` | 隔离执行指定测试。`--all` 跑全量回归和基准，`--desktop` 包括学堂等前端测试、语法检查、离线构建和桌面操作。 |
 | `scripts/check_architecture.py` | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
 | `scripts/q_replay.py` | 离线回放 BREATH-555 R3 和 INV48-CN R10 验证记录与反例。 |
 | `scripts/test-ui-state.mjs` | 验证多项目并发、迟到消息隔离、文字合帧、工具即时刷新和中断末字保留。 |
-| `scripts/test-workbench.mjs` | 在隔离的 WebView2 工作台验证技能预览与启停、项目切换、工程视图、设计工具、主题、模型交互、草稿追溯和搜索返回。 |
+| `scripts/test-workbench.mjs` | 用隔离 WebView2 验证项目、图纸、模型、技能、草稿追溯与搜索，并检查学堂首启、公式、答题、焦点和画布选区。 |
 | `tests/test_ac_workflow.py` | AC-01–05/10/17：审批续跑、工具协议、回执核对与预算沿用。 |
 | `tests/test_ad_grants.py` | 创建项目时授权的范围、到期与撤销，核对续跑和历史拒绝的约束。 |
 | `tests/test_ad_handoff.py` | 对话交接时区分检索命中、引用与采纳，核对器件证据和当前有效草图。 |
@@ -921,15 +930,15 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
-| `docs/README.md` | 按使用、项目与开发任务组织的文档导航。 |
-| `docs/WORKBENCH.md` | 模型配置、审批、恢复与设计任务操作。 |
+| `docs/README.md` | 按使用、学习、工程和开发任务组织的文档导航。 |
+| `docs/WORKBENCH.md` | 工作台布局、硬件学习、交付回查、模型配置、审批、恢复和设计任务操作。 |
 | `docs/HISTORY.md` | 早期版本与交付记录。 |
-| `docs/FILES.md` | 本索引。 |
+| `docs/FILES.md` | 逐文件职责、本地数据与学习进度位置、索引一致性检查。 |
 | `docs/DESIGN.md` | 工序设计、权限与验收目标。 |
-| `docs/HANDOFF.md` | 开发接手信息与待验证问题。 |
+| `docs/HANDOFF.md` | 源码版交接、学堂与历史交付复验入口、已发布样板及待核对事项。 |
 | `docs/IMPLEMENTATION.md` | 桌面技术栈和 B-00–B-05 实施记录。 |
 | `docs/PLAN.md` | 参赛计划和基线对照安排。 |
-| `docs/ROADMAP.md` | C-01–C-07 优化路线与检查输入示例。 |
+| `docs/ROADMAP.md` | AL 工序学习与 UI 验收、AK 交付追溯和早期 C 系列路线与输入示例。 |
 | `docs/decisions/0001-desktop-shell.md` | Tauri 和 Python 组合的选型理由。 |
 | `docs/合规检查.md` | 赛事规则与交付前核验清单。 |
 | `docs/报名表文案.md` | 参赛项目简介。 |
@@ -958,15 +967,18 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/proofs/wall-glass.png` | 玻璃主题预览。 |
 | `docs/proofs/wall-pixel.png` | 像素主题预览。 |
 | `docs/proofs/wall-ark.png` | 方舟风格主题预览。 |
+| `docs/proofs/al-workbench.png` | P7 布局的工序头、对话、候选 PCB 交付卡和右栏推荐的桌面截图。 |
+| `docs/proofs/al-learning.png` | 四层候选 C12 的认网反馈、快照信息和去耦回路实验截图。 |
 | `docs/proofs/workspace-tree.png` | 左侧工序树的原型截图。 |
-| `docs/CHANGES.md` | 各系列的首次提交、专题范围和新旧编号对照。 |
-| `docs/VERSIONING.md` | 产品版本规划、专题对照、换版命令及历史版本处理。 |
+| `docs/CHANGES.md` | 系列编号、实现提交、验收条件及历史编号对照。 |
+| `docs/VERSIONING.md` | 产品版本规划、AL 源码与公开下载的区别、换版及历史构建处理。 |
 | `docs/AH5-CORE-FIXES.md` | AH.5 工程变更、过孔对比、循环引用和中断恢复说明。 |
 | `docs/AH6-STATUS.md` | AH.6 当前进度、起草与评审、派工回执和历史审批提示说明。 |
 | `docs/AH8-RESEARCH.md` | AH.8 先调研再确认需求、一次签认和外部检索排障。 |
 | `docs/AI-MP4-FM.md` | AI 四层播放器的真实模型流程、评审接口、原生板绑定和离线复核。 |
 | `docs/AJ-AUTOBOARD.md` | 四层自动布局布线候选、离线复核、原生返工与独立光绘验收。 |
 | `docs/AK-TRACE.md` | 只读对话追溯与交付卡操作，说明分页、版本核对、旧库兼容边界和复验结果。 |
+| `docs/AL-LEARNING.md` | 硬件学堂、工序与课程对照、四层板认网、公式前提、进度边界和实测结果。 |
 | `docs/AH7-APPROVALS.md` | AH.7 选择本次同步派工范围、批准并继续、撤销与重新审批的说明。 |
 | `docs/AF-CONVERGENCE.md` | AF-01～AF-24 工具调用收敛、工程决策参数兼容、协议纠错和隔离回放结果。 |
 | `docs/AG-RECOVERY.md` | AG-01～AG-12 请求重试、回执复用、断点与真实固定样本验证。 |
@@ -1000,8 +1012,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/Z-UNDERSTANDING.md` | Z 工程理解：多来源只读解析、对照范围与证据边界。 |
 | `docs/LITZ.md` | Litz 固件仿真接入提案，含 ESP32-C3 改线实验、接口差异与复跑步骤。 |
 | `docs/ARCHITECTURE-BASELINE.md` | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
-| `docs/ARCHITECTURE.md` | 本轮架构分工、调用路径、兼容边界和离线回归命令。 |
-| `docs/ENGINEERING-VIEW.md` | 工程视图、多项目管理、图纸引用和立创原生画布联动。 |
+| `docs/ARCHITECTURE.md` | 模块边界、历史与交付查询、离线学堂数据流和前后端回归入口。 |
+| `docs/ENGINEERING-VIEW.md` | 工程分栏、多项目、图纸引用、器件学习与认网、立创原生画布联动。 |
 | `docs/HARDWARE-IR.md` | 硬件模型、模块接口、工程副本变更与核验流程。 |
 | `docs/INVERTER.md` | M-01–M-10 逆变器分析、仿真与实测验证说明。 |
 | `docs/PCB-DESIGN.md` | PCB 约束、布局布线候选、原生 DRC 与 FreeCAD 协同。 |
