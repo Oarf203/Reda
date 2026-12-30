@@ -71,3 +71,54 @@ def index(db, turn_id, outcome, steps):
     refs.update(('continuation',str(outcome[k])) for k in PARENTS if type(outcome.get(k)) is int)
     db.executemany('INSERT OR IGNORE INTO turn_refs VALUES(?,?,?)',
                    ((kind,key,turn_id) for kind,key in refs))
+
+
+def digest(value):
+    return isinstance(value,str) and len(value)==64 and all(c in '0123456789abcdef' for c in value)
+
+
+def board_pin(receipt):
+    """Bind a compact step to the original publication, independently of replay flags."""
+    from reda.core.digest import fingerprint
+    return fingerprint({k:receipt[k] for k in ('plan','source','snapshot','board_file','files','inputs','evidence')})
+
+
+def _delivery(stage, step, result):
+    from reda.pipeline.shared_drafts import targets
+    name = step.get('tool')
+    if name=='publish_record' and step.get('status')=='completed':
+        draft = result.get('draft')
+        if (isinstance(draft,dict) and draft.get('status')=='draft' and draft.get('stage')==stage
+                and digest(draft.get('sha256')) and identifier(result.get('key'))
+                and type(result.get('version')) is int and result['version']>0):
+            try:
+                if draft.get('path') in targets(stage):
+                    return dict(kind='draft',path=draft['path'],sha256=draft['sha256'],
+                                key=result['key'],version=result['version'])
+            except ValueError:
+                return None
+    if not digest(result.get('plan_id')) or not digest(result.get('snapshot')):
+        return None
+    if name in ('pcb_quality','hardware_pcb_plan') and step.get('status') in ('UNVERIFIED','completed'):
+        return dict(kind='preview',plan=result['plan_id'],snapshot=result['snapshot'],
+                    preview=result.get('preview_snapshot') if digest(result.get('preview_snapshot')) else None)
+    if (name in ('pcb_build','hardware_pcb_apply') and step.get('status') in ('PASS','completed')
+            and result.get('status')=='PASS' and result.get('authorized') is False
+            and result.get('production')=='blocked' and result.get('replayed') is False
+            and identifier(result.get('board_file')) and result['board_file'].startswith('candidates/')
+            and result['board_file'].endswith('.epcb2') and '..' not in result['board_file'].split('/')):
+        return dict(kind='board',path=result['board_file'],plan=result['plan_id'],snapshot=result['snapshot'],
+                    sha256=result.get('board_sha256') if digest(result.get('board_sha256')) else None,
+                    native_drc='PASS' if result.get('native_drc')=='PASS' else 'UNVERIFIED',
+                    cam='PASS' if result.get('cam')=='PASS' else 'UNVERIFIED')
+
+
+def deliveries(turn):
+    """Only count successful writes. Combine repeat references to exactly the same version."""
+    items = {}
+    for n,step,result in fresh(turn.get('steps',[]),turn.get('inherited',0)):
+        item = _delivery(turn['stage'],step,result)
+        if item:
+            key = (item['kind'],item.get('path'),item.get('sha256'),item.get('snapshot'),item.get('plan'))
+            items.setdefault(key,dict(item,step=n,steps=[]))['steps'].append(n)
+    return list(items.values())

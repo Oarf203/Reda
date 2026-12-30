@@ -55,9 +55,23 @@ class Candidate:
 
 
 class Index:
-    def __init__(self, project):
+    @staticmethod
+    def location(project):
         home = Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda')
-        self.root = home/'references'/sha(security.key(project).encode())
+        return home/'references'/sha(security.key(project).encode())
+
+    @classmethod
+    def peek(cls, project, category, key):
+        """An evidence viewer must never create a reference store or update schema."""
+        path = cls.location(project)/'index.sqlite3'
+        if not path.is_file():
+            return None
+        with db_session(path, readonly=True) as db:
+            row = db.execute('SELECT data FROM entries WHERE kind=? AND id=?',(category,key)).fetchone()
+        return json.loads(row[0],object_pairs_hook=_unique_object) if row else None
+
+    def __init__(self, project):
+        self.root = self.location(project)
         self.root.mkdir(parents=True, exist_ok=True)
 
     @contextmanager

@@ -8,7 +8,7 @@ from reda.core.database import session
 from reda.core.digest import policy_digest
 from reda.core.paths import linked
 from reda.pipeline import catalog
-from . import action_claims, review_status
+from . import action_claims, review_status, turn_evidence
 
 PAGE_SIZE = 20
 MAX_ID = 2**53 - 1  # JS safe integer, also safely inside SQLite's signed INTEGER.
@@ -134,6 +134,12 @@ def load(db, schema, stage, first, last):
         total, gap = turn.pop('team_tokens', None), turn.pop('team_gap', None)
         if total is not None and 'usage' in turn:
             turn['usage']['team_tokens'] = None if gap else total
+        if turn.get('steps'):
+            turn['inherited'] = turn_evidence.prior_count(db,turn,schema)
+            if items := turn_evidence.deliveries(turn):
+                turn['deliveries'] = items
+            if not turn['inherited']:
+                turn.pop('inherited')
         result.append(turn)
     return result
 

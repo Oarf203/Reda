@@ -63,7 +63,7 @@ class Trace:
                 return None
             row, = rows
             row['number'] = history.segment_for(self.db,self.schema,stage,tid)
-            row['inherited'] = evidence.prior_count(self.db,row,self.schema)
+            row.setdefault('inherited',0)
             if row.get('incomplete'):
                 self.warnings.add('incomplete')
             self.cache[key] = row

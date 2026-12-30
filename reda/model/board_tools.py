@@ -4,6 +4,7 @@ from pathlib import Path
 from reda import hardware_ir
 from reda.core import security
 from reda.ops.workspace import EngineeringSnapshot
+from .turn_evidence import board_pin
 
 
 def summarize(result):
@@ -20,6 +21,7 @@ def summarize(result):
         passed=sum(v['status']=='PASS' for v in tries)
         rounds=result.get('iterations',[])
         return dict(common,plan_id=result['id'] if result['selected'] else None,
+                    preview_snapshot=result.get('preview_snapshot'),
                     selection=(f"全部 {len(tries)} 套中的第 {result['selected']} 套" if result['selected'] else '没有可写方案'),
                     variant=result.get('variant'),
                     passed_candidates=passed,failed_candidates=len(tries)-passed,
@@ -29,7 +31,9 @@ def summarize(result):
                     native_rework_limit=result['native_rework'],cam='UNVERIFIED',
                     scope='预览，内层连通待重铺及光绘复验',blockers=result['blockers'],attempts=tries)
     proof=result['cam']
+    relative=Path(result['board_file']).relative_to(Path(result['source']).parent).as_posix()
     return dict(common,board_file=result['board_file'],recovery=result['recovery'],erc=result['erc'],
+                board_sha256=result['files'][relative],receipt_sha256=board_pin(result),
                 plan_id=result['plan'],cam=proof['status'],repairs=len(result['repairs']),
                 opens=proof['opens'],shorts=proof['shorts'],unassigned_copper=proof['unassigned_copper'],
                 review=next(k for k in result['evidence'] if k.endswith('/review.json')),

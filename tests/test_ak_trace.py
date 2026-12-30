@@ -55,6 +55,18 @@ class Trace(unittest.TestCase):
         self.assertEqual(path.read_bytes(),original)
         self.assertEqual(c.thread()['pending'],[])
         self.assertFalse((c.project/'reviews/P0.json').exists())
+        item, = final['turn']['deliveries']
+        self.assertEqual((item['kind'],item['path'],item['step']),('draft','spec.md',2))
+        def check():
+            return dashboard('turn_delivery','trial','P0',json.dumps(dict(history_id=final['history_id'],
+                            turn_id=4,number=1,step=2,part='draft')))
+        fresh = check()
+        self.assertEqual(fresh['status'],'current')
+        self.assertFalse(fresh['signed'])
+        self.assertIn('需求确认草稿',fresh['preview']['text'])
+        (c.project/'spec.md').write_text('已经修改',encoding='utf8')
+        self.assertEqual(check()['status'],'changed')
+        self.assertNotIn('preview',check())
         with self.assertRaises(ValueError):
             c.reply(approval,choice='once',digest=approval['digest'])
         self.assertEqual(c.http.call_count,4)
