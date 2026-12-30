@@ -8,6 +8,7 @@
 |---|---|
 | 不连接模型，先确认引擎能工作 | [呼吸灯的网表与 DRC 正反例](../README.md#先跑一个离线案例) |
 | 新建项目，配置模型和密钥 | [工作台操作](WORKBENCH.md) · [调研与需求确认](AH8-RESEARCH.md) · [模型对话与评审](AH-DIALOGUE.md) |
+| 从工程文件回查委托、答复、审批和当前版本 | [AK 来路侧栏与交付卡](AK-TRACE.md) · [长对话翻页](WORKBENCH.md#从回复回查交付) |
 | 给代理派工、控制授权、处理中断 | [主代理指南](AGENT.md) · [任务授权](AH7-APPROVALS.md) · [中断恢复](AG-RECOVERY.md) · [技能与插件](SKILL-ENGINE.md) |
 | 查看图纸、引脚和模块关系 | [工程视图](ENGINEERING-VIEW.md) · [电路拓扑](topology.md) · [模块复用](SYNTHESIS.md) · [本地图解](ARCHIFY.md) |
 | 从资料到原理图 | [参考检索](REFERENCES.md) · [数据手册](datasheet.md) · [绘制与回读](SCHEMATIC.md) |

@@ -26,7 +26,8 @@
 | AH.8 | **v1.8.8** | [调研、需求确认与外部检索](AH8-RESEARCH.md) |
 | AI | **v1.9.0** | [四层 MP4 / FM 样机与同版工序复核](AI-MP4-FM.md) |
 | AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](AJ-AUTOBOARD.md) |
-| AK → AY | v1.11.0 → v1.25.0 | 下一专题从 AK 开始 |
+| AK | **v1.11.0** | [工程交付追溯与长对话体验](AK-TRACE.md)，源码版 |
+| AL → AY | v1.12.0 → v1.25.0 | 后续专题 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
 | BZ | **v3.0.0** | 第三轮完成 |
@@ -42,10 +43,10 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-本次源码与 [Windows 单文件版](../README.md#windows-单文件版)均为 AJ，对应 v1.10.0。AJ 修订时使用 `AJ.1`，进入下一个专题时使用 `AK`。
+当前源码为 AK，对应 v1.11.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AJ，对应 v1.10.0。AK 修订使用 `AK.1`，进入下一专题使用 `AL`。
 
 ```powershell
-python -B scripts/release_version.py --set AJ
+python -B scripts/release_version.py --set AK
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```
@@ -54,7 +55,7 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 
 ## 打包与清理
 
-在 Windows x64 仓库根目录执行。先按[开发版说明](../README.md#启动桌面开发版)安装构建工具，并准备 .NET Framework 的 64 位 C# 编译器。若要随包提供本地图解，请将 `$nodeDir` 设为包含 `node.exe` 和 `LICENSE` 的 Windows x64 Node.js 发行目录。本次使用 Node.js 24.12.0、嵌入式 Python 3.13.9。
+在 Windows x64 仓库根目录执行。先按[开发版说明](../README.md#启动桌面开发版)安装构建工具，并准备 .NET Framework 的 64 位 C# 编译器。若要随包提供本地图解，请将 `$nodeDir` 设为包含 `node.exe` 和 `LICENSE` 的 Windows x64 Node.js 发行目录。AJ 发布包使用 Node.js 24.12.0、嵌入式 Python 3.13.9。
 
 ```powershell
 python -B scripts/release_version.py --check

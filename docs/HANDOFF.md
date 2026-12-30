@@ -1,6 +1,12 @@
 # Reda 开发交接
 
-## 当前交接 · v1.10.0
+## 当前交接 · v1.11.0 源码
+
+- [AK 来路侧栏与交付卡](AK-TRACE.md)覆盖长对话分页、跨工序追溯、版本核对和流式刷新。[工作台操作](WORKBENCH.md#从回复回查交付)列出入口。
+- 执行 `python -B -X utf8 scripts/ak_acceptance.py` 核对千轮读取与翻页。提供 AJ 原始 ZIP 时可额外核对真实板文件和报告。测试只写临时项目。
+- 开发版与已发布的 v1.10.0 分开使用。并行验证时为开发进程单独设置 `REDA_CONFIG_HOME`、`REDA_PROJECTS` 和 `WEBVIEW2_USER_DATA_FOLDER`，隔离配置、工程和界面数据。
+
+## 已发布的 v1.10.0 与样板
 
 - 从[仓库首页](../README.md)运行网表和 DRC 正反例。开发环境与测试入口见[架构与回归](ARCHITECTURE.md)，打包与目录约定见[版本说明](VERSIONING.md#打包与清理)。
 - [MP4-FM-R1](AI-MP4-FM.md)保存原始工程与 13 道工序记录。[AJ 四层候选](AJ-AUTOBOARD.md)使用同一同步空板，提供独立的审查包和离线复核命令。请勿将两份工程的光绘、检查结果或签认混用。

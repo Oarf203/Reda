@@ -27,6 +27,12 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 | AC-01–17 工作流 | `model/activation.py`、`assertions.py`、`continuations.py`、`project_security.py`、`scheduler.py`、`pipeline/shared_drafts.py`、`references/hub.py`、`part_evidence.py`、`schematic/draft.py` | 工具菜单和草稿不授予权限；续跑只覆盖执行前被拦下的单条调用；共享草稿不冒充签核；L0/L1 草图不是原生工程或验收证据 |
 | J-10 性能和回归 | `scripts/check_architecture.py`、`tests/test_structure.py`、`scripts/test-ui-state.mjs` | 最多缓存 256 组技能元数据分词，不缓存问题、授权、启用状态或验证结论。符号排序先建立位号索引 |
 
+## AK 历史与交付查询
+
+工作台用 `thread` 的分页选项读取当前段，原有模型上下文和恢复入口仍使用完整会话。`turn_history.py` 管理只读分页、历史标签与项目识别，`turn_evidence.py` 在写入端登记引用并识别交付，`turn_trace.py` 用原记录复核直接关联。`engine/delivery_review.py` 接受轮次和步骤，按需重查当前工程文件与报告。历史浏览不返回可执行的审批卡。
+
+界面先加载 `turn-deliveries.js`、`turn-inspector.js` 和 `chat-history.js`，再加载 `chat.js`。文字刷新由 `state.js` 按运行对象调度。参见[绑定规则、接口和验收](AK-TRACE.md)。
+
 ## 本地验证
 
 在仓库根目录执行。桌面交互测试需要 Windows、Node.js 22+、WebView2 和本地 Rust 构建依赖。先运行 `cargo fetch --locked --manifest-path shell/Cargo.toml` 准备依赖。`--desktop` 检查工作台脚本和四层板交互，按锁文件离线构建调试版，再用隔离配置运行桌面测试。

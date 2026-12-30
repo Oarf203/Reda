@@ -12,6 +12,7 @@
 | 模型如何选用工具 | [代理与工序](#代理与工序) 中先看 `conversations.py` 选择代理和模型，再看 `orchestrator.py` 分派工具、`providers.py` 发出请求。 |
 | 技能为何未出现或无法调用 | 先查[技能引擎](#技能引擎-n-01n-10)的工序范围、版本和手动限制，再查[代理偏好](#本地数据位置)与模型的数据范围。具体操作见[技能使用说明](SKILL-ENGINE.md)。 |
 | 如何从需求走到工程交付 | [项目工作流](#项目工作流-h-01h-08) 负责阶段衔接，[参考检索](#参考设计检索-f-01f-08) 负责证据交接，[统一硬件模型](#统一硬件模型与模块组合) 负责工程读取与候选变更。 |
+| 一份交付来自哪次委托、是否仍为同版 | [AK 操作与验收](AK-TRACE.md)。先看 `turn_evidence.py` 的原回执和 `turn_trace.py` 的关联，再查 `delivery_review.py` 的版本核对。 |
 | 如何核查板上连接和性能 | 分别查[逻辑拓扑](#电路分析与手册)、[铜箔与布线](#pcb-布局布线与机械协同)、[逆变器分析](#单相逆变器-m-01m-10)和[工程视图](ENGINEERING-VIEW.md)。 |
 | 如何复现问题 | 从[回归测试](#回归测试)找对应模块，用[评测脚本与基线](#评测脚本与基线)比较结果。 |
 
@@ -116,11 +117,15 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
-| `ui/index.html` | 三栏页面骨架、工程视图、模型与管理弹窗、样式和脚本加载顺序。 |
-| `ui/app.js` | 工作台启动、项目树与工序切换、证据与动态页、交付草稿快捷入口、分级草图预览、菜单及快捷键。 |
-| `ui/state.js` | 按项目与稳定工序键保存草稿和当前请求，过滤过期消息，发布设计进度事件。 |
+| `ui/index.html` | 三栏页面骨架、工程视图、模型与管理弹窗，按依赖顺序加载交付、追溯、分段和聊天脚本。 |
+| `ui/app.js` | 工作台启动、项目树与工序切换、跨段搜索、证据与动态页、交付草稿入口、分级草图预览、菜单及快捷键。 |
+| `ui/state.js` | 按项目与稳定工序键保存草稿和当前请求，按帧合并文字显示，刷新工具进度，过滤迟到消息并保留结束前的文字。 |
 | `ui/providers.js` | 编辑模型、接口参数和工序分配方案，展示健康状态。 |
-| `ui/chat.js` | 处理代理选择、记忆、历史会话、跨段翻阅与搜索、即时发送状态、断流恢复、流式问答和视图引用；新建项目安全选项表单。 |
+| `ui/chat.js` | 处理代理选择、记忆、问答、历史提示、流式发送、断流恢复和视图引用，为交付卡和来路侧栏提供入口。 |
+| `ui/chat-history.js` | 显示当前段、归档、交接和回执，按游标翻页，按轮次追加入库的新回复并保留阅读位置。 |
+| `ui/turn-deliveries.js` | 渲染方案预览、交付草稿和 PCB 候选卡，按步骤核对当前版本并显示只读文件和报告。 |
+| `ui/turn-inspector.js` | 在独立侧栏查看原文、关联轮次、工序委托、消息和分段目录，维护返回栈并丢弃过期结果。 |
+| `ui/turn-inspector.css` | 设置只读侧栏、交付卡、关联条目、文件预览和搜索结果的布局，适配三种主题。 |
 | `ui/chat-actions.js` | 根据本机待办显示问题、写入预览、单次审批和人工评审入口。 |
 | `ui/chat-actions.css` | 对话卡片布局、主题、选择状态与提交反馈。 |
 | `ui/tool-progress.js` | 渲染工具实时进度、重试状态、耗时与历史回执。 |
@@ -181,9 +186,10 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/core/digest.py` | 计算原始字节、结构化数据、计划与审批策略的 SHA-256，保留各自的序列化规则。 |
 | `reda/core/jsonio.py` | 严格读取 JSON、拒绝重复键并原子写回。 |
 | `reda/core/locks.py` | 跨进程工程写锁和任务存活锁。 |
-| `reda/core/security.py` | 识别动作等级，检查项目路径、代理权限和审批指纹，处理撤权、停止与审计。 |
+| `reda/core/security.py` | 识别动作等级和只读历史接口，检查项目路径、代理权限和审批指纹，处理撤权、停止与审计。 |
 | `reda/engine/__main__.py` | `python -m reda.engine` 命令行入口。 |
-| `reda/engine/dashboard.py` | 校验项目范围和操作权限，分派桌面请求，区分技能预览、反馈查询、续跑、分级草图与设置写入。 |
+| `reda/engine/dashboard.py` | 校验项目范围和操作权限，分派桌面请求，包括历史分页、来路查询、交付核对、技能预览、续跑与设置写入。 |
+| `reda/engine/delivery_review.py` | 按轮次和步骤核对草稿或候选板当前版本，检查源工程、约束和报告绑定，返回限定类型的只读预览。 |
 | `reda/engine/project_view.py` | 读取桌面项目树、原生工程和交付物索引，按版本返回工序状态，倒序分页读取决策台账。 |
 | `reda/engine/files.py` | 文件栏目录跳转、预览、链接路径校验，以及交付草稿与分级草图索引。 |
 | `reda/engine/operations.py` | 记录工具调用与模型用量，提供时间线、环境诊断、项目索引、离线评测和断点复查。 |
@@ -257,7 +263,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/inline_actions.py` | 生成对话待办与操作预览，处理桌面答复、批准、拒绝和取消。 |
 | `reda/model/project_security.py` | AC-02 新建项目时的常规草稿预授权与指定云端模型授权，校验外发范围。 |
 | `reda/model/scheduler.py` | AC-11 工序只读分析 DAG：按依赖分层、并行分支、复用有效结果和失效传播。 |
-| `reda/model/conversations.py` | 选择代理与模型，组装记忆和技能推荐，区分用户手动调用与派工消息，保存对话和用量。 |
+| `reda/model/conversations.py` | 组装完整模型历史与分页桌面视图，选择代理和记忆，保存对话、用量、接续步骤数和派工关联。 |
 | `reda/model/health.py` | 跨进程记录模型端点的失败冷却、试探请求、恢复状态和近期原生检测结果。 |
 | `reda/model/jobs.py` | 后台只读任务排队、计划派工、并行分析、结果查询、取消、重试与恢复。 |
 | `reda/model/batches.py` | 只读派工批次去重、缺项补派和执行前输入版本核对。 |
@@ -272,6 +278,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/reference_turn.py` | 参考与对标的规格读取、交付引导和草稿保存回执核对。 |
 | `reda/model/turn_diagnostics.py` | 根据同会话回执解释重复请求、写入缺项和委托停止原因。 |
 | `reda/model/turn_control.py` | 仅本轮有效的回执复用、重复写入防护和审批续跑。 |
+| `reda/model/turn_evidence.py` | 识别原始派工和正式交付，过滤继承、回放或来源损坏的步骤，同事务写入定位索引并计算发布摘要。 |
+| `reda/model/turn_history.py` | 只读查询段界、问答和回执游标，生成轻量目录，处理历史提示、受限工序和会话替换。 |
+| `reda/model/turn_trace.py` | 复核答复、审批、重试、派工、回传和代理消息的直接关系，区分确定轮次、来源段和未查完的历史。 |
 | `reda/model/turn_goals.py` | 依据匹配的草稿或提案回执结束单项任务。 |
 | `reda/model/turn_guidance.py` | 依据规划回执反问，限制参数纠错，保留失败说明并过滤诊断数据。 |
 | `reda/model/dispatch.py` | 检查工序与工具范围，分派调用，在额度内并发读取和重试。 |
@@ -388,7 +397,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | `reda/references/__init__.py` | 声明参考设计检索、评价与交接包。 |
-| `reda/references/catalog.py` | 发现本地候选，按项目建立来源索引和固定版本的证据快照。 |
+| `reda/references/catalog.py` | 发现本地候选，按项目建立来源索引和证据快照，支持不创建数据库的发布记录查询。 |
 | `reda/references/external_search.py` | 规划公开词检索顺序，核对授权，限定来源并汇总各次结果。 |
 | `reda/references/network.py` | 检索连接的证书校验和安全错误提示。 |
 | `reda/references/sources.py` | 读取公开 GitHub 文件树和 TI 资料，限制下载目标、大小和重定向。 |
@@ -452,7 +461,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/pcb/autoboard/publish.py` | 核对同版验收资料，备份来源并发布可恢复的完整副本。 |
 | `reda/pcb/autoboard/plot_reader.py` | 解析受支持的 Gerber 图元与 Excellon 钻孔，遇到不支持的格式即停止。 |
 | `reda/pcb/autoboard/cam.py` | 按实际铜箔、金属孔和 IPC-D-356A 网络重建连通关系，复核间距、阻焊与钢网。 |
-| `reda/model/board_tools.py` | 为布局、布线和项目主代理提供候选摘要与版本绑定，分派布线和返工请求。 |
+| `reda/model/board_tools.py` | 为布局、布线和项目主代理提供方案与候选摘要，保留预览快照、正式板文件和发布记录摘要，分派布线与返工请求。 |
 | `ui/autoboard.js` | 显示四层候选，切换图层、按网高亮并按选定方案生成或打开工程。 |
 | `examples/mp4-fm/board-constraints.json` | 声明 MP4/FM 同步板的板框、层叠、器件区域及网络布线要求。 |
 | `examples/mp4-fm/.gitattributes` | 固定约束文件为 LF 行尾，保持跨平台输入摘要一致。 |
@@ -463,6 +472,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_aj_autoboard.py` | 在合成空板和 MP4 同步板上验证约束、开短路识别、版本失效和指定网络返工。 |
 | `tests/test_aj_cam.py` | 验证光绘的封装尺寸、槽孔、刀具、图层与 IPC 电测网表一致性。 |
 | `tests/test_aj_permissions.py` | 检查副本和项目两项授权同时生效、成对消耗，以及换版、过期和停止时的处理。 |
+| `tests/test_ak_history.py` | 在千轮临时会话验证固定边界、跨段翻页、旧库只读、权限、轻量目录、回执和同名替换。 |
+| `tests/test_ak_trace.py` | 复现用户答复、获批保存草稿、后台委托和中断恢复，核对旧库歧义、接续记录损坏、消息、索引误命中和读取范围。 |
+| `tests/test_ak_delivery.py` | 验证长路径候选、回放去重和同版预览，覆盖板文件、源工程、约束、报告或发布索引异常时的失效处理。 |
 
 ### PCB 工作台与通用能力
 
@@ -657,6 +669,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | `scripts/agent_eval.py` | K-12 代理用例和 N-09 技能评测。默认离线核对工具回执，`--skills` 选择技能组，`--live` 显式使用配置的模型。 |
 | `scripts/benchmark.py` | 在合成工程执行查询、换料、影响传播、副本和恢复用例，逐项对比工程基线。 |
+| `scripts/ak_acceptance.py` | 实测三档对话的命令行传输量，核对 50 页历史，可用原始 AJ 审查包复验交付卡的四类预览和五类变化。 |
 | `scripts/tool_benchmark.py` | 评测工具选择、参数、并发、版本、恢复、分页、上下文和权限，检测评测期间的代码变化。 |
 | `scripts/tool_scenarios.py` | 构造隔离项目和模拟模型提议，调用实际注册表、分派器与证据读取器。 |
 | `scripts/profile_workflow.py` | 在合成工程上采集 H-06、H-07、H-08 的耗时与关键调用次数。 |
@@ -676,11 +689,11 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/y_benchmark.py` | 在独立解释器中按同一编辑序列成对测量调度策略和冷、热耗时。 |
 | `scripts/z_acceptance.py` | 按清单盲测图纸解析，比较位号、引脚及拓扑预期，输出去路径报告。 |
 | `scripts/check-native.py` | 检查原生编辑器与工具链可用性。 |
-| `scripts/test-chat.mjs` | 离线检查对话发送状态、跨段历史、搜索与草稿保护等界面逻辑。 |
+| `scripts/test-chat.mjs` | 离线检查对话发送、跨段翻页、来路跳转、目录、Esc 关闭行为、交付预览失效、草稿和迟到回包。 |
 | `scripts/test-decisions.mjs` | 检查「待决定 · 查证与修复」面板脚本。 |
 | `scripts/test-gateway.mjs` | 检查实时 EDA 对话框的授权、视图与失效处理。 |
 | `scripts/test-understanding.mjs` | 检查工程理解弹窗的解析与对照流程。 |
-| `scripts/test-archify-ui.mjs` | 离线检查对话图解卡片、预览与导出流程。 |
+| `scripts/test-archify-ui.mjs` | 加载聊天与来路模块，离线检查图解卡片、历史回复、预览与导出流程。 |
 | `tests/benchmark-v1.json` | 工程基准的输入情景与逐项预期。 |
 | `tests/baseline-v1.json` | 工程基准的历史结果、套件摘要和误放行记录。 |
 | `tests/tool-cases-v1.json` | 工具基准的场景编号与预期行为。 |
@@ -698,8 +711,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/isolated_regression.py` | 在临时目录运行指定测试。`--all` 执行全量回归与基准，`--desktop` 运行四层交互等检查，按 Cargo 锁文件离线构建调试版并验证桌面工作台。 |
 | `scripts/check_architecture.py` | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
 | `scripts/q_replay.py` | 离线回放 BREATH-555 R3 和 INV48-CN R10 验证记录与反例。 |
-| `scripts/test-ui-state.mjs` | 无需 WebView 即可验证多项目并发与迟到消息隔离。 |
-| `scripts/test-workbench.mjs` | 在隔离的 WebView2 工作台验证技能预览与启停、项目切换、工程视图、设计工具、主题和模型交互。 |
+| `scripts/test-ui-state.mjs` | 验证多项目并发、迟到消息隔离、文字合帧、工具即时刷新和中断末字保留。 |
+| `scripts/test-workbench.mjs` | 在隔离的 WebView2 工作台验证技能预览与启停、项目切换、工程视图、设计工具、主题、模型交互、草稿追溯和搜索返回。 |
 | `tests/test_ac_workflow.py` | AC-01–05/10/17：审批续跑、工具协议、回执核对与预算沿用。 |
 | `tests/test_ad_grants.py` | 创建项目时授权的范围、到期与撤销，核对续跑和历史拒绝的约束。 |
 | `tests/test_ad_handoff.py` | 对话交接时区分检索命中、引用与采纳，核对器件证据和当前有效草图。 |
@@ -953,6 +966,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/AH8-RESEARCH.md` | AH.8 先调研再确认需求、一次签认和外部检索排障。 |
 | `docs/AI-MP4-FM.md` | AI 四层播放器的真实模型流程、评审接口、原生板绑定和离线复核。 |
 | `docs/AJ-AUTOBOARD.md` | 四层自动布局布线候选、离线复核、原生返工与独立光绘验收。 |
+| `docs/AK-TRACE.md` | 只读对话追溯与交付卡操作，说明分页、版本核对、旧库兼容边界和复验结果。 |
 | `docs/AH7-APPROVALS.md` | AH.7 选择本次同步派工范围、批准并继续、撤销与重新审批的说明。 |
 | `docs/AF-CONVERGENCE.md` | AF-01～AF-24 工具调用收敛、工程决策参数兼容、协议纠错和隔离回放结果。 |
 | `docs/AG-RECOVERY.md` | AG-01～AG-12 请求重试、回执复用、断点与真实固定样本验证。 |
