@@ -83,7 +83,7 @@ const openProjectView=(()=>{
     $('#dv-source').dataset.live=String(!!connection&&!stale&&!paused);
     $('#dv-source').textContent=stale?'快照已失效':paused?'同步中断 · 上次画面':
       connection?(fullPage?'立创 EDA · 原理图整页':'立创 EDA · 查看副本'):'本地索引 · 示意图';
-    for (const btn of dialog.querySelectorAll('#dv-docs button,#dv-list button,.dv-peer')) btn.disabled=pending||stale;
+    for (const btn of dialog.querySelectorAll('#dv-docs button,#dv-list button,.dv-peer,.dv-study')) btn.disabled=pending||stale;
   }
   function schedule() {
     clearTimeout(timer);
@@ -132,6 +132,16 @@ const openProjectView=(()=>{
       workbench.quote({file:model.board.file,snapshot:model.board.snapshot,document:model.document.id,
         object:p.object,ref:p.ref});
     };
+    if(parts.length===1&&model.board){
+      const study=el('button','学一学',details);study.className='dv-study';
+      study.title='按位号推荐硬件课程，示例参数独立于实际电路';
+      study.onclick=()=>{
+        if(!study.isConnected||stale||pending||closing||stageView()!==workbench.scope())return;
+        const part={ref:p.ref,mpn:p.mpn,value:p.value,package:p.package||p.footprint_name,
+          file:model.board.file,document:model.document.title||model.document.kind,snapshot:model.board.snapshot};
+        hardwareStudy.open(study,{...learningScope(),part});
+      };
+    }
     const description=[p.mpn,p.value,p.package||p.footprint_name,p.supplier_part].filter(Boolean);
     if (description.length) el('p',description.join(' · '),details);
     if (Number.isFinite(p.x)) el('small',`X ${p.x}   Y ${p.y}${model.document.kind==='pcb'?' mil':''}`,details);

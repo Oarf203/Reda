@@ -31,6 +31,10 @@ const turnDeliveries=(()=>{
       const box=card(parent,item);
       const details=el('details','',box);
       el('summary','版本与来源',details);
+      if(item.kind==='board'){
+        const learn=el('button','读懂 DRC 和 CAM',head);learn.className='link';
+        learn.onclick=()=>{if(active())hardwareStudy.open(learn,{label:'候选 PCB'},'cam');};
+      }
       const ids=[['方案',item.plan],['临时快照',item.preview],
         [item.kind==='preview'?'输入快照':'候选快照',item.snapshot],['文件 SHA-256',item.sha256]];
       for(const [label,value] of ids)if(value)el('p',label+'　'+value,details);

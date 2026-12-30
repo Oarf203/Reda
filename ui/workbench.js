@@ -70,7 +70,7 @@ class WorkspaceManager {
       if(!this.open.includes(project))this.open.push(project);
       if(/^\d+(\.\d+)?vw$/.test(state.width))document.body.style.setProperty('--view-width',state.width);
       else document.body.style.removeProperty('--view-width');
-      activeTab=['files','proof','activity'].includes(state.panel)?state.panel:['tasks','changes'].includes(state.panel)?'activity':'files';
+      activeTab=['files','proof','activity','learning'].includes(state.panel)?state.panel:['tasks','changes'].includes(state.panel)?'activity':'files';
       this.notices.delete(project);
       const key=this.scope();
       if(!this.checkedSessions.has(key)){

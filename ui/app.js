@@ -322,6 +322,11 @@ function displayStage(data,key) {
   return i<0?key:`${data.stages[i].number}　${data.stages[i].name}`;
 }
 let activeTab='files';
+function learningScope(){
+  const stage=selectedStage||'project',data=folders.get(selectedProject)?.data;
+  const label=data?.stages.some(s=>s.id===stage)?displayStage(data,stage):'';
+  return {project:selectedProject,stage,label};
+}
 function switchPanel(page){
   activeTab=page;
   for(const button of document.querySelectorAll('#tabs button')){
@@ -331,6 +336,7 @@ function switchPanel(page){
     pane.hidden=!current;
     for(const detail of pane.querySelectorAll('details.auto'))detail.open=current;
   }
+  if(page==='learning')hardwareStudy.showPanel($('#learning'),learningScope());
   $('#panel-body').scrollTop=0;
 }
 for(const button of document.querySelectorAll('#tabs button')) button.onclick=()=>switchPanel(button.dataset.page);

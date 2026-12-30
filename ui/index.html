@@ -26,6 +26,7 @@
     <button id="open-drawing" aria-controls="drawing" aria-pressed="false">工程视图</button>
     <div id="tabs" role="group" aria-label="项目面板">
       <button data-page="files">文件</button><button data-page="proof">证据</button><button data-page="activity">动态</button>
+      <button data-page="learning" aria-controls="learning" title="硬件学堂 · 离线课程、互动实验与练习">学习</button>
     </div>
   </div>
   <div id="panel-body">
@@ -34,6 +35,7 @@
     <section id="proof" hidden></section>
     <section id="activity" hidden><div class="activity-filter" role="group" aria-label="动态筛选"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="tasks" aria-pressed="false">任务</button><button data-filter="changes" aria-pressed="false">变更</button><button data-filter="records" aria-pressed="false">记录</button></div>
     <section id="tasks"></section><section id="changes"></section><section id="records"></section></section>
+    <section id="learning" aria-label="硬件学堂" hidden></section>
   </div>
 <dialog id="drawing" aria-labelledby="drawing-title">
   <div class="dv-head">
@@ -202,6 +204,11 @@
     <details id="gw-details" hidden><summary id="gw-count"></summary><ol id="gw-items"></ol></details>
   </div>
 </dialog>
+<link rel="stylesheet" href="learning.css">
+<script src="hardware-lessons.js"></script>
+<script src="hardware-labs.js"></script>
+<script src="hardware-figures.js"></script>
+<script src="learning.js"></script>
 <script src="state.js"></script>
 <script src="decisions.js"></script>
 <script src="app.js"></script>

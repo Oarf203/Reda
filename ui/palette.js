@@ -15,6 +15,7 @@ const palette=(()=>{
     const out=[],add=(label,group,run,danger=false,keys='')=>out.push({label,group,run,danger,keys});
     const project=selectedProject,stage=selectedStage,data=folders.get(project)?.data;
     const docked=document.body.classList.contains('docked')&&$('#drawing').open;
+    add('硬件学堂 · 离线课程与实验','学习',()=>hardwareStudy.open(document.activeElement,learningScope()));
     if(project&&data){
       const run=document.querySelector('.stage-head .stage-run');
       if(run&&!run.disabled)add(run.textContent,'当前工序',()=>run.click());

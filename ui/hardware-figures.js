@@ -49,14 +49,14 @@ function drawHardwareFigure(host,id,inputs,values){
       const xx=246-27*i;
       path(`M${xx} 28 v127`,'#c0ded7',1,'2 5');
     }
-    rect(x,56,285-x,70,'#ace1ce99','none',0);
+    rect(x,56,285-x,75,'#ace1ce99','none',0);
     chip(294,31,79,120,'U1','芯片');
     path(`M${x} 81 V56 H294`,teal,5);
-    path(`M294 126 H${x} V101`,amber,5);
-    arrow((x+294)/2,56,true,teal);arrow((x+294)/2,126,false,amber);
+    path(`M294 131 H${x} V101`,amber,5);
+    arrow((x+294)/2,56,true,teal);arrow((x+294)/2,131,false,amber);
     for(const yy of [81,101])path(`M${x-16} ${yy} h32`,ink,4);
     text(x,38,'C1',teal);text(x,152,'电容',muted);
-    text(333,60,'VDD',soft);text(333,132,'GND','#ffd198');
+    text(333,60,'VDD',soft);text(333,136,'GND','#ffd198');
     if(a>=5)text((x+286)/2,96,'瞬态回路',teal);
     if(a<5){text(34,83,'供电 →',teal,'start');text(34,111,'← 回流',amber,'start');}
   }else if(id==='return'){
@@ -65,7 +65,7 @@ function drawHardwareFigure(host,id,inputs,values){
     if(a){
       rect(181,24,46,99,base,'#b3cbc6',1);text(204,46,'开槽',muted,'middle',12);
     }
-    chip(33,48,58,61,'发送');chip(317,48,58,61,'接收');
+    chip(33,53,58,61,'发送');chip(317,53,58,61,'接收');
     path('M91 63 H317',teal,4);arrow(264,63,true,teal);
     path(a?'M317 93 H243 V136 H165 V93 H91':'M317 93 H91',amber,3,'7 5');
     arrow(122,93,false,amber);
