@@ -26,7 +26,8 @@
 
 | 任务 | 文档 |
 |---|---|
-| 看源码、配置和运行数据 | [逐文件索引](FILES.md) · [本地数据位置](FILES.md#本地数据位置) · [开发交接](HANDOFF.md) |
+| 按文件名查用途 | [逐文件索引](FILES.md) · [四层布线](FILES.md#aj-四层自动布局布线) · [回归测试](FILES.md#回归测试) · [工程文件](FILES.md#项目目录) |
+| 维护索引与本地工作区 | [核对文件索引](FILES.md#核对文件索引) · [本地数据位置](FILES.md#本地数据位置) · [开发交接](HANDOFF.md) |
 | 看实现边界、运行测试 | [架构与回归](ARCHITECTURE.md) · [架构基线](ARCHITECTURE-BASELINE.md) · [离线回放](Q-AUTOMATION.md) |
 | 核对版本、打包与清理 | [版本规划与构建](VERSIONING.md) · [逐项改动](CHANGES.md) · [早期版本回顾](HISTORY.md) |
 | 追溯设计决策 | [桌面技术选型](decisions/0001-desktop-shell.md) · [初版设计](DESIGN.md) · [实施记录](IMPLEMENTATION.md) · [开发路线](ROADMAP.md) · [代理改进提案](AGENT-ROADMAP.md) |

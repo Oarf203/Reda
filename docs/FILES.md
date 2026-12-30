@@ -1,6 +1,8 @@
 # Reda 逐文件说明
 
-路径从仓库根目录起算。索引包含源码、脚本、模板、测试、文档、样例和随库保存的硬件评审文件。项目统一收纳在 [projects/](../projects/README.md) 下，每个项目一个目录；临时目录 `tmp/`、本机配置和构建缓存不逐项列入。
+下表按仓库根目录列出完整文件路径。用 Ctrl+F 搜路径或文件名即可定位对应职责。运行时生成的数据见[本地数据位置](#本地数据位置)，`dist/`、`tmp/` 和构建缓存不在索引内。Archify 的本地入口、样例和测试逐项列出，上游文件按[原始清单](../third_party/archify/UPSTREAM.json)查阅。
+
+[桌面界面](#界面) · [四层自动布局布线](#aj-四层自动布局布线) · [回归测试](#回归测试) · [文档与样例](#文档与样例) · [硬件工程](#项目目录) · [参考资料](#参考资料) · [核对索引](#核对文件索引)
 
 ## 按任务查找
 
@@ -80,7 +82,6 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/build-icon.py` | 用带 librsvg 的 ffmpeg 渲染图标 SVG，再用 Pillow 打包多尺寸 `icon.ico`。找不到 ffmpeg 时设置 `REDA_FFMPEG`。 |
 | `scripts/build-portable.py` | 将便携外壳单独编译到 `shell/target/portable/`，校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
 | `scripts/release_version.py` | 预览专题对应版本，检查并同步源码、桌面、Cargo 与 README 的产品版本。 |
-| `third_party/archify/` | Archify 3.4.0 本地核心与溯源清单；构建时按 `UPSTREAM.json` 校验，保留上游许可证、NOTICE 和第三方声明。 |
 | `scripts/m0-recycle-test.ps1` | 连续启动并关闭窗口，验证引擎就绪和子进程退出。 |
 | `shell/.gitignore` | 忽略 Rust 构建和生成目录。 |
 | `shell/Cargo.lock` | 锁定 Rust 依赖的具体版本。 |
@@ -91,9 +92,27 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `shell/src/main.rs` | 窗口启动、Python 子进程调用、流式消息通道。 |
 | `shell/tauri.conf.json` | 应用标识、窗口尺寸（默认 1280×800，最小 960×600）与前端资源路径。 |
 
+## Archify 本地图解
+
+[Archify 3.4.0](../third_party/archify/README.md) 的上游文件由 [UPSTREAM.json](../third_party/archify/UPSTREAM.json) 逐项记录路径和 SHA-256，保留原许可和第三方声明。下表列出 Reda 在该目录中维护的文件。
+
+| 文件 | 用途 |
+|---|---|
+| `third_party/archify/.gitattributes` | 避免 Git 转换文件行尾，保持校验所用的原始字节。 |
+| `third_party/archify/README.md` | 记录提取范围、上游修改、许可位置和本地测试方法。 |
+| `third_party/archify/UPSTREAM.json` | 登记上游来源、版本、文件摘要及修改前的摘要，供打包核验。 |
+| `third_party/archify/package.json` | 声明本地模块入口、Node.js 要求、测试和查看器构建命令。 |
+| `third_party/archify/index.mjs` | 为本地调用提供图解校验、渲染和导出接口。 |
+| `third_party/archify/analysis.mjs` | 在本地分析源码结构与依赖，分析时不执行目标项目。 |
+| `third_party/archify/cli.mjs` | 解析图解和源码分析命令，处理输入、输出及覆盖摘要。 |
+| `third_party/archify/examples/review.workflow.json` | 用原理图评审步骤演示工作流图的节点与分支。 |
+| `third_party/archify/examples/review.archify.md` | 用中文评审说明演示带图解的 Markdown 文档。 |
+| `third_party/archify/test/core.test.mjs` | 验证图解核心、命令行、渲染与源码分析。 |
+| `third_party/archify/test/browser.test.mjs` | 在浏览器中检查生成的查看器和图解交互。 |
+
 ## 界面
 
-脚本按 `index.html` 中的顺序加载，后加载的文件可调用先加载文件的全局函数。样式中 `tokens.css` 最先加载，`layout.css` 和 `ark.css` 最后加载。
+脚本按 `index.html` 中的顺序加载，后加载的文件可调用先加载文件的全局函数。样式从 `tokens.css` 和 `style.css` 开始加载。`ark.css` 位于 `layout.css` 之后，图解、工程理解、实时 EDA 和对话卡片另有各自的样式。
 
 | 文件 | 用途 |
 |---|---|
@@ -135,7 +154,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `ui/layout.css` | 工序头、新建项目折叠、动态页、工具分组、分析面板和命令面板。 |
 | `ui/icon.svg` | Reda 图标：字母 R 画成一条 45° 倒角走线，连接两个金色通孔焊盘，底色为应用青绿。用于 32 px 以上尺寸、左栏标志和页面图标。 |
 | `ui/icon-ark.svg` | 方舟风格主题的图标变体：信号黄底、黑色走线与焊盘。 |
-| `ui/ark.css` | 方舟风格主题，使用黄底黑字、直角分隔线、方括号工序编号和点阵标记。最后加载。 |
+| `ui/ark.css` | 方舟风格主题，使用黄底黑字、直角分隔线、方括号工序编号和点阵标记。 |
 
 ## 引擎与工程
 
@@ -165,6 +184,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/core/security.py` | 识别动作等级，检查项目路径、代理权限和审批指纹，处理撤权、停止与审计。 |
 | `reda/engine/__main__.py` | `python -m reda.engine` 命令行入口。 |
 | `reda/engine/dashboard.py` | 校验项目范围和操作权限，分派桌面请求，区分技能预览、反馈查询、续跑、分级草图与设置写入。 |
+| `reda/engine/project_view.py` | 读取桌面项目树、原生工程和交付物索引，按版本返回工序状态，倒序分页读取决策台账。 |
 | `reda/engine/files.py` | 文件栏目录跳转、预览、链接路径校验，以及交付草稿与分级草图索引。 |
 | `reda/engine/operations.py` | 记录工具调用与模型用量，提供时间线、环境诊断、项目索引、离线评测和断点复查。 |
 | `reda/engine/recycle.py` | 归档、原位恢复和路径展示；清空前复核清单、受保护项和目录边界。 |
@@ -244,6 +264,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/model/library.py` | 统一旧版指令、技能包和 H-05 推荐条目，提供工具元数据与分组、按代理选择与禁用、多代理复制、全局默认值、能力预设、管理审计、版本生命周期、差异、自测与反馈汇总。 |
 | `reda/model/native.py` | 生成原生函数声明，校验调用 ID、工具名、参数与只读批次。 |
 | `reda/model/catalog_design.py` | AI-05 将当轮完整查料结果与分组接线行展开为原有器件和模块输入。 |
+| `reda/model/part_queries.py` | 复用本轮已核验的查料结果，隔离同一料号的冲突记录，只把缺项交回受控查询入口。 |
+| `reda/model/drawing_context.py` | 刷新当前有效草图，核对答复引用的图纸摘要、引脚及网络数量。 |
 | `reda/model/orchestrator.py` | 驱动推理循环，控制可用工具、调用去重和最终回复。 |
 | `reda/model/decide_args.py` | 工程决策的模型参数声明、旧输入合并、冲突检查、逐模式校验和原生调用历史转换。 |
 | `reda/model/search_args.py` | 工程联合检索的同层字段、旧版输入兼容和外发参数配对检查。 |
@@ -292,7 +314,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## 技能引擎 N-01–N-10
 
-`reda/skill_engine/` 管理方法、资料和数值公式。`reda/skills/` 负责 H-05 工程副本操作。启用技能包不会授予工程修改权限。导入与版本切换通过用户命令行完成，桌面按代理勾选。若标为仅手动，请在当前对话开头输入 `/技能短名` 和空格。组合中任一依赖仅手动时，按根技能名触发。
+`reda/skill_engine/` 管理方法、资料和数值公式。`reda/skills/` 负责 H-05 工程副本操作。启用技能包不会授予工程修改权限。可在桌面「能力管理 → 技能」中导入、激活或回退版本，再按代理勾选。命令行操作见[技能包管理](SKILL-ENGINE.md#导入切换与回退)。若标为仅手动，请在当前对话开头输入 `/技能短名` 和空格。组合中任一依赖仅手动时，按根技能名触发。
 
 | 文件 | 用途 |
 |---|---|
@@ -371,6 +393,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/references/network.py` | 检索连接的证书校验和安全错误提示。 |
 | `reda/references/sources.py` | 读取公开 GitHub 文件树和 TI 资料，限制下载目标、大小和重定向。 |
 | `reda/references/content.py` | 按版本提取设计内容特征并计算相似度，供检索排序使用。 |
+| `reda/references/topology.py` | 离线匹配参考电路的拓扑与约束，将分组和邻近关系转为待复核的布局建议。 |
 | `reda/references/analysis.py` | 评估适用性和工程证据，区分硬冲突与未知项，给候选评分排序。 |
 | `reda/references/handoff.py` | 对照规格找出差异和可复用部分，生成待复核的参考选择材料。 |
 | `reda/references/changes.py` | 将 F-06 交接材料编为 H-04 可读取的拟议变更清单。 |
@@ -392,6 +415,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/hardware_ir/matching.py` | 解析模块来源，按接口方向和约束枚举可匹配的组合。 |
 | `reda/hardware_ir/netlist.py` | 生成逻辑候选网表，回查原模块的实例和逐引脚网络分配。 |
 | `reda/hardware_ir/parts.py` | 检查项目提供的报价、供货时间和替代料兼容性，保留原 BOM。 |
+| `reda/components/__init__.py` | 根据物理引脚、参数范围和有效报价筛选本地候选，再与器件库的符号、封装及几何信息核对。 |
 | `reda/hardware_ir/parameters.py` | 核对参数化阻容模块的许可与验证记录，按公式生成副本并回读。 |
 | `reda/hardware_ir/synthesis.py` | 在计算预算内比较组合与修正方案，重新验证后发布逻辑候选。 |
 | `reda/hardware_ir/sheets.py` | 依据嵌入的引脚定义重排已有符号和连线，生成原理图预览或副本。 |
@@ -406,27 +430,39 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/hardware_ir/symbol_units.py` | 从内嵌库读取符号几何，供两条放置路径共用。 |
 | `reda/verification/candidate_contracts.py` | 宿主验证策略：提案只能指定对象，不能指定验证器。 |
 | `reda/generation/composition.py` | 在已限定范围内组合候选，不执行或记录全局历史。 |
-| `reda/generation/proposer.py` | 把模型输出限定为对归一化目标的选择，不生成新指令。 |
-| `reda/generation/plugins/plans.py` | 领域建议插件，计算值仅用于预览的相对估计。 |
 
 ## PCB 布局布线与机械协同
 
 ### AJ 四层自动布局布线
 
-从[使用与验收记录](AJ-AUTOBOARD.md)进入。下表中未写目录的 Python 文件均在 `reda/pcb/autoboard/`。
+[使用与验收记录](AJ-AUTOBOARD.md)说明如何从同步空板生成候选，再检查原生工程和实际光绘。按数据流查阅以下文件。
 
 | 文件 | 用途 |
 |---|---|
-| `__init__.py`、`design.py` | 四层候选包入口，解析同步器件、封装、规则、机械限制与网络类别。 |
-| `placement.py`、`grid.py`、`routing.py` | 多方案布局、走线避障、地与电源面接入、分网重布和地缝合。 |
-| `verify.py`、`planning.py` | 独立矢量检查、评分、快照绑定与原生错误对象定位。 |
-| `render.py`、`artwork.py` | 写四层叠层、板框、铜区、线孔和标识，在副本中调整封装丝印与钢网。 |
-| `native_review.py`、`publish.py` | 关后重开、跨文档身份复验、原生检查、发布副本和复用凭据。 |
-| `plot_reader.py`、`cam.py` | 解析受支持的 Gerber 与 Excellon，按 IPC-D-356A 检查铜、孔与掩膜。 |
-| `reda/model/board_tools.py`、`ui/autoboard.js` | P6/P7 调用与摘要、候选图层切换和逐网高亮。 |
-| `examples/mp4-fm/board-constraints.json`、`.gitattributes` | 四层 MP4 工程约束及该文件的 LF 行尾规则。 |
-| `scripts/aj_acceptance.py`、`scripts/aj_plots.py`、`scripts/aj_review.html` | 空板回放、生成和验收，局部故障测试、光绘渲染与离线查板页模板。 |
-| `tests/test_aj_autoboard.py`、`tests/test_aj_cam.py`、`tests/test_aj_permissions.py`、`scripts/test-autoboard.mjs` | 定向验证几何、光绘、返工、授权与桌面交互。 |
+| `reda/pcb/autoboard/__init__.py` | 声明从已同步、未布局的立创 PCB 生成四层候选的 Python 包。 |
+| `reda/pcb/autoboard/design.py` | 将空板与设计约束统一为以毫米计的封装、焊盘、禁布区和网络数据。 |
+| `reda/pcb/autoboard/placement.py` | 固定板边接口，按功能分区和引脚关系生成多组布局并检查碰撞。 |
+| `reda/pcb/autoboard/grid.py` | 在 0.1 mm 网格上标记双面信号线与通孔的可用位置和避障范围。 |
+| `reda/pcb/autoboard/routing.py` | 构造多端网络走线，连接内层电源和地平面，补充地缝合孔。 |
+| `reda/pcb/autoboard/verify.py` | 用独立的矢量几何检查候选连通性和间距，计算布线质量指标。 |
+| `reda/pcb/autoboard/planning.py` | 比较候选方案，核对输入快照，根据受影响网络限定局部返工范围。 |
+| `reda/pcb/autoboard/render.py` | 在隔离工程副本中写入四层叠层、板框、铜区、走线、过孔与标识。 |
+| `reda/pcb/autoboard/artwork.py` | 裁剪封装丝印与钢网图形，保留原焊盘、孔和库标识。 |
+| `reda/pcb/autoboard/native_review.py` | 在独立会话中重建、关闭并重开工程，核对文档身份、原生检查结果和导出数据。 |
+| `reda/pcb/autoboard/publish.py` | 核对同版验收资料，备份来源并发布可恢复的完整副本。 |
+| `reda/pcb/autoboard/plot_reader.py` | 解析受支持的 Gerber 图元与 Excellon 钻孔，遇到不支持的格式即停止。 |
+| `reda/pcb/autoboard/cam.py` | 按实际铜箔、金属孔和 IPC-D-356A 网络重建连通关系，复核间距、阻焊与钢网。 |
+| `reda/model/board_tools.py` | 为布局、布线和项目主代理提供候选摘要与版本绑定，分派布线和返工请求。 |
+| `ui/autoboard.js` | 显示四层候选，切换图层、按网高亮并按选定方案生成或打开工程。 |
+| `examples/mp4-fm/board-constraints.json` | 声明 MP4/FM 同步板的板框、层叠、器件区域及网络布线要求。 |
+| `examples/mp4-fm/.gitattributes` | 固定约束文件为 LF 行尾，保持跨平台输入摘要一致。 |
+| `scripts/aj_acceptance.py` | 从同步空板回放候选，支持原生生成、离线复核和故障返工实验。 |
+| `scripts/aj_plots.py` | 按已核验的光绘资料渲染图层和离线查板页，需要 Pillow。 |
+| `scripts/aj_review.html` | 离线查板页模板，承载图层、位号与网络定位控件。 |
+| `scripts/test-autoboard.mjs` | 检查四层预览、图层切换、网络高亮和候选操作的前端交互。 |
+| `tests/test_aj_autoboard.py` | 在合成空板和 MP4 同步板上验证约束、开短路识别、版本失效和指定网络返工。 |
+| `tests/test_aj_cam.py` | 验证光绘的封装尺寸、槽孔、刀具、图层与 IPC 电测网表一致性。 |
+| `tests/test_aj_permissions.py` | 检查副本和项目两项授权同时生效、成对消耗，以及换版、过期和停止时的处理。 |
 
 ### PCB 工作台与通用能力
 
@@ -486,6 +522,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | `reda/schematic/__init__.py` | 原生原理图候选入口，与逻辑草图和制造签认分开。 |
+| `reda/schematic/preflight.py` | 绘制原生原理图前检查设计输入、独立逐脚意图和上游状态，列出缺项与后续工序，不启动编辑器。 |
 | `reda/schematic/native.py` | O-02/O-03 在新建的 Reda 所属工作区中调用原生编辑器，不接受模型提供的 JS 或会话 ID。 |
 | `reda/schematic/native.js` | 在编辑器内执行原生原理图绘制与回读。 |
 | `reda/schematic/layout.py` | 在原生编辑器坐标内做语义分页与有界正交布线。 |
@@ -563,6 +600,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `reda/generation/proposer.py` | 将模型输出限定为归一化目标上的选择。 |
 | `reda/generation/registry.py` | 只允许访问打包的分发器，不加载外部命令或插件。 |
 | `reda/generation/schematic.py` | 为固定分页布局提供只读分组提示。 |
+| `reda/generation/plugins/__init__.py` | 检查目标标识和参数，按输入顺序为每个目标生成一个候选动作，选择和预算由宿主管理。 |
 | `reda/generation/plugins/plans.py` | 领域建议插件，计算值仅为预览估计。 |
 
 ## 工程知识与预审 X-01–X-24
@@ -626,15 +664,17 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `scripts/aa_acceptance.py` | AA 分级求解与独立回放的离线验收脚本。 |
 | `scripts/aa_faults.py` | 生成 RVP-02 合成故障输入。 |
 | `scripts/ab_acceptance.py` | AB 实时观察离线协议、桌面与原生副本验收，可选真实桥接检查。 |
+| `scripts/ae_benchmark.py` | 构造三种规模的临时项目，测量进程内重复读取和桌面命令行子进程的耗时。 |
 | `scripts/model_samples.py` | 需显式指定配置名的固定接口样本，每次运行上限六个请求。 |
-| `tests/test_ag_recovery.py` | 六轮合成回放、断流降级、断点与权限、写入去重和样本边界。 |
-| `tests/test_ah2_coordination.py` | 派工冲突、消息回传、预算与签认的离线回归。 |
-| `tests/test_ah4_references.py` | 参考工序的原生工具、实际草稿、权限和追问短回归。 |
-| `tests/test_ah3_tasks.py` | 任务授权隔离、提问校验和重复复核的离线回归。 |
-| `tests/test_ah_dialogue.py` | 询问、续答、派工、跨项目策略或撤权时的问答隔离、停止和过期检查。 |
 | `scripts/rvp02.py` | RVP-02 离线故障实验入口。 |
-| `scripts/t_external.py`、`scripts/t_replay.py`、`scripts/t_repour.js` | T 系列外部验收、离线回放与器件重放辅助。 |
-| `scripts/vw_acceptance.py`、`scripts/x_acceptance.py`、`scripts/y_acceptance.py`、`scripts/y_benchmark.py`、`scripts/z_acceptance.py` | V/W、X、Y、Z 各系列验收与基准脚本。 |
+| `scripts/t_external.py` | 显式启用后，在公开样例的隔离副本上进行立创原生重绘、铺铜与回读验收。 |
+| `scripts/t_replay.py` | 离线回放 R10 参考工程，对比精确搜索和自适应搜索结果。 |
+| `scripts/t_repour.js` | 在确认身份的 R3 测试副本中重铺两处地铜，核对元件和铺铜数量后保存。 |
+| `scripts/vw_acceptance.py` | 只读回放 R3 与逆变器 R10 归档，核对决策证据并测量预览开销。 |
+| `scripts/x_acceptance.py` | 以归档快照和 R10 分析模型复验工程预审结果。 |
+| `scripts/y_acceptance.py` | 通过桌面同源的 JSON 分派入口回放按需调度与增量复核。 |
+| `scripts/y_benchmark.py` | 在独立解释器中按同一编辑序列成对测量调度策略和冷、热耗时。 |
+| `scripts/z_acceptance.py` | 按清单盲测图纸解析，比较位号、引脚及拓扑预期，输出去路径报告。 |
 | `scripts/check-native.py` | 检查原生编辑器与工具链可用性。 |
 | `scripts/test-chat.mjs` | 离线检查对话发送状态、跨段历史、搜索与草稿保护等界面逻辑。 |
 | `scripts/test-decisions.mjs` | 检查「待决定 · 查证与修复」面板脚本。 |
@@ -649,18 +689,38 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## 回归测试
 
+[工程决策与候选验证](#工程决策与候选验证) · [工程预审与增量复核](#工程预审与增量复核) · [工程理解与制造资料](#工程理解与制造资料) · [分级求解与实时观察](#分级求解与实时观察) · [工程与引擎通用回归](#工程与引擎通用回归) · [AJ 四层测试](#aj-四层自动布局布线)
+
+### 桌面与代理工作流
+
 | 文件 | 验证对象 |
 |---|---|
-| `scripts/isolated_regression.py` | 在临时配置和项目目录运行指定测试、全量回归与基准，或构建调试版进行桌面回归。 |
+| `scripts/isolated_regression.py` | 在临时目录运行指定测试。`--all` 执行全量回归与基准，`--desktop` 运行四层交互等检查，按 Cargo 锁文件离线构建调试版并验证桌面工作台。 |
 | `scripts/check_architecture.py` | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
 | `scripts/q_replay.py` | 离线回放 BREATH-555 R3 和 INV48-CN R10 验证记录与反例。 |
 | `scripts/test-ui-state.mjs` | 无需 WebView 即可验证多项目并发与迟到消息隔离。 |
 | `scripts/test-workbench.mjs` | 在隔离的 WebView2 工作台验证技能预览与启停、项目切换、工程视图、设计工具、主题和模型交互。 |
 | `tests/test_ac_workflow.py` | AC-01–05/10/17：审批续跑、工具协议、回执核对与预算沿用。 |
-| `tests/test_af_audit.py`、`test_af_progress.py` | 工具复用审计、脱敏与本轮进度检测。 |
-| `tests/test_af_context.py`、`test_af_goals.py`、`test_af_orchestrator.py` | 操作索引、单目标收尾、版本复用和重复写入防护。 |
-| `tests/test_af_decide.py`、`test_af_guidance.py`、`test_af_questions.py` | 参数兼容、流式首问、错误降级和摘要保留。 |
-| `tests/test_af_auto.py`、`test_af_build_info.py` | 本机原生检测记录、自动模式、构建标识和便携版输出目录隔离。 |
+| `tests/test_ad_grants.py` | 创建项目时授权的范围、到期与撤销，核对续跑和历史拒绝的约束。 |
+| `tests/test_ad_handoff.py` | 对话交接时区分检索命中、引用与采纳，核对器件证据和当前有效草图。 |
+| `tests/test_ad_jobs.py` | 后台任务遇到审批时的暂停、显式续跑、并行恢复和单次交付。 |
+| `tests/test_ad_native.py` | 原生绘图的输入预检、独立逐脚意图、隔离执行、回读和上游失效。 |
+| `tests/test_ad_parts.py` | 分批查料的缺项补查、部分命中、超时保留和跨批次冲突处理。 |
+| `tests/test_ad_protocol.py` | 单轮工具协议纠错、超限截断、重试次数和审批后续跑的边界。 |
+| `tests/test_ae_context.py` | 模型上下文预算、费用预留、重复工具名省略及裁剪时保留失败证据。 |
+| `tests/test_ae_jobs.py` | 任务领取、队列容量、暂停恢复和崩溃后防止重复执行与交付。 |
+| `tests/test_ae_states.py` | 上游变更后旧证据、签认和评审预览失效。 |
+| `tests/test_ae_view.py` | 跨块倒序读取决策台账、大项目响应上限和目录裁剪。 |
+| `tests/test_af_audit.py` | 工具复用审计、脱敏、历史记录兼容和界面展示。 |
+| `tests/test_af_auto.py` | 自动模式的协议探测、已验证结果复用、过期和人工指定方式。 |
+| `tests/test_af_build_info.py` | 桌面版本、路径提示和便携版与开发版构建目录隔离。 |
+| `tests/test_af_context.py` | 单轮操作索引、回执复用、长内容压缩和提案编号保留。 |
+| `tests/test_af_decide.py` | 决策参数的同层与旧格式兼容、冲突拒绝及原生调用校验。 |
+| `tests/test_af_goals.py` | 单目标写入成功后的收尾条件和多目标请求的继续处理。 |
+| `tests/test_af_guidance.py` | 首轮流式追问、无效参数纠错及后续请求失败时的回退。 |
+| `tests/test_af_orchestrator.py` | 相同版本复用、外部变更失效、重复写入防护与权限复查。 |
+| `tests/test_af_progress.py` | 按回执顺序识别实际进展、循环和重复查询，避免复用结果重复计数。 |
+| `tests/test_af_questions.py` | 工具失败与历史压缩后保留仍可回答的问题和对应证据。 |
 | `tests/test_release_version.py` | 跨 Z 进位、版本一致性、历史保留和换版失败回滚。 |
 | `tests/test_recycle.py` | 回收站清单变更、受保护项和删除边界。 |
 | `tests/test_ac_security.py` | AC-01/02：策略差量保存、创建时授权与外发范围校验。 |
@@ -669,6 +729,11 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_ac_devices.py` | AC-12：批量查料会话、参数与清理（模拟 CLI）。 |
 | `tests/test_ac_reference_hub.py` | AC-13/14：工程联合检索与器件证据核对。 |
 | `tests/test_ac_shared_drafts.py` | AC-06/07/17：共享记录、交付草稿与增量上下文。 |
+| `tests/test_ag_recovery.py` | 六轮合成回放、断流降级、断点与权限、写入去重和样本边界。 |
+| `tests/test_ah_dialogue.py` | 询问、续答、派工、跨项目策略或撤权时的问答隔离、停止和过期检查。 |
+| `tests/test_ah2_coordination.py` | 派工冲突、消息回传、预算与签认的离线回归。 |
+| `tests/test_ah3_tasks.py` | 任务授权隔离、提问校验和重复复核的离线回归。 |
+| `tests/test_ah4_references.py` | 参考工序的原生工具、实际草稿、权限和追问短回归。 |
 | `tests/test_ah5_inputs.py` | AH-40 跨线程、跨进程、审批恢复和手工草稿回归。 |
 | `tests/test_ah5_cycles.py` | AH-42 新引用环拦截、历史环人工处理和事务回滚测试。 |
 | `tests/test_ah6_status.py` | AH-44～48 进度、签认、审批、派工、历史提示、断点保留与签认前检查的隔离测试。 |
@@ -681,12 +746,96 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `tests/test_ac15_16_schematic.py` | AC-15/16：L0/L1 草图与 L2/L3 原生复验（离线合成数据）。 |
 | `tests/test_ac18_user_flow.py` | AC-18：普通用户对话全流程回归，以脚本化模型和临时工程继续 RVP-02。 |
 | `tests/test_archify.py` | 图解按需提示、输入校验、运行时隔离、预览与导出边界、源码分析与便携包清单。 |
-| `tests/test_aa_*.py` | AA 分级求解：保证、等价、分层布局、协商布线、性能、参考、RVP-02 与集成。 |
-| `tests/test_ab_*.py` | AB 实时观察：网关传输、数据投影、视图、离线端到端与真实桥接条件测试。 |
-| `tests/test_z_*.py` | Z 工程理解：原生提取、矢量/栅格、拓扑、制造资料、焊盘与几何证据。 |
-| `tests/test_t_*.py`、`tests/test_v_*.py`、`tests/test_w_*.py`、`tests/test_x_*.py`、`tests/test_y_*.py` | T 工程决策、V/W 决策中心、X 预审、Y 按需调度各专项测试。 |
+
+### 工程决策与候选验证
+
+| 文件 | 验证对象 |
+|---|---|
+| `tests/test_t_assembly.py` | 装配高度、公差、开孔、翻转与运动路径的干涉反例。 |
+| `tests/test_t_caba.py` | 证据来源、撤回和冲突，以及行动预算、审批和会话续跑。 |
+| `tests/test_t_copper.py` | 覆铜断裂、回流路径、孤岛、窄颈和孔工艺的几何反例。 |
+| `tests/test_t_parts.py` | 手册条件与单位换算、封装几何、价格时效和库存比较。 |
+| `tests/test_t_schematic.py` | 原理图阅读顺序、锁定位置、引脚与未接脚核对及分支点。 |
+| `tests/test_t_strategy.py` | 层叠与参考面选择、布局保护、局部拆线和搜索预算。 |
+| `tests/test_v_acceptance.py` | 只读回放 R3 和 R10 归档，验证反例归属和预览成本比较。 |
+| `tests/test_v_ledger.py` | 决策会话的持久化、并发预留、暂停、重放与预算结算。 |
+| `tests/test_v_planner.py` | 按依赖、证据状态和历史成本选择待查证目标，重开已失效事项。 |
+| `tests/test_v_receipts.py` | 复核工具回执与检查条件、模型、工况及工程版本的绑定。 |
+| `tests/test_w_flow.py` | 通过桌面入口串联预览、暂停、反例发现和受约束的方案组合。 |
+| `tests/test_w_host_guards.py` | 宿主的计算预算、回执复用、检查中断与契约升级处理。 |
+| `tests/test_w_local_copper.py` | 在钻孔附近核对铜箔和跨层连接，识别局部断线与邻线干扰。 |
+| `tests/test_w_orchestrator.py` | 限定可分派动作、目标、参数与配额，核对重复目标和异常返回。 |
+| `tests/test_w_part_repair.py` | 用 PCB、网表和手册回读验证替代料的供电、封装及证据时效。 |
+| `tests/test_w_plugins.py` | 各候选插件独立生成预览，组合时保留目标、限制和冲突。 |
+| `tests/test_w_schematic.py` | 原理图只读语义分组、跨页端口、页面容量与受保护模块。 |
+
+### 工程预审与增量复核
+
+| 文件 | 验证对象 |
+|---|---|
+| `tests/test_x_design.py` | 设计约束与需求冲突、优先反问和启动依赖环的识别。 |
+| `tests/test_x_experience.py` | 经验卡的适用条件、失效模式、反馈可比性和只读回放。 |
+| `tests/test_x_power.py` | 电源回路、叠层与过孔电阻、路径压降和参考面缺口。 |
+| `tests/test_x_preflight.py` | 从桌面入口核对预审范围、风险、待确认项及放行限制。 |
+| `tests/test_x_production.py` | 热裕量、装配高度、工艺窗口和测试探针可达性。 |
+| `tests/test_x_relations.py` | 依赖闭包、缺少映射时的全量复核和不同范围间的缓存隔离。 |
+| `tests/test_y_assembly.py` | 按需安排装配、铺铜及回流检查，验证模型缺失和预算限制。 |
+| `tests/test_y_benchmark.py` | 成对基准的执行顺序、结果一致性、测量噪声与启用门槛。 |
+| `tests/test_y_cache.py` | 将缓存预览与独立全量结果比对，覆盖局部失效和中断恢复。 |
+| `tests/test_y_holdout.py` | 用独立样例复核差分对、改线、删除恢复和参考面分裂。 |
+| `tests/test_y_parts.py` | 供电来源、引脚证据及报价时效变化时的选择性重算。 |
+| `tests/test_y_project.py` | 预览与应用时校验同一项目的快照、选项、线宽与工艺限制。 |
+| `tests/test_y_routing.py` | 两种搜索引擎的间距、线宽、差分对、参考面与独立铜箔回读。 |
+| `tests/test_y_schedule.py` | 调度预算、分页续跑、影子对照和验收时重新获取证据。 |
+| `tests/test_y_schematic.py` | 多页原理图局部重排、全量回退和未改页面的引脚回读。 |
+| `tests/test_y_sheets.py` | 归档工程的图页局部编辑范围、位置锁、线段保护及变更回放。 |
+| `tests/test_y_strategy.py` | 单轮策略的几何差异、变更失效、预算隔离和独立回放。 |
+| `tests/test_y_strategy_matrix.py` | 在相同计算总量下重放 6 × 4 组布线障碍对照实验。 |
+| `tests/test_y_study.py` | 工况扫描的边界与内部反例、断点恢复和 R10 归档复核。 |
+
+### 工程理解与制造资料
+
+| 文件 | 验证对象 |
+|---|---|
+| `tests/z_fab_fixture.py` | 在临时目录生成双面板、钻孔、飞针和物料表，供制造资料测试共用。 |
+| `tests/test_z_fabrication.py` | 制造附件与板版本、逐脚意图、光绘图层和电测点的匹配。 |
+| `tests/test_z_geometry.py` | 双面器件的旋转、翻转、孔位、丝印和坐标单位转换。 |
+| `tests/test_z_geometry_evidence.py` | 分层间距规则、线宽、矩阵选择与独立铺铜证据。 |
+| `tests/test_z_native.py` | 立创单文件和文件夹工程的版本、库、符号与图页归属。 |
+| `tests/test_z_native_kicad.py` | 只读解析 KiCad 单板与单图页，处理缺网、歧义和端点冲突。 |
+| `tests/test_z_raster.py` | 位图解码、裁剪范围、依赖缺失、损坏输入和资源上限。 |
+| `tests/test_z_topo_schematic.py` | 原理图结构检查的兼容行为、异常记录隔离和诊断上限。 |
+| `tests/test_z_topology.py` | 交叉与分支、连接点、端口和标签作用域对网络连通的影响。 |
+| `tests/test_z_understanding.py` | 工程理解的读取权限、缓存隔离、来源变化和多种证据的冲突。 |
+| `tests/test_z_vector.py` | SVG 变换、复用图形、文本、连接点和引脚标签的识别。 |
+| `tests/test_z_vector_pdf.py` | PDF 多页旋转、曲线、虚线和文字提取，覆盖解析失败和资源限制。 |
+| `tests/test_z_vias.py` | 核对不同格式的过孔候选与孔径，防止仅凭钻孔判定电气连接。 |
+
+### 分级求解与实时观察
+
+| 文件 | 验证对象 |
+|---|---|
+| `tests/test_aa_assurance.py` | 独立整板审查、受保护铜箔、锁定器件和工程快照完整性。 |
+| `tests/test_aa_equivalence.py` | 通过引脚、姿态、焊盘和既有铜箔判断器件交换是否等价。 |
+| `tests/test_aa_hierarchical.py` | 分组布局、固定器件、联合位置调整和试布线反馈。 |
+| `tests/test_aa_horizon.py` | 多步前瞻调度的依赖、覆盖率、剪枝与分数预算。 |
+| `tests/test_aa_integration.py` | 公开求解入口的档位、预算、独立复核失败和超时处理。 |
+| `tests/test_aa_negotiation.py` | 多端树、局部拆线重布、冲突协商、差分对和失败回滚。 |
+| `tests/test_aa_performance.py` | 统计预览复用时实际执行的几何编码与依赖计算次数。 |
+| `tests/test_aa_references.py` | 参考拓扑跨位号和网络名称的匹配、歧义拒绝及只读迁移。 |
+| `tests/test_aa_rvp02.py` | RVP-02 的采样电压、接线、跨页和供电故障反例与修复。 |
+| `tests/test_ab_data.py` | 观察结果中的 PCB、原理图、DRC 数据投影及不完整结果处理。 |
+| `tests/test_ab_gateway.py` | 在内存中验证本地网关握手、连接参数、只读操作与返回格式。 |
+| `tests/test_ab_live.py` | 桌面观察的授权、停止、文档切换、版本比对和双通道交接。 |
+| `tests/test_ab_view.py` | 内嵌图像重编码、裁剪、元数据清理及图像大小限制。 |
+
+### 工程与引擎通用回归
+
+| 文件 | 验证对象 |
+|---|---|
 | `tests/test_stages.py` | 工序模板、增删改移、回收站与默认能力。 |
-| `tests/test_schematic_generation.py`、`tests/test_g_design.py` | 原生原理图生成与设计服务测试。 |
+| `tests/test_schematic_generation.py` | 原生图页生成、未接线或歧义输入拒绝、网表回读与来源变更后的失效处理。 |
+| `tests/test_g_design.py` | 工程设计服务的默认板选择、电源与引脚检查、原生验收和下游状态更新。 |
 | `tests/test_acceptance.py` | 需求到判据的覆盖、上下限、测量数据和来源追溯。 |
 | `tests/test_adapters.py` | 协议转换、缓存用量、截断回复和回退处理。 |
 | `tests/test_agent_eval.py` | 离线评分、模型缺失时的阻断，以及从修改建议到复验的证据交接。 |
@@ -777,7 +926,11 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `examples/breath555/pins.enet.json` | 从样板导出网表提取的引脚记录。 |
 | `examples/breath555/pcb-drc-fail.json` | 旧版单条间距违规反例。 |
 | `examples/breath555/pcb-drc-pass.json` | 零违规正例。 |
-| `examples/buck-boost-ports/` | 合成接口网表、模块声明及换件复核依赖，仅用于离线测试。 |
+| `examples/buck-boost-ports/board.enet.json` | 离线升降压接口样例的器件、物理引脚和网络连接。 |
+| `examples/buck-boost-ports/system.json` | 声明示例的功能模块、驱动端、负载端及允许电压范围。 |
+| `examples/buck-boost-ports/reviews.json` | 指定换料后要复核的器件、网络、工序和前后依赖。 |
+| `examples/native-divider/design.json` | 为原生原理图示例声明分压电阻的候选料号、端口、模块和接线。 |
+| `examples/native-divider/intent.json` | 单独列明四个电阻的逐引脚目标网络，供原生图纸回读比对。 |
 | `docs/fab/breath555-bom.tsv` | 文档留存的呼吸灯物料清单，使用前核对工程版本。 |
 | `docs/fab/breath555-gerber.zip` | 文档留存的呼吸灯制造图层归档。 |
 | `docs/fab/breath555-pnp.xlsx` | 文档留存的呼吸灯贴片坐标表。 |
@@ -786,6 +939,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/proofs/cli-smoke.md` | 官方 CLI 能力探测记录。 |
 | `docs/proofs/eda-cli-write-path.md` | 原理图和 PCB 写入验证。 |
 | `docs/proofs/netlist-and-bom-check.md` | 网表、物料与设计复核过程。 |
+| `docs/proofs/T-external.json` | T 系列原生软件外部复验的脱敏回执，含副本摘要、检查结果和制造阻断状态。 |
 | `docs/proofs/m4-report.png` | 早期报告界面截图。 |
 | `docs/proofs/r6-workspace.png` | 三栏工作台原型截图。 |
 | `docs/proofs/wall-glass.png` | 玻璃主题预览。 |
@@ -810,14 +964,25 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/Q-AUTOMATION.md` | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | `docs/AGENT-ROADMAP.md` | 从派工到验收的改进建议、实施顺序和回归场景。 |
 | `docs/AC-WORKFLOW.md` | AC-01–AC-18 从对话到工程交付：安全选项、续跑、共享草稿、调度、检索、分级草图、普通用户全流程与隔离检查。 |
+| `docs/AD-RVP02.md` | RVP-02 从零对话复测，记录审批、工序交接、器件证据和图纸版本问题的根因与修复。 |
 | `docs/ARCHIFY.md` | 本地图解与源码分析：对话卡片、CLI 用法、分析范围、预览与导出的证据边界。 |
 | `docs/AA-SOLVER.md` | AA 分级 PCB 求解：档位、求解器注册、拓扑建议、独立回放与边界。 |
 | `docs/AB-GATEWAY.md` | AB 实时 EDA 观察：本机 Gateway V2 连接、只读快照、视图与交叉核对。 |
 | `docs/RVP-02.md` | RVP-02 离线故障实验，不是生产设计或发布门槛。 |
-| `docs/T-CABA.md`、`docs/T-PARTS.md`、`docs/T-SCHEMATIC.md`、`docs/T-COPPER.md`、`docs/T-ASSEMBLY.md`、`docs/T-STRATEGY.md`、`docs/T-EXTERNAL.md` | T 系列待决定面板、器件、原理图、铺铜、装配、策略与外部验收说明。 |
-| `docs/VW-CABA.md`、`docs/VW-ACCEPTANCE.md` | V/W 决策中心操作、验收边界与回放命令。 |
+| `docs/T-CABA.md` | 说明如何根据证据、权限和预算决定下一项工程检查。 |
+| `docs/T-PARTS.md` | 演示离线选料、封装比对和整单成本比较。 |
+| `docs/T-SCHEMATIC.md` | 记录原生原理图的布局、分支点与落盘回读检查。 |
+| `docs/T-COPPER.md` | 说明如何只读检查覆铜、回流路径和孔工艺。 |
+| `docs/T-ASSEMBLY.md` | 介绍装配包络、运动路径和三维干涉复核。 |
+| `docs/T-STRATEGY.md` | 说明层叠选择、布局约束及局部布线策略的离线比较。 |
+| `docs/T-EXTERNAL.md` | 汇总原生编辑器外部复验步骤、反例和制造验收限制。 |
+| `docs/VW-CABA.md` | 介绍决策中心的查证、修复、预览和会话操作。 |
+| `docs/VW-ACCEPTANCE.md` | 记录 V/W 工程回放、预览成本测量与验收边界。 |
 | `docs/X-PREFLIGHT.md` | X 工程预审：风险、优先反问与证据缺口。 |
-| `docs/Y-PLAN.md`、`docs/Y-PROPOSAL.md`、`docs/Y-REFERENCES.md`、`docs/Y-ACCEPTANCE.md` | Y 按需调度与增量复核的计划、提案、参考和验收记录。 |
+| `docs/Y-PLAN.md` | 列出 Y 系列的实施顺序、检查范围与验收目标。 |
+| `docs/Y-PROPOSAL.md` | 保留按需调度的实施前提案、基线和对照实验设计。 |
+| `docs/Y-REFERENCES.md` | 核对调度研究所引用的文献和参考项目及其适用限制。 |
+| `docs/Y-ACCEPTANCE.md` | 记录按需调度、增量复核和分级求解的实测结果及默认启用条件。 |
 | `docs/Z-UNDERSTANDING.md` | Z 工程理解：多来源只读解析、对照范围与证据边界。 |
 | `docs/LITZ.md` | Litz 固件仿真接入提案，含 ESP32-C3 改线实验、接口差异与复跑步骤。 |
 | `docs/ARCHITECTURE-BASELINE.md` | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
@@ -835,22 +1000,156 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `examples/breath555/r3.topology.json` | R3 拓扑分析使用的来源、供电电压与器件参数。 |
 | `examples/schematic-v1.esch2` | 离线原理图结构评测的基础图页。 |
 
+## 项目目录
+
+按项目查看 [MP4 播放器与 FM 收音机](#四层-mp4-播放器与-fm-收音机)、[逆变器预研工程](#逆变器预研工程)或[呼吸灯 R3](#呼吸灯-r3-工程与评审资料)。下面只列随仓库保存的工程文件。各项目的工序编号以当时记录为准，模拟签认和软件复核均不代表实物验收。
+
+| 文件 | 用途 |
+|---|---|
+| `projects/README.md` | 三个硬件项目的版本、评审状态与入口，区分 R1 原板和 AJ 自动布线候选。 |
+
 ## 四层 MP4 播放器与 FM 收音机
 
-从 [MP4-FM-R1](../projects/MP4-FM-R1/README.md) 进入。下列路径均相对于项目目录，完整文件名及摘要在 [files.sha256](../projects/MP4-FM-R1/verification/files.sha256)。工程与软件已保存，首件仍未实测。
+从 [MP4-FM-R1](../projects/MP4-FM-R1/README.md) 进入，文件摘要见 [files.sha256](../projects/MP4-FM-R1/verification/files.sha256)。`board/` 保存 R1 四层布线板，`engineering/` 保存同步空板。[AJ 候选](AJ-AUTOBOARD.md)使用同步空板另行计算，独立交付。
 
-| 路径 | 用途 |
+[工程与原理图](#r1-工程与原理图) · [查看与制造资料](#r1-查看与制造资料) · [软件与仿真](#r1-软件与仿真) · [复核与记录](#r1-复核与记录)
+
+| 文件 | 用途 |
 |---|---|
-| `engineering-log.md`、`verification/model-runs.*` | 按工序记录问题、根因、修法及脱敏调用计数。 |
-| `refs/refs.md`、`spec.md`、`arch.md`、`power.md` | 调研、指标、架构及电源假设。 |
-| `design.json`、`connections.txt`、`engineering-intent.json` | 原理图输入、分组接线与独立逐脚核对依据。 |
-| `native-schematic.json`、`engineering/` | 原理图工序的原生基线和同步板。 |
-| `board/board.eprj3`、`board/pcb/PCB1.epcb2` | 正式布线工程与四层板。完整工程需保留相邻的原理图目录。 |
-| `placement.json`、`routing.md`、`pcb-drc.json`、`dfm.md` | 版图与去耦、走线与回流、原生电气检查和工艺约束。 |
-| `fab-manifest.json`、`fab/`、`reviews/` | 制造清单、13 份评审附件和 8 份研发演练的模拟签认。 |
-| `docs/` | 原理图 PDF、离线查板、四层重绘和播放界面示例。 |
-| `software/`、`media/`、`simulation/` | 播放器、台架条件控制、自制标记样片、两个无源 AC 模型。 |
-| `checks/`、`verification/`、`first-article.md`、`review.md` | 离线复核、逐网线长、模拟与台架记录、首件计划和复盘草案。 |
+| `projects/MP4-FM-R1/README.md` | 项目总览、四层板阅读方法、样机使用条件和未完成的实物验证。 |
+| `projects/MP4-FM-R1/.gitattributes` | 保持工程、原生报表与光绘数据的原始字节和行尾，避免快照摘要变化。 |
+| `projects/MP4-FM-R1/.gitignore` | 排除可在本地重建的十分钟台架视频，保留五秒测试片。 |
+| `projects/MP4-FM-R1/engineering-log.md` | 按工序记录设计决策、错误原因、修订和复核过程。 |
+| `projects/MP4-FM-R1/refs/refs.md` | 参考设计与器件资料的来源、适用条件及调研交接。 |
+| `projects/MP4-FM-R1/spec.md` | 播放与收音模式、接口、性能目标及验收要求。 |
+| `projects/MP4-FM-R1/arch.md` | 核心板、显示、音频、收音与按键的功能分工及信号路径。 |
+| `projects/MP4-FM-R1/power.md` | 供电分支、负载假设、功耗和余量估算。 |
+| `projects/MP4-FM-R1/connections.txt` | 按模块和器件列出的引脚网络顺序，供构建设计输入。 |
+| `projects/MP4-FM-R1/design.json` | 候选料号、模块与实例定义，作为原生原理图生成输入。 |
+| `projects/MP4-FM-R1/engineering-intent.json` | 独立逐脚接线目标，供导出网表逐项比对。 |
+| `projects/MP4-FM-R1/native-schematic.json` | 原生图纸和同步板的版本清单，指向 engineering 下的基线。 |
+| `projects/MP4-FM-R1/placement.json` | 板上元件的位置和去耦距离检查约束。 |
+| `projects/MP4-FM-R1/routing.md` | 四层网络分配、走线、回流路径及复核依据。 |
+| `projects/MP4-FM-R1/pcb-drc.json` | 对应 R1 布线板的原生设计规则检查结果。 |
+| `projects/MP4-FM-R1/dfm.md` | 四层板工艺、装配与板厂待确认事项。 |
+| `projects/MP4-FM-R1/fab-manifest.json` | 核对制造评审附件和对应板版本的清单。 |
+| `projects/MP4-FM-R1/first-article.md` | 首件测试规程与预留记录，尚无实物测量。 |
+| `projects/MP4-FM-R1/review.md` | 研发复盘草案，保留首件测试前的待核实事项。 |
+
+### R1 工程与原理图
+
+| 文件 | 用途 |
+|---|---|
+| `projects/MP4-FM-R1/board/board.eprj3` | R1 布线版的立创工程入口，打开时保留同目录的原理图和 PCB。 |
+| `projects/MP4-FM-R1/board/pcb/PCB1.epcb2` | R1 正式评审板，四层、309 段走线，配合本项目的光绘和 DRC 记录检查。 |
+| `projects/MP4-FM-R1/board/sch/Schematic1/P5.esch2` | R1 布线版第 1 页，PCM5102A 音频解码与输出滤波。 |
+| `projects/MP4-FM-R1/board/sch/Schematic1/P5_2.esch2` | R1 布线版第 2 页，V5 输入及 V33、V30 稳压电路。 |
+| `projects/MP4-FM-R1/board/sch/Schematic1/P5_3.esch2` | R1 布线版第 3 页，FM 收音、晶振和天线接口。 |
+| `projects/MP4-FM-R1/board/sch/Schematic1/P5_4.esch2` | R1 布线版第 4 页，核心板、显示接口及按键。 |
+| `projects/MP4-FM-R1/board/sch/Schematic1/P5_5.esch2` | R1 布线版第 5 页，音源切换与线路输出保护。 |
+| `projects/MP4-FM-R1/board/sch/Schematic1/Schematic1.ecfg` | R1 布线版的图集配置，记录原理图与板的关联。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/G-9ba5b73babb742d9.eprj3` | R1 同步基线的立创工程入口，打开时保留同目录的原理图和 PCB。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/pcb/PCB1.epcb2` | 原理图同步后的双层空板，尚无走线，是 AJ 四层布线回放的输入。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/sch/Schematic1/P5.esch2` | R1 同步基线第 1 页，PCM5102A 音频解码与输出滤波。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_2.esch2` | R1 同步基线第 2 页，V5 输入及 V33、V30 稳压电路。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_3.esch2` | R1 同步基线第 3 页，FM 收音、晶振和天线接口。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_4.esch2` | R1 同步基线第 4 页，核心板、显示接口及按键。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/sch/Schematic1/P5_5.esch2` | R1 同步基线第 5 页，音源切换与线路输出保护。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/sch/Schematic1/Schematic1.ecfg` | R1 同步基线的图集配置，记录原理图与板的关联。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/actual.json` | 从原生工程导出的器件和逐脚网络，用来与独立意图比对。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/parts.csv` | 位号对应的厂商料号、供应商编码、封装和焊盘库名称。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/physical-ir.json` | 原生图页中的物理器件、引脚和网络记录，供独立回读检查。 |
+| `projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/report.json` | 原生原理图的器件库、图页、DRC 和重开检查记录。 |
+
+### R1 查看与制造资料
+
+| 文件 | 用途 |
+|---|---|
+| `projects/MP4-FM-R1/docs/MP4-FM-R1-schematic.pdf` | 供离线阅读和按图页定位的五页原理图。 |
+| `projects/MP4-FM-R1/docs/board.html` | 离线查板入口，支持切换铜层、查位号和跳转原理图。 |
+| `projects/MP4-FM-R1/docs/board.css` | 查板页的工具栏、板图、定位结果与响应式布局。 |
+| `projects/MP4-FM-R1/docs/board.js` | 控制图层切换、缩放、图面选点和焊盘或网络查找。 |
+| `projects/MP4-FM-R1/docs/board-data.js` | 查板页读取的器件、焊盘、网络、坐标和图页索引。 |
+| `projects/MP4-FM-R1/docs/PCB-GTL.png` | 顶层重绘图，显示器件、顶层走线和标识。 |
+| `projects/MP4-FM-R1/docs/PCB-G1.png` | 第二层地参考平面的光绘重建图。 |
+| `projects/MP4-FM-R1/docs/PCB-G2.png` | 第三层 V33、V30 分区与 V5 走线重建图。 |
+| `projects/MP4-FM-R1/docs/PCB-GBL.png` | 从焊接面观察的底层镜像图，定位读数仍用顶视坐标。 |
+| `projects/MP4-FM-R1/docs/playback.png` | 使用模拟屏幕和按键的桌面播放界面预演图。 |
+| `projects/MP4-FM-R1/fab/README.md` | 制造评审材料的坐标、工艺、重复表格和交接限制。 |
+| `projects/MP4-FM-R1/fab/MP4-FM-R1-Gerber.zip` | 立创专业版导出的原始光绘与钻孔归档，仅供评审。 |
+| `projects/MP4-FM-R1/fab/MP4-FM-R1.356a` | IPC-D-356A 电测网表，供焊盘归属与铜箔连通复核。 |
+| `projects/MP4-FM-R1/fab/BOM.csv` | 按料号汇总的全板物料清单，含 67 个位号。 |
+| `projects/MP4-FM-R1/fab/CPL.csv` | 全板器件的中心坐标与角度，包含通孔件。 |
+| `projects/MP4-FM-R1/fab/SMT.csv` | 从全板分出的 62 个贴片器件装配记录。 |
+| `projects/MP4-FM-R1/fab/THT.csv` | 从全板分出的 5 个插件装配记录。 |
+| `projects/MP4-FM-R1/fab/externals.csv` | 核心板、屏、天线及线材等另备件清单。 |
+| `projects/MP4-FM-R1/fab/copper-check.json` | 重建铜区、孔、网络、阻焊和钢网后的检查结果。 |
+| `projects/MP4-FM-R1/fab/native/BOM.tsv` | 原生导出的 UTF-16 制表符分隔物料表。 |
+| `projects/MP4-FM-R1/fab/native/CPL.tsv` | 原生导出的 UTF-16 制表符分隔坐标表。 |
+| `projects/MP4-FM-R1/fab/native/board-info.txt` | 原生编辑器导出的板级统计原文。 |
+| `projects/MP4-FM-R1/fab/native/checks.json` | 原生导出摘要和重开工程后的检查记录。 |
+
+### R1 软件与仿真
+
+| 文件 | 用途 |
+|---|---|
+| `projects/MP4-FM-R1/software/README.md` | 播放器安装、桌面验证、接线和收音干扰对照步骤。 |
+| `projects/MP4-FM-R1/software/requirements.txt` | 播放器和桌面验证脚本使用的 Python 依赖。 |
+| `projects/MP4-FM-R1/software/player.py` | 连接实物时的树莓派播放器入口，枚举媒体并启动主循环。 |
+| `projects/MP4-FM-R1/software/controls.py` | 处理实体键和模式切换，等待用户确认机械音源开关位置。 |
+| `projects/MP4-FM-R1/software/media.py` | 校验本地媒体格式，按统一时间基准读取音频块和视频帧。 |
+| `projects/MP4-FM-R1/software/playback.py` | 以音频进度为基准调度画面，处理同步和跳帧。 |
+| `projects/MP4-FM-R1/software/alsa_out.py` | 对接指定的 ALSA PCM 设备，提供非阻塞音频输出。 |
+| `projects/MP4-FM-R1/software/panel.py` | 绘制横屏界面，转换 RGB565 像素并刷新播放区域。 |
+| `projects/MP4-FM-R1/software/radio.py` | 通过 I²C 访问 RDA5807M，处理频率步进、调谐和接收状态。 |
+| `projects/MP4-FM-R1/software/host_demo.py` | 在电脑端用模拟外设演示真实应用的按键和界面流程。 |
+| `projects/MP4-FM-R1/software/host_play.py` | 在主机上运行实际解码与播放调度，用模拟音频和屏幕输出测量时序。 |
+| `projects/MP4-FM-R1/software/make_clip.py` | 生成带画面标记与音频脉冲的同步测试视频。 |
+| `projects/MP4-FM-R1/software/inspect_clip.py` | 解码测试片，核对画面标记、声道和音频脉冲时刻。 |
+| `projects/MP4-FM-R1/software/test_player.py` | 在无硬件条件下测试收音、按键互锁、显示、媒体和音频故障处理。 |
+| `projects/MP4-FM-R1/media/markers-5s.mp4` | 随库保存的五秒音画同步标记样片。 |
+| `projects/MP4-FM-R1/simulation/README.md` | 解释两个无源小信号模型、复算命令与适用条件。 |
+| `projects/MP4-FM-R1/simulation/antenna.cir` | FM 天线支路的小信号模型，用于观察寄生电容影响。 |
+| `projects/MP4-FM-R1/simulation/lineout.cir` | 线路输出支路的小信号模型，用于评估滤波响应。 |
+| `projects/MP4-FM-R1/simulation/verify.py` | 重跑两项交流分析，按独立传递函数核对结果。 |
+| `projects/MP4-FM-R1/simulation/results.json` | 保存两项无源网络分析的计算结果，供重复运行时核对。 |
+
+### R1 复核与记录
+
+| 文件 | 用途 |
+|---|---|
+| `projects/MP4-FM-R1/checks/requirements.txt` | 工程快照、几何和图层复核所需的 Python 依赖。 |
+| `projects/MP4-FM-R1/checks/verify_project.py` | 离线核对文件摘要、原理图、PCB、物料、制造资料和模拟签认版本。 |
+| `projects/MP4-FM-R1/checks/test_snapshot.py` | 用临时副本和内存反例检查快照与走线验证能否发现不一致。 |
+| `projects/MP4-FM-R1/checks/fabrication.json` | 指向光绘、BOM、坐标表和板文件，并绑定 PCB 与接线意图摘要。 |
+| `projects/MP4-FM-R1/checks/plot_reader.py` | 解析该版立创 Gerber 和 Excellon 所用的图元、轮廓与孔。 |
+| `projects/MP4-FM-R1/checks/check_copper.py` | 根据光绘和钻孔独立重建连通区域，并按电测网表复核。 |
+| `projects/MP4-FM-R1/checks/check_routes.py` | 对照光绘检查原生走线、焊盘和过孔，汇总逐网平面长度。 |
+| `projects/MP4-FM-R1/checks/render_layers.py` | 从原始光绘重绘四层板图，默认在内存中逐像素对照已有图片。 |
+| `projects/MP4-FM-R1/checks/board_index.py` | 按已保存的板坐标、BOM 和原理图页生成离线查板索引。 |
+| `projects/MP4-FM-R1/checks/bench_metrics.py` | 比较同一连续十分钟台架记录中的画面、光沿和音频时刻。 |
+| `projects/MP4-FM-R1/checks/test_bench_metrics.py` | 用合成数据验证台架指标计算及异常输入处理。 |
+| `projects/MP4-FM-R1/reviews/P0.json` | 调研与需求规格联合模拟签认，记录两份输入的摘要。 |
+| `projects/MP4-FM-R1/reviews/P2.json` | 架构方案的模拟签认与上游版本。 |
+| `projects/MP4-FM-R1/reviews/P3.json` | 电源树和预算的模拟签认记录。 |
+| `projects/MP4-FM-R1/reviews/P5.json` | 器件清单与封装的模拟签认记录。 |
+| `projects/MP4-FM-R1/reviews/P6.json` | 布局与去耦距离的模拟签认记录。 |
+| `projects/MP4-FM-R1/reviews/P7.json` | 走线与回流复核的模拟签认记录。 |
+| `projects/MP4-FM-R1/reviews/P9.json` | 可制造性评审的模拟签认记录。 |
+| `projects/MP4-FM-R1/reviews/P10.json` | 制造文件清单的模拟签认记录，不授权下单。 |
+| `projects/MP4-FM-R1/verification/README.md` | 说明文件核验、台架采集格式和仍待实测的项目。 |
+| `projects/MP4-FM-R1/verification/files.sha256` | R1 快照的逐文件摘要清单，清单自身不参与计算。 |
+| `projects/MP4-FM-R1/verification/engineering-progress.json` | 记录工序进度、下一项首件检查和复盘缺口。 |
+| `projects/MP4-FM-R1/verification/model-runs.json` | 模型调用与工序统计的脱敏结构化记录。 |
+| `projects/MP4-FM-R1/verification/model-runs.md` | 说明模型参与的步骤、调用口径和统计范围。 |
+| `projects/MP4-FM-R1/verification/sources.json` | 关键器件和设计资料的来源索引。 |
+| `projects/MP4-FM-R1/verification/components.md` | 关键器件、装配方向及选型限制的复核笔记。 |
+| `projects/MP4-FM-R1/verification/purchase-plan.csv` | 按单台样机整理的备料计划，不含外部配件。 |
+| `projects/MP4-FM-R1/verification/routes.csv` | 按网络登记走线长度和分层数据。 |
+| `projects/MP4-FM-R1/verification/spi-budget.json` | 不同 SPI 时钟下的模拟传输时间与跳帧对比。 |
+| `projects/MP4-FM-R1/verification/host-decode.json` | 十分钟标记片的文件解码、像素与音频脉冲验证结果。 |
+| `projects/MP4-FM-R1/verification/host-10min.json` | 主机计时播放十分钟的调度记录，外设输出为模拟。 |
+| `projects/MP4-FM-R1/verification/bench-template.csv` | 留给首件的 28 项台架测量空表。 |
 
 ## 逆变器示例与需求评审稿
 
@@ -867,6 +1166,227 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `examples/inverter48-cn/design-basis.json` | 设计依据、用户目标、建议工况和验证状态。 |
 | `examples/inverter48-cn/test-matrix.csv` | 分工况列出的测试项目和判定要求。 |
 
+## 逆变器预研工程
+
+[INV48-CN](../projects/INV48-CN/README.md) 保存从早期仿真到 R10 主板的预研资料。打开工程时先核对目录，多个副本沿用相同的工程名和图页名。**整机未验证，禁止据此投板、上电或并网。**
+
+[逻辑草案与派工](#逆变器逻辑草案与派工) · [仿真](#逆变器历史仿真) · [R9 原理图](#逆变器-r9-原理图) · [R9 布局](#逆变器-r9-布局与复核) · [R10 布线](#逆变器-r10-布线与控制模型) · [第五版](#逆变器-r10-第五版布线) · [第六版](#逆变器-r10-第六版布线)
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/README.md` | 汇总各轮设计假设、主板状态、评审记录和整机验证缺口。 |
+| `projects/INV48-CN/.gitattributes` | 保留工程证据的字节和换行方式，防止跨平台检出改变摘要。 |
+| `projects/INV48-CN/verify_snapshot.py` | 离线核对公开的 46 份快照文件、板与报告版本及制造阻断状态。 |
+| `projects/INV48-CN/workbench.txt` | 工作台需求输入，保留原始目标和建议参数。 |
+| `projects/INV48-CN/requirements.json` | 从需求中拆出的结构化指标及来源记录。 |
+| `projects/INV48-CN/acceptance.json` | 与需求版本关联的验收条件和待确认问题。 |
+| `projects/INV48-CN/design-basis.json` | 设计依据、假设工况与尚未确认的限制。 |
+| `projects/INV48-CN/spec.md` | 当前规格，记录输入范围、输出目标和整流负载要求。 |
+| `projects/INV48-CN/arch.md` | 架构草案，划分隔离升压、逆变、采样和保护模块。 |
+| `projects/INV48-CN/power.md` | 供电路径、效率目标和分项损耗预算。 |
+| `projects/INV48-CN/test-matrix.csv` | 早期阻性负载假设下的分工况测试空表。 |
+| `projects/INV48-CN/test-matrix-rectifier.csv` | 针对后续整流负载要求修订的测试矩阵。 |
+| `projects/INV48-CN/planning/execution_plan.json` | 按工序组织的任务、依赖关系和预期交付物。 |
+| `projects/INV48-CN/planning/power_budget.json` | 按效率目标计算的输入功率上限和允许总损耗。 |
+| `projects/INV48-CN/refs/refs.md` | 对照参考设计的适用范围、证据缺口和复用限制。 |
+| `projects/INV48-CN/refs/initial.json` | 首轮检索词、候选记录及警告。 |
+| `projects/INV48-CN/refs/initial-comparison.json` | 首轮参考筛选、比较结果和证据缺口。 |
+| `projects/INV48-CN/refs/broad.json` | 放宽检索条件后的候选与来源。 |
+| `projects/INV48-CN/refs/broad-comparison.json` | 扩展候选的比较、入围情况和未满足条件。 |
+| `projects/INV48-CN/refs/tiduay6e.json` | 针对 TI TIDUAY6E 的检索结果与来源记录。 |
+| `projects/INV48-CN/refs/tidub21d.json` | 针对 TI TIDUB21D 的检索结果与来源记录。 |
+
+### 逆变器逻辑草案与派工
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/R8.md` | R8 整流负载设计、损耗估算与数值验证边界。 |
+| `projects/INV48-CN/P5.png` | 早期单页逻辑原理图的高清预览，图中仍有功能符号。 |
+| `projects/INV48-CN/intent.json` | R8 逻辑网表的独立逐脚连接目标。 |
+| `projects/INV48-CN/schematic-parts.json` | 逻辑符号、引脚和预定位置，供原理图绘制使用。 |
+| `projects/INV48-CN/schematic-source.json` | 记录逻辑工程入口、图页、导出网表路径和数量统计。 |
+| `projects/INV48-CN/schematic.net` | 修订后从原生逻辑图导出的网表。 |
+| `projects/INV48-CN/engineering/P5-d16755e914c1482f/P5-d16755e914c1482f.eprj3` | R8 逻辑工程入口，器件尚缺实体封装。 |
+| `projects/INV48-CN/engineering/P5-d16755e914c1482f/sch/Schematic1/P5.esch2` | 早期逻辑图页，记录桥臂、栅极和外部功能块接线。 |
+| `projects/INV48-CN/engineering/P5-d16755e914c1482f/export.net` | 逻辑工程内保存的原生网表导出副本。 |
+| `projects/INV48-CN/engineering/P5-d16755e914c1482f/generation.json` | 生成该逻辑图和回读网表的过程记录。 |
+| `projects/INV48-CN/dispatch/README.md` | 对照主代理派单、工序交付、纠错与当时的检查状态。 |
+| `projects/INV48-CN/dispatch/P1.md` | 需求与验收矩阵的工序交付及复核意见。 |
+| `projects/INV48-CN/dispatch/P2.md` | 参考设计选择和可复用范围的工序记录。 |
+| `projects/INV48-CN/dispatch/P3.md` | 隔离架构、异常联锁和接口约束的工序记录。 |
+| `projects/INV48-CN/dispatch/P4.md` | 电源树、负载和效率预算的工序记录。 |
+| `projects/INV48-CN/dispatch/P5.md` | 逻辑原理图生成前的接口草案和复核意见。 |
+| `projects/INV48-CN/dispatch/P5-first-check.json` | 首版逐脚检查发现的四处回流连接差异。 |
+| `projects/INV48-CN/dispatch/P6.md` | 器件和封装待核实事项及布局前置条件。 |
+| `projects/INV48-CN/dispatch/P6-pins.csv` | 从原生逻辑图网表整理的逐引脚清单。 |
+| `projects/INV48-CN/dispatch/receipts.json` | 早期主代理派工与工序交付回执。 |
+| `projects/INV48-CN/dispatch/receipts-P5.json` | P5 绘图、返工和复核相关的派工回执。 |
+
+### 逆变器历史仿真
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/studies/audit_dispatch.py` | 只读回放预研派工与 R8 数值证据，完整复查需要本机工序数据。 |
+| `projects/INV48-CN/studies/render_p5.py` | 从保存的立创原理图几何记录绘制 P5 预览。 |
+| `projects/INV48-CN/studies/bridge-r1.json` | R1 阻性负载模型输入，滤波参数为 10 mH 与 0.47 µF。 |
+| `projects/INV48-CN/studies/bridge-r1.report.json` | R1 工况扫描与未收敛点的检查报告。 |
+| `projects/INV48-CN/studies/r1-counterexample.json` | R1 延长计算后仍交替波动的电压记录。 |
+| `projects/INV48-CN/studies/bridge-r2.json` | R2 模型输入，将滤波电感改为 15 mH。 |
+| `projects/INV48-CN/studies/bridge-r2.report.json` | R2 在不同母线和负载下的稳态检查报告。 |
+| `projects/INV48-CN/studies/bridge-r3.json` | R3 模型输入，采用 10 mH 与 0.33 µF 并延长观察周期。 |
+| `projects/INV48-CN/studies/bridge-r3.report.json` | R3 工况结果和稳态窗口的检查报告。 |
+| `projects/INV48-CN/studies/bridge-r4.json` | R4 模型输入，采用 18 mH 与 0.33 µF。 |
+| `projects/INV48-CN/studies/bridge-r4.report.json` | R4 阻性基线检查报告，供后续工况对照。 |
+| `projects/INV48-CN/studies/harmonics.py` | 计算不同模型下输出波形的谐波分量。 |
+| `projects/INV48-CN/studies/harmonics-r3.json` | R3 各工况的谐波计算结果。 |
+| `projects/INV48-CN/studies/harmonics-r4.json` | R4 各工况的谐波计算结果。 |
+| `projects/INV48-CN/studies/corners.py` | 扫描电感、电容偏差与工况组合，复算 60 个容差点。 |
+| `projects/INV48-CN/studies/r4-extended-corners.json` | R4 扩展容差组合的扫描结果。 |
+| `projects/INV48-CN/studies/r4-sensitivity.json` | R4 参数敏感度和周期变化记录。 |
+| `projects/INV48-CN/studies/r5.py` | 复算长时间窗口、开关与控制因素、储能和损耗敏感度。 |
+| `projects/INV48-CN/studies/r5-long-window.json` | R5 将 60 个阻性基线工况延长至 80 周期后的结果。 |
+| `projects/INV48-CN/studies/r5-factors.json` | 对出现波动的四个工况切换控制与开关假设的对照结果。 |
+| `projects/INV48-CN/studies/r5-energy.json` | R5 能量波动、母线储能和纹波预算。 |
+| `projects/INV48-CN/studies/r5-loss.json` | R5 导通、开关及辅助供电损耗的敏感度对照。 |
+| `projects/INV48-CN/studies/rectifier.c` | 非线性整流负载和储能元件的离线数值积分核心。 |
+| `projects/INV48-CN/studies/rectifier.py` | 组织整流负载工况、参数筛查和扩展扫描，调用 C 计算模型。 |
+| `projects/INV48-CN/studies/r6-rectifier.json` | R6 从阻性负载切换至整流负载后的失真与工作点记录。 |
+| `projects/INV48-CN/studies/r7-screen.json` | R7 首轮 36 组参数的筛选结果。 |
+| `projects/INV48-CN/studies/r7-expanded.json` | R7 对两组候选分别进行扩展工况扫描的结果。 |
+| `projects/INV48-CN/studies/r8-balance.json` | R8 在 117 个工况下平衡损耗、失真与电流的记录。 |
+
+### 逆变器 R9 原理图
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/design.json` | 实体主板的器件候选、引脚定义与网络输入。 |
+| `projects/INV48-CN/engineering-intent.json` | 独立的实体主板逐脚意图，用于核对四页原理图。 |
+| `projects/INV48-CN/native-schematic.json` | 关联 R9 原生工程、图页与导出物版本的清单。 |
+| `projects/INV48-CN/checks/voltage.json` | 驱动与供电电压检查的输入条件。 |
+| `projects/INV48-CN/checks/power.json` | 直流母线供电能力与预计负载的预算输入。 |
+| `projects/INV48-CN/checks/footprint.json` | 用于核对器件与封装尺寸的数据。 |
+| `projects/INV48-CN/checks/placement.json` | 去耦电容与对应供电焊盘的坐标和距离约束。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/G-e166b84aefe64698.eprj3` | R9 原理图基线的立创工程入口，打开时保留同目录的原理图和 PCB。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/pcb/PCB1.epcb2` | 从 R9 原理图同步器件的板文件，布局结果另存于 layout-05。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/sch/Schematic1/P5.esch2` | R9 原理图基线第 1 页，STM32 主控与栅极驱动电路。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/sch/Schematic1/P5_2.esch2` | R9 原理图基线第 2 页，副边整流、母线电容及 Q2、Q4 支路。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/sch/Schematic1/P5_3.esch2` | R9 原理图基线第 3 页，Q1、Q3、Q5 及外部接口。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/sch/Schematic1/P5_4.esch2` | R9 原理图基线第 4 页，直流输入、变压器原边接口及 Q6 支路。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/sch/Schematic1/Schematic1.ecfg` | R9 原理图基线的图集配置，记录原理图与板的关联。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/actual.json` | 从原生工程导出的器件和逐脚网络，用来与独立意图比对。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/parts.csv` | 位号对应的厂商料号、供应商编码、封装和焊盘库名称。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/physical-ir.json` | 原生图页中的物理器件、引脚和网络记录，供独立回读检查。 |
+| `projects/INV48-CN/engineering/G-e166b84aefe64698/report.json` | 原生原理图的器件库、图页、DRC 和重开检查记录。 |
+
+### 逆变器 R9 布局与复核
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/R9/README.md` | R9 原生图纸、母线与负载模型、候选布局和未完成的评审事项。 |
+| `projects/INV48-CN/R9/audit.py` | 复核原始派工和工程证据，不改动已有工序与评审快照。 |
+| `projects/INV48-CN/R9/pre-r9-P5.json` | 开始 R9 前保存的原理图工序状态和来源版本。 |
+| `projects/INV48-CN/R9/board.py` | 根据器件库候选建立实体主板设计，组织元件与引脚连接。 |
+| `projects/INV48-CN/R9/library-first.json` | 首轮元器件库查询和原始选型记录。 |
+| `projects/INV48-CN/R9/library.json` | 修订后采用的器件库候选、型号和封装数据。 |
+| `projects/INV48-CN/R9/selection.csv` | 按候选料号聚合的数量、位号、来源与未签认状态。 |
+| `projects/INV48-CN/R9/drc-attempt1.json` | 第一次原生原理图生成因器件匹配告警中断的记录。 |
+| `projects/INV48-CN/R9/drc-original.json` | 原始 DRC 的器件属性与匹配码告警详情。 |
+| `projects/INV48-CN/R9/before-c21/checks.json` | 修正 C21 选型前的检查记录，保留器件尺寸与封装冲突反例。 |
+| `projects/INV48-CN/R9/checks.py` | 根据原生回读和候选物料生成供电、封装检查输入及选型表。 |
+| `projects/INV48-CN/R9/checks.json` | 修正候选后重新运行电压、功率和封装检查的结果。 |
+| `projects/INV48-CN/R9/review.py` | 独立核对原生导出网表和电路模型，检查引脚与连接的异常情况。 |
+| `projects/INV48-CN/R9/review.json` | 独立静态复核结果、反例和输入版本记录。 |
+| `projects/INV48-CN/R9/receipts.json` | R9 工序派单、共享记录和工程证据摘要。 |
+| `projects/INV48-CN/R9/interface.py` | 模拟外部模块接口、状态切换与故障联锁逻辑。 |
+| `projects/INV48-CN/R9/interface.json` | 接口模拟的故障用例、输出轨迹与辅助功率预算。 |
+| `projects/INV48-CN/R9/link.c` | 母线与逆变级联动的开关事件数值积分模型。 |
+| `projects/INV48-CN/R9/link-initial.py` | 初版母线及整流负载校准与稳态计算脚本。 |
+| `projects/INV48-CN/R9/link-initial.json` | 初版工况结果，留存功率匹配不足的问题。 |
+| `projects/INV48-CN/R9/link-160.py` | 在 160 mA 母线限流假设下运行对照计算。 |
+| `projects/INV48-CN/R9/link-160.json` | 160 mA 候选的工况、余量和异常点记录。 |
+| `projects/INV48-CN/R9/link.py` | 在修订后的母线模型中校准负载并检查标称及不利工况。 |
+| `projects/INV48-CN/R9/link.json` | 修订后 45 个标称点、边界组合与不利工况的计算结果。 |
+| `projects/INV48-CN/R9/place.py` | 建立隔离工程副本，分组试排并调用原生布局脚本。 |
+| `projects/INV48-CN/R9/place.js` | 在立创编辑器中按给定坐标调整器件并读取板上结果。 |
+| `projects/INV48-CN/R9/spacing.py` | 从保存的 PCB 中提取供电引脚与去耦电容焊盘的实际距离。 |
+| `projects/INV48-CN/R9/layout-04/decoupling.json` | 第四轮布局中两处去耦距离超限的反例。 |
+| `projects/INV48-CN/R9/layout-05/decoupling.json` | 第五轮布局中 14 组焊盘距离的复核结果。 |
+| `projects/INV48-CN/R9/layout-05/layout.png` | 第五轮器件布局预览，尚无走线。 |
+| `projects/INV48-CN/R9/layout-05/native.json` | 第五轮布局的原生 DRC 记录，保留 253 条未连接。 |
+| `projects/INV48-CN/R9/layout-05/readback.json` | 从持久化工程回读的位置、旋转角、单位和焊盘几何。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/G-e166b84aefe64698.eprj3` | R9 第五轮布局的立创工程入口，打开时保留同目录的原理图和 PCB。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/pcb/PCB1.epcb2` | 已放置器件、尚未布线的主板，作为后续 R10 布线实验基线。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/sch/Schematic1/P5.esch2` | R9 第五轮布局第 1 页，STM32 主控与栅极驱动电路。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/sch/Schematic1/P5_2.esch2` | R9 第五轮布局第 2 页，副边整流、母线电容及 Q2、Q4 支路。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/sch/Schematic1/P5_3.esch2` | R9 第五轮布局第 3 页，Q1、Q3、Q5 及外部接口。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/sch/Schematic1/P5_4.esch2` | R9 第五轮布局第 4 页，直流输入、变压器原边接口及 Q6 支路。 |
+| `projects/INV48-CN/R9/layout-05/G-e166b84aefe64698/sch/Schematic1/Schematic1.ecfg` | R9 第五轮布局的图集配置，记录原理图与板的关联。 |
+
+### 逆变器 R10 布线与控制模型
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/R10/README.md` | 汇总 R10 布线迭代、控制模型和高压风险，说明仍受阻的制造与整机验证。 |
+| `projects/INV48-CN/R10/review.html` | 离线交互查看两层铜线、器件、候选物料和高压网络间距。 |
+| `projects/INV48-CN/R10/view.py` | 从已保存的板几何和评审结果生成离线交互页。 |
+| `projects/INV48-CN/R10/audit.py` | 回放 R10 派工与间距证据，核对工程资料且不改变工序状态。 |
+| `projects/INV48-CN/R10/receipts.json` | 保存布线、检查、制造与复盘工序的派单和核验记录。 |
+| `projects/INV48-CN/R10/route.py` | 在 R9 的新副本上组织立创原生自动布线实验。 |
+| `projects/INV48-CN/R10/route.js` | 在原生编辑器中核对目标板并调用布线及检查操作。 |
+| `projects/INV48-CN/R10/copper.py` | 根据 R9 固定布局和铜箔要求生成 Specctra 路由实验输入。 |
+| `projects/INV48-CN/R10/import_ses.py` | 仅导入可识别的走线和过孔，保留原有器件布局。 |
+| `projects/INV48-CN/R10/native.py` | 重开已布线的候选副本，读取原生 DRC 并保存预览。 |
+| `projects/INV48-CN/R10/silk.py` | 调整顶层丝印和位号，再核对铜箔与焊盘几何保持不变。 |
+| `projects/INV48-CN/R10/control.h` | 主机端控制模型的数据结构、状态和接口定义。 |
+| `projects/INV48-CN/R10/control.c` | 模拟启动抑制、预充、运行、故障锁存、数字 PI 和单极性 SPWM。 |
+| `projects/INV48-CN/R10/test_control.c` | 以主机端断言覆盖状态切换、故障掩码、时序与计数回绕。 |
+| `projects/INV48-CN/R10/verify_control.py` | 编译并运行主机测试，将 PI 和 SPWM 输出与 Reda 模型交叉复算。 |
+| `projects/INV48-CN/R10/control.json` | 控制逻辑和调制计数的对照结果，不含硬件运行记录。 |
+| `projects/INV48-CN/R10/system.py` | 按合成工况估算外部磁件、供电和系统工作边界。 |
+| `projects/INV48-CN/R10/system.json` | 系统模型假设、各工况结果和未实测状态。 |
+| `projects/INV48-CN/R10/route-01/native.json` | 首轮原生布线超时未保存，重开后仍有未连接项。 |
+| `projects/INV48-CN/R10/route-02/geometry.json` | 第二轮检出的四个驱动网络开路记录。 |
+| `projects/INV48-CN/R10/route-03/geometry.json` | 第三轮连通性与几何记录，保留回流线宽问题。 |
+| `projects/INV48-CN/R10/route-04/geometry.json` | 第四轮补充回流主干后的间距与铜箔连通检查。 |
+
+### 逆变器 R10 第五版布线
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/R10/route-05/board.dsn` | 由固定器件、板框和规则生成的 Freerouting 输入。 |
+| `projects/INV48-CN/R10/route-05/board.ses` | 外部布线器返回的会话结果，供提取铜线和过孔。 |
+| `projects/INV48-CN/R10/route-05/unrouted.json` | 布线前的开路基线，用于对照后续连通性复核。 |
+| `projects/INV48-CN/R10/route-05/geometry.json` | 调整功率网络间距后重建的铜箔拓扑和几何检查。 |
+| `projects/INV48-CN/R10/route-05/native.json` | 第五版工程重开后的原生 DRC 回执。 |
+| `projects/INV48-CN/R10/route-05/dfm.json` | 第五版制造预检记录，含封装丝印和位号间距警告。 |
+| `projects/INV48-CN/R10/route-05/ibom.json` | 第五版板快照的交互式物料与器件定位数据。 |
+| `projects/INV48-CN/R10/route-05/preview.png` | 第五版已布线、尚未修订丝印的板图预览。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/G-e166b84aefe64698.eprj3` | R10 第五版布线的立创工程入口，打开时保留同目录的原理图和 PCB。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/pcb/PCB1.epcb2` | 第五版布线板，保留尚未修正丝印间距时的工程。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/sch/Schematic1/P5.esch2` | R10 第五版布线第 1 页，STM32 主控与栅极驱动电路。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/sch/Schematic1/P5_2.esch2` | R10 第五版布线第 2 页，副边整流、母线电容及 Q2、Q4 支路。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/sch/Schematic1/P5_3.esch2` | R10 第五版布线第 3 页，Q1、Q3、Q5 及外部接口。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/sch/Schematic1/P5_4.esch2` | R10 第五版布线第 4 页，直流输入、变压器原边接口及 Q6 支路。 |
+| `projects/INV48-CN/R10/route-05/G-e166b84aefe64698/sch/Schematic1/Schematic1.ecfg` | R10 第五版布线的图集配置，记录原理图与板的关联。 |
+
+### 逆变器 R10 第六版布线
+
+| 文件 | 用途 |
+|---|---|
+| `projects/INV48-CN/R10/route-06/silk.json` | 记录丝印图形与位号修改前后的坐标及对应器件。 |
+| `projects/INV48-CN/R10/route-06/geometry.json` | 丝印修订后重新计算的网络连通、间距和高压域几何结果。 |
+| `projects/INV48-CN/R10/route-06/native.json` | 第六版保存并重开后的原生 DRC 结果。 |
+| `projects/INV48-CN/R10/route-06/dfm.json` | 丝印修订后的局部制造预检结果，未覆盖全部工艺与安规要求。 |
+| `projects/INV48-CN/R10/route-06/ibom.json` | 第六版工程快照的交互式物料表与定位数据。 |
+| `projects/INV48-CN/R10/route-06/preview.png` | 第六版布线与调整后丝印的原生预览。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/G-e166b84aefe64698.eprj3` | R10 第六版布线的立创工程入口，打开时保留同目录的原理图和 PCB。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/pcb/PCB1.epcb2` | 当前预研评审板，含 730 段走线和 83 个过孔，整机和安全验证仍未完成。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/sch/Schematic1/P5.esch2` | R10 第六版布线第 1 页，STM32 主控与栅极驱动电路。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/sch/Schematic1/P5_2.esch2` | R10 第六版布线第 2 页，副边整流、母线电容及 Q2、Q4 支路。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/sch/Schematic1/P5_3.esch2` | R10 第六版布线第 3 页，Q1、Q3、Q5 及外部接口。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/sch/Schematic1/P5_4.esch2` | R10 第六版布线第 4 页，直流输入、变压器原边接口及 Q6 支路。 |
+| `projects/INV48-CN/R10/route-06/G-e166b84aefe64698/sch/Schematic1/Schematic1.ecfg` | R10 第六版布线的图集配置，记录原理图与板的关联。 |
+
 ## 呼吸灯 R3 工程与评审资料
 
 下列文件对应 R3 评审样板。查阅时先打开 [R3 使用说明](../projects/BREATH-555-R3/README.md) 和现有记录。复核脚本会写入文件，运行前请备份工程。实物状态以首件测试为准。
@@ -875,6 +1395,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | `projects/BREATH-555-R3.zip` | R3 首件评审归档，包含工程与复核资料。 |
 | `projects/BREATH-555-R3/README.md` | 接口限制、工作原理、首件验证顺序和重新生成注意事项。 |
+| `projects/BREATH-555-R3/build.py` | 在独立工作区借用旧板的器件库重建 R3，并核对生成结果。 |
+| `projects/BREATH-555-R3/sch.js` | 在原生编辑器中放置符号、绘制接线并读取原理图结果。 |
+| `projects/BREATH-555-R3/pcb.js` | 在原生编辑器中执行器件布局、布线和铺铜操作，读取板级检查结果。 |
 | `projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3` | 立创 EDA 文件夹工程入口，需保留相邻的原理图和 PCB 目录。 |
 | `projects/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2` | 保存器件位置、层、走线和铺铜的板文件。 |
 | `projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2` | R3 原理图页，包含充电、定时和 LED 驱动电路。 |
@@ -920,3 +1443,36 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/refs/pcb-layout-rules.md` | 布局判据整理。 |
 | `docs/refs/pcb-trace-rules-frames.png` | 布线规则参考帧。 |
 | `docs/refs/pcb-trace-rules.md` | 线宽、载流等布线笔记。 |
+
+## 核对文件索引
+
+新增、改名或移除文件后，先将路径变化纳入 Git 索引，再从仓库根目录在 PowerShell 中运行下面的只读检查。每个跟踪文件应在本页表格首列或 Archify 上游清单中出现一次。新增条目沿用 `` | `完整路径` | 用途 | `` 的格式。
+
+```powershell
+@'
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+import json, re, subprocess
+
+tracked = set(subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")[:-1])
+index = Path("docs/FILES.md").read_text(encoding="utf-8")
+listed = re.findall(r"^\| `([^`\n]+)` \| \S[^\n]* \|$", index, re.M)
+base = Path("third_party/archify")
+upstream = json.loads((base / "UPSTREAM.json").read_text(encoding="utf-8"))["files"]
+vendor = {(base / name).as_posix(): row["sha256"] for name, row in upstream.items()}
+counts = Counter(listed + list(vendor))
+missing = tracked - counts.keys()
+stale = counts.keys() - tracked
+duplicates = {name for name, n in counts.items() if n > 1}
+changed = {name for name, digest in vendor.items()
+           if not Path(name).is_file() or sha256(Path(name).read_bytes()).hexdigest() != digest}
+print(f"{len(tracked)} tracked, {len(listed)} documented, {len(vendor)} upstream")
+for issue, names in [("missing", missing), ("stale", stale), ("duplicate", duplicates), ("changed", changed)]:
+    for name in sorted(names):
+        print(issue, name)
+raise SystemExit(int(bool(missing or stale or duplicates or changed)))
+'@ | python -B -X utf8 -
+```
+
+只打印总数且退出码为 0 时，路径已对齐，上游文件摘要也一致。`missing` 表示漏列，`stale` 表示路径已失效，`duplicate` 表示重复收录，`changed` 表示上游文件缺失或摘要不符。用途说明仍需对照实现核实。
