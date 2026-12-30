@@ -67,6 +67,8 @@ html[data-wallpaper="ark"] #tree button[aria-current=true] {background:var(--bla
 html[data-wallpaper="ark"] #tree button[aria-current=true] small {color:var(--signal)!important}
 html[data-wallpaper="ark"] #tree .lead-row {color:var(--ink);border-left:3px solid var(--signal)}
 html[data-wallpaper="ark"] #tree i {border-radius:0;width:7px;height:7px;box-shadow:none}
+html[data-wallpaper="ark"] #tree button[aria-current=true] i::before {color:var(--signal)}
+html[data-wallpaper="ark"] #tree button[aria-current=true] i.pending {border-color:#fff}
 html[data-wallpaper="ark"] .create-box>summary {border:1px dashed var(--ink);color:var(--ink)}
 html[data-wallpaper="ark"] .create-box>summary:hover {background:var(--signal)}
 
@@ -98,7 +100,7 @@ html[data-wallpaper="ark"] .badge[data-tone=active]::after {content:'[RUNNING]';
 html[data-wallpaper="ark"] .chat-composer {background:#fff;border:1px solid var(--ink);box-shadow:4px 4px 0 #0000001f}
 html[data-wallpaper="ark"] .chat-composer textarea {border:0}
 html[data-wallpaper="ark"] .chat-messages strong {color:var(--ink)}
-html[data-wallpaper="ark"] .chat-messages strong:nth-of-type(odd)+pre {background:var(--signal-soft);border-left:4px solid var(--signal);border-radius:0}
+html[data-wallpaper="ark"] .chat-messages :is(.chat-question,.chat-outgoing>pre:first-of-type) {background:var(--signal-soft);border-left:4px solid var(--signal);border-radius:0}
 html[data-wallpaper="ark"] .chat-messages .ref-link {color:var(--black);text-decoration-color:var(--signal);text-decoration-thickness:3px}
 html[data-wallpaper="ark"] :is(.chat-messages .tool-trace,.chat-messages .live-tools,.operations details) {border-color:var(--black)}
 

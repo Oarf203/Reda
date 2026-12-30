@@ -57,16 +57,17 @@ function showChatTurn(parent,turn,scope=null){
   row.className='chat-turn';row.dataset.turn=String(turn.id);
   const sender=turn.inferred_source?'历史派工匹配 · 待核对':
     ({background:'主代理派工 · 后台只读',delegate:'主代理派工'})[turn.outcome?.source]||'你';
-  el('strong',turn.id==null?sender:sender+' · #'+turn.id,row);
+  const author=el('div','',row);author.className='chat-author';
+  el('strong',turn.id==null?sender:sender+' · #'+turn.id,author);
   if(turn.created){
     const date=new Date(turn.created);
-    if(Number.isFinite(date.getTime()))el('small',date.toLocaleString('zh-CN',{hour12:false})+' · 当时记录',row);
+    if(Number.isFinite(date.getTime()))el('small',date.toLocaleString('zh-CN',{hour12:false})+' · 当时记录',author);
   }
-  el('pre',turn.outcome?.approved_turn?'已批准操作，接续 #'+turn.outcome.approved_turn:turn.question,row);
+  el('pre',turn.outcome?.approved_turn?'已批准操作，接续 #'+turn.outcome.approved_turn:turn.question,row).className='chat-question';
   if(turn.outcome?.resumed_from)el('small','接续 #'+turn.outcome.resumed_from+'，沿用前 '+turn.outcome.prior_steps+' 步回执',row);
   if(turn.outcome?.answered_turn)el('small','答复 #'+turn.outcome.answered_turn+' · 当时的需求草稿，签认状态见工序',row);
   const title=turn.history_flag==='approval_record'?'Reda · 审批记录':[turn.provider,turn.model].filter(Boolean).join(' · ');
-  el('strong',title||'代理',row);
+  el('strong',title||'代理',row).className='chat-provider';
   const box=el('div','',row);box.className='chat-answer';
   chatAnswer(box,turn);
   if(turn.incomplete)el('small','部分历史记录无法解读，请核对原始资料。',row);

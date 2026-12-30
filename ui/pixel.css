@@ -35,6 +35,6 @@ html[data-wallpaper="pixel"] :is(#tree button[aria-current=true],#tabs button[ar
 html[data-wallpaper="pixel"] :is(#tree button,#tabs button,#listing button,button):enabled:hover {background:#c2f3dc;color:var(--ink)}
 html[data-wallpaper="pixel"] button:enabled:active {box-shadow:inset 3px 3px #91adaa;transform:translate(1px,1px)}
 html[data-wallpaper="pixel"] #tree i {box-shadow:1px 1px var(--ink)}
-html[data-wallpaper="pixel"] .chat-messages strong:nth-of-type(odd)+pre {background:#d5f3df;border-left:4px solid #387e72}
+html[data-wallpaper="pixel"] .chat-messages :is(.chat-question,.chat-outgoing>pre:first-of-type) {background:#d5f3df;border-left:4px solid #387e72;border-radius:0}
 html[data-wallpaper="pixel"] #panel-body pre {background:var(--paper)}
 html[data-wallpaper="pixel"] .toolbar-menu-list {background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px var(--shadow)}

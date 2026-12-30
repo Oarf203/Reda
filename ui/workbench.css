@@ -75,7 +75,6 @@
 @media(max-height:600px) {
   #project-strip {padding-bottom:3px;margin-bottom:2px}
   #project-strip button {padding:3px 4px}
-  main #crumb {font-size:11px}
   main #title {margin-block:1px;font-size:16px}
   main .chat-toolbar {padding-block:3px}
   .chat-composer>button {font-size:12px;padding:5px 9px}

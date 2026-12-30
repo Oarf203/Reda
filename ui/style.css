@@ -3,7 +3,7 @@ body { margin: 0; height: 100vh; display: grid; grid-template-columns: clamp(120
 aside { display: flex; flex-direction: column; min-height: 0; background: #f1f5f2; border-right: 1px solid #d1ddd5; }
 header, form { display: flex; align-items: center; gap: 8px; padding: 14px; }
 header { justify-content: space-between; border-bottom: 1px solid #d1ddd5; }
-header strong { font-size: 22px; } header span, small, #crumb { color: #536b60; }
+header strong { font-size: 22px; } header span, small { color: #536b60; }
 #workspace-settings > summary { white-space: nowrap; }
 #app-version { display: flex; min-width: 0; font-weight: 400; font-variant-numeric: tabular-nums; }
 #app-version > * { overflow: hidden; text-overflow: ellipsis; }

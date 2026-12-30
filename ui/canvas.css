@@ -3,7 +3,7 @@
 #browser header small {margin-right:auto}
 #browser #workbench-tools {margin:0;font-size:12px;padding:5px 9px}
 .project-pages {display:flex;align-items:stretch;margin:5px 10px 10px;gap:5px}
-#browser #tabs {flex:1;margin:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+#browser #tabs {flex:1;margin:0;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none}
 #browser #open-drawing {margin:0;color:var(--accent);font-weight:650;font-size:13px;padding:5px 10px}
 #browser #open-drawing[aria-pressed=true] {background:var(--accent);color:white;border-color:var(--accent)}
 @container project (width < 289px) {

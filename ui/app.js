@@ -262,7 +262,7 @@ async function load(project) {
     button.dataset.stage=s.id;button.className=s.custom?'custom-row':'builtin-row';
     el('small',s.number,button);el('span',s.name+(s.scope==='logical_draft'?' · 草案':''),button);
     if(s.custom)el('em','自定义',button);
-    const dot=el('i','',button);dot.className=s.status;
+    const dot=el('i','',button);dot.className=s.status;dot.setAttribute('aria-hidden','true');
     button.title=s.name+' · '+(s.engineering?.document?.handoff_to?documentLabel(s.engineering.document):labels[s.status]);
     button.setAttribute('aria-label',`${s.number} ${button.title}`);
     button.setAttribute('aria-current',String(project===selectedProject&&s.id===selectedStage));
@@ -545,7 +545,10 @@ function pendingDocumentAction(row,kind,label){
 function stageHead(center,project,stage,data,s){
   const head=el('section','',center);head.className='stage-head';
   const row=el('div','',head);row.className='stage-row';
+  const title=el('h1',s?displayStage(data,stage):project,row);
+  title.id='title';title.title=s?project+' / '+title.textContent:project;
   if(!s){
+    row.classList.add('project-row');
     const passed=data.stages.filter(item=>item.status==='passed').length;
     const meter=el('meter','',row);meter.max=data.stages.length;meter.value=passed;
     meter.setAttribute('aria-label','工序进度');
@@ -567,8 +570,9 @@ function stageHead(center,project,stage,data,s){
   const nav=el('div','',row);nav.className='stage-nav';
   for(const [label,target,back] of [['上一工序',previous,true],['下一工序',next,false]]){
     if(!target||(!back&&target===handoff))continue;
-    const text=back?`‹ ${target.number} ${target.name}`:`${target.number} ${target.name} ›`;
-    const button=el('button',text,nav);
+    const button=el('button',back?'‹ '+target.number:target.number,nav);
+    el('span',' '+target.name,button);
+    if(!back)button.append(' ›');
     button.title=`${label} · ${displayStage(data,target.id)}`;
     button.setAttribute('aria-label',button.title);
     button.onclick=()=>select(project,target.id);
@@ -601,7 +605,8 @@ function stageHead(center,project,stage,data,s){
   }
   menu(row,'⋯',[['编辑工序',()=>editStage(project,stage)],
     [s.custom?'删除工序':'停用内置工序',()=>confirmArchive(project,stage,displayStage(data,stage),!s.custom),true]],'更多工序操作');
-  const meta=el('p','',head);meta.className='stage-meta';
+  const info=el('div','',head);info.className='stage-info';
+  const meta=el('div','',info);meta.className='stage-meta';
   const check=s.engineering;
   if(check){
     const proof={PASS:'同版通过',FAIL:'检查失败',BLOCKED:'受阻',UNVERIFIED:'未核验'}[check.verification];
@@ -609,7 +614,7 @@ function stageHead(center,project,stage,data,s){
     if(!intake)el('span',[proof,approval].filter(Boolean).join(' · '),meta);
     const preparing=intake&&s.status==='pending'&&check.next_action&&!doc.hint;
     if(check.reasons.length&&!preparing&&s.id!=='P4'&&s.status!=='skipped'){
-      const detail=el('details','',head);
+      const detail=el('details','',info);detail.className='stage-reason';
       el('summary',check.reasons[0],detail);
       for(const reason of check.reasons.slice(1))el('p',reason,detail);
       if(check.blocked_by){
@@ -633,7 +638,7 @@ function stageHead(center,project,stage,data,s){
     const gaps=s.drawing.missing;
     draw.title=s.can_draw?'用可见嘉立创画布绘制新副本，保留现有工程':gaps.join('\n');
     if(!s.can_draw){
-      const details=el('details','',head);
+      const details=el('details','',info);details.className='stage-reason';
       el('summary',`原生绘图受阻 · ${gaps.length} 项待处理`,details);
       gaps.forEach((gap,i)=>{
         const action=s.drawing.actions[i];
@@ -673,7 +678,11 @@ function stageHead(center,project,stage,data,s){
   else if(intake&&s.status==='passed')el('span','两份文档已一起签认。',meta);
   else if(intake)el('span','请先核对上游工序。',meta);
   else if(doc)el('span','正文 '+doc.file+' · 签认记录由系统生成',meta);
-  else el('span','检查输入 '+(s.rule.files.join('、')||'无'),meta);
+  else if(s.rule.files.length){
+    const inputs=el('details','',meta);
+    el('summary','检查输入 · '+s.rule.files.length,inputs);
+    for(const path of s.rule.files)el('code',path,inputs);
+  }else el('span','检查输入 无',meta);
   if(s.evidence||Object.keys(s.artifacts||{}).length){
     const link=el('button','查看证据',meta);link.className='link';
     link.onclick=showProof;
@@ -830,12 +839,14 @@ function renderReferenceCycles(parent,project,data,view,refresh){
 function render() {
   const center=$('#content');center.replaceChildren();
   const project=selectedProject, stage=selectedStage, data=folders.get(project)?.data;
-  $('#crumb').textContent=project?'工作区 / '+project:'工作区';
-  $('#title').textContent=stage?displayStage(data,stage):project||'项目工作区';
   for(const id of ['tasks','changes','records','proof'])document.getElementById(id).replaceChildren();
   $('#progress').textContent=data?`${data.stages.filter(s=>s.status==='passed').length} / ${data.stages.length} 通过`:'';
   switchPanel(activeTab);
-  if(!data){el('p',project?'正在读取项目…':'暂无项目',center);return;}
+  if(!data){
+    el('h1',project||'项目工作区',center).id='title';
+    el('p',project?'正在读取项目…':'暂无项目',center);
+    return;
+  }
   const s=stage?data.stages.find(item=>item.id===stage):null;
   if(stage&&!s){select(project);return;}
   stageHead(center,project,stage,data,s);
