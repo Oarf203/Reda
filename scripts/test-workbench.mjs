@@ -460,6 +460,12 @@ async function exerciseWorkbench(){
   assert.equal(resolve(shownPath).toLowerCase(),exe.toLowerCase());
   console.log('PASS: build label and executable',shownVersion);
   if(process.env.REDA_WORKBENCH_SMOKE==='1')return;
+  await click('.study-welcome .study-primary');
+  assert.equal(await run("document.querySelector('#learning-dialog').dataset.topic"),'led');
+  await click('#learning-dialog .study-close');
+  assert.equal(await run("document.activeElement===document.querySelector('.study-welcome .study-primary')"),true);
+  assert.equal(await run("selectedProject"),'');
+  console.log('PASS AL opens without a project or a model');
   await checkRecycleBin();
   await click('#open-gateway');
   await run("document.querySelector('#gw-port').value='49809'");
@@ -679,6 +685,14 @@ async function exerciseWorkbench(){
     return list.height>=button.height+15 && button.bottom<=list.bottom+1;
   })()`),true);
   assert.equal(await run(`document.querySelector('#dv-details h3').innerText`),'U2');
+  assert.ok(await run(`(() => {
+    const box=document.querySelector('#dv-details').getBoundingClientRect();
+    const button=document.querySelector('#dv-details .dv-study').getBoundingClientRect();
+    const tabs=document.querySelector('.dv-switch').getBoundingClientRect();
+    const query=document.querySelector('#dv-query').getBoundingClientRect();
+    return button.width>0 && button.top>=box.top && button.bottom<=box.bottom+1 &&
+      button.right<=box.right+1 && (tabs.right<=query.left || tabs.bottom<=query.top+1);
+  })()`),'器件学习入口应可见，搜索框应避开器件和过程切换');
   const analysis=action=>run(`(() => {const more=document.querySelector('#dv-more');more.value=${JSON.stringify(action)};more.dispatchEvent(new Event('change'));})()`);
   await analysis('bom');
   await wait('BOM',()=>run(`document.querySelector('.bom-line button')?.textContent==='U2'`));

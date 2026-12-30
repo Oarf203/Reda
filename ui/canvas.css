@@ -88,7 +88,9 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
 #dv-list button,#dv-details .dv-pin {display:flex;width:100%;gap:6px;justify-content:space-between;text-align:left;box-shadow:none;background:transparent;border:0;padding:5px}
 #dv-list button:hover,#dv-details .dv-pin:hover {background:#3aa2a425}
 #dv-list button span,.dv-pin span {overflow:hidden;text-overflow:ellipsis}
-#dv-details h3 {margin:6px 0;font-size:18px}
+.dv-part-head {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.dv-part-head button {flex:none}
+#dv-details h3 {margin:2px 0;font-size:16px;flex:1;min-width:3em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dv-details p,#dv-history p {margin:5px 0}
 #dv-details .dv-peer {width:100%;margin:5px 0;color:var(--accent)}
 #dv-details:not(:empty),#dv-history article {padding:6px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
@@ -99,14 +101,15 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
 #dv-auto {display:flex;align-items:center;gap:4px;width:auto;white-space:nowrap}
 #dv-auto input {width:auto}
 @container project (width < 750px){
-  .dv-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) min(34%,245px)}
-  .dv-side {border-left:0;border-top:1px solid var(--line)}
-  #dv-panel {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 10px;flex:1;overflow:hidden}
-  #dv-query {grid-column:1/-1}
-  #dv-details {grid-column:2;grid-row:2;overflow:auto;max-height:100%}
-  #dv-list {grid-column:1;grid-row:2;overflow:auto;align-content:start}
+  .dv-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(108px,34%,245px)}
+  .dv-side {position:relative;border-left:0;border-top:1px solid var(--line)}
+  #dv-panel {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);grid-template-rows:minmax(0,1fr);gap:0 10px;flex:1;overflow:hidden}
+  #drawing #dv-query {position:absolute;top:4px;right:7px;width:calc(100% - 124px);height:27px;padding:2px 6px}
+  #dv-details {grid-column:2;grid-row:1;overflow:auto;max-height:100%}
+  #dv-details:not(:empty) {padding:0;margin:0;border:0}
+  #dv-list {grid-column:1;grid-row:1;overflow:auto;align-content:start}
   #dv-details:empty+#dv-list {grid-column:1/-1}
-  .dv-switch {padding:3px 8px}
+  .dv-switch {padding:3px 8px;align-self:flex-start}
   #drawing .dv-switch button {padding:3px 6px}
 }
 @container project (width < 540px){
@@ -119,6 +122,10 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
   #dv-rev {display:none}
 }
 @container project (width < 440px){
+  #dv-panel {grid-template-columns:minmax(0,1fr) minmax(0,1.23fr);column-gap:6px}
+  #dv-details .dv-part-head {gap:3px}
+  #dv-details h3 {min-width:2.3em;font-size:14px}
+  #drawing #dv-details .dv-part-head button {padding-inline:3px}
   #dv-source {order:3;width:100%;font-size:11px;line-height:1.2}
   #dv-docs {flex:1}
   #drawing #dv-connect {padding-inline:6px}
@@ -139,12 +146,11 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
   #drawing #dv-list button {padding:2px 4px}
   @container project (width < 750px) {
     .dv-body {grid-template-rows:minmax(0,1fr) clamp(92px,38%,150px)}
-    .dv-side {position:relative}
     #drawing .dv-switch {padding:4px 6px;gap:3px;align-self:flex-start}
     #drawing .dv-switch button {padding:3px 7px;font-size:12px}
     #drawing #dv-query {position:absolute;top:4px;right:6px;width:calc(100% - 106px);height:26px;font-size:12px}
-    #drawing #dv-panel {grid-template-rows:minmax(0,1fr);gap:6px;padding:2px 6px 4px}
-    #drawing #dv-details,#drawing #dv-list {grid-row:1;font-size:12px}
+    #drawing #dv-panel {gap:6px;padding:2px 6px 4px}
+    #drawing #dv-details,#drawing #dv-list {font-size:12px}
     #drawing #dv-list button {font-size:12px}
     #drawing #dv-details:empty+#dv-list {grid-column:1/-1}
   }

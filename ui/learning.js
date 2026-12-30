@@ -94,6 +94,17 @@ const hardwareStudy=(()=>{
     if(scope.part||(scope.stage&&scope.stage!=='project'))return recommend(scope.stage,scope.part);
     return progress.summary().last||topics[0];
   }
+  function welcome(host){
+    const card=node(host,'section','','study study-welcome');
+    const text=node(card,'div');
+    node(text,'small','硬件学堂 · 离线实验');
+    node(text,'h2','从点亮一颗 LED 开始');
+    node(text,'p','调节电源和电阻，观察电流变化。无需创建项目或配置模型。');
+    const start=button(text,'试试 LED 限流',()=>open(start,{},'led'),'study-primary');
+    const plot=node(card,'div','','study-figure');
+    const input=hardwareLabs.defaults('led');
+    drawHardwareFigure(plot,'led',input,hardwareLabs.calculate('led',input).values);
+  }
   function showPanel(host,scope){
     if(!host)return;
     const key=JSON.stringify([scope.project,scope.stage,scope.label]);
@@ -256,8 +267,14 @@ const hardwareStudy=(()=>{
     const main=node(root,'div','','study-main');
     const bar=node(main,'div','','study-bar');
     const context=node(bar,'span');
-    const menu=button(bar,'目录',()=>root.classList.toggle('study-browse'),'study-browse-toggle');
+    function browse(show){
+      root.classList.toggle('study-browse',show);
+      menu.setAttribute('aria-expanded',String(show));
+      if(show)side.querySelector('.study-search').focus();
+    }
+    const menu=button(bar,'目录',()=>browse(!root.classList.contains('study-browse')),'study-browse-toggle');
     menu.setAttribute('aria-label','切换课程目录');
+    menu.setAttribute('aria-expanded','false');
     const learn=button(bar,'讲解',()=>page(false));
     const practice=button(bar,'练习',()=>page(true));
     if(close)button(bar,'关闭',close,'study-close').title='返回工作台 · Esc';
@@ -272,15 +289,15 @@ const hardwareStudy=(()=>{
       practice.textContent='练习'+(progress.status(topic.id)==='done'?' ✓':' · '+topic.quiz.length);
     }
     function page(test){
-      root.classList.remove('study-browse');
+      browse(false);
       if(!body.hidden)position=content.scrollTop;
       body.hidden=test;quiz.hidden=!test;
       mark(learn,!test);mark(practice,test);
-      if(test&&!questionTitle)ask(progress.first(topic.id));
+      if(test&&!questionTitle)ask(progress.first(topic.id),progress.status(topic.id)==='done');
       content.scrollTop=test?0:position;
       focus(test?questionTitle:lectureTitle);
     }
-    function ask(index){
+    function ask(index,replay=false){
       quiz.replaceChildren();
       const [prompt,choices,correct,explain]=topic.quiz[index];
       node(quiz,'small',topic.title+'   /   第 '+(index+1)+' 题，共 '+topic.quiz.length+' 题','study-kicker');
@@ -309,16 +326,16 @@ const hardwareStudy=(()=>{
         node(feedback,'b',ok?'答对了':'再想一想，已加入待复习');
         node(feedback,'p',explain);
         const done=progress.status(topic.id)==='done';
-        if(!ok)button(nav,'再试一次',()=>ask(index),'study-primary');
-        else if(done&&index===topic.quiz.length-1){
+        if(!ok)button(nav,'再试一次',()=>ask(index,replay),'study-primary');
+        else if(done&&(!replay||index===topic.quiz.length-1)){
           node(nav,'b','本课练习已完成');
           const next=progress.summary().review[0]||topics.slice(topics.indexOf(topic)+1).find(t=>progress.status(t.id)!=='done')||
                      topics.find(t=>progress.status(t.id)!=='done');
           if(next)button(nav,(progress.status(next.id)==='review'?'复习 · ':'下一课 · ')+next.title,
             ()=>read(next,progress.status(next.id)==='review'),'study-primary');
           else node(nav,'b','全部课程已完成');
-          button(nav,'重新练习',()=>ask(0),'study-plain');
-        }else button(nav,'下一题',()=>ask(index+1<topic.quiz.length?index+1:progress.first(topic.id)),'study-primary');
+          button(nav,'重新练习',()=>ask(0,true),'study-plain');
+        }else button(nav,'下一题',()=>ask(replay?index+1:progress.first(topic.id),replay),'study-primary');
         button(nav,'回看讲解',()=>page(false),'study-plain');
         update();focus(feedback);nav.scrollIntoView({block:'nearest'});
       }
@@ -327,7 +344,7 @@ const hardwareStudy=(()=>{
     }
     function read(next,test=false){
       if(!next)return;
-      if(next===topic){page(test);return;}
+      if(next===topic){if(test)questionTitle=null;page(test);return;}
       topic=next;questionTitle=null;position=0;
       progress.visit(topic.id);update();list(topic.id,true);
       root.dataset.topic=topic.id;
@@ -338,6 +355,13 @@ const hardwareStudy=(()=>{
       node(body,'small',topic.title+'   /   离线学习','study-kicker');
       lectureTitle=node(body,'h2',topic.question);
       node(body,'p',topic.idea,'study-lead');
+      const terms=node(body,'details','','study-terms');
+      node(terms,'summary','术语速查 · '+topic.terms.map(([name])=>name).join('、'));
+      const definitions=node(terms,'dl');
+      for(const [name,definition] of topic.terms){
+        node(definitions,'dt',name);
+        node(definitions,'dd',definition);
+      }
       sourceCard(body,scope);
       if(topic.lab)lab(body,topic);else scenario(body,topic);
       const task=node(body,'section','','study-task');
@@ -378,6 +402,6 @@ const hardwareStudy=(()=>{
     dialog.showModal();
     mount(dialog,scope,start,review,dismiss);
   }
-  return {showPanel,open,standalone:root=>mount(root,{},suggested({}),false)};
+  return {showPanel,welcome,open,standalone:root=>mount(root,{},suggested({}),false)};
 })();
 if(document.getElementById('hardware-school'))hardwareStudy.standalone(document.getElementById('hardware-school'));

@@ -23,6 +23,11 @@ test('15 节课覆盖稳定工序键，所有题目、反馈和实验引用完�
     assert.match(t.id,/^[a-z]+$/);
     for(const key of ['title','question','idea','task','source','tags','group'])assert.ok(t[key]?.trim(),t.id+' '+key);
     assert.equal(t.quiz.length,2);
+    assert.equal(t.terms.length,2);
+    for(const [name,definition] of t.terms){
+      assert.ok(name&&definition);
+      assert.ok(lessons.find(name).includes(t),name);
+    }
     if(t.lab)assert.ok(t.tryIt);
     else assert.equal(t.cases.length,2);
     for(const [question,choices,answer,feedback] of t.quiz){

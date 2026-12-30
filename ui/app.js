@@ -850,7 +850,12 @@ function render() {
   switchPanel(activeTab);
   if(!data){
     el('h1',project||'项目工作区',center).id='title';
-    el('p',project?'正在读取项目…':'暂无项目',center);
+    if(project)el('p','正在读取项目…',center);
+    else{
+      const intro=el('section','',center);intro.className='workspace-start';
+      el('p',folders.size?'从左侧选择项目，也可以继续学习。':'在左侧新建第一个项目，也可以先动手做个实验。',intro);
+      hardwareStudy.welcome(intro);
+    }
     return;
   }
   const s=stage?data.stages.find(item=>item.id===stage):null;

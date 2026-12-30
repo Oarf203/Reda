@@ -84,11 +84,22 @@ button.link {padding:0;border:0;background:none;box-shadow:none;color:var(--acce
 @container work (width < 455px) {
   #content .chat-toolbar {justify-content:flex-start;gap:2px}
   #content .chat-toolbar :is(button,.toolbar-menu>button),#project-strip button {padding-inline:4px;font-size:12px}
-  .stage-row:not(.project-row) .stage-nav {flex:1 1 0;min-width:min-content}
-  .stage-row #title {font-size:16px}
+  .stage-row {row-gap:2px}
+  .stage-row::after {content:'';order:1;flex-basis:100%}
+  .stage-row :is(.stage-nav,.toolbar-menu),.stage-row>button {order:2}
+  .stage-row .stage-nav {flex:1 1 auto;flex-wrap:nowrap}
+  .stage-row .stage-nav button {padding-inline:5px}
+  .stage-row #title {flex:1 1 0;min-width:0;font-size:16px}
+  .stage-row .badge {max-width:58%}
   .stage-info {gap:4px}
   .stage-progress {font-size:12px}
   .stage-row .badge small {font-size:10px}
+}
+@container work (width < 330px) {
+  .stage-row .stage-nav button,.stage-row>button {font-size:12px;padding-inline:4px}
+  #project-strip #open-projects>div button:first-child {padding-inline:4px}
+  #content .chat-toolbar > strong {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .stage-info {max-height:20vh}
 }
 #manager:has(.review-pair) {width:min(980px,94vw);max-height:92vh}
 .review-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}

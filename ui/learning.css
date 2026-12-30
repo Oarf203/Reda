@@ -46,6 +46,14 @@
 .study .study-item[data-status=review] .study-marker {color:var(--warn);background:var(--warn-soft);border-radius:50%}
 
 /* The project panel is a compact entry point, also usable before creating a project. */
+.workspace-start {min-height:0;overflow:auto}
+.workspace-start>p {color:var(--muted);margin:6px 0 22px}
+.study-welcome {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(236px,100%),1fr));
+  align-items:center;gap:18px;padding:clamp(16px,3vw,28px);max-width:780px;
+  background:var(--study-bg);border-radius:var(--radius-m);border:1px solid var(--study-edge)}
+.study-welcome small {color:var(--accent-strong);font-weight:650}
+.study-welcome h2 {margin:6px 0;font-size:21px}
+.study-welcome p {margin:6px 0 16px;color:var(--muted)}
 #browser #learning button {margin:0}
 #learning {padding-top:4px}
 #learning .study-card {padding:12px;margin:12px 0;border-radius:var(--radius-m);
@@ -81,6 +89,12 @@ dialog#learning-dialog::backdrop {background:#122f415c}
 .study .study-kicker {display:block;color:var(--accent-strong);font-weight:650;font-size:13px;letter-spacing:.03em}
 .study .study-content h2 {font-size:clamp(20px,2vw,25px);line-height:1.4;margin:5px 0 10px;letter-spacing:0}
 .study .study-lead {font-size:15px;line-height:1.8}
+.study .study-terms {font-size:13px;margin-top:9px}
+.study .study-terms summary {cursor:pointer;color:var(--accent-strong)}
+.study .study-terms dl {margin:6px 0 0;background:var(--study-soft);padding:10px 14px;border-radius:var(--radius-s)}
+.study .study-terms dt {font-weight:650}
+.study .study-terms dd {margin:1px 0 0;color:var(--muted)}
+.study .study-terms dd+dt {margin-top:7px}
 .study .study-lab {padding:14px 16px;border:1px solid var(--study-edge);border-radius:var(--radius-m);
   background:var(--study-soft);margin:18px 0 16px}
 .study .study-lab-top {display:flex;align-items:center;gap:10px;margin-bottom:10px}
@@ -143,7 +157,7 @@ dialog#learning-dialog::backdrop {background:#122f415c}
 html[data-wallpaper=ark] .study {--study-soft:#eceeeb}
 html[data-wallpaper=ark] .study button.study-primary {background:var(--black);color:var(--signal)}
 html[data-wallpaper=pixel] .study {--study-soft:#eef4f6;--radius-s:0;--radius-m:0}
-html[data-wallpaper=pixel] :is(#learning,#learning-dialog) button.study-primary {background:#1f5a7a;color:white;box-shadow:2px 2px var(--shadow)}
+html[data-wallpaper=pixel] :is(#learning,#learning-dialog,.study-welcome) button.study-primary {background:#1f5a7a;color:white;box-shadow:2px 2px var(--shadow)}
 html[data-wallpaper=pixel] :is(#learning,#learning-dialog) :is(button[aria-current],button[aria-pressed=true]) {background:#ffe9a8;color:var(--ink)}
 html[data-wallpaper=pixel] :is(#learning,#learning-dialog) .study-item {border-color:transparent;box-shadow:none;background:transparent}
 html[data-wallpaper=pixel] :is(#learning,#learning-dialog) .study-item:hover {background:var(--mint);color:var(--ink)}
