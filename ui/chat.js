@@ -50,10 +50,11 @@ function streamingText(value,interrupted=false){
   return text;
 }
 
-function showChatTurn(parent,turn){
+function showChatTurn(parent,turn,scope=null){
   const row=el('article','',parent);
   row.className='chat-turn';row.dataset.turn=String(turn.id);
-  const sender=({background:'主代理派工 · 后台只读',delegate:'主代理派工'})[turn.outcome?.source]||'你';
+  const sender=turn.inferred_source?'历史派工匹配 · 待核对':
+    ({background:'主代理派工 · 后台只读',delegate:'主代理派工'})[turn.outcome?.source]||'你';
   el('strong',turn.id==null?sender:sender+' · #'+turn.id,row);
   if(turn.created){
     const date=new Date(turn.created);
@@ -66,6 +67,7 @@ function showChatTurn(parent,turn){
   el('strong',title||'代理',row);
   const box=el('div','',row);box.className='chat-answer';
   chatAnswer(box,turn);
+  if(turn.incomplete)el('small','部分历史记录无法解读，请核对原始资料。',row);
   if(turn.steps?.length)renderToolTrace(row,turn.steps);
   const u=turn.usage;
   if(!u)return;
@@ -90,137 +92,6 @@ function teamUsage(u){
 function chatRecord(raw){
   if(typeof raw!=='string')return raw||{};
   try{return JSON.parse(raw)||{};}catch{return {answer:raw};}
-}
-
-function chatHistory(messages,archives,project,stage,session,active){
-  const pageSize=20;
-  const controls=el('div','',messages), earlier=el('button','查看更早消息',controls);
-  const info=el('small','',controls), list=el('div','',messages);
-  controls.className='chat-history';controls.hidden=true;
-  info.setAttribute('role','status');
-  let first,current;
-
-  function opening(parent,segment,data){
-    parent.replaceChildren();
-    const lines=[];
-    for(const note of data.messages||[]){
-      const item=el('details','',parent);
-      item.className='chat-receipt';
-      const from=note.sender==='project'?'主代理':displayStage(folders.get(project)?.data,note.sender);
-      el('summary',`来自 ${from} · ${note.received?'已送入 #'+note.received:note.missed?'原任务已结束，未送达':'待接收'}`,item);
-      el('pre',note.body,item);
-    }
-    if(segment.handoff){
-      const h=chatRecord(segment.handoff);
-      lines.push(h.next&&'交接下一步　'+h.next,h.summary||h.answer);
-    }
-    if(data.updated_since?.length)lines.push('交接后已更新：'+data.updated_since.join('、'));
-    if(segment.checkpoint)lines.push('压缩检查点',segment.checkpoint);
-    if(lines.length)el('pre',readableChatText(lines.filter(Boolean).join('\n')),parent);
-    // Older archive responses contain just turns. Keep receipts seen before handoff in memory.
-    const number=segment.number;
-    if(data.receipts?.length)session.receipts.set(number,data.receipts);
-    for(const r of data.receipts??session.receipts.get(number)??[]){
-      const item=el('section','',parent), result=chatRecord(r.result);
-      item.className='chat-receipt';
-      el('b',`第 ${r.origin} 段派单 ${r.id} · ${displayStage(folders.get(project)?.data,r.target)}${r.resumed?' · 续跑回执':''}`,item);
-      if(r.task)el('pre',r.task,item);
-      workbench.answer(el('pre','',item),result,false);
-      if(result.steps?.length)renderToolTrace(item,result.steps);
-    }
-  }
-  function prependPage(view){
-    const end=view.offset;
-    view.offset=Math.max(0,end-pageSize);
-    const page=document.createDocumentFragment();
-    for(const t of view.turns.slice(view.offset,end))showChatTurn(page,t);
-    view.body.prepend(page);
-  }
-  function createView(data,number,live=false){
-    const root=document.createElement('section');
-    root.className='chat-segment';
-    const title=el('div',`${live?'当前':'归档'}第 ${number} 段`,root);
-    title.className='chat-segment-title';
-    const intro=el('div','',root),body=el('div','',root);
-    opening(intro,data.segment||data,data);
-    const view={root,intro,body,number,turns:data.turns,offset:data.turns.length};
-    prependPage(view);
-    if(!live&&!data.turns.length)el('small','本段无已完成问答',body);
-    return view;
-  }
-  async function archive(number){
-    const data=await invoke('archive',project,stage,JSON.stringify({number}));
-    if(data.number!==number||!Array.isArray(data.turns)||(data.segment?.stage&&data.segment.stage!==stage)||
-      (data.project&&data.project!==project))throw Error('归档段不匹配，请重新加载');
-    return data;
-  }
-  function updateControls(){
-    controls.hidden=!first.offset&&first.number===1;
-    earlier.disabled=false;
-    if(controls.hidden)return;
-    earlier.textContent=first.offset?`查看更早消息（本段还有 ${first.offset} 轮）`:`查看更早消息（第 ${first.number-1} 段）`;
-  }
-  earlier.onclick=async()=>{
-    if(!active()||earlier.disabled||controls.hidden)return;
-    const view=first;
-    earlier.disabled=true;info.textContent='读取中…';
-    try{
-      const data=view.offset?null:await archive(view.number-1);
-      if(!active()||view!==first)return;
-      const height=messages.scrollHeight,top=messages.scrollTop;
-      if(data){
-        first=createView(data,data.number);
-        list.prepend(first.root);
-      }else prependPage(view);
-      info.textContent='';updateControls();
-      // Reveal one viewport of older text, retaining the reading position if the user moved on.
-      const shift=top<50?messages.clientHeight*0.8:0;
-      messages.scrollTop=top+Math.max(0,messages.scrollHeight-height-shift);
-    }catch(e){
-      if(active()&&view===first){info.textContent=String(e);updateControls();}
-    }
-  };
-  function archiveIndex(number){
-    archives.replaceChildren();
-    for(let n=number-1;n>0;n--){
-      const group=el('details','',archives);
-      el('summary','归档第 '+n+' 段',group);
-      const history=el('div','',group);
-      group.ontoggle=async()=>{
-        if(!group.open||!active()||group.loaded)return;
-        group.loaded=true;history.textContent='读取中…';
-        try{
-          const data=await archive(n);
-          if(!active()||!group.isConnected)return;
-          const view=createView(data,n);
-          history.replaceChildren(view.root);
-          const more=el('button','查看更早消息',history);
-          history.prepend(more);more.hidden=!view.offset;
-          more.onclick=()=>{prependPage(view);more.hidden=!view.offset;};
-        }catch(e){group.loaded=false;history.textContent='读取失败，重新展开可重试。'+String(e);}
-      };
-    }
-  }
-  return data=>{
-    const number=data.segment.number;
-    if(current?.number!==number){
-      first=current=createView(data,number,true);
-      list.replaceChildren(current.root);
-      archiveIndex(number);
-      info.textContent='';updateControls();
-      return;
-    }
-    // Completed turns are immutable. Append only new ones to preserve expanded traces and old pages.
-    opening(current.intro,data.segment,data);
-    for(const turn of data.turns.slice(current.turns.length))showChatTurn(current.body,turn);
-    const turns=new Map(data.turns.map(t=>[String(t.id),t]));
-    for(const node of current.body.querySelectorAll('.chat-turn')){
-      const label=node.querySelector('.team-tokens'),turn=turns.get(node.dataset.turn);
-      if(label&&turn?.usage)label.textContent=teamUsage(turn.usage);
-      if(turn)chatAnswer(node.querySelector('.chat-answer'),turn);
-    }
-    current.turns=data.turns;
-  };
 }
 
 function renderAssistant(box,project,stage,options) {
@@ -572,7 +443,7 @@ function renderAssistant(box,project,stage,options) {
     const id=++refreshId;
     loading=true;reload.disabled=true;updateRoute();
     try{
-      const thread=await invoke('thread',project,stage);
+      const thread=await invoke('thread',project,stage,JSON.stringify({page:true}));
       if(!active()||id!==refreshId)return false;
       const seg=thread.segment;
       if((seg.stage&&seg.stage!==stage)||(thread.project&&thread.project!==project))throw Error('会话项目或工序不匹配');

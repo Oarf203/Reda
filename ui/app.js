@@ -758,6 +758,8 @@ function engineeringProgress(parent, project, stage) {
 
 function searchHistory(project,stage){
   const box=modal('搜索当前代理的全部对话');
+  const folder=folders.get(project),active=()=>box.isConnected&&folders.get(project)===folder&&
+    workbench.scope()===threadKey(project,stage);
   const form=el('form','',box),field=el('input','',form);
   field.maxLength=100;field.required=true;field.placeholder='输入关键词，包含历次归档';
   field.setAttribute('aria-label','对话关键词');
@@ -765,21 +767,21 @@ function searchHistory(project,stage){
   const results=el('div','',box),more=el('button','更早的匹配',box);
   more.hidden=true;
   let request=0;
-  async function find(query,before){
+  async function find(query,before,history_id){
     const ticket=++request;
     more.hidden=true;
     if(!before)results.replaceChildren();
     try{
-      const page=await invoke('archive',project,stage,JSON.stringify({query,before}));
-      if(ticket!==request||!box.isConnected||project!==selectedProject)return;
+      const page=await invoke('turn_page',project,stage,JSON.stringify({query,before,history_id}));
+      if(ticket!==request||!active())return;
       for(const turn of page.turns){
         el('h3','第 '+turn.segment+' 段 · #'+turn.id,results);
-        showChatTurn(results,turn);
+        showChatTurn(results,turn,{project,stage,number:turn.segment,history_id:page.history_id,active});
       }
       if(!page.turns.length)el('p','没有匹配的对话。',results);
       more.hidden=!page.before;
-      more.onclick=()=>find(query,page.before);
-    }catch(e){if(ticket===request&&box.isConnected)reportError(e);}
+      more.onclick=()=>find(query,page.before,page.history_id);
+    }catch(e){if(ticket===request&&active())reportError(e);}
   }
   form.onsubmit=e=>{e.preventDefault();find(field.value.trim());};
   field.focus();

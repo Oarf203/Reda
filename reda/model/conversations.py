@@ -5,7 +5,7 @@ from .thread_store import connection, finish
 import json
 from reda.core.digest import policy_digest
 from reda.model import continuations, segments, coordination, team_budget, mailbox, cloud_tasks
-from . import action_claims, review_status
+from . import action_claims, review_status, turn_history
 
 from reda.model import providers, orchestrator, request_errors, request_recovery
 from reda.model.profiles import binding, assignment
@@ -33,6 +33,11 @@ def snapshot(db, stage):
         if steps: turn['steps'] = json.loads(steps)
         outcome = turn.pop('outcome_json')
         if outcome: turn['outcome'] = json.loads(outcome)
+    _legacy_source(db, stage, turns)
+    return _with_notes(db, stage, dict(turns=turns, segment=segment, receipts=receipts))
+
+
+def _legacy_source(db, stage, turns, *, mark=False):
     if stage!='project' and any('source' not in t.get('outcome',{}) for t in turns):
         # AH.1 kept the original task text but no turn-to-dispatch foreign key.
         # Match both sides, never infer the speaker from the prompt alone.
@@ -46,9 +51,26 @@ def snapshot(db, stage):
             if match and 'source' not in turn.get('outcome',{}):
                 turn.setdefault('outcome',{}).update(source='background' if match['job'] else 'delegate',
                                                        dispatch_id=match['id'])
+                if mark:
+                    turn['inferred_source'] = True
+
+
+def _with_notes(db, stage, view):
     note = db.execute('SELECT body,version FROM notes WHERE stage=?', (stage,)).fetchone()
-    return dict(turns=turns, segment=segment, receipts=receipts, memory=note['body'] if note else '', version=note['version'] if note else 0,
-                sections=SECTIONS)
+    return dict(view, memory=note['body'] if note else '', version=note['version'] if note else 0, sections=SECTIONS)
+
+
+def _recent(project, db, stage, allowed):
+    identity = turn_history.history_id(project)
+    db.execute('BEGIN')
+    schema = turn_history.tables(db)
+    number = segments.current(db, stage)['number']
+    view = turn_history.window(db, schema, stage, number, {}, identity)
+    view.update(turn_history.receipts(db, schema, stage, number, allowed))
+    _legacy_source(db, stage, view['turns'], mark=True)
+    view = _with_notes(db, stage, view)
+    db.commit()
+    return view
 
 
 def handle(project, stage, action, payload, *, job_id=None, snapshot_task=None, continuation=None, dispatch_id=None):
@@ -82,18 +104,15 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
     else:
         state = stages.read_stage(project, stage)
     with closing(connection(project)) as db, db:
-        def annotate(view):
-            marker = review_status.progress_marker(rows) if master else None
-            for turn in view['turns']:
-                if flag := action_claims.history_flag(turn):
-                    turn['history_flag'] = flag
-                elif review_status.progress_changed(turn,rows,marker):
-                    turn['history_flag'] = 'progress_changed'
-            return view
         if action in ('compress','handoff','archive'):
             view = segments.operation(db, project, stage, action, payload)
-            return annotate(view) if action=='archive' else view
-        previous = snapshot(db, stage)
+            return turn_history.annotate(view, rows) if action=='archive' else view
+        paged = action=='thread' and payload.get('page') is True
+        if paged:
+            allowed = turn_history.readable_stages(project, stage)
+            previous = _recent(project, db, stage, allowed)
+        else:
+            previous = snapshot(db, stage)
         seg = previous['segment']
         config = providers.settings()
         if action == 'agent':
@@ -116,7 +135,10 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 previous['pending'] = pending(project,stage,db)
                 previous['messages'] = mailbox.letters(db,stage)
                 previous['active_jobs'] = mailbox.jobs(db,stage)
-                annotate(previous)
+                if paged:
+                    previous['messages'] = [r for r in previous['messages'] if r['sender'] in allowed]
+                    previous['active_jobs'] = [r for r in previous['active_jobs'] if r['target'] in allowed]
+                turn_history.annotate(previous, rows)
                 if source := action_claims.recovery_source(previous['turns']):
                     previous['restore_question_turn'] = source['id']
                     last = previous['turns'][-1]

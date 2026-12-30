@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {Script} from 'node:vm';
 import {setImmediate as flush} from 'node:timers/promises';
 
-const source=['state','tool-progress','chat-actions','chat','workbench'].map(name=>
+const source=['state','tool-progress','chat-actions','chat-history','chat','workbench'].map(name=>
   readFileSync(new URL('../ui/'+name+'.js',import.meta.url),'utf8')).join('\n');
 const script=new Script(source+`
 workbench.tabs=workbench.poll=()=>{};
@@ -783,4 +783,54 @@ test('联合评审只采用同版检查给出的下一步，受阻时隐藏',asy
   stage.engineering.next_action={action:'human_review',joint_file:'refs/refs.md'};
   await view.reload.onclick();
   assert.ok(view.messages.button('核对调研和需求'));
+});
+
+
+test('分页后刷新保留已展开的工具，滑动窗口追加新回复，旧段和回执各用自己的游标',async()=>{
+  const page=(number,first,last,before=null)=>Object.assign(
+    thread(number,Array.from({length:last-first+1},(_,i)=>turn(first+i,{steps:[step]}))),
+    {number,through:last,history_id:'db-A',before});
+  const ui=fixture(page(2,22,41,22));
+  ui.current.receipt_before=[0,8];
+  ui.current.receipts=[{id:'new',target:'P1',origin:1,result:{answer:'新回执'}}];
+  ui.handle=(action,project,stage,args)=>{
+    if(action==='thread'){assert.equal(args.page,true);return ui.current;}
+    assert.equal(action,'turn_page');assert.equal(args.history_id,'db-A');
+    if(args.receipt_before){
+      assert.deepEqual(args.receipt_before,[0,8]);
+      return {...page(2,1,0),receipts:[{id:'old',target:'P1',origin:1,result:{answer:'早期回执'}}]};
+    }
+    if(args.number===1)return page(1,1,1);
+    assert.equal(args.through,41);assert.equal(args.before,22);
+    return {...page(2,2,21),through:41};
+  };
+  const a=await ui.open();
+  await a.messages.button('查看更早回执').click();
+  assert.match(a.messages.textContent,/早期回执.*新回执/);
+  const open=a.messages.querySelector('.tool-trace');
+  open.open=true;
+  await a.more.click();
+  ui.current=page(2,23,42,23);
+  await a.reload.onclick();
+  assert.ok(open.isConnected&&open.open);
+  await a.more.click();
+  const ids=a.messages.querySelectorAll('.chat-turn').map(t=>Number(t.dataset.turn));
+  assert.deepEqual(ids,Array.from({length:42},(_,i)=>i+1));
+  assert.ok(a.more.parent.hidden);
+});
+
+test('旧游标回包迟到时不能覆盖同名替换后的项目，续页边界异常时保留重试',async()=>{
+  const ui=fixture({...thread(1,[turn(2)]),history_id:'one',through:2,before:2});
+  const a=await ui.open();
+  ui.handle=async()=>({number:1,history_id:'one',through:2,before:2,turns:[turn(2)]});
+  await a.more.click();
+  assert.match(a.messages.textContent,/分页位置不匹配/);
+  assert.equal(a.messages.querySelectorAll('.chat-turn').length,1);
+  const gate=Promise.withResolvers();
+  ui.handle=async action=>action==='thread'?{...thread(1,[turn(8)]),history_id:'two',through:8}:gate.promise;
+  const old=a.more.click();
+  await a.reload.onclick();
+  gate.resolve({number:1,history_id:'one',through:2,turns:[turn(1)]});await old;
+  assert.match(a.messages.textContent,/问题8/);
+  assert.doesNotMatch(a.messages.textContent,/问题1|问题2/);
 });

@@ -55,7 +55,7 @@ def classify(name):
     if name=='reference_fetch':return 'copy'
     if name=='reference_select':return 'project'
     if name=='resume_checks':return 'check'
-    if name in ('doctor','timeline'):return 'read'
+    if name in ('doctor','timeline','turn_page'):return 'read'
     if name in ('board_query','project_index','evaluate','model_probe'):return 'analysis'
     if name in ('import_board','move_candidate','ack_edit'):return 'copy'
     if name in READ or name=='find_lessons':return 'read'

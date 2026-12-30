@@ -246,6 +246,10 @@ def _dashboard(action, project='', stage='', artifact=''):
     if action in ('shared_status', 'decide_change', 'resolve_cycle'):
         from reda.pipeline import shared
         return shared.operate(directory, stage, action, json.loads(artifact) if artifact else {})
+    if action == 'turn_page':
+        from reda.core.jsonio import parse_json
+        from reda.model.turn_history import page
+        return page(directory, stage, parse_json(artifact or '{}'))
     if action in ('ask', 'thread', 'memory', 'agent', 'compress', 'handoff', 'archive'):
         from reda.model.conversations import handle
         return handle(directory, stage, action, json.loads(artifact) if artifact else {})
