@@ -328,6 +328,61 @@ async function checkScheduledPreflight(panel, action, shown) {
   console.log('PASS: Y scheduled preflight, focused steps, paged draft and return');
 }
 
+async function checkTurnHistory(draft) {
+  const panel='.turn-panel[open]';
+  const shows=text=>wait(text,()=>run(`document.querySelector('${panel}')?.innerText.includes(${JSON.stringify(text)})`));
+  const button=label=>run(`Array.from(document.querySelectorAll('${panel} button')).find(b=>b.innerText===${JSON.stringify(label)}).click()`);
+  const original=readFileSync(draft);
+  const before=probes.length;
+  await run(`(()=>{
+    const box=document.querySelector('.chat-composer textarea');
+    box.value='返回时保留此草稿';box.dispatchEvent(new Event('input'));
+    const trigger=document.querySelector('.chat-messages .turn-delivery[data-kind=draft] button');
+    trigger.focus({preventScroll:true});trigger.click();
+  })()`);
+  await shows('文件与记录同版 · 未签认');
+  await button('查看草稿');
+  await wait('草稿原文',()=>run("document.querySelector('.turn-panel .turn-file')?.textContent.includes('按需读取最新值')"));
+  await click(panel+' button.turn-link');
+  await shows('当时操作暂停');
+  await click(panel+' button.turn-link');
+  await shows('核对采集选项');
+  await click(panel+' .turn-head button');
+  await shows('当时操作暂停');
+  await click(panel+' .turn-head button');
+  await shows('文件与记录同版 · 未签认');
+  await button('查看草稿');
+  await wait('返回原草稿',()=>run("!!document.querySelector('.turn-panel .turn-file')"));
+  try {
+    writeFileSync(draft,Buffer.concat([original,Buffer.from('\n')]));
+    await button('重新核对');
+    await shows('文件或检查资料已变化');
+    assert.equal(await run("!!document.querySelector('.turn-panel .turn-file,.turn-panel .turn-parts button')"),false);
+  } finally {
+    writeFileSync(draft,original);
+  }
+  await button('重新核对');
+  await shows('文件与记录同版 · 未签认');
+  await button('关闭');
+  assert.equal(await run("document.querySelector('.chat-composer textarea').value"),'返回时保留此草稿');
+  assert.ok(await run("document.activeElement===document.querySelector('.chat-messages .turn-delivery button')"));
+  await run(`Array.from(document.querySelectorAll('.chat-toolbar button')).find(b=>b.innerText==='搜索对话').click()`);
+  await run(`(()=>{const form=document.querySelector('#manager-body form');
+    form.querySelector('input').value='核对采集选项';form.requestSubmit();})()`);
+  await wait('原始问题搜索结果',()=>run("!!document.querySelector('#manager-body .turn-origin')"));
+  await click('#manager-body .turn-origin');
+  await shows('核对采集选项');
+  for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{
+    type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
+  await wait('退出侧栏返回搜索',()=>run("!document.querySelector('.turn-panel')"));
+  assert.ok(await run("document.querySelector('#manager').open && document.activeElement===document.querySelector('#manager-body .turn-origin')"));
+  assert.equal(await run("document.querySelector('#manager-body form input').value"),'核对采集选项');
+  await click('#manager-close');
+  assert.equal(probes.length,before);
+  assert.deepEqual(readFileSync(draft),original);
+  console.log('PASS: AK original question, answer, single approval, draft versions and nested Escape');
+}
+
 async function exerciseWorkbench(){
   const port = await wait('WebView2',()=>{
     for (const folder of [join(profile,'EBWebView'),profile]) {
@@ -1114,6 +1169,7 @@ with writer(project):
   assert.equal(probes.length,callsBeforeStop+ahRequests);
   assert.ok(readFileSync(draft,'utf8').includes('按需读取最新值'));
   assert.equal(existsSync(join(env.REDA_PROJECTS,'对话样本','reviews','P0.json')),false);
+  await checkTurnHistory(draft);
   console.log('PASS: inline choice, preview, single grant, resume and separate review');
   await run("document.querySelector('#create input').value='续跑样本';document.querySelector('#create').requestSubmit()");
   await wait('新建续跑样本',()=>run("selectedProject==='续跑样本' && !!folders.get(selectedProject)?.data"));
