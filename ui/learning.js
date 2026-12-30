@@ -207,13 +207,47 @@ const hardwareStudy=(()=>{
     const {part}=scope;
     if(!part)return;
     const box=node(parent,'section','','study-part');
-    node(box,'b','工程视图选中 · '+part.ref);
+    node(box,'b','工程快照 · '+part.ref);
     node(box,'p',[part.mpn,part.value,part.package].filter(Boolean).join(' · ')||'未标注型号、数值或封装');
     const more=node(box,'details');
     node(more,'summary','查看打开时的工程来源');
     node(more,'p',[scope.project,part.file,part.document].filter(Boolean).join(' / '));
     if(part.snapshot)node(more,'code','快照 '+part.snapshot);
-    node(box,'small','仅按位号提供学习线索。下方示例独立于实际电路，器件用途请核对原理图。');
+    if(part.pins?.length)pinQuestion(box,part);
+    node(box,'small','位号用于推荐课程。下方是独立示例，器件的实际用途请核对原理图。');
+  }
+  function pinQuestion(box,{ref,pins}){
+    const practice=node(box,'div','','study-board');
+    const nets=pins.map(p=>p.net).sort();
+    function show(i){
+      practice.replaceChildren();
+      const {pin,net,others}=pins[i];
+      const prompt=node(practice,'b','看图认网 · '+ref+'.'+pin+' 接在哪条网络？');
+      node(practice,'small',' 本板练习不计入课程进度');
+      const hint=node(practice,'details');
+      node(hint,'summary','怎么看位号和网络？');
+      node(hint,'p',ref+' 是器件位号，点号后的 '+pin+' 是焊盘编号。网络名把设计中应相连的端点归在一起。关闭学堂后，向下翻看器件详情可以逐脚对照。');
+      const options=node(practice,'div','','study-board-options');
+      const note=node(practice,'span');note.setAttribute('role','status');
+      for(const name of nets){
+        const pick=button(options,name,()=>{
+          if(pick.disabled)return;
+          const correct=name===net;
+          note.textContent=correct?'答对了。打开时的 PCB 记录为 '+ref+'.'+pin+' → '+net+'。':
+            '再试一次。'+name+' 接在 '+ref+'.'+pins.find(p=>p.net===name).pin+'。';
+          pick.dataset.result=correct?'correct':'miss';
+          if(!correct)return;
+          if(others.length)node(note,'span',' 同网示例有 '+others.join('、')+'。实际连通情况还要查同版布线和检查报告。');
+          for(const b of options.children)b.disabled=true;
+          if(i+1<pins.length)button(options,'下一脚',()=>show(i+1),'study-plain');
+          else button(options,'再练一次',()=>show(0),'study-plain');
+          focus(note);
+        });
+      }
+      if(box.isConnected&&practice.dataset.started)focus(prompt);
+      practice.dataset.started='true';
+    }
+    show(0);
   }
   function mount(root,scope,start,review,close){
     root.classList.add('study','study-reader');

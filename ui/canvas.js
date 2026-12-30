@@ -123,8 +123,10 @@ const openProjectView=(()=>{
     const parts=model.parts.filter(p=>selection.includes(p.object));
     if (!parts.length) return;
     const p=parts[0];
-    el('h3',p.ref+(parts.length>1?` +${parts.length-1}`:''),details);
-    const cite=el('button','引用到对话',details);
+    const actions=el('div','',details);actions.className='dv-part-head';
+    const name=el('h3',p.ref+(parts.length>1?` +${parts.length-1}`:''),actions);
+    name.title=name.textContent;
+    const cite=el('button','引用到对话',actions);
     cite.className='dv-cite';
     cite.onclick=()=>{
       if(stale||pending||closing||stageView()!==workbench.scope())return;
@@ -133,12 +135,13 @@ const openProjectView=(()=>{
         object:p.object,ref:p.ref});
     };
     if(parts.length===1&&model.board){
-      const study=el('button','学一学',details);study.className='dv-study';
+      const study=el('button','学一学',actions);study.className='dv-study';
       study.title='按位号推荐硬件课程，示例参数独立于实际电路';
       study.onclick=()=>{
         if(!study.isConnected||stale||pending||closing||stageView()!==workbench.scope())return;
         const part={ref:p.ref,mpn:p.mpn,value:p.value,package:p.package||p.footprint_name,
-          file:model.board.file,document:model.document.title||model.document.kind,snapshot:model.board.snapshot};
+          file:model.board.file,document:model.document.title||model.document.kind,snapshot:model.board.snapshot,
+          pins:hardwareLessons.boardQuiz(model,p)};
         hardwareStudy.open(study,{...learningScope(),part});
       };
     }
@@ -162,6 +165,7 @@ const openProjectView=(()=>{
       }
       if (pins.length>100) el('small',`显示前 100 / ${pins.length} 个焊盘`,details);
     }
+    details.scrollTop=0;
   }
   function renderList() {
     if (!model||stale) return;

@@ -55,6 +55,30 @@ test('LED 电流、功率、低于压降及电阻增大',()=>{
   approx(calculate('led',[3.3,2,660]).values.ma,led.ma/2);
 });
 
+test('看图认网只取同一快照内的唯一位号，原理图须有匹配。缺网、冲突和单一网络不出题',()=>{
+  const part={ref:'C12',status:'matched'};
+  const pads=[{ref:'C12',pin:'2',net:'GND'},{ref:'C11',pin:'1',net:'other'},{ref:'C12',pin:1,net:'V33'}];
+  const model={document:{kind:'pcb'},board:{snapshot:'a'},parts:[part],pads};
+  const read=(changes={},p=part)=>Array.from(lessons.boardQuiz({...model,...changes},p),row=>[row.pin,row.net]);
+  const expected=[['1','V33'],['2','GND']];
+  assert.deepEqual(read(),expected);
+  assert.deepEqual(read({document:{kind:'sch'}}),expected);
+  assert.deepEqual(read({document:{kind:'sch'}},{...part,status:'candidate'}),[]);
+  assert.deepEqual(read({parts:[part,part]}),[]);
+  assert.deepEqual(read({board:{}}),[]);
+  assert.deepEqual(read({pads:undefined}),[]);
+  assert.deepEqual(read({pads:Array.from({length:513},(_,i)=>({ref:'C12',pin:i,net:'N'+i}))}),[]);
+  assert.deepEqual(read({pads:[...pads,pads[0]]}),expected);
+  assert.deepEqual(read({pads:[...pads,{ref:'C12',pin:'1',net:'V5'}]}),[]);
+  assert.deepEqual(read({pads:[pads[0],{ref:'C12',pin:'1',net:''}]}),[]);
+  assert.deepEqual(read({pads:[pads[0],{ref:'C12',pin:'1',net:'GND'}]}),[]);
+  assert.deepEqual(read({pads:[...pads,{ref:'C12',pin:'10',net:'X'},{ref:'C12',pin:'3',net:'Y'}]}),[...expected,['3','Y']]);
+  const peers=['C3','C3','C12','U2','U3','U4'].map(ref=>({ref,pin:'1',net:'V33'}));
+  const [v,gnd]=lessons.boardQuiz({...model,pads:[...pads,...peers]},part);
+  assert.deepEqual(Array.from(v.others),['C3.1','U2.1','U3.1']);
+  assert.deepEqual(Array.from(gnd.others),[]);
+});
+
 test('分压器带载与一阶 RC 单位换算',()=>{
   const v=calculate('divider',[3.3,10,10,1]).values;
   approx(v.open,1.65);approx(v.lower,5);approx(v.out,1.1);

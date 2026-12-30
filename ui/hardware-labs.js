@@ -8,7 +8,7 @@ const hardwareLabs=(()=>{
   const labs={
     led:{
       controls:[slider('电源','V',1.5,5.5,.1,3.3),slider('正向压降','V',1.5,3.6,.1,2),slider('串联电阻','Ω',100,2200,10,330)],
-      formula:'I = (V电源 − VF) / R　·　PR = I²R',
+      formula:'I ≈ max(0, V电源 − VF) / R　·　PR = I²R',
       run([supply,vf,r]){
         const drop=Math.max(0,supply-vf),ma=1000*drop/r,loss=ma*drop;
         return {values:{ma,loss,drop},metrics:[metric('LED 电流',ma,'mA',3),voltage('电阻压降',drop),metric('电阻耗散',loss,'mW',3)],

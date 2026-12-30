@@ -4,10 +4,10 @@ const hardwareLessons=(()=>{
     {
       id:'led',stage:'P4',group:'电路基础',title:'LED 限流',tags:'发光二极管 串联电阻 欧姆定律 正向压降 灯',
       question:'换一颗 LED，限流电阻要跟着换吗？',
-      idea:'供电电压减去 LED 的正向压降，剩下的电压落在串联电阻上。同一颗电阻，压降越大，通过的电流越大。',
+      idea:'供电电压减去 LED 的正向压降，剩下的电压落在串联电阻上。电阻值不变时，电阻两端的电压越大，通过 LED 的电流越大。',
       lab:'led',tryIt:'把电源从 3.3 V 调到 5 V，再把电阻调大，试着让电流回到原来的值。',
       task:'从原理图找到指示灯和串联电阻。核对灯的方向、正向压降范围、电源上限、驱动脚能力和电阻功率。',
-      source:'Analog Devices · Using the MAX7219/7221 to Drive Higher Voltage or Current，LED 限流电阻与正向压降',
+      source:'基尔霍夫电压定律与欧姆定律。把正向压降近似为常量，电源剩余电压落在串联电阻上。',
       quiz:[
         ['供电 3.3 V，正向压降按 2 V 算，串联 330 Ω。电流约多少？',['10 mA','3.94 mA','1.3 mA'],1,'先减去 LED 上的 2 V。电阻承受 1.3 V，除以 330 Ω 得到约 0.00394 A。'],
         ['电源和电阻不变，换了一颗正向压降更低的灯，电流会怎样？',['变大','变小','不变'],0,'在定压降模型里，电阻分到的电压升高了。实物还要看温度和电流对正向压降的影响。']
@@ -31,7 +31,7 @@ const hardwareLessons=(()=>{
       idea:'电阻限制充电电流，电容两端的电压会逐渐接近输入。电阻或电容变大，响应会变慢，一阶低通的截止频率也会降低。',
       lab:'rc',tryIt:'保持 R 不变，把 C 从 100 nF 改为 200 nF。观察同一时刻的电压和截止频率。',
       task:'在原理图标出输入和输出，看输出是否取自电容两端。核对信号源内阻、后级负载和允许的响应时间。',
-      source:'Analog Devices · The Implication of Thermals on the Accuracy of Precision ADCs，RC 阶跃响应与建立时间',
+      source:'Analog Devices · ADALM1000 SMU Training Topic 4，RC 电路的阶跃响应。一阶空载低通的幅频响应在 2πfRC = 1 时降至通带的约 0.707 倍。',
       quiz:[
         ['R 为 10 kΩ，C 为 100 nF，时间常数是多少？',['1 s','1 ms','100 ms'],1,'10,000 Ω × 0.0000001 F = 0.001 s，也就是 1 ms。'],
         ['从零开始，经过一个时间常数，电容电压大约达到阶跃幅度的多少？',['100%','50%','63%'],2,'一阶充电曲线在 t = RC 处的比例是 1 − exp(−1)，约为 63.2%。']
@@ -55,10 +55,10 @@ const hardwareLessons=(()=>{
     {
       id:'budget',stage:'P0',group:'选型与供电',title:'峰值与平均电流',tags:'需求确认 功耗 电源预算 待机 占空比 电池 续航',
       question:'平时只有几毫安，为什么启动时会复位？',
-      idea:'平均电流描述一段时间内消耗的电荷，峰值和持续时间决定电源能否应对短时负载。瞬间压降还取决于电源响应、储能和路径阻抗。',
+      idea:'一段时间内消耗的电荷除以这段时长，就是平均电流。要判断供电能否应对短时负载，还要看峰值、持续时间、电源响应、储能和路径阻抗。',
       lab:'budget',tryIt:'把工作占比从 10% 降到 1%，观察平均电流和工作电流分别怎么变。',
       task:'在需求里把工作、待机、启动三种状态分开。写明电流、持续时间、允许的最低电压和测量点。',
-      source:'Analog Devices · At What Level of Power Does a Switching Regulator Make Sense?，占空比与平均电流',
+      source:'电流的时间平均值。把工作与休眠两段的电流分别乘以持续时间，加起来再除以整个周期。',
       quiz:[
         ['工作时 100 mA，占 10% 时间，剩余时间为 1 mA。平均约多少？',['50.5 mA','10 mA','10.9 mA'],2,'100 × 0.1 + 1 × 0.9 = 10.9 mA，休眠期间仍消耗电流。'],
         ['降低工作占比，单次工作电流保持不变。供电设计还需要看什么？',['只看平均电流','峰值持续时间和电压跌落','只看休眠电流'],1,'平均值下降并不意味着突发负载消失。需要在负载端核对瞬态电压。']
@@ -70,7 +70,7 @@ const hardwareLessons=(()=>{
       idea:'沿信号方向，把发送端保证的输出电平和接收端要求的输入门限成对比较。高、低电平都要留出余量。',
       lab:'levels',tryIt:'把接收端的高电平门限调到高于发送端保证值，看看哪一侧失去保证。',
       task:'选一条单向信号，分别找发送端和接收端的手册。核对供电、负载电流、温度、输入耐压和时序。',
-      source:'Texas Instruments · SZZA036C，第 5 节及电气特性表的输入门限和输出电平',
+      source:'Texas Instruments · SZZA036C，第 4.5.5、4.5.6 节的输入门限和第 4.6.5、4.6.7 节的输出电平',
       quiz:[
         ['VOH 最小 2.4 V，VIH 最小 2.0 V。高电平静态余量是多少？',['0.4 V','−0.4 V','4.4 V'],0,'高电平余量取输出下限减输入门限，即 2.4 − 2.0 = 0.4 V。'],
         ['两项静态余量都为正，能据此确定输入脚耐受 5 V 吗？',['能','时钟慢就能','仍须查输入电压限制和容限条件'],2,'静态逻辑判定和输入耐压是两项独立检查，断电状态也可能有额外限制。']
@@ -82,7 +82,7 @@ const hardwareLessons=(()=>{
       idea:'线性稳压器需要一定压差才能稳压。超过所需压差后，在相同负载下，更多的输入电压会带来更大的耗散功率。',
       lab:'ldo',tryIt:'先把输入从 5 V 提高到 9 V，再降到 3.4 V，看看损耗和稳压条件如何变化。',
       task:'核对最低输入、峰值负载和温度对应的最大压差。再用最高输入检查耗散功率和板上散热条件。',
-      source:'Analog Devices · When Low Dropout Makes Sense，线性稳压器的功耗与效率',
+      source:'Texas Instruments · LDO Basics，压差与热设计。功率损耗取输入功率与输出功率之差，本例忽略接地电流。',
       quiz:[
         ['输入 5 V，输出 3.3 V，负载 100 mA，忽略静态电流，耗散多少？',['500 mW','170 mW','330 mW'],1,'输入和输出之差为 1.7 V，乘以 0.1 A 得到 0.17 W。'],
         ['目标 3.3 V，给定负载下要求至少 0.2 V 压差，输入最低 3.4 V，如何判断？',['保证稳压','只要功耗低就可以','压差不足，输出缺少保证'],2,'只有 0.1 V 的可用压差。实际输出需要查器件的掉压特性。']
@@ -206,6 +206,41 @@ const hardwareLessons=(()=>{
     const match={R:'divider',C:stage==='P6'?'bypass':'rc',LED:'led',D:'pinout',U:'pinout',J:'pinout',Q:'pinout'};
     return byId.get(match[prefix])||fallback;
   }
+  // Choose up to three distinct nets from an unambiguous part in the already displayed snapshot.
+  // A schematic label by itself cannot establish a link to a PCB pad.
+  function boardQuiz(model,part){
+    if(!model?.board?.snapshot||!part?.ref||!model.document||!Array.isArray(model.pads)||!Array.isArray(model.parts))return [];
+    if(model.document.kind!=='pcb'&&(model.document.kind!=='sch'||part.status!=='matched'))return [];
+    if(model.parts.filter(p=>p.ref===part.ref).length!==1)return [];
+    const pins=new Map();
+    for(const pad of model.pads){
+      if(pad.ref!==part.ref)continue;
+      const pin=String(pad.pin??''),net=pad.net;
+      if(!pin.trim()||pin.length>24)continue;
+      if(pins.has(pin)&&pins.get(pin)!==net)return [];
+      pins.set(pin,net);
+      if(pins.size>512)return [];
+    }
+    const choices=[];
+    for(const [pin,net] of [...pins].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true}))){
+      if(typeof net!=='string'||!net.trim()||net.length>64||choices.some(c=>c.net===net))continue;
+      choices.push({pin,net});
+      if(choices.length===3)break;
+    }
+    if(choices.length<2)return [];
+    // Keep a few other pad labels as reading examples, never a copy of the whole circuit.
+    for(const choice of choices){
+      const examples=new Set();
+      for(const pad of model.pads){
+        if(pad.net!==choice.net||!pad.ref||pad.ref===part.ref||!String(pad.pin??'').trim())continue;
+        const name=pad.ref+'.'+pad.pin;
+        if(name.length<=48)examples.add(name);
+        if(examples.size===3)break;
+      }
+      choice.others=[...examples];
+    }
+    return choices;
+  }
   function find(query){
     const terms=String(query||'').trim().toLowerCase().split(/\s+/);
     return topics.filter(t=>{
@@ -259,5 +294,5 @@ const hardwareLessons=(()=>{
     }
     return {visit,grade,status,first,summary};
   }
-  return {topics,byId,recommend,find,progress};
+  return {topics,byId,recommend,boardQuiz,find,progress};
 })();

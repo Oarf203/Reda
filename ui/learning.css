@@ -56,7 +56,7 @@
 #learning .study-card .study-primary {width:100%;font-size:13px}
 #learning .study-resume {width:100%;text-align:left;background:transparent;color:var(--accent-strong)}
 #learning .study-search {margin-top:12px}
-#drawing #dv-details .dv-study {margin-left:5px;padding:3px 6px;font-size:12px;color:var(--accent-strong)}
+#drawing #dv-details .dv-study {padding:3px 6px;font-size:12px;color:var(--accent-strong)}
 .turn-panel .turn-delivery-head button.link {font-size:12px;min-height:22px}
 
 /* A modal in Reda and the same layout in the standalone page. */
@@ -118,6 +118,12 @@ dialog#learning-dialog::backdrop {background:#122f415c}
   padding:9px 13px;border-radius:var(--radius-s);color:var(--ink)}
 .study .study-part p {max-height:68px;overflow:auto}
 .study .study-part summary {margin-block:3px}
+.study .study-board {border-top:1px solid var(--study-edge);margin:6px 0;padding-top:7px}
+.study .study-board-options {display:flex;gap:6px;flex-wrap:wrap;margin:5px 0}
+.study .study-board-options button {font-size:13px;padding:3px 11px}
+.study .study-board-options button[data-result] {border-color:var(--result);background:var(--result-bg);color:var(--result)}
+.study .study-board-options :disabled {opacity:1;cursor:default}
+.study .study-board [role=status]:not(:empty) {display:block;margin:5px 0}
 .study .study-quiz {padding-block:8px}
 .study .study-options {display:grid;gap:10px;margin:24px 0 15px}
 .study button.study-answer {display:flex;gap:12px;align-items:center;text-align:left;
