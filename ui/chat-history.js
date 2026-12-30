@@ -28,6 +28,7 @@ function chatHistory(messages,archives,project,stage,session,active){
     const number=segment.number;
     if(!data.history_id&&data.receipts?.length)session.receipts.set(number,data.receipts);
     const box=el('div','',parent);
+    const scope=scopeFor(data.history_id,number);
     function receipt(r,box){
       const item=el('section','',box), result=chatRecord(r.result);
       item.className='chat-receipt';
@@ -35,6 +36,7 @@ function chatHistory(messages,archives,project,stage,session,active){
       if(r.task)el('pre',r.task,item);
       workbench.answer(el('pre','',item),result,false);
       if(result.steps?.length)renderToolTrace(item,result.steps);
+      if(scope)turnInspector.receipt(item,r,scope);
     }
     for(const r of data.receipts??session.receipts.get(number)??[])receipt(r,box);
     if(!data.receipt_before)return;
@@ -79,6 +81,7 @@ function chatHistory(messages,archives,project,stage,session,active){
     root.className='chat-segment';
     const title=el('div',`${live?'当前':'归档'}第 ${number} 段`,root);
     title.className='chat-segment-title';
+    if(data.history_id)turnInspector.directory(title,scopeFor(data.history_id,number));
     const intro=el('div','',root),body=el('div','',root);
     opening(intro,data.segment||data,data);
     const view={root,intro,body,number,turns:data.turns,offset:data.turns.length,

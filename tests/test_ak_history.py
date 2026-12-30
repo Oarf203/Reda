@@ -93,6 +93,26 @@ class History(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'会话已变化'):
             self.call(**args)
 
+    def test_directory_never_reads_tool_bodies_or_answers(self):
+        with closing(thread_store.connection(self.project)) as db, db:
+            for i in range(21):
+                self.insert(db,i)
+            db.execute("UPDATE turns SET question=? WHERE id=21",('问'*65,))
+            db.execute("INSERT INTO notes VALUES('P0','私有记忆',1)")
+        with patch.object(turn_history,'load',side_effect=AssertionError('full turn')), \
+                patch.object(turn_history,'display',side_effect=AssertionError('engineering scan')):
+            page = self.call(number=1,directory=True)
+            last = self.call(**self.cursor(page),directory=True)
+        self.assertEqual([t['id'] for t in page['items']+last['items']],list(range(21,0,-1)))
+        first = page['items'][0]
+        self.assertEqual(first['question'],'问'*64)
+        self.assertTrue(first['clipped'] and first['has_steps'])
+        self.assertNotIn('回答',str(page))
+        self.assertNotIn('私有记忆',str(page))
+        self.assertNotIn('回执',str(page))
+        self.assertNotIn('turns',page)
+        self.assertIsNone(last['before'])
+
     def test_empty_segments_search_and_historical_flags(self):
         with closing(thread_store.connection(self.project)) as db, db:
             db.execute("INSERT INTO segments(stage,number,start_id) VALUES('P0',1,0),('P0',2,0),('P0',3,0)")

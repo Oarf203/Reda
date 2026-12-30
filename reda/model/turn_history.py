@@ -187,6 +187,15 @@ def window(db, schema, stage, number, args, identity):
             (stage, start, upper, PAGE_SIZE+1))] if 'turns' in schema else []
     more = len(ids) > PAGE_SIZE
     ids = ids[:PAGE_SIZE]
+    if args.get('directory') is True:
+        tools = ('EXISTS(SELECT 1 FROM turn_tools s WHERE s.turn_id=t.id)'
+                 if 'turn_tools' in schema else '0')
+        rows = db.execute(f"""SELECT t.id,t.created,substr(t.question,1,64) AS question,
+                    length(t.question)>64 AS clipped,{tools} AS has_steps FROM turns t
+                    WHERE t.stage=? AND t.id BETWEEN ? AND ? ORDER BY t.id DESC""",
+                    (stage,ids[-1],ids[0])) if ids else ()
+        return dict(stage=stage, number=number, history_id=identity, items=[dict(r) for r in rows],
+                    through=through or (ids[0] if ids else start), before=ids[-1] if more else None)
     turns = load(db, schema, stage, ids[-1], ids[0]) if ids else []
     return dict(number=number, segment=segment, turns=turns, history_id=identity,
                 through=through or (ids[0] if ids else start), before=ids[-1] if more else None)
@@ -242,6 +251,10 @@ def search(db, schema, stage, args, identity):
 def page(project, stage, args):
     with reader(project, stage, args) as (db, identity):
         schema = tables(db)
+        if args.get('directory') is True:
+            if set(args)-{'number','history_id','through','before','directory'}:
+                raise ValueError('无效的目录请求')
+            return window(db, schema, stage, args.get('number'), args, identity)
         allowed = readable_stages(project,stage)
         if 'query' in args:
             view = search(db, schema, stage, args, identity)

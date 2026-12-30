@@ -20,14 +20,16 @@ function readableChatText(value){
   }).join('\n').trim();
 }
 
-function chatAnswer(box,turn){
-  const notes={
+const chatHistoryNotes={
     approval_record:'当时操作暂停。当前待办请看审批卡片或安全中心。',
     unverified_approval:'这条历史回复没有对应的审批凭据，无需按原文操作。',
     unverified_dispatch:'这条历史回复没有派工回执，任务进度请看「全部任务」。',
     no_retry:'这轮没有执行工具，也没有继续前一轮操作。可取回原问题，核对后再发。',
     progress_changed:'项目进度已有变化，当前步骤请看项目顶部。'
-  };
+};
+
+function chatAnswer(box,turn){
+  const notes=chatHistoryNotes;
   const flag=turn.history_flag||'';
   if(box.dataset.flag===flag)return;
   box.dataset.flag=flag;
@@ -68,6 +70,7 @@ function showChatTurn(parent,turn,scope=null){
   const box=el('div','',row);box.className='chat-answer';
   chatAnswer(box,turn);
   if(turn.incomplete)el('small','部分历史记录无法解读，请核对原始资料。',row);
+  turnInspector.entry(row,turn,scope);
   if(turn.steps?.length)renderToolTrace(row,turn.steps);
   const u=turn.usage;
   if(!u)return;

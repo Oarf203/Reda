@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {Script} from 'node:vm';
 import {setImmediate as flush} from 'node:timers/promises';
 
-const source=['state','tool-progress','chat-actions','chat-history','chat','workbench'].map(name=>
+const source=['state','tool-progress','chat-actions','turn-deliveries','turn-inspector','chat-history','chat','workbench'].map(name=>
   readFileSync(new URL('../ui/'+name+'.js',import.meta.url),'utf8')).join('\n');
 const script=new Script(source+`
 workbench.tabs=workbench.poll=()=>{};
@@ -54,6 +54,9 @@ class Element {
   button(label){return this.querySelectorAll('button').find(n=>n.text===label);}
   input(value){this.value=value;this.oninput();}
   click(){assert.ok(this.isConnected&&!this.disabled&&!this.hidden,'按钮不可用 '+this.text);return this.onclick();}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.onclose?.();}
+  remove(){if(this.parent)this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null;}
   focus(){}
 }
 const turn=(id,extra={})=>({id,question:'问题'+id,answer:'答复'+id,provider:'local',model:'fake',...extra});
@@ -67,11 +70,13 @@ const drawing={ref:'U2',file:'mock.pcb',snapshot:'0123456789abc',object:'mock',d
 function fixture(initial=thread(),hooks={}){
   const root=new Element('root'),calls=[],requests=[],locations=[],progress=[],saved=[],timers=new Set();
   const ui={root,calls,requests,locations,progress,saved,timers,current:initial};
+  const body=Object.assign(new Element('root'),{classList:{contains:()=>false},style:{getPropertyValue:()=>''}});
+  ui.body=body;
   const api=script.runInNewContext({
     EventTarget,CustomEvent,performance,...hooks,
     config:{active:'local',profiles:{local:{},other:{}}},manager:{open:false},activeTab:'files',
     document:{createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('fragment'),
-      body:{classList:{contains:()=>false},style:{getPropertyValue:()=>''}}},
+      body},
     $:()=>new Element('button'),displayStage:(_,target)=>target,
     Option:class extends Element{constructor(name,value){super('option');this.text=name;this.value=value;}},
     el(tag,text,parent){const node=new Element(tag);node.textContent=text;parent.append(node);return node;},
@@ -833,4 +838,127 @@ test('旧游标回包迟到时不能覆盖同名替换后的项目，续页边�
   gate.resolve({number:1,history_id:'one',through:2,turns:[turn(1)]});await old;
   assert.match(a.messages.textContent,/问题8/);
   assert.doesNotMatch(a.messages.textContent,/问题1|问题2/);
+});
+
+
+const traced=(id,stage='P0',extra={})=>({
+  history_id:'local-db',stage,turn:turn(id,{stage,number:1}),links:[],tasks:[],messages:[],warnings:[],...extra
+});
+test('来路侧栏只读跨工序原文和审批历史，返回后保留原聊天、位置与草稿',async()=>{
+  const data={...thread(1,[turn(4,{stage:'P0'})]),history_id:'local-db'};
+  const ui=fixture(data),a=await ui.open('A','P0');
+  const prev={id:3,stage:'P0',question:'用户的答复',role:'approved_turn',number:1};
+  const parent={id:2,stage:'project',number:1,role:'sent',question:'原始委托',step:1,status:'input_required'};
+  ui.handle=(action,project,stage,args)=>{
+    assert.equal(action,'turn_trace');
+    assert.equal(project,'A');assert.equal(args.history_id,'local-db');
+    if(args.turn_id===4)return traced(4,'P0',{links:[prev],tasks:[{
+      id:'delegation',target:'P0',parent:'project',origin:1,delivered:2,links:[parent]}]});
+    if(args.turn_id===3)return traced(3,'P0',{turn:turn(3,{number:1,stage:'P0',
+      history_flag:'approval_record',answer:'历史审批提示 <img src=x>'})});
+    assert.equal(stage,'project');
+    return traced(2,'project');
+  };
+  a.question.input('不要改动草稿');a.messages.scrollTop=91;
+  await a.messages.button('查看来路').click();
+  const modal=ui.body.querySelector('dialog');
+  assert.match(modal.textContent,/批准后接续.*用户的答复.*投递至第 2 段.*原始委托/);
+  const [answer,owner]=modal.querySelectorAll('.turn-link');
+  await answer.click();
+  assert.match(modal.textContent,/当时操作暂停.*历史审批提示 <img src=x>/);
+  assert.equal(modal.querySelector('img'),undefined);
+  assert.equal(modal.button('批准'),undefined);
+  await modal.button('返回 #4').click();
+  assert.ok(!owner.isConnected);
+  await modal.querySelectorAll('.turn-link')[1].click();
+  assert.match(modal.textContent,/project.*#2/);
+  assert.equal(ui.api.workbench.scope(),JSON.stringify(['A','P0']));
+  modal.button('关闭').click();
+  assert.ok(!modal.isConnected);
+  assert.equal(a.question.value,'不要改动草稿');
+  assert.equal(a.messages.scrollTop,91);
+  assert.equal(ui.requests.length,0);
+});
+
+test('交付卡按步核对，重新读取已变化的文件后清除旧内容，不传任何自选路径',async()=>{
+  const item={kind:'board',step:2,steps:[2],path:'candidates/test.epcb2',plan:'a'.repeat(64),snapshot:'b'.repeat(64),
+    sha256:'c'.repeat(64),native_drc:'PASS',cam:'PASS'};
+  const selected=turn(12,{number:1,stage:'P6',deliveries:[item]});
+  const ui=fixture({...thread(1,[selected]),history_id:'local-db'}),a=await ui.open('A','P6');
+  let changed=false;
+  ui.handle=(action,project,stage,args)=>{
+    assert.ok(!('path' in args));
+    if(action==='turn_trace')return traced(12,'P6',{turn:selected});
+    assert.equal(action,'turn_delivery');
+    assert.equal(args.step,2);
+    const info={...args,stage,files:['board','review'],status:'current'};
+    if(changed)return {...info,status:'changed',files:[]};
+    return args.part?{...info,preview:{path:item.path,text:'同版文件内容',bytes:123}}:info;
+  };
+  assert.match(a.messages.textContent,/候选 PCB.*生产未授权/);
+  await a.messages.button('核对本版').click();await flush();
+  const modal=ui.body.querySelector('dialog');
+  assert.match(modal.textContent,/原生 DRC、CAM 记录通过/);
+  await modal.button('PCB 原文').click();
+  assert.match(modal.textContent,/同版文件内容/);
+  changed=true;
+  await modal.button('重新核对').click();
+  assert.match(modal.textContent,/文件或检查资料已变化/);
+  assert.doesNotMatch(modal.textContent,/同版文件内容|PCB 原文/);
+});
+
+test('侧栏关闭、返回、切换同名项目后丢弃迟到的回复，旧暂停不显示第 0 段',async()=>{
+  const ui=fixture({...thread(1,[turn(1)]),history_id:'local-db'});
+  const a=await ui.open('A','P1');
+  const pending=Promise.withResolvers();
+  ui.handle=()=>pending.promise;
+  const opening=a.messages.button('查看来路').click();
+  const gone=ui.body.querySelector('dialog');
+  gone.button('关闭').click();
+  pending.resolve(traced(1,'P1'));await opening;
+  assert.doesNotMatch(gone.textContent,/问题1/);
+  const late=Promise.withResolvers();
+  ui.handle=(action,project,stage,args)=>args.turn_id===1?traced(1,'P1',{tasks:[{
+    id:'job',parent:'project',target:'P1',origin:2,delivered:null,retired:true,state:'resumed',
+    links:[{role:'received',id:2,stage:'P1',number:1,question:'关联轮次'}]}]}):late.promise;
+  await a.messages.button('查看来路').click();
+  const modal=ui.body.querySelector('dialog');
+  assert.match(modal.textContent,/旧暂停已结束/);
+  assert.doesNotMatch(modal.textContent,/第 0 段/);
+  const reading=modal.querySelector('.turn-link').click();
+  await modal.button('返回 #1').click();
+  late.resolve(traced(2,'P1'));await reading;
+  assert.doesNotMatch(modal.textContent,/问题2/);
+  const other=Promise.withResolvers();ui.handle=()=>other.promise;
+  const replace=modal.querySelector('.turn-link').click();
+  ui.api.folders.set('A',{});
+  other.resolve(traced(2,'P1'));await replace;
+  assert.doesNotMatch(modal.textContent,/问题2/);
+});
+
+
+test('本段目录仅在选中时读取原文，按固定边界翻页并从原文返回',async()=>{
+  const ui=fixture({...thread(2,[turn(40)]),history_id:'local-db'}),a=await ui.open('A','P1');
+  const first={stage:'P1',number:2,history_id:'local-db',through:40,before:21,
+    items:[{id:40,question:'最新',clipped:1,has_steps:1}]};
+  ui.handle=(action,project,stage,args)=>{
+    if(action==='turn_trace'){
+      assert.equal(args.turn_id,20);assert.equal(args.number,2);assert.equal(stage,'P1');
+      return traced(20,'P1',{turn:turn(20,{number:2,stage:'P1'})});
+    }
+    assert.equal(action,'turn_page');assert.ok(args.directory);
+    if(!args.before)return first;
+    assert.deepEqual([args.before,args.through],[21,40]);
+    return {...first,before:null,items:[{id:20,question:'早期',clipped:0,has_steps:0}]};
+  };
+  await a.messages.button('本段目录').click();
+  const panel=ui.body.querySelector('dialog');
+  assert.match(panel.textContent,/含工具回执.*最新…/);
+  await panel.button('更早的问答').click();
+  assert.match(panel.textContent,/早期/);
+  assert.deepEqual(ui.calls.map(c=>c.action),['thread','turn_page','turn_page']);
+  await panel.querySelector('.turn-link').click();
+  assert.match(panel.textContent,/答复20/);
+  await panel.button('返回').click();
+  assert.match(panel.textContent,/早期/);
 });
