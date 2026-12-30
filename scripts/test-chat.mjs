@@ -880,6 +880,26 @@ test('来路侧栏只读跨工序原文和审批历史，返回后保留原聊�
   assert.equal(ui.requests.length,0);
 });
 
+test('来路侧栏单独处理 Esc，不连带关闭搜索，不拦截输入法和全局停止键',async()=>{
+  const ui=fixture({...thread(1,[turn(1)]),history_id:'local-db'});
+  const a=await ui.open('A','P1');
+  ui.handle=()=>traced(1,'P1');
+  const trigger=a.messages.button('查看来路');
+  let focused=false;
+  trigger.focus=()=>{focused=true;};
+  await trigger.click();
+  const modal=ui.body.querySelector('dialog');
+  const events=[];
+  const esc={key:'Escape',preventDefault(){events.push('prevent');},stopPropagation(){events.push('stop');}};
+  for(const fields of [{key:'Enter'},{isComposing:true},{ctrlKey:true,altKey:true},{defaultPrevented:true}])
+    modal.onkeydown({...esc,...fields});
+  assert.deepEqual(events,[]);
+  assert.ok(modal.open);
+  modal.onkeydown(esc);
+  assert.deepEqual(events,['prevent','stop']);
+  assert.ok(!modal.isConnected&&focused);
+});
+
 test('交付卡按步核对，重新读取已变化的文件后清除旧内容，不传任何自选路径',async()=>{
   const item={kind:'board',step:2,steps:[2],path:'candidates/test.epcb2',plan:'a'.repeat(64),snapshot:'b'.repeat(64),
     sha256:'c'.repeat(64),native_drc:'PASS',cam:'PASS'};

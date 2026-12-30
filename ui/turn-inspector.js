@@ -31,6 +31,13 @@ const turnInspector=(()=>{
     }
     function dismiss(){dialog.close();dispose();}
     close.onclick=dismiss;
+    // A nested modal may share a browser close request with the search dialog.
+    dialog.onkeydown=event=>{
+      if(event.key!=='Escape'||event.isComposing||event.defaultPrevented||
+         event.ctrlKey||event.altKey||event.metaKey||event.shiftKey)return;
+      event.preventDefault();event.stopPropagation();
+      if(!event.repeat)dismiss();
+    };
     dialog.onclose=dispose;
     dialog.showModal();
     observer?.observe(document.body,{childList:true,subtree:true});
@@ -66,7 +73,8 @@ const turnInspector=(()=>{
       const pages=el('div','',panel);pages.className='turn-pages';
       const sections=new Set([task.origin,task.delivered,...task.links.map(t=>t.delivered)]);
       for(const number of sections)if(number>0){
-        el('button','浏览主代理第 '+number+' 段',pages).onclick=()=>visit({stage:task.parent,number,directory:true});
+        const owner=task.parent==='project'?'主代理':titleFor(scope,task.parent);
+        el('button','浏览'+owner+'第 '+number+' 段',pages).onclick=()=>visit({stage:task.parent,number,directory:true});
       }
       for(const row of task.links)link(panel,row);
       for(const other of task.attempts||[]){

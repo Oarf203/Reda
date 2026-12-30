@@ -18,7 +18,7 @@ const turnDeliveries=(()=>{
     el('small','步骤 '+item.steps.join('、'),head);
     if(item.path)el('code',item.path,box);
     const line=item.kind==='draft'?item.key+' · v'+item.version+' · 保存时为草稿':
-      item.kind==='preview'?'方案 '+short(item.plan)+' · 未生成正式候选':
+      item.kind==='preview'?'方案 '+short(item.plan)+' · 此步仅预览':
       '快照 '+short(item.snapshot)+' · 当时 DRC '+(item.native_drc==='PASS'?'通过':'待核对')+
       ' · CAM '+(item.cam==='PASS'?'通过':'待核对');
     el('span',line,box);
