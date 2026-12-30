@@ -8,8 +8,8 @@ LEGACY_SCAN = 2048
 class Trace:
     def __init__(self, project, db, stage):
         self.project, self.db, self.stage = project, db, stage
-        self.schema = history.tables(db)
         self.allowed = history.readable_stages(project, stage)
+        self.schema = history.tables(db)
         self.warnings = set()
         self.cache = {}
         self.floors = {}
@@ -93,6 +93,8 @@ class Trace:
                 prior = row.get('outcome',{}).get(field)
                 if history.positive(prior) and prior==tid:
                     links.append(self.ref(row,field,reverse=True))
+        if turn['inherited'] is None:
+            return links
         seen = set()
         for step in turn.get('steps',[])[turn['inherited']:]:
             prior = step.get('reused_from_turn')
@@ -217,9 +219,9 @@ def inspect(project, stage, args):
     """Always reload the selected original. Returned details contain no actionable checkpoint."""
     with history.reader(project, stage, args) as (db, identity):
         result = dict(history_id=identity,stage=stage,links=[],tasks=[],messages=[])
-        if not db or not ('turns' in history.tables(db)):
-            raise ValueError('来源暂不可用')
         graph = Trace(project, db, stage)
+        if 'turns' not in graph.schema:
+            raise ValueError('来源暂不可用')
         if 'dispatch_id' in args and 'turn_id' not in args:
             item = graph.dispatch(args['dispatch_id'])
             if not item:

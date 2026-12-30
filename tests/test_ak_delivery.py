@@ -126,6 +126,43 @@ class Deliveries(unittest.TestCase):
         (self.review/'native-drc.json').unlink()
         self.assertEqual(self.check()['status'],'missing')
 
+    def test_candidate_path_is_not_a_short_identifier(self):
+        self.build()
+        # A folder project can legitimately have a long descriptive PCB name.
+        name = 'communication-board-'*4+'rev1.epcb2'
+        self.file = self.file.rename(self.file.with_name(name))
+        self.assertGreater(len(self.file.relative_to(self.project).as_posix()),128)
+        plan = load_json(self.review/'plan.json')
+        (self.input/'pcb/main.epcb2').rename(self.input/'pcb'/name)
+        inputs = hardware_ir.inventory(self.input)
+        store(self.review/'plan.json',dict(plan,pcb='pcb/'+name,files=inputs,snapshot=fingerprint(inputs)))
+        digest = fingerprint(hardware_ir.inventory(self.source))
+        report = load_json(self.review/'review.json')
+        store(self.review/'review.json',dict(report,input=fingerprint(inputs),snapshot=digest))
+        drc = load_json(self.review/'native-drc.json')
+        store(self.review/'native-drc.json',dict(drc,snapshot=digest))
+        self.register()
+        self.assertEqual(self.check(part='board')['preview']['text'],'board')
+        for path in ('candidates/../bad.epcb2','candidates/a/./b.epcb2','candidates/a//b.epcb2',
+                     'candidates/a\\bad.epcb2','candidates/a/b:bad.epcb2'):
+            self.save([dict(self.step,result=dict(self.summary,board_file=path))])
+            self.assertNotIn('deliveries',self.turn)
+
+    def test_damaged_continuation_or_replay_cannot_claim_a_delivery(self):
+        self.build()
+        self.save([dict(self.step,replayed=True)])
+        self.assertNotIn('deliveries',self.turn)
+        for raw in ('{','{"prior_steps":1,"prior_steps":0}','{"prior_steps":-1}'):
+            with closing(thread_store.connection(self.project)) as db, db:
+                db.execute("INSERT OR REPLACE INTO turn_outcomes VALUES(1,?)",(raw,))
+            page = dashboard('thread','trial','P6','{"page":true}')
+            turn = page['turns'][0]
+            self.assertTrue(turn['incomplete'])
+            self.assertEqual(turn['steps'],[self.step])
+            self.assertNotIn('deliveries',turn)
+            with self.assertRaises(ValueError):
+                self.check(turn_id=1,part='board')
+
     def test_wrong_document_fails_even_when_report_is_rehashed(self):
         self.build()
         path = self.review/'native-drc.json'

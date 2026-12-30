@@ -6,6 +6,7 @@ import sqlite3
 from reda.core import security
 from reda.core.database import session
 from reda.core.digest import policy_digest
+from reda.core.jsonio import unique_object
 from reda.core.paths import linked
 from reda.pipeline import catalog
 from . import action_claims, review_status, turn_evidence
@@ -46,8 +47,9 @@ def reader(project, stage, payload):
         db.row_factory = sqlite3.Row
         db.execute('BEGIN')
         yield db, identity
-        if history_id(project) != identity:
-            raise ValueError('会话已变化，请重新打开')
+    # Release SQLite's transcript read lock before checking the policy epoch.
+    if history_id(project) != identity:
+        raise ValueError('会话已变化，请重新打开')
 
 
 def tables(db):
@@ -101,7 +103,7 @@ def display(view, project, stage):
 
 def decode(raw, kind):
     try:
-        data = json.loads(raw)
+        data = json.loads(raw,object_pairs_hook=unique_object)
     except (TypeError, ValueError, RecursionError):
         return None
     return data if isinstance(data, kind) else None
@@ -129,16 +131,21 @@ def load(db, schema, stage, first, last):
             value = decode(raw, kind)
             if value is None or (key == 'steps' and any(not isinstance(s,dict) for s in value)):
                 turn['incomplete'] = True
+                if key=='outcome':
+                    turn['inherited'] = None
             else:
                 turn[key] = value
         total, gap = turn.pop('team_tokens', None), turn.pop('team_gap', None)
         if total is not None and 'usage' in turn:
             turn['usage']['team_tokens'] = None if gap else total
         if turn.get('steps'):
-            turn['inherited'] = turn_evidence.prior_count(db,turn,schema)
+            if 'inherited' not in turn:
+                turn['inherited'] = turn_evidence.prior_count(db,turn,schema)
+            if turn['inherited'] is None:
+                turn['incomplete'] = True
             if items := turn_evidence.deliveries(turn):
                 turn['deliveries'] = items
-            if not turn['inherited']:
+            if turn['inherited']==0:
                 turn.pop('inherited')
         result.append(turn)
     return result
@@ -250,12 +257,12 @@ def search(db, schema, stage, args, identity):
 
 def page(project, stage, args):
     with reader(project, stage, args) as (db, identity):
-        schema = tables(db)
         if args.get('directory') is True:
             if set(args)-{'number','history_id','through','before','directory'}:
                 raise ValueError('无效的目录请求')
-            return window(db, schema, stage, args.get('number'), args, identity)
+            return window(db, tables(db), stage, args.get('number'), args, identity)
         allowed = readable_stages(project,stage)
+        schema = tables(db)
         if 'query' in args:
             view = search(db, schema, stage, args, identity)
         else:

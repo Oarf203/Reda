@@ -161,6 +161,22 @@ class Trace(unittest.TestCase):
             turn_evidence.index(db,990,{},[step])  # invalid extra hint, original is read_input
         self.assertEqual(self.trace('P0',tid)['tasks'],[before])
 
+    def test_damaged_continuation_is_not_a_second_dispatch(self):
+        c = self.fixture()
+        step = dict(tool='delegate',status='completed',result=dict(dispatch_id='only',stage_key='P0'))
+        with closing(thread_store.connection(c.project)) as db, db:
+            db.execute("INSERT INTO dispatches VALUES('only','project',1,'P0','任务','{}',1)")
+            self.put(db,'project',steps=[step])
+            self.put(db,'project',steps=[step])
+            db.execute("INSERT INTO turn_outcomes VALUES(2,'{')")
+            self.put(db,'P0',outcome=dict(dispatch_id='only',source='delegate'))
+        bad = self.trace('project',2)
+        self.assertIn('incomplete',bad['warnings'])
+        self.assertFalse(bad['tasks'])
+        self.assertEqual(bad['turn']['steps'],[step])
+        task, = self.trace('P0',3)['tasks']
+        self.assertEqual([r['id'] for r in task['links']],[1,3])
+
     def test_retired_job_retry_and_parallel_submission(self):
         c = self.fixture()
         with closing(thread_store.connection(c.project)) as db, db:

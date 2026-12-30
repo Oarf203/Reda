@@ -1,6 +1,8 @@
 """Typed transcript references. No text matching, authorization or tool execution."""
 import json
 
+from reda.core.jsonio import unique_object
+
 PARENTS = ('answered_turn','approved_turn','resumed_from')
 
 
@@ -9,34 +11,37 @@ def identifier(value):
 
 
 def prior_count(db, turn, schema):
-    """New continuations store their inherited boundary before the runner mutates it."""
+    """None means the receipt boundary is unknown, so no step can be attributed."""
     outcome, steps = turn.get('outcome',{}), turn.get('steps',[])
     if 'prior_steps' in outcome:
         count = outcome['prior_steps']
-        return count if type(count) is int and 0 <= count <= len(steps) else len(steps)
-    previous = next((outcome[k] for k in PARENTS if k in outcome),None)
-    if previous is None:
+        return count if type(count) is int and 0 <= count <= len(steps) else None
+    parents = [outcome[k] for k in PARENTS if k in outcome]
+    if not parents:
         return 0
-    if type(previous) is not int or not 0 < previous < turn['id'] or 'turn_tools' not in schema:
-        return len(steps)
+    previous = parents[0]
+    if len(parents)!=1 or type(previous) is not int or not 0 < previous < turn['id'] or 'turn_tools' not in schema:
+        return None
     row = db.execute("""SELECT s.data FROM turns t LEFT JOIN turn_tools s ON s.turn_id=t.id
                         WHERE t.stage=? AND t.id=?""", (turn['stage'], previous)).fetchone()
     if not row:
-        return len(steps)
+        return None
     try:
-        prior = json.loads(row[0] or '[]')
+        prior = json.loads(row[0] if row[0] is not None else '[]',object_pairs_hook=unique_object)
     except (ValueError, TypeError, RecursionError):
-        return len(steps)
-    if not isinstance(prior,list):
-        return len(steps)
+        return None
+    if not isinstance(prior,list) or not all(isinstance(step,dict) for step in prior):
+        return None
     # Old question frames can replace the paused step with its answer. Do not
     # count a matching earlier receipt again even if an earlier step changed.
     return max((i for i,(a,b) in enumerate(zip(prior,steps),1) if a == b), default=0)
 
 
 def fresh(steps, count):
+    if count is None:
+        return
     for n, step in enumerate(steps,1):
-        if n <= count or step.get('reused'):
+        if n <= count or step.get('reused') or step.get('replayed'):
             continue
         result = step.get('result')
         if not isinstance(result,dict) or result.get('reused') or result.get('replayed'):
@@ -83,6 +88,13 @@ def board_pin(receipt):
     return fingerprint({k:receipt[k] for k in ('plan','source','snapshot','board_file','files','inputs','evidence')})
 
 
+def candidate_path(value):
+    """A project-relative path is not a short dispatch or record identifier."""
+    return (isinstance(value,str) and value.isprintable() and value.startswith('candidates/')
+            and value.lower().endswith('.epcb2') and ':' not in value and '\\' not in value
+            and all(part not in ('','.','..') for part in value.split('/')))
+
+
 def _delivery(stage, step, result):
     from reda.pipeline.shared_drafts import targets
     name = step.get('tool')
@@ -105,8 +117,7 @@ def _delivery(stage, step, result):
     if (name in ('pcb_build','hardware_pcb_apply') and step.get('status') in ('PASS','completed')
             and result.get('status')=='PASS' and result.get('authorized') is False
             and result.get('production')=='blocked' and result.get('replayed') is False
-            and identifier(result.get('board_file')) and result['board_file'].startswith('candidates/')
-            and result['board_file'].endswith('.epcb2') and '..' not in result['board_file'].split('/')):
+            and candidate_path(result.get('board_file'))):
         return dict(kind='board',path=result['board_file'],plan=result['plan_id'],snapshot=result['snapshot'],
                     sha256=result.get('board_sha256') if digest(result.get('board_sha256')) else None,
                     native_drc='PASS' if result.get('native_drc')=='PASS' else 'UNVERIFIED',
