@@ -26,7 +26,7 @@ def history_id(project):
         return info.st_dev, info.st_ino, getattr(info, 'st_birthtime_ns', None)
     if linked(path.parent) or linked(path) or path.resolve() != path:
         raise ValueError('会话库路径无效')
-    return policy_digest([security.key(project), identity(project), identity(path)])
+    return policy_digest([security.key(project), identity(project), identity(path), security.control()[0]])
 
 
 @contextmanager
@@ -60,6 +60,28 @@ def readable_stages(project, owner):
     with security.database() as db:
         return {stage for stage in ('project', *catalog.ids(project))
                 if stage == owner or security.verdict(db, path, stage, 'read') == 'allow'}
+
+
+def protect(turns, allowed):
+    """A parent receipt can embed a copy of a now restricted child answer."""
+    def visible(value):
+        return isinstance(value,str) and value in allowed
+
+    for turn in turns:
+        for step in turn.get('steps',[]):
+            name, data = step.get('tool'),step.get('result')
+            if not isinstance(data,dict):
+                continue
+            hidden = False
+            if name in ('delegate','followup_task') and ('dispatch_id' in data or 'stage_key' in data):
+                hidden = not visible(data.get('stage_key'))
+            elif name in ('delegate_background','job_result'):
+                hidden = not visible(data.get('target'))
+            elif name in ('delegate_parallel','schedule_stages'):
+                hidden = any(not isinstance(item,dict) or not visible(item.get('target'))
+                             for key in ('items','jobs') if isinstance(data.get(key),list) for item in data[key])
+            if hidden:
+                step['result'] = dict(hidden=True, note='关联工序暂不可用')
 
 
 def annotate(view, rows):
@@ -214,6 +236,7 @@ def search(db, schema, stage, args, identity):
 def page(project, stage, args):
     with reader(project, stage, args) as (db, identity):
         schema = tables(db)
+        allowed = readable_stages(project,stage)
         if 'query' in args:
             view = search(db, schema, stage, args, identity)
         else:
@@ -226,6 +249,7 @@ def page(project, stage, args):
             else:
                 view = window(db, schema, stage, number, args, identity)
             if 'before' not in args:
-                view.update(receipts(db, schema, stage, number, readable_stages(project,stage),
+                view.update(receipts(db, schema, stage, number, allowed,
                                      args.get('receipt_before')))
+        protect(view['turns'],allowed)
     return display(view, project, stage)

@@ -5,7 +5,7 @@ from .thread_store import connection, finish
 import json
 from reda.core.digest import policy_digest
 from reda.model import continuations, segments, coordination, team_budget, mailbox, cloud_tasks
-from . import action_claims, review_status, turn_history
+from . import action_claims, review_status, turn_history, turn_evidence
 
 from reda.model import providers, orchestrator, request_errors, request_recovery
 from reda.model.profiles import binding, assignment
@@ -68,6 +68,7 @@ def _recent(project, db, stage, allowed):
     view = turn_history.window(db, schema, stage, number, {}, identity)
     view.update(turn_history.receipts(db, schema, stage, number, allowed))
     _legacy_source(db, stage, view['turns'], mark=True)
+    turn_history.protect(view['turns'], allowed)
     view = _with_notes(db, stage, view)
     db.commit()
     return view
@@ -436,6 +437,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                     # Only the result can be cross-checked against the local observation.
                     previous_plan = prior['id'], dict(tool='workflow_plan',status='completed',result=step['result'])
                     break
+        inherited = len(continuation['frame'].get('receipts',())) if continuation else 0
         with team_budget.scope(db,master,job_id,continuation['frame'] if continuation else {},
                                config.get('profiles',{}).get(route,{})) as team:
             result = local or orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id),
@@ -483,6 +485,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             outcome.update(source='background' if job_id else 'delegate',dispatch_id=job_id or dispatch_id)
         elif delegated and not answering:
             outcome.update(source='delegate',dispatch_id=delegated)
+        if continuation:
+            outcome['prior_steps'] = inherited
         if answering:
             outcome.update(answered_turn=continuation['last'],answers=continuation['answers'])
         elif continuation and not retrying and not job_id:
@@ -528,4 +532,5 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             db.execute('UPDATE turns SET answer=? WHERE id=?',(answer+hint,turn.lastrowid))
         if outcome:
             db.execute('INSERT INTO turn_outcomes VALUES(?,?)',(turn.lastrowid,json.dumps(outcome)))
+        turn_evidence.index(db,turn.lastrowid,outcome,result.get('steps',[]))
         return result
