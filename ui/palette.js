@@ -15,7 +15,6 @@ const palette=(()=>{
     const out=[],add=(label,group,run,danger=false,keys='')=>out.push({label,group,run,danger,keys});
     const project=selectedProject,stage=selectedStage,data=folders.get(project)?.data;
     const docked=document.body.classList.contains('docked')&&$('#drawing').open;
-    add('硬件学堂 · 离线课程与实验','学习',()=>hardwareStudy.open(document.activeElement,learningScope()));
     if(project&&data){
       const run=document.querySelector('.stage-head .stage-run');
       if(run&&!run.disabled)add(run.textContent,'当前工序',()=>run.click());
@@ -35,13 +34,14 @@ const palette=(()=>{
       add('能力管理 · 技能','代理',()=>openLibrary(project,stage,'skills'));
       add('能力管理 · 插件','代理',()=>openLibrary(project,stage,'plugins'));
       add('代理配置、记忆与会话分段','代理',click('.agent-toggle'));
-      for(const [page,label] of [['files','文件'],['proof','证据'],['activity','动态']])
+      for(const [page,label] of [['files','文件'],['proof','证据'],['activity','动态'],['learning','学习']])
         add('右栏 · '+label,'面板',click(`#tabs [data-page=${page}]`));
       add('P0 项目主代理','跳转工序',()=>select(project));
       for(const s of data.stages)add(`${s.number} ${s.name}`,'跳转工序',()=>select(project,s.id),false,labels[s.status]);
     }
     for(const name of folders.keys())if(name!==project)add(name,'切换项目',()=>workbench.go(name));
     add('新建项目','工作区',()=>{const box=$('#create-box');box.open=true;box.querySelector('input').focus();});
+    add('硬件学堂 · 离线课程与实验','学习',()=>hardwareStudy.open(document.activeElement,learningScope()));
     add('全部项目','工作区',click('#all-projects'));
     add('全部任务','工作区',click('#all-jobs'));
     add('模型设置','工作区',click('#models'));

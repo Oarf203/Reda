@@ -22,7 +22,8 @@ const encode = rows => rows.map(([type,id,body])=>`${JSON.stringify({type,id})}|
 const ref = ['ATTR','attr',{key:'Designator',parentId:'u',value:'U2'}];
 const original = encode([['DOCHEAD','',{docType:'PCB',uuid:'pcb1'}],['META','',{board:'board1'}],
   ['COMPONENT','u',{x:12,y:20,angle:0,layerId:1,attrs:{'Unique ID':'i2'}}],ref,
-  ['PAD_NET',JSON.stringify(['PAD_NET','u','3','pad']),{padNet:'VCC'}]]);
+  ['PAD_NET',JSON.stringify(['PAD_NET','u','3','pad']),{padNet:'VCC'}],
+  ['PAD_NET',JSON.stringify(['PAD_NET','u','4','pad4']),{padNet:'GND'}]]);
 mkdirSync(join(root,'sch'));
 writeFileSync(join(root,'sch','main.ecfg'),encode([['DOCHEAD','',{docType:'SCH',uuid:'main'}],['META','',{board:'board1'}]]));
 const sheet = join(root,'sch','timer.esch2');
@@ -720,7 +721,10 @@ async function exerciseWorkbench(){
   await wait('PCB 重算',()=>run(`!!document.querySelector('.pcb-result')`));
   await click('#manager-close');
   await analysis('topology');
-  await wait('VCC 网络',()=>run(`document.querySelector('.inspector details summary')?.innerText.includes('VCC')`));
+  await wait('GND 和 VCC 网络',()=>run(`(() => {
+    const rows=[...document.querySelectorAll('.inspector details summary')].map(n=>n.innerText);
+    return ['VCC','GND'].every(name=>rows.some(text=>text.startsWith(name+' · 1 引脚')));
+  })()`));
   await click('#manager-close');
   assert.equal(await run(`(() => {
     const c=document.querySelector('#dv-surface');
@@ -735,10 +739,18 @@ async function exerciseWorkbench(){
   assert.equal(await run("document.querySelector('#learning-dialog').dataset.topic"),'pinout');
   assert.ok(await run("document.querySelector('.study-part').textContent.includes('U2') && document.querySelector('.study-part').textContent.includes('sample.epcb2')"));
   assert.equal(await run("document.querySelector('#learning-dialog progress').value"),1);
-  await click('#learning-dialog .study-close');
+  assert.ok(await run("document.querySelector('.study-board b')?.innerText.includes('U2.3')"));
+  const choosePin=label=>run(`[...document.querySelectorAll('.study-board button')].find(b=>b.textContent===${JSON.stringify(label)}).click()`);
+  await choosePin('GND');
+  assert.ok(await run("document.querySelector('.study-board [role=status]').innerText.includes('U2.4')"));
+  await choosePin('VCC');
+  assert.ok(await run("document.querySelector('.study-board [role=status]').innerText.includes('U2.3 → VCC')"));
+  await choosePin('回图核对');
+  assert.ok(await run("!document.querySelector('#learning-dialog') && document.activeElement.matches('.dv-pin') && document.activeElement.firstElementChild.textContent==='U2.3'"));
+  assert.ok(await run("document.querySelector('#dv-query').value==='VCC' && !localStorage.getItem('reda.learning.v1').includes('U2')"));
   assert.ok((await dockSize()).width>split.width);
   assert.equal(await run("document.querySelector('#dv-scale').value"),'125%');
-  console.log('PASS AL U2 source, lesson progress and maximized drawing preserved');
+  console.log('PASS AL U2 source, pin drill, focused return, lesson progress and maximized drawing preserved');
   await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   assert.equal((await dockSize()).width,split.width);
   await click('#tabs [data-page=files]');

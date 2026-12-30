@@ -123,6 +123,7 @@ const openProjectView=(()=>{
     const parts=model.parts.filter(p=>selection.includes(p.object));
     if (!parts.length) return;
     const p=parts[0];
+    const pinButtons=new Map();
     const actions=el('div','',details);actions.className='dv-part-head';
     const name=el('h3',p.ref+(parts.length>1?` +${parts.length-1}`:''),actions);
     name.title=name.textContent;
@@ -142,6 +143,14 @@ const openProjectView=(()=>{
         const part={ref:p.ref,mpn:p.mpn,value:p.value,package:p.package||p.footprint_name,
           file:model.board.file,document:model.document.title||model.document.kind,snapshot:model.board.snapshot,
           pins:hardwareLessons.boardQuiz(model,p)};
+        // Resolve the original row only on explicit return. Never navigate EDA or run a search here.
+        const source=model;
+        for(const item of part.pins){
+          const row=pinButtons.get(item.pin);
+          if(!row)continue;
+          item.locate=()=>model===source&&row.isConnected&&dialog.open&&!dialog.hidden&&
+            !pending&&!closing&&!stale&&stageView()===workbench.scope()&&!row.disabled?row:null;
+        }
         hardwareStudy.open(study,{...learningScope(),part});
       };
     }
@@ -161,6 +170,7 @@ const openProjectView=(()=>{
         const btn=el('button','',details);btn.className='dv-pin';
         el('span',`${p.ref}.${pin.pin}`,btn);el('span',pin.net||'未连接',btn);
         btn.disabled=!pin.net;
+        if(pin.net)pinButtons.set(String(pin.pin),btn);
         btn.onclick=()=>{query.value=pin.net;renderList();};
       }
       if (pins.length>100) el('small',`显示前 100 / ${pins.length} 个焊盘`,details);

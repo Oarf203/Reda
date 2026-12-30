@@ -214,7 +214,7 @@ const hardwareStudy=(()=>{
     }
     pick(0);
   }
-  function sourceCard(parent,scope){
+  function sourceCard(parent,scope,close){
     const {part}=scope;
     if(!part)return;
     const box=node(parent,'section','','study-part');
@@ -224,15 +224,15 @@ const hardwareStudy=(()=>{
     node(more,'summary','查看打开时的工程来源');
     node(more,'p',[scope.project,part.file,part.document].filter(Boolean).join(' / '));
     if(part.snapshot)node(more,'code','快照 '+part.snapshot);
-    if(part.pins?.length)pinQuestion(box,part);
+    if(part.pins?.length)pinQuestion(box,part,close);
     node(box,'small','位号用于推荐课程。下方是独立示例，器件的实际用途请核对原理图。');
   }
-  function pinQuestion(box,{ref,pins}){
+  function pinQuestion(box,{ref,pins},close){
     const practice=node(box,'div','','study-board');
     const nets=pins.map(p=>p.net).sort();
     function show(i){
       practice.replaceChildren();
-      const {pin,net,others}=pins[i];
+      const {pin,net,others,locate}=pins[i];
       const prompt=node(practice,'b','看图认网 · '+ref+'.'+pin+' 接在哪条网络？');
       node(practice,'small',' 本板练习不计入课程进度');
       const hint=node(practice,'details');
@@ -252,6 +252,16 @@ const hardwareStudy=(()=>{
           for(const b of options.children)b.disabled=true;
           if(i+1<pins.length)button(options,'下一脚',()=>show(i+1),'study-plain');
           else button(options,'再练一次',()=>show(0),'study-plain');
+          if(locate&&close)button(options,'回图核对',()=>{
+            const row=locate();
+            if(!row){
+              note.textContent='当前图页或选区已变化，或正在同步。请关闭课程，重新核对图纸和器件。';
+              return;
+            }
+            close();
+            row.focus({preventScroll:true});
+            row.scrollIntoView({block:'nearest',inline:'nearest'});
+          },'study-plain').title='回到器件详情，查看 '+ref+'.'+pin;
           focus(note);
         });
       }
@@ -362,7 +372,7 @@ const hardwareStudy=(()=>{
         node(definitions,'dt',name);
         node(definitions,'dd',definition);
       }
-      sourceCard(body,scope);
+      sourceCard(body,scope,close);
       if(topic.lab)lab(body,topic);else scenario(body,topic);
       const task=node(body,'section','','study-task');
       node(task,'b','回到项目，查一查');

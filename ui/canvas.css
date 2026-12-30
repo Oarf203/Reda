@@ -87,6 +87,7 @@ body.docked.maximized :is(main,#dv-divider,aside:first-of-type,#browser header,.
 #dv-list {display:grid;gap:2px;grid-template-columns:minmax(0,1fr)}
 #dv-list button,#dv-details .dv-pin {display:flex;width:100%;gap:6px;justify-content:space-between;text-align:left;box-shadow:none;background:transparent;border:0;padding:5px}
 #dv-list button:hover,#dv-details .dv-pin:hover {background:#3aa2a425}
+#drawing #dv-details .dv-pin:focus {outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft);color:var(--ink)}
 #dv-list button span,.dv-pin span {overflow:hidden;text-overflow:ellipsis}
 .dv-part-head {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .dv-part-head button {flex:none}
