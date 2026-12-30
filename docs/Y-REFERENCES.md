@@ -62,6 +62,6 @@
 | BREATH-555-R3 | [BOM 第 14 行](../projects/BREATH-555-R3/fab/R3-bom.tsv#L14)、[实际网表](../projects/BREATH-555-R3/checks/actual.json#L297)、[TI SLFS043K §5.3 和订购表](https://www.ti.com/lit/ds/symlink/tlc555.pdf)：U2 为 TLC555QDRG4，BAT 3.0–4.2 V 不在 Q 级推荐的 5–15 V 内。 | 最低成本动作是核实完整料号、引脚和供电域。否定“推荐工况覆盖”，不是断言一定无法启动。不得用同系列首页宽范围、仿真或 DRC 消掉冲突。 |
 | INV48-CN | [需求](../projects/INV48-CN/spec.md)和[原检索记录](../projects/INV48-CN/refs/refs.md)。[TIDUAY6E](https://www.ti.com/lit/ug/tiduay6e/tiduay6e.pdf) 第 44 页表 8 的 50.339 W、约 91.96% 是该参考功率级特定工况；第 45 页图 45 正文写 ADC，标题、图注写 SDFM。 | 功率接近不意味着 20–30 V 输入、48 W 整机、整流负载也满足效率要求。采样方式标“来源内部冲突”，只冻结依赖该描述的结论，不污染独立的表 8。 |
 | 相似但不能直接复用 | [TIDUB21D](https://www.ti.com/lit/ug/tidub21d/tidub21d.pdf) 是并网模式；[TIDM-SOLAR-DCDC](https://www.ti.com/tool/TIDM-SOLAR-DCDC) 输入 200–300 V；原检索未能打开的 [Microchip AN1279 Rev. B](https://ww1.microchip.com/downloads/aemDocuments/documents/OTH/ApplicationNotes/ApplicationNotes/01279B.pdf) 本次可查，见第 2、38、69–73 页。 | 电流失真和电压失真不能互换。AN1279 的 1 kVA、34–45 V 系统只借测试组织方式；不能把其阻性满载数据当作本项目实测。原检索历史不改写。 |
-| 本地布局布线复盘 | [方法记录](methods/布局布线方法.md#L63)曾记 HPWL 下降约 45% 但器件挤到一侧；事后加宽、移动已接线器件也曾引入净距或连通问题。 | 历史观察不是现版本基准。线宽、回流、锁定和制造能力必须在求解前进入约束；移动必须考虑旧位置和新位置。 |
+| 本地布局布线复盘 | [方法记录](methods/布局布线方法.md#14-机器能帮到哪一步)曾记 HPWL 下降约 45% 但器件挤到一侧；事后加宽、移动已接线器件也曾引入净距或连通问题。 | 历史观察不是现版本基准。线宽、回流、锁定和制造能力必须在求解前进入约束；移动必须考虑旧位置和新位置。 |
 
 给证据记录增加的最少语义是：来源及修订、表/图/行定位、原文摘要指纹、适用对象和工况、单位与量词、依赖、核实状态。一条事实变化只使读取它的判据过期。未核实的旧版事实不能自动升级为新板签核。

@@ -6,6 +6,21 @@
 
 **仅供工程审查。** 本轮验证覆盖数字工程、引脚、铜箔、钻孔和光绘。未做实板测试，未下单。播放器软件、Pi Zero 2 W、显示屏、收音与音频方案沿用 [R1 的功能设计](AI-MP4-FM.md)，本次候选只交付新的四层 PCB 及对应工程资料。不能把旧板的制造资料、仿真结论或签认套到新板上。
 
+## 下载与离线查板
+
+[Windows 单文件版](../README.md#windows-单文件版) · [MP4-FM-AJ-review.zip](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip) · [SHA-256 校验表](https://github.com/Oarf203/Reda/releases/download/v1.10.0/SHA256SUMS.txt)
+
+1. 只看板图时下载审查包即可。在 PowerShell 运行 `Get-FileHash .\MP4-FM-AJ-review.zip -Algorithm SHA256` 并核对校验表。完整解压后打开 `MP4-FM-AJ/index.html`，切换铜层或选择网络。请保留同级 `images/` 目录。
+2. 从 `README.md` 查看文件清单，按 `engineering-log.md` 追溯方案与问题。`review/` 保存 321 段布线候选的检查证据。原始 R1 工程为 309 段，请使用[单独的 R1 工程包](AI-MP4-FM.md#windows-单文件版与样例包)查看播放器与原工序记录。
+3. 要复核文件和计算结果，请在 **v1.10.0 源码根目录**运行以下命令，按实际解压位置调整路径。复核前请勿在编辑器里保存原件。
+
+```powershell
+python -m pip install -r requirements-pcb.txt
+python -B -X utf8 scripts/aj_acceptance.py --verify "dist/v1.10.0/MP4-FM-AJ"
+```
+
+预期结果包含 `status=PASS`、`pins=217`、`nets=46`、`tracks=321`、`vias=119` 和 `production=blocked`。离线重算检查了保存的原生回执。若要重新执行原生检查，按下文在新目录生成副本。
+
 ## 从哪一步开始
 
 1. 在仓库根目录用工作台所用的 Python 安装 `requirements-pcb.txt`。本次用 Python 3.14、NumPy、Shapely 2、嘉立创 EDA 专业版 4.1.128 的 `lceda-pro`。只有原生复验需要编辑器。离线查板图另外用 Pillow。
@@ -122,7 +137,7 @@ python -B scripts/aj_plots.py "dist/MP4-FM-AJ-new"
 - 工程副本基线仍列出独立采购 BOM 和 U1 至 U4 手册规则未核验。布局依据焊盘和可解析的轮廓估算，没有实体连接器与外壳的装配验证。部分丝印被裁剪成多段时只保留最长有效段，共调整 74 个顶层丝印图元，其中 45 笔因空间不足省略。需核对方向、插拔空间、封装、器件高度、钢网和可焊性。
 - 内层面积与连通不保证回流质量。射频线和时钟线未换层也不能证明天线匹配、灵敏度、串扰、阻抗或时序满足产品要求。须在实际叠层、装配和电源条件下做联合检查、上电、播放、调谐及音频测量。
 - `authorized=false`、`production=blocked`。本轮没有建立整机功能、生产签认或采购授权。生成时已核验会话与编辑器回执。离线复核只能核验保存的记录及可重算数据，压缩包内摘要用于检查文件完整性。
-- 按改动范围定向验证。Python 167 项中默认运行 165 项，另两项启用原生环境后单独通过。前端运行四层交互、聊天和 UI 状态回归。离线 Edge 核对桌面预览组件及查板页，未做完整桌面窗口人工点测。没有运行全量回归或打包 Reda 便携版。
+- 2026-12-29 源码阶段按改动范围定向验证。Python 167 项中默认运行 165 项，另两项启用原生环境后单独通过。前端运行四层交互、聊天和 UI 状态回归。离线 Edge 核对桌面预览组件及查板页，未做完整桌面窗口人工点测。该阶段尚未运行全量回归或打包便携版。后续 Windows 验证见 [v1.10.0 发布记录](https://github.com/Oarf203/Reda/releases/tag/v1.10.0)。
 
 ```powershell
 python -B scripts/isolated_regression.py test_aj_autoboard test_aj_cam test_aj_permissions test_pcb test_hardware_ir
@@ -132,5 +147,16 @@ node scripts/test-autoboard.mjs
 node scripts/test-chat.mjs
 node scripts/test-ui-state.mjs
 ```
+
+### Windows 发布验证 · 2026-12-30
+
+| 范围 | 结果 |
+|---|---|
+| Python 隔离回归 | 1,818 项中 1,812 项通过，6 项跳过，0 项失败。工具基准 40/40，工程基准 20/20。 |
+| 桌面与代理 | 开发版、单文件版均完成隔离工作台测试。四层预览、选网高亮、失败阻断与打开候选通过交互测试。离线代理评测 4/4，技能评测 18/18。 |
+| 单文件版内置引擎 | Python 3.13.9 与 Node.js 24.12.0。新建项目得到 13 道工序，104 脚网表、DRC 正反例、SVG 图解及五页 PDF 读取均符合预期。 |
+| 发布附件 | 从 ZIP 解压后，用源码和单文件版内置引擎分别重算，结果一致。原生回执来自 12 月 29 日的验证，本次没有重新调用云端模型或 EDA 编辑器。 |
+
+开发版的定向测试与全量回归存在重叠，未重复累计。上述结果不授予制造或上电许可。
 
 [PCB 工作台](PCB-DESIGN.md) · [版本规划](VERSIONING.md) · [改动记录](CHANGES.md)

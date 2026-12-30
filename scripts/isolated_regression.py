@@ -27,6 +27,7 @@ def main(args):
             env['REDA_PYTHON'] = sys.executable
             checks = [['node','scripts/test-ui-state.mjs'], ['node','scripts/test-chat.mjs'],
                       ['node','scripts/test-archify-ui.mjs'],
+                      ['node','scripts/test-autoboard.mjs'],
                       ['node','scripts/test-decisions.mjs'],
                       ['node','scripts/test-understanding.mjs'], ['node','scripts/test-gateway.mjs'],
                       [sys.executable,'-B','-m','unittest','test_canvas','test_pcb','test_design','test_synthesis','test_inverter','test_workspace','test_e3_index',
@@ -34,7 +35,7 @@ def main(args):
                        'test_agent_routing','test_native','test_tool_progress'],
                       *[['node','--check',str(path)] for path in [*sorted((root/'ui').glob('*.js')),
                                                                   root/'scripts/test-workbench.mjs']],
-                      ['cargo','build','--offline','--manifest-path','shell/Cargo.toml'],
+                      ['cargo','build','--locked','--offline','--manifest-path','shell/Cargo.toml'],
                       ['node','scripts/test-workbench.mjs','shell/target/debug/reda-shell.exe']]
             for check in checks:
                 code = subprocess.call(check,cwd=root,env=env)

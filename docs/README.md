@@ -1,0 +1,34 @@
+# Reda 文档导航
+
+[返回首页](../README.md) · [Windows 下载](../README.md#windows-单文件版) · [工程样板](../projects/README.md) · [源码索引](FILES.md)
+
+## 开始使用
+
+| 想做什么 | 建议入口 |
+|---|---|
+| 不连接模型，先确认引擎能工作 | [呼吸灯的网表与 DRC 正反例](../README.md#先跑一个离线案例) |
+| 新建项目，配置模型和密钥 | [工作台操作](WORKBENCH.md) · [调研与需求确认](AH8-RESEARCH.md) · [模型对话与评审](AH-DIALOGUE.md) |
+| 给代理派工、控制授权、处理中断 | [主代理指南](AGENT.md) · [任务授权](AH7-APPROVALS.md) · [中断恢复](AG-RECOVERY.md) · [技能与插件](SKILL-ENGINE.md) |
+| 查看图纸、引脚和模块关系 | [工程视图](ENGINEERING-VIEW.md) · [电路拓扑](topology.md) · [模块复用](SYNTHESIS.md) · [本地图解](ARCHIFY.md) |
+| 从资料到原理图 | [参考检索](REFERENCES.md) · [数据手册](datasheet.md) · [绘制与回读](SCHEMATIC.md) |
+| 规划 PCB 并验证副本 | [PCB 与 FreeCAD](PCB-DESIGN.md) · [同步空板生成四层候选](AJ-AUTOBOARD.md) · [工程模型与变更](HARDWARE-IR.md) |
+| 对照方案或诊断失败 | [工程预审](X-PREFLIGHT.md) · [决策与修复](VW-CABA.md) · [按需调度](Y-ACCEPTANCE.md) · [原生验收范围](T-EXTERNAL.md) |
+
+## 复核样板
+
+- **MP4 播放器与 FM 收音机**。看工序、播放器和五页原理图时打开 [R1 原始工程](AI-MP4-FM.md)。检查自动布线和按网返工时打开 [AJ 候选](AJ-AUTOBOARD.md)。两者使用不同的 PCB 和光绘文件。
+- **单节锂电呼吸灯**。[R3 工程](../projects/BREATH-555-R3/README.md)附网表、PCB 和检查记录。请同时查看[验收报告](验收报告.md)和[外部复查](T-EXTERNAL.md)中的未解决问题。
+- **48 W 离网逆变器**。[分析方法](INVERTER.md)介绍损耗预算与仿真。[R10 工程](../projects/INV48-CN/R10/README.md)保存预研快照。
+
+以上样板均不具有生产授权。离线检查不能确认首件性能、制造工艺或整机安全。
+
+## 开发与维护
+
+| 任务 | 文档 |
+|---|---|
+| 看源码、配置和运行数据 | [逐文件索引](FILES.md) · [本地数据位置](FILES.md#本地数据位置) · [开发交接](HANDOFF.md) |
+| 看实现边界、运行测试 | [架构与回归](ARCHITECTURE.md) · [架构基线](ARCHITECTURE-BASELINE.md) · [离线回放](Q-AUTOMATION.md) |
+| 核对版本、打包与清理 | [版本规划与构建](VERSIONING.md) · [逐项改动](CHANGES.md) · [早期版本回顾](HISTORY.md) |
+| 追溯设计决策 | [桌面技术选型](decisions/0001-desktop-shell.md) · [初版设计](DESIGN.md) · [实施记录](IMPLEMENTATION.md) · [开发路线](ROADMAP.md) · [代理改进提案](AGENT-ROADMAP.md) |
+
+`proofs/` 存放验证记录与界面截图，`refs/` 存放参考笔记，`methods/` 记录设计方法，`fab/` 保存早期呼吸灯制造资料。核对具体板卡请使用[各项目](../projects/README.md)自己的工程与报告。

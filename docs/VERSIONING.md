@@ -42,7 +42,7 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-本次源码为 AJ，对应 v1.10.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AI 对应的 v1.9.0。AJ 修订时使用 `AJ.1`，进入下一个专题时使用 `AK`。
+本次源码与 [Windows 单文件版](../README.md#windows-单文件版)均为 AJ，对应 v1.10.0。AJ 修订时使用 `AJ.1`，进入下一个专题时使用 `AK`。
 
 ```powershell
 python -B scripts/release_version.py --set AJ
@@ -52,11 +52,32 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 
 换版命令修改 [里程碑](../reda/core/version.py)、桌面配置、Cargo 包版本及锁文件中的 `reda-shell` 条目和 README 顶部的源码版标识。网关直接读取引擎版本。便携版构建前检查版本一致性。`--build-label test.17` 仅用于区分本地构建，不参与数字版本排序。
 
+## 打包与清理
+
+在 Windows x64 仓库根目录执行。先按[开发版说明](../README.md#启动桌面开发版)安装构建工具，并准备 .NET Framework 的 64 位 C# 编译器。若要随包提供本地图解，请将 `$nodeDir` 设为包含 `node.exe` 和 `LICENSE` 的 Windows x64 Node.js 发行目录。本次使用 Node.js 24.12.0、嵌入式 Python 3.13.9。
+
+```powershell
+python -B scripts/release_version.py --check
+$nodeDir = 'D:\tools\node-v24.12.0-win-x64'
+$version = python -B -c "from reda.core.version import VERSION; print(VERSION)"
+$dir = "dist/v$version"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+python -B scripts/build-portable.py --node-dir $nodeDir --output "$dir/Reda.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath "$dir/Reda.exe"
+node scripts/test-workbench.mjs "$dir/Reda.exe"
+```
+
+- 首次构建需要获取依赖。脚本核对嵌入式 Python 的 SHA-256，按目标 Python 版本安装 PCB 与 PDF 依赖，并校验 Archify 清单。省略 `--node-dir` 时需另行提供 Node.js。
+- 开发版使用 `shell/target/release/reda-shell.exe`，便携版外壳单独编译到 `shell/target/portable/`。分发时只取生成的 `Reda.exe`。单文件版仍会在本机解包，配置及项目位置见[本地数据说明](FILES.md#本地数据位置)。
+- `dist/v<版本>/` 存放当前程序、独立样例及校验表。先核对本地文件，再验证公开下载的 SHA-256，最后清理旧版程序和只对应旧程序的校验附件。补丁、截图、工程样例和验证记录分开保存。避免整目录删除 `dist/` 或 `tmp/`，其中可能有未入库的成果。
+- `shell/target/` 和 `shell/gen/` 是可再生成的构建目录。清理前先退出程序并确认无需保留开发版入口。项目的 `.pipeline/`、`~/.reda` 和便携版的项目目录包含运行数据，请随项目备份。
+
 ## 发布和历史
 
-- 正式版 Git 标签采用 `v主版本.次版本.修订号`。本地单文件包可存为 `dist/v1.8.7/Reda.exe`，数字版本为 `1.8.7`，Windows 文件版本为 `1.8.7.0`。本地构建标识随产品版本显示。
-- 换版命令只更新本地文件。打包、打标签和对外发布分别执行。README 的 Windows 下载区指向已有公开包，可以与源码版不同。
-- 表中早期版本为规则对照，后续版本为规划。历史 Git 标签、下载地址、旧包和校验值原样保留。原有 `0.5.2+AH.4` 与新打包的 `1.8.4` 对应同一专题修订，核对文件时要使用各自的校验值。
-- 旧版 README 记录的 v0.5.0 Windows x64 单文件构建 SHA-256 为 `c977dd8cfa2e31134d85fef92adad3b6bf18749612c47cef1f6420effa545dcc`。历史构建信息以当时提交为准，公开附件见 [GitHub Releases](https://github.com/Oarf203/Reda/releases)。
+正式 Git 标签采用 `v主版本.次版本.修订号`。换版命令只更新本地版本字段。打包、创建标签和发布附件分别执行。README 的下载区指向已经发布的程序。
 
-[查看改动编号](CHANGES.md) · [返回工作台说明](../README.md)
+GitHub Releases 仅提供当前版的 Windows 便携程序。旧版保留标签、源代码、发布说明和原程序摘要。v1.9.0 的 [MP4-FM-R1 原始工程](AI-MP4-FM.md#windows-单文件版与样例包)仍可单独下载。请按对应版本的校验值核对文件，切勿混用历史构建的摘要。
+
+早期版本按当时标识存档。`0.5.2+AH.4` 与 `1.8.4` 对应同一专题修订。v0.5.0 Windows x64 单文件构建的 SHA-256 为 `c977dd8cfa2e31134d85fef92adad3b6bf18749612c47cef1f6420effa545dcc`。
+
+[早期版本记录](HISTORY.md) · [改动编号](CHANGES.md) · [GitHub Releases](https://github.com/Oarf203/Reda/releases) · [返回工作台说明](../README.md)

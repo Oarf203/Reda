@@ -29,7 +29,7 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 
 ## 本地验证
 
-在仓库根目录执行。桌面交互测试需要 Windows、Node、WebView2 和本地 Rust 构建依赖。
+在仓库根目录执行。桌面交互测试需要 Windows、Node.js 22+、WebView2 和本地 Rust 构建依赖。先运行 `cargo fetch --locked --manifest-path shell/Cargo.toml` 准备依赖。`--desktop` 检查工作台脚本和四层板交互，按锁文件离线构建调试版，再用隔离配置运行桌面测试。
 
 ```powershell
 python -B -X utf8 scripts/check_architecture.py

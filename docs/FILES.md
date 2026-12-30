@@ -43,7 +43,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## 本地数据位置
 
-用户配置目录默认是 `~/.reda`，可用 `REDA_CONFIG_HOME` 更改。项目根目录由 `REDA_PROJECTS` 指定，默认使用仓库下的 `projects/`。下表中的路径按所在目录分别列出。
+用户配置目录默认是 `~/.reda`，可用 `REDA_CONFIG_HOME` 更改。项目根目录由 `REDA_PROJECTS` 指定。未指定时，开发版读取仓库下的 `projects/`，Windows 单文件版使用 `%LOCALAPPDATA%\Reda\projects`。下表中的路径按所在目录分别列出。
 
 | 所在目录 | 相对路径 | 内容 |
 |---|---|---|
@@ -51,7 +51,6 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 用户配置 | `security.sqlite3` | 策略、审批指纹、停止状态、审计记录，以及短期续跑断点和重试帧。 |
 | 用户配置 | `skills.json`、`skills/*.json` | 界面新建的短指令和用户手动放入的旧版 JSON 技能。 |
 | 用户配置 | `skill-engine.sqlite3` | 外部技能快照、激活版本、切换历史、管理变更审计、读取与计算记录、人工反馈。内置硬件技能随源码提供。 |
-| 用户配置 | `skill-defaults.json`、`capability-presets.json` | 新项目默认技能与插件开关、可复用的能力组合预设。 |
 | 用户配置 | `agent.sqlite3` | 按项目、代理和任务隔离的虚拟草稿、工具证据和分析计划。 |
 | 用户配置 | `references/<项目摘要>/` | `index.sqlite3` 保存参考索引和模块记录，目录中另有参考文件快照。 |
 | 用户配置 | `canvas/<项目摘要>/` | 立创查看会话的归属和版本记录。 |
@@ -75,7 +74,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `LICENSE` | 项目 MIT 授权条款。 |
 | `README.md` | 用户入口、运行依赖和离线案例。 |
 | `requirements-datasheet.txt` | 本地 PDF 文本与表格提取的可选依赖 pdfplumber。 |
-| `requirements-pcb.txt` | PCB 几何计算的可选依赖 Shapely。 |
+| `requirements-pcb.txt` | PCB 几何计算与四层布线依赖 Shapely、NumPy。 |
 | `scripts/PortableLauncher.cs` | 按内置包哈希释放运行时并启动桌面程序。 |
 | `scripts/RedaPCB.FCMacro` | 在 FreeCAD 中按交换文件建板，或导出当前 Reda 文档的机械调整。 |
 | `scripts/build-icon.py` | 用带 librsvg 的 ffmpeg 渲染图标 SVG，再用 Pillow 打包多尺寸 `icon.ico`。找不到 ffmpeg 时设置 `REDA_FFMPEG`。 |
@@ -760,6 +759,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
+| `docs/README.md` | 按使用、项目与开发任务组织的文档导航。 |
+| `docs/WORKBENCH.md` | 模型配置、审批、恢复与设计任务操作。 |
+| `docs/HISTORY.md` | 早期版本与交付记录。 |
 | `docs/FILES.md` | 本索引。 |
 | `docs/DESIGN.md` | 工序设计、权限与验收目标。 |
 | `docs/HANDOFF.md` | 开发接手信息与待验证问题。 |
@@ -796,6 +798,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | `docs/AH6-STATUS.md` | AH.6 当前进度、起草与评审、派工回执和历史审批提示说明。 |
 | `docs/AH8-RESEARCH.md` | AH.8 先调研再确认需求、一次签认和外部检索排障。 |
 | `docs/AI-MP4-FM.md` | AI 四层播放器的真实模型流程、评审接口、原生板绑定和离线复核。 |
+| `docs/AJ-AUTOBOARD.md` | 四层自动布局布线候选、离线复核、原生返工与独立光绘验收。 |
 | `docs/AH7-APPROVALS.md` | AH.7 选择本次同步派工范围、批准并继续、撤销与重新审批的说明。 |
 | `docs/AF-CONVERGENCE.md` | AF-01～AF-24 工具调用收敛、工程决策参数兼容、协议纠错和隔离回放结果。 |
 | `docs/AG-RECOVERY.md` | AG-01～AG-12 请求重试、回执复用、断点与真实固定样本验证。 |

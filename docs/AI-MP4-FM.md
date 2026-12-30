@@ -89,12 +89,18 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 
 ## Windows 单文件版与样例包
 
-从 [v1.9.0 发布页](https://github.com/Oarf203/Reda/releases/tag/v1.9.0) 分别下载 `Reda.exe`、`MP4-FM-R1.zip` 和 `SHA256SUMS.txt`。先核对文件摘要。程序未签名，需要 Windows x64、WebView2 和 .NET Framework。程序和样例分开发放，均不包含本机模型配置、授权、聊天数据库或十分钟长片。
+[下载当前 Windows 程序](../README.md#windows-单文件版) · [下载 MP4-FM-R1.zip](https://github.com/Oarf203/Reda/releases/download/v1.9.0/MP4-FM-R1.zip) · [v1.9.0 归档说明](https://github.com/Oarf203/Reda/releases/tag/v1.9.0)
+
+v1.9.0 的便携程序已下架，R1 工程包继续提供。用 `Get-FileHash .\MP4-FM-R1.zip -Algorithm SHA256` 核对原始项目。该包不含本机模型配置、授权、聊天数据库或十分钟长片。如需 321 段的自动布局布线候选，请改看 [AJ 独立审查包](AJ-AUTOBOARD.md#下载与离线查板)。
+
+```text
+e59b876588fc4166d0d01cfdfbb612ef6f1ee2c2df987f9643fd912cc3aa6def  MP4-FM-R1.zip
+```
 
 1. **只看图纸**。把 ZIP 完整解压，进入 `projects/MP4-FM-R1/`。打开 `docs/board.html` 逐网查板，打开 `docs/MP4-FM-R1-schematic.pdf` 查五页原理图。用嘉立创 EDA 专业版编辑前，请先复制整个 `board/` 目录。
 2. **在 Reda 中查板**。先创建一个空白项目，再关闭 Reda。将解压后的 `projects/MP4-FM-R1/` 内的工程内容复制到这个新项目目录中，保留新项目自己的 `.pipeline`。默认项目根目录是 `%LOCALAPPDATA%\Reda\projects`。重开后在「设计工具 → 工程索引」选 `4 层 · 309 段`，输入 `U2.2`，预期网络为 `FMIN`。新项目从本机创建时的状态开始，演练进度见样例的 `verification/engineering-progress.json`。
 3. **独立复核**。样例包附有对应的 Reda Python 源码和工序卡。在解压根目录按[样机说明](../projects/MP4-FM-R1/README.md#从源码副本离线复核)安装检查依赖并运行验证器。请保留原快照，另用副本做修改。
 
-发布构建使用 `7a0b447` 的应用代码。首次解包和复用缓存启动均进入工作台并正常退出。在隔离目录中用内置 Python 3.13.9 和 Node.js 24.12.0 核对空模型配置、13 道工序、104 脚网表、DRC 正反例、SVG 图解、五页 PDF 读取和两份 PCB 的区分。发布前 22 项定向测试和界面状态检查通过。硬件验收仍以首件实测为准。
+v1.9.0 的历史发布构建使用 `7a0b447` 的应用代码。首次解包和复用缓存启动均进入工作台并正常退出。在隔离目录中用内置 Python 3.13.9 和 Node.js 24.12.0 核对空模型配置、13 道工序、104 脚网表、DRC 正反例、SVG 图解、五页 PDF 读取和两份 PCB 的区分。发布前 22 项定向测试和界面状态检查通过。硬件验收仍以首件实测为准。
 
 [版本规则](VERSIONING.md) · [逐文件索引](FILES.md#四层-mp4-播放器与-fm-收音机) · [模型操作指南](AGENT.md)
