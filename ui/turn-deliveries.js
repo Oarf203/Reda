@@ -32,7 +32,7 @@ const turnDeliveries=(()=>{
       const details=el('details','',box);
       el('summary','版本与来源',details);
       if(item.kind==='board'){
-        const learn=el('button','读懂 DRC 和 CAM',head);learn.className='link';
+        const learn=el('button','读懂 DRC 和 CAM',box.querySelector('.turn-delivery-head'));learn.className='link';
         learn.onclick=()=>{if(active())hardwareStudy.open(learn,{label:'候选 PCB'},'cam');};
       }
       const ids=[['方案',item.plan],['临时快照',item.preview],

@@ -383,6 +383,44 @@ async function checkTurnHistory(draft) {
   console.log('PASS: AK original question, answer, single approval, draft versions and nested Escape');
 }
 
+async function checkHardwareStudy(){
+  const before=probes.length;
+  await click('#tabs [data-page=learning]');
+  assert.equal(await run("document.querySelector('#learning .study-card h3').innerText"),'LED 限流');
+  await run(`(() => {
+    const input=document.querySelector('.chat-composer textarea');
+    input.value='暂存工序问题';input.oninput();
+    const open=document.querySelector('#learning .study-primary');
+    open.focus();open.click();
+  })()`);
+  const reader='#learning-dialog';
+  assert.ok(await run(`document.querySelector('#learning-dialog[open] .study-figure svg')?.getAttribute('aria-label')`));
+  assert.equal(await run(`(() => {
+    const supply=document.querySelector('#learning-dialog input[type=range]');
+    supply.value='5';supply.dispatchEvent(new Event('input'));
+    return document.querySelector('#learning-dialog .study-metrics b').textContent;
+  })()`),'9.091');
+  await click(reader+' .study-lab-top button');
+  assert.equal(await run("document.querySelector('#learning-dialog .study-metrics b').textContent"),'3.939');
+  await click(reader+' .study-bar button[aria-pressed=false]');
+  await click(reader+' .study-answer');
+  assert.ok(await run("!!document.querySelector('#learning-dialog .study-feedback[data-result=miss]')"));
+  await click(reader+' .study-quiz-next .study-primary');
+  await click(reader+' .study-answer:nth-child(2)');
+  await click(reader+' .study-quiz-next .study-primary');
+  await click(reader+' .study-answer');
+  assert.equal(await run("document.querySelector('#learning-dialog progress').value"),1);
+  for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{
+    type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
+  await wait('关闭硬件学堂',()=>run("!document.querySelector('#learning-dialog')"));
+  assert.ok(await run("document.activeElement===document.querySelector('#learning .study-primary')"));
+  assert.equal(await run("document.querySelector('.chat-composer textarea').value"),'暂存工序问题');
+  await run("(()=>{const field=document.querySelector('.chat-composer textarea');field.value='';field.oninput();})()");
+  await click('#tabs [data-page=files]');
+  assert.equal(probes.length,before);
+  console.log('PASS AL lesson, live calculation, retry, completion, Esc, draft and no model calls');
+}
+
 async function exerciseWorkbench(){
   const port = await wait('WebView2',()=>{
     for (const folder of [join(profile,'EBWebView'),profile]) {
@@ -456,8 +494,12 @@ async function exerciseWorkbench(){
   await click('#manager-close');
   writeFileSync(journal,'');
   await click('button[data-stage="P4"]');
-  await wait('绘图预检',()=>run(`document.querySelector('.stage-head details')?.textContent.includes('design.json')`));
+  await wait('绘图预检',()=>run(`document.querySelector('.stage-head .stage-reason')?.textContent.includes('design.json')`));
+  await click('.stage-head .stage-meta details summary');
+  assert.ok(await run("!!document.querySelector('.stage-meta details[open] code')?.innerText"));
+  await click('.stage-head .stage-meta details summary');
   assert.ok(await run(`[...document.querySelectorAll('.stage-head button')].find(b=>b.textContent==='原生绘图').disabled`));
+  await checkHardwareStudy();
   await click('.lead-row');
   await wait('主代理恢复',()=>run(`!!document.querySelector('.stage-head meter') && !!document.querySelector('.chat-toolbar .agent-toggle')`));
   console.log('PASS AE decision pagination and drawing blockers');
@@ -675,6 +717,14 @@ async function exerciseWorkbench(){
   await expect('125%');
   await click('#dv-expand');
   assert.ok((await dockSize()).width>split.width);
+  await click('#dv-details .dv-study');
+  assert.equal(await run("document.querySelector('#learning-dialog').dataset.topic"),'pinout');
+  assert.ok(await run("document.querySelector('.study-part').textContent.includes('U2') && document.querySelector('.study-part').textContent.includes('sample.epcb2')"));
+  assert.equal(await run("document.querySelector('#learning-dialog progress').value"),1);
+  await click('#learning-dialog .study-close');
+  assert.ok((await dockSize()).width>split.width);
+  assert.equal(await run("document.querySelector('#dv-scale').value"),'125%');
+  console.log('PASS AL U2 source, lesson progress and maximized drawing preserved');
   await run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   assert.equal((await dockSize()).width,split.width);
   await click('#tabs [data-page=files]');

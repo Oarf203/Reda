@@ -904,7 +904,10 @@ test('交付卡按步核对，重新读取已变化的文件后清除旧内容�
   const item={kind:'board',step:2,steps:[2],path:'candidates/test.epcb2',plan:'a'.repeat(64),snapshot:'b'.repeat(64),
     sha256:'c'.repeat(64),native_drc:'PASS',cam:'PASS'};
   const selected=turn(12,{number:1,stage:'P6',deliveries:[item]});
-  const ui=fixture({...thread(1,[selected]),history_id:'local-db'}),a=await ui.open('A','P6');
+  const lessons=[];
+  const ui=fixture({...thread(1,[selected]),history_id:'local-db'},
+    {hardwareStudy:{open:(anchor,scope,id)=>lessons.push([anchor.text,scope.label,id])}});
+  const a=await ui.open('A','P6');
   let changed=false;
   ui.handle=(action,project,stage,args)=>{
     assert.ok(!('path' in args));
@@ -919,6 +922,11 @@ test('交付卡按步核对，重新读取已变化的文件后清除旧内容�
   await a.messages.button('核对本版').click();await flush();
   const modal=ui.body.querySelector('dialog');
   assert.match(modal.textContent,/原生 DRC、CAM 记录通过/);
+  const calls=ui.calls.length;
+  await modal.button('读懂 DRC 和 CAM').click();
+  assert.deepEqual(lessons,[['读懂 DRC 和 CAM','候选 PCB','cam']]);
+  assert.equal(ui.calls.length,calls);
+  assert.match(modal.textContent,/生产未授权/);
   await modal.button('PCB 原文').click();
   assert.match(modal.textContent,/同版文件内容/);
   changed=true;

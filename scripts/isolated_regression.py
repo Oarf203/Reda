@@ -27,6 +27,7 @@ def main(args):
             env['REDA_PYTHON'] = sys.executable
             checks = [['node','scripts/test-ui-state.mjs'], ['node','scripts/test-chat.mjs'],
                       ['node','scripts/test-archify-ui.mjs'],
+                      ['node','scripts/test-learning.mjs'],
                       ['node','scripts/test-autoboard.mjs'],
                       ['node','scripts/test-decisions.mjs'],
                       ['node','scripts/test-understanding.mjs'], ['node','scripts/test-gateway.mjs'],
