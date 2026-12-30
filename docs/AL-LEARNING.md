@@ -35,11 +35,13 @@ v1.12.0 源码版包含 15 节课、30 个术语条目和 30 道有解析的题�
 1. 在器件搜索框输入 `C12`。选中后点「学一学」，确认工程快照卡里的容量、封装、板文件和图页。展开「查看打开时的工程来源」可查快照标识。
 2. 试答「看图认网」。在此例中 C12.1 的网络是 V33，C12.2 是 GND。答对后可以看到同网的其他焊盘示例。网络名说明预期的连接关系，实际连通情况要查该版本的布线和检查报告。
 3. 拖动下方教学图中的电容或调整滑块，观察供电与回流包围的区域。图中 C1 和 U1 只用于解释原理。选中的 C12 保持原位。
-4. 关闭课程，回到保留选区与缩放的画布。向下查看器件的焊盘列表，点网络筛选相关器件。有可靠跨页关联时，点「定位原理图」核对它在电路中的用途。
+4. 答对后点「回图核对」，课程会关闭，器件详情自动滚到对应焊盘，并用描边标出这一行。原搜索和缩放保持不变。点击该行可筛选相关器件。有可靠跨页关联时，点「定位原理图」核对它在电路中的用途。
 
 ![从四层候选的 C12 进入学堂，认网题与去耦示意分别标注](proofs/al-learning.png)
 
 **出题条件**　只使用打开时已载入的 PCB 焊盘索引。当前图页内位号须唯一，原理图还需要已匹配的 PCB 关联。按脚号选取最多 3 个不同网络，每个网络最多举 3 个其他位号的焊盘。缺少快照、同一脚网络冲突、有效脚号超过 512 个、有效网络不足两个时跳过。空白或过长的脚号和网络名不参加选择。题目不随后台同步刷新，工程变更后请重新打开核对。本板练习不计入学习进度。
+
+**返回条件**　器件详情最多列出前 100 个焊盘。题目对应行存在时才提供「回图核对」。如果等待期间图页或选区变化、视图失效、操作正在同步，按钮只显示提示。按 Esc 可直接退出课程。
 
 **推荐规则**　位号仅为学习线索。R 推荐分压，C 在布局阶段推荐去耦，其余阶段推荐 RC。LED 推荐限流，U、J、D、Q 推荐封装方向。无法匹配时使用工序推荐。电阻可能用于串联阻尼，电容也可能用于耦合。实际用途需回到原理图和手册确认。
 
@@ -78,7 +80,7 @@ v1.12.0 源码版包含 15 节课、30 个术语条目和 30 道有解析的题�
 
 知识依据可在各课末尾展开。基础公式采用欧姆定律、基尔霍夫定律与时间平均。以下资料供复核，离线页面不会主动请求这些网站。
 
-- Analog Devices 的 [RC 暂态与时间常数实验](https://ez.analog.com/adiacademy/university-program/a/studentzone-articles/SA1046/adalm1000-smu-training-topic-4-transient-response-of-rc-circuit)及 [MT-101 去耦技术](https://www.analog.com/media/en/training-seminars/tutorials/MT-101.pdf)。
+- Analog Devices 的 [RC 暂态与时间常数实验](https://ez.analog.com/adiacademy/university-program/a/studentzone-articles/SA1046/adalm1000-smu-training-topic-4-transient-response-of-rc-circuit)、[低通滤波与截止频率](https://ez.analog.com/adiacademy/university-program/a/studentzone-articles/SA1005/adalm1000-smu-training-topic-10-low-pass-and-high-pass-filters)及 [MT-101 去耦技术](https://www.analog.com/media/en/training-seminars/tutorials/MT-101.pdf)。
 - Texas Instruments 的 [SZZA036C 逻辑器件手册读法](https://www.ti.com/lit/an/szza036c/szza036c.pdf)、LDO Basics 系列与 [SCAA082A 高速布板指南](https://www.ti.com/lit/an/scaa082a/scaa082a.pdf)图 7 至图 10。
 - KiCad 9.0 的[原理图编辑器](https://docs.kicad.org/9.0/en/eeschema/eeschema.html)和 [PCB 编辑器](https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html)使用手册。具体规则和制造输出以项目工具的配置为准。
 - Tektronix 的《The ABCs of Probes》探头负载与接地引线部分。制造包与复测案例同时参照 Reda 的 [AJ 复核](AJ-AUTOBOARD.md)和 [AK 交付核对](AK-TRACE.md)。
@@ -104,7 +106,7 @@ python -B -X utf8 scripts/isolated_regression.py --all
 |---|---|
 | 默认玻璃主题，工序对话可视高度 | 对比 AK 与 AL，同一份 P7 样例，未停靠画布。无头 Edge 在 1280×800 由 379 增至 491 CSS 像素，在 960×600 由 251 增至 331。不同字体、缩放或内容会改变结果 |
 | 独立页面 | 1280×800、960×600、390×844、320×600 共四组。逐课打开术语，切换案例和实验，30 道题逐一先错后对，复习后重载恢复 15/15。未观察到 HTTP 或 HTTPS 请求及横向溢出 |
-| 隔离桌面 | 隐藏窗口使用同一 Rust 入口、WebView2 和 Python。玻璃、方舟、像素三主题均核对 C12、R1、U2，区分同步空板与候选，检查原理图关联、草稿、缩放、选区、焦点和返回报告 |
+| 隔离桌面 | 隐藏窗口使用同一 Rust 入口、WebView2 和 Python。玻璃、方舟、像素三主题均核对 C12、R1、U2，区分同步空板与候选，检查原理图关联、草稿、缩放、返回焊盘和报告。模拟选区切换后，原题拒绝跳到另一器件 |
 | 测试集 | 8 组 Node 脚本共 111 项通过。Python 1,838 项中通过 1,832 项、跳过 6 项。两组离线基准 40/40 和 20/20 |
 
 本轮桌面联测使用本机模拟响应，省略会监听固定端口的网关联测分支。未调用真实模型、重跑嘉立创原生绘图和 DRC，未制作或测量实物。既有报告只做同版核对。
