@@ -17,6 +17,11 @@
 
 工程回执按原始字节核验，换行变化也会影响结果。[R3 的检出规则](.gitattributes)放在工程外，避免将额外文件计入快照。MP4 和逆变器分别沿用各自的 [MP4 规则](MP4-FM-R1/.gitattributes)与[逆变器规则](INV48-CN/.gitattributes)。
 
+| 归档 | AM 整理时与仓库的比对结果 | 复核建议 |
+|---|---|---|
+| [MP4-FM-R1.zip](https://github.com/Oarf203/Reda/releases/download/v1.9.0/MP4-FM-R1.zip) | 包内 `Reda-MP4-FM-R1/projects/MP4-FM-R1/` 的 114 个文件与 [R1 目录](MP4-FM-R1/)逐字节相同，包括摘要清单本身。包中另带当时的引擎与模板。 | [项目校验](MP4-FM-R1/checks/verify_project.py)读取清单，核对其余 113 个文件。 |
+| [BREATH-555-R3.zip](BREATH-555-R3.zip) | 19 个文件中 13 个逐字节相同。原理图 `P5.esch2` 和 `checks/` 里的 `intent.json`、`netlist.json`、`pcb.js.json`、`review.json`、`sch.js.json` 仅有 CRLF 与 LF 的差异。 | 保留历史 ZIP 的原始字节。复跑仓库验收时直接使用 [R3 目录](BREATH-555-R3/)，避免用解压结果覆盖。 |
+
 运行 `python -B scripts/isolated_regression.py test_v_acceptance` 可以同时检查 R3 和 R10 的回放条件。旧工作区若出现摘要不符，先保留改动并用全新检出副本比对。原生工程请保持板文件、图页和配置目录完整。
 
 ## 目录约定

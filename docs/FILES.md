@@ -53,6 +53,11 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 所在目录 | 相对路径 | 内容 |
 |---|---|---|
+| 开发目录 | `dist/` | 本机构建、发布校验表与样例归档。公开下载以 GitHub Releases 的附件为准。 |
+| 开发目录 | `tmp/` | 临时工作材料和导出中间文件，清理前先核对是否还在使用。 |
+| 开发目录 | `refs/`、`tools/` | 本机参考工程与外部工具。仓库中可公开的背景材料在 `docs/refs/`。 |
+| 开发目录 | `.vendor/`、`.venv/` | 本机第三方源码及 Python 虚拟环境，随仓库分发的组件单独放在 `third_party/`。 |
+| 开发目录 | `shell/target/` | Cargo 的调试、发行构建和依赖缓存。开发版可执行文件仍需配套源码与环境。 |
 | 用户配置 | `providers.json`、`project-model-scheme.json`、`model-health.sqlite3` | 模型配置与环境变量名或 Windows 当前用户加密的密钥、新建项目的模型方案、端点冷却与恢复记录。请勿分享配置文件。 |
 | 浏览器或桌面 WebView2 | `localStorage` 的 `reda.learning.v1` | 最近课程 ID、每题答题状态。跨项目共用，独立网页另存，不含工程器件信息。 |
 | 用户配置 | `security.sqlite3` | 策略、审批指纹、停止状态、审计记录，以及短期续跑断点和重试帧。 |
@@ -672,19 +677,19 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | [`steps/README.md`](../steps/README.md) | 13 道内置工序显示顺序、稳定键、输入检查及模板维护入口。 |
-| [`steps/P1.json`](../steps/P1.json) | P1 调研和可行性分析，报告直接交给需求确认。 |
-| [`steps/P0.json`](../steps/P0.json) | P2 汇总调研、询问用户并一次签认调研报告和需求规格。 |
-| [`steps/P2.json`](../steps/P2.json) | P3 架构选型复核。 |
-| [`steps/P3.json`](../steps/P3.json) | P4 电源树复核。 |
-| [`steps/P4.json`](../steps/P4.json) | P5 原理图网表与意图比对。 |
-| [`steps/P5.json`](../steps/P5.json) | P6 器件清单与封装签认。 |
-| [`steps/P6.json`](../steps/P6.json) | P7 布局复核和去耦距离上限。 |
-| [`steps/P7.json`](../steps/P7.json) | P8 布线结果复核。 |
-| [`steps/P8.json`](../steps/P8.json) | P9 PCB 设计规则检查。 |
-| [`steps/P9.json`](../steps/P9.json) | P10 可制造性签认。 |
-| [`steps/P10.json`](../steps/P10.json) | P11 制造文件清单复核。 |
-| [`steps/P11.json`](../steps/P11.json) | P12 首件测试记录签认。 |
-| [`steps/P12.json`](../steps/P12.json) | P13 复盘报告签认。 |
+| [`steps/P1.json`](../steps/P1.json) | P1 调研和可行性分析，将 `refs/refs.md` 交给需求工序。 |
+| [`steps/P0.json`](../steps/P0.json) | P2 结合调研结果核对需求规格 `spec.md` 和签认记录 `reviews/P0.json`。 |
+| [`steps/P2.json`](../steps/P2.json) | P3 需求确认后复核架构选型 `arch.md` 和签认记录 `reviews/P2.json`。 |
+| [`steps/P3.json`](../steps/P3.json) | P4 依据架构复核电源树 `power.md` 和签认记录 `reviews/P3.json`。 |
+| [`steps/P4.json`](../steps/P4.json) | P5 逐脚比对原理图网表 `schematic.net` 与接线意图 `intent.json`。 |
+| [`steps/P5.json`](../steps/P5.json) | P6 复核器件和封装清单 `parts.csv` 及签认记录 `reviews/P5.json`。 |
+| [`steps/P6.json`](../steps/P6.json) | P7 复核 `placement.json`、`reviews/P6.json`，设置 3 mm 去耦距离上限。 |
+| [`steps/P7.json`](../steps/P7.json) | P8 布局后复核布线说明 `routing.md` 与签认记录 `reviews/P7.json`。 |
+| [`steps/P8.json`](../steps/P8.json) | P9 读取 `pcb-drc.json` 判断 PCB 设计规则检查结果。 |
+| [`steps/P9.json`](../steps/P9.json) | P10 复核可制造性报告 `dfm.md` 与签认记录 `reviews/P9.json`。 |
+| [`steps/P10.json`](../steps/P10.json) | P11 检查制造文件清单 `fab-manifest.json` 与签认记录 `reviews/P10.json`。 |
+| [`steps/P11.json`](../steps/P11.json) | P12 复核首件测试记录 `first-article.md` 和签认记录 `reviews/P11.json`。 |
+| [`steps/P12.json`](../steps/P12.json) | P13 复核项目复盘报告 `review.md` 与签认记录 `reviews/P12.json`。 |
 
 ## 评测脚本与基线
 
@@ -1030,7 +1035,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/ARCHIFY.md`](ARCHIFY.md) | 本地图解与源码分析：对话卡片、CLI 用法、分析范围、预览与导出的证据边界。 |
 | [`docs/CHANGES.md`](CHANGES.md) | 系列编号、实现提交、验收条件及历史编号对照。 |
 | [`docs/FILES.md`](FILES.md) | 逐个文件的职责与可点击路径，说明本地数据、上游清单和入库核对方法。 |
-| [`docs/HISTORY.md`](HISTORY.md) | 早期版本与交付记录。 |
+| [`docs/HISTORY.md`](HISTORY.md) | 按交付时的状态回查 v1.9.0 及更早版本的能力、限制和旧版程序下架情况。 |
 | [`docs/INVERTER.md`](INVERTER.md) | M-01–M-10 逆变器分析、仿真与实测验证说明。 |
 | [`docs/README.md`](README.md) | 按使用、学习、复核、开发和历史查阅组织文档，标出必须保留的工程入口。 |
 | [`docs/ROADMAP.md`](ROADMAP.md) | 源码维护路线、AL 硬件学习和 AK 交付追溯，另存早期 C 系列规划及工序输入示例。 |
@@ -1118,12 +1123,12 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/proofs/netlist-and-bom-check.md`](proofs/netlist-and-bom-check.md) | 网表、物料与设计复核过程。 |
 | [`docs/proofs/screenshots/al-learning.png`](proofs/screenshots/al-learning.png) | 四层候选 C12 的认网反馈、快照信息和去耦回路实验截图。 |
 | [`docs/proofs/screenshots/al-workbench.png`](proofs/screenshots/al-workbench.png) | P7 布局的工序头、对话、候选 PCB 交付卡和右栏推荐的桌面截图。 |
-| [`docs/proofs/screenshots/m4-report.png`](proofs/screenshots/m4-report.png) | 早期报告界面截图。 |
-| [`docs/proofs/screenshots/r6-workspace.png`](proofs/screenshots/r6-workspace.png) | 三栏工作台原型截图。 |
-| [`docs/proofs/screenshots/wall-ark.png`](proofs/screenshots/wall-ark.png) | 方舟风格主题预览。 |
-| [`docs/proofs/screenshots/wall-glass.png`](proofs/screenshots/wall-glass.png) | 玻璃主题预览。 |
-| [`docs/proofs/screenshots/wall-pixel.png`](proofs/screenshots/wall-pixel.png) | 像素主题预览。 |
-| [`docs/proofs/screenshots/workspace-tree.png`](proofs/screenshots/workspace-tree.png) | 左侧工序树的原型截图。 |
+| [`docs/proofs/screenshots/m4-report.png`](proofs/screenshots/m4-report.png) | 早期 Reda 工作台的工程、工序与报告切换入口。 |
+| [`docs/proofs/screenshots/r6-workspace.png`](proofs/screenshots/r6-workspace.png) | 三栏工作台原型，展示工序树、对话输入区和右侧项目资料。 |
+| [`docs/proofs/screenshots/wall-ark.png`](proofs/screenshots/wall-ark.png) | 方舟风格工作台中并排显示 PCB 布局布线工具和工程视图。 |
+| [`docs/proofs/screenshots/wall-glass.png`](proofs/screenshots/wall-glass.png) | 液态玻璃主题下的交互装配图、器件列表和原理图联动。 |
+| [`docs/proofs/screenshots/wall-pixel.png`](proofs/screenshots/wall-pixel.png) | 像素主题下的物料表和原理图定位，展示位号与图上器件的对应关系。 |
+| [`docs/proofs/screenshots/workspace-tree.png`](proofs/screenshots/workspace-tree.png) | 旧版 BREATH-555 的项目树、工序状态和检查输入界面。 |
 | [`docs/proofs/验收报告.md`](proofs/验收报告.md) | BREATH-555 R3 的电路和网表结果、供电与铜环限制、实物待验项和制造附件来源。 |
 
 ### 历史规划与参赛资料
@@ -1135,16 +1140,16 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/archive/LITZ.md`](archive/LITZ.md) | Litz 固件仿真接入提案，含 ESP32-C3 改线实验、接口差异与复跑步骤。 |
 | [`docs/archive/PLAN.md`](archive/PLAN.md) | 参赛计划和基线对照安排。 |
 | [`docs/archive/合规检查.md`](archive/合规检查.md) | 赛事规则与交付前核验清单。 |
-| [`docs/archive/报名表文案.md`](archive/报名表文案.md) | 参赛项目简介。 |
+| [`docs/archive/报名表文案.md`](archive/报名表文案.md) | 以 USB-C 充电呼吸灯为例介绍工序代理、图纸和工程检查的早期报名材料。 |
 
 ### 最小输入和检查反例
 
 | 文件 | 用途 |
 |---|---|
 | [`examples/README.md`](../examples/README.md) | 离线样例输入、预期结果、与完整工程及生产授权的区别。 |
-| [`examples/breath555/intent.json`](../examples/breath555/intent.json) | 独立接线意图。 |
-| [`examples/breath555/pcb-drc-fail.json`](../examples/breath555/pcb-drc-fail.json) | 旧版单条间距违规反例。 |
-| [`examples/breath555/pcb-drc-pass.json`](../examples/breath555/pcb-drc-pass.json) | 零违规正例。 |
+| [`examples/breath555/intent.json`](../examples/breath555/intent.json) | 按位号和引脚列出预期网络，用于独立核对 R3 的 104 个逻辑引脚。 |
+| [`examples/breath555/pcb-drc-fail.json`](../examples/breath555/pcb-drc-fail.json) | 旧版板框与开槽间距违规报告，用于验证检查器能检出一项问题并返回 1。 |
+| [`examples/breath555/pcb-drc-pass.json`](../examples/breath555/pcb-drc-pass.json) | R3 的零违规 DRC 报告，首页离线案例使用它验证退出码 0。 |
 | [`examples/breath555/pins.enet.json`](../examples/breath555/pins.enet.json) | 从样板导出网表提取的引脚记录。 |
 | [`examples/breath555/r3.topology.json`](../examples/breath555/r3.topology.json) | R3 拓扑分析使用的来源、供电电压与器件参数。 |
 | [`examples/buck-boost-ports/board.enet.json`](../examples/buck-boost-ports/board.enet.json) | 离线升降压接口样例的器件、物理引脚和网络连接。 |
@@ -1548,7 +1553,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
-| [`projects/BREATH-555-R3.zip`](../projects/BREATH-555-R3.zip) | R3 首件评审归档，包含工程与复核资料。 |
+| [`projects/BREATH-555-R3.zip`](../projects/BREATH-555-R3.zip) | 包含 19 份原件的 R3 首件评审归档。与目录中的 6 份文本仅有换行差异，快照回放使用目录原件。 |
 | [`projects/BREATH-555-R3/README.md`](../projects/BREATH-555-R3/README.md) | 接口限制、工作原理、首件验证顺序和重新生成注意事项。 |
 | [`projects/BREATH-555-R3/build.py`](../projects/BREATH-555-R3/build.py) | 在独立工作区借用旧板的器件库重建 R3，并核对生成结果。 |
 | [`projects/BREATH-555-R3/sch.js`](../projects/BREATH-555-R3/sch.js) | 在原生编辑器中放置符号、绘制接线并读取原理图结果。 |
@@ -1556,7 +1561,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3`](../projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3) | 立创 EDA 文件夹工程入口，需保留相邻的原理图和 PCB 目录。 |
 | [`projects/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2`](../projects/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2) | 保存器件位置、层、走线和铺铜的板文件。 |
 | [`projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2`](../projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2) | R3 原理图页，包含充电、定时和 LED 驱动电路。 |
-| [`projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg`](../projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg) | 原理图配置文件。 |
+| [`projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg`](../projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg) | Schematic1 原生图纸的文档标识、标题及所属电路板关联。 |
 | [`projects/BREATH-555-R3/review.py`](../projects/BREATH-555-R3/review.py) | 离线复核导出物、网络和理论电流，重新生成评审包，不重跑原生 DRC。 |
 | [`projects/BREATH-555-R3/checks/actual.json`](../projects/BREATH-555-R3/checks/actual.json) | 原生工具导出的元件和网络记录。 |
 | [`projects/BREATH-555-R3/checks/intent.json`](../projects/BREATH-555-R3/checks/intent.json) | 按器件引脚列出的预期连接。 |
@@ -1564,10 +1569,10 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`projects/BREATH-555-R3/checks/pcb.js.json`](../projects/BREATH-555-R3/checks/pcb.js.json) | 板级生成、布线、铺铜、保存和 DRC 回执。 |
 | [`projects/BREATH-555-R3/checks/sch.js.json`](../projects/BREATH-555-R3/checks/sch.js.json) | 原理图生成错误、几何检查和保存记录。 |
 | [`projects/BREATH-555-R3/checks/review.json`](../projects/BREATH-555-R3/checks/review.json) | 引脚计数、器件、供电焊盘距离、定时周期和 LED 电流估算。 |
-| [`projects/BREATH-555-R3/fab/R3-board.png`](../projects/BREATH-555-R3/fab/R3-board.png) | R3 板图预览。 |
-| [`projects/BREATH-555-R3/fab/R3-bom.tsv`](../projects/BREATH-555-R3/fab/R3-bom.tsv) | R3 导出的物料清单。 |
-| [`projects/BREATH-555-R3/fab/R3-gerber.zip`](../projects/BREATH-555-R3/fab/R3-gerber.zip) | R3 导出的制造图层归档。 |
-| [`projects/BREATH-555-R3/fab/R3-pnp.xlsx`](../projects/BREATH-555-R3/fab/R3-pnp.xlsx) | R3 贴片坐标表。 |
+| [`projects/BREATH-555-R3/fab/R3-board.png`](../projects/BREATH-555-R3/fab/R3-board.png) | R3 全板预览，可核对位号、走线、覆铜和板边接口位置。 |
+| [`projects/BREATH-555-R3/fab/R3-bom.tsv`](../projects/BREATH-555-R3/fab/R3-bom.tsv) | R3 按位号和用量汇总的 UTF-16 物料表，含封装、制造商和供应商信息。 |
+| [`projects/BREATH-555-R3/fab/R3-gerber.zip`](../projects/BREATH-555-R3/fab/R3-gerber.zip) | R3 双面光绘、阻焊、丝印、板框、钻孔及飞针测试资料的归档。 |
+| [`projects/BREATH-555-R3/fab/R3-pnp.xlsx`](../projects/BREATH-555-R3/fab/R3-pnp.xlsx) | R3 贴片坐标表，按位号记录封装、中心点、参考点、层和旋转角。 |
 
 ## 参考资料
 
@@ -1575,28 +1580,28 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
-| [`docs/refs/breath555/breath-555-bom.csv`](refs/breath555/breath-555-bom.csv) | 历史实验物料草表。 |
+| [`docs/refs/breath555/breath-555-bom.csv`](refs/breath555/breath-555-bom.csv) | 早期实验按位号记录的物料、立创编号、封装和数据手册来源。 |
 | [`docs/refs/breath555/breath-555-bom.md`](refs/breath555/breath-555-bom.md) | 旧版物料选型与库编号说明。 |
-| [`docs/refs/breath555/breath-555-pcb-freerouting.png`](refs/breath555/breath-555-pcb-freerouting.png) | 外部布线器结果记录。 |
-| [`docs/refs/breath555/breath-555-pcb-hpwl.png`](refs/breath555/breath-555-pcb-hpwl.png) | 线长优化布局参考。 |
-| [`docs/refs/breath555/breath-555-pcb-modular.png`](refs/breath555/breath-555-pcb-modular.png) | 分模块布局结果。 |
-| [`docs/refs/breath555/breath-555-pcb-routed.png`](refs/breath555/breath-555-pcb-routed.png) | 初版走线结果。 |
-| [`docs/refs/breath555/breath-555-pcb-shrunk.png`](refs/breath555/breath-555-pcb-shrunk.png) | 缩小板框后的布局。 |
-| [`docs/refs/breath555/breath-555-pcb-v2.png`](refs/breath555/breath-555-pcb-v2.png) | 修订版 PCB 预览。 |
-| [`docs/refs/breath555/breath-555-pcb-v3.png`](refs/breath555/breath-555-pcb-v3.png) | 布局迭代对照。 |
-| [`docs/refs/breath555/breath-555-pcb-wide.png`](refs/breath555/breath-555-pcb-wide.png) | 加宽走线的现场记录。 |
-| [`docs/refs/breath555/breath-555-schematic-v2.png`](refs/breath555/breath-555-schematic-v2.png) | 改版原理图预览。 |
-| [`docs/refs/breath555/breath-555-schematic.png`](refs/breath555/breath-555-schematic.png) | 初版原理图预览。 |
-| [`docs/refs/breath555/breath-555-window.png`](refs/breath555/breath-555-window.png) | 样板编辑窗口截图。 |
+| [`docs/refs/breath555/breath-555-pcb-freerouting.png`](refs/breath555/breath-555-pcb-freerouting.png) | Freerouting 外部布线结果，记录紧凑布局下的双层走线。 |
+| [`docs/refs/breath555/breath-555-pcb-hpwl.png`](refs/breath555/breath-555-pcb-hpwl.png) | 按半周长线长估算优化的紧凑布局，供对照器件间连线。 |
+| [`docs/refs/breath555/breath-555-pcb-modular.png`](refs/breath555/breath-555-pcb-modular.png) | 按功能分组后的器件布局，展示模块间的走线与连接器位置。 |
+| [`docs/refs/breath555/breath-555-pcb-routed.png`](refs/breath555/breath-555-pcb-routed.png) | 在 EDA 编辑器中查看初版走线和局部焊盘的截图。 |
+| [`docs/refs/breath555/breath-555-pcb-shrunk.png`](refs/breath555/breath-555-pcb-shrunk.png) | 缩小板框后的整体布线图，用于检查接口与板边的相对位置。 |
+| [`docs/refs/breath555/breath-555-pcb-v2.png`](refs/breath555/breath-555-pcb-v2.png) | 第二版电路板的双层走线和位号，便于对照中部器件布局。 |
+| [`docs/refs/breath555/breath-555-pcb-v3.png`](refs/breath555/breath-555-pcb-v3.png) | 第三版布线预览，供对照第二版的器件分布与板框空余区域。 |
+| [`docs/refs/breath555/breath-555-pcb-wide.png`](refs/breath555/breath-555-pcb-wide.png) | 加宽走线后的紧凑版布线图，供对照焊盘附近的走线。 |
+| [`docs/refs/breath555/breath-555-schematic-v2.png`](refs/breath555/breath-555-schematic-v2.png) | 修改后的呼吸灯原理图全页，供对照初版的器件与分组。 |
+| [`docs/refs/breath555/breath-555-schematic.png`](refs/breath555/breath-555-schematic.png) | 初版呼吸灯原理图全页，包含器件符号、网络和标题栏。 |
+| [`docs/refs/breath555/breath-555-window.png`](refs/breath555/breath-555-window.png) | 嘉立创 EDA 项目树中的 BREATH-555 原理图页与 PCB 入口。 |
 
 ### 布局与布线参考
 
 | 文件 | 用途 |
 |---|---|
-| [`docs/refs/pcb/pcb-layout-rules-v1.png`](refs/pcb/pcb-layout-rules-v1.png) | 布局规则第一组画面。 |
-| [`docs/refs/pcb/pcb-layout-rules-v2.png`](refs/pcb/pcb-layout-rules-v2.png) | 布局规则第二组画面。 |
-| [`docs/refs/pcb/pcb-layout-rules.md`](refs/pcb/pcb-layout-rules.md) | 布局判据整理。 |
-| [`docs/refs/pcb/pcb-trace-rules-frames.png`](refs/pcb/pcb-trace-rules-frames.png) | 布线规则参考帧。 |
+| [`docs/refs/pcb/pcb-layout-rules-v1.png`](refs/pcb/pcb-layout-rules-v1.png) | 布局守则视频截图，含实物板、连接器和局部布线示例。 |
+| [`docs/refs/pcb/pcb-layout-rules-v2.png`](refs/pcb/pcb-layout-rules-v2.png) | 模块化布局的操作分镜，记录从原理图选取器件到板上分组的过程。 |
+| [`docs/refs/pcb/pcb-layout-rules.md`](refs/pcb/pcb-layout-rules.md) | 汇总布局守则和模块化操作，列出呼吸灯早期布局的待改项。 |
+| [`docs/refs/pcb/pcb-trace-rules-frames.png`](refs/pcb/pcb-trace-rules-frames.png) | 线宽与载流分析、计算示例及布线操作的参考画面。 |
 | [`docs/refs/pcb/pcb-trace-rules.md`](refs/pcb/pcb-trace-rules.md) | 线宽、载流等布线笔记。 |
 
 ### 工具与教程笔记
@@ -1604,12 +1609,12 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | [`docs/refs/research/arturo-blender.md`](refs/research/arturo-blender.md) | 外部工具集成方法对照。 |
-| [`docs/refs/research/gpt6-hardware-design.md`](refs/research/gpt6-hardware-design.md) | 硬件设计视频的项目笔记。 |
-| [`docs/refs/research/gpt6-hardware-frames1.png`](refs/research/gpt6-hardware-frames1.png) | 视频前组参考帧。 |
-| [`docs/refs/research/gpt6-hardware-frames2.png`](refs/research/gpt6-hardware-frames2.png) | 视频后组参考帧。 |
-| [`docs/refs/research/lceda-tutorial.md`](refs/research/lceda-tutorial.md) | 官方教程要点。 |
-| [`docs/refs/research/lceda-video-8min.md`](refs/research/lceda-video-8min.md) | 快速入门视频笔记。 |
-| [`docs/refs/research/lceda-video-stills.png`](refs/research/lceda-video-stills.png) | 入门视频参考帧。 |
+| [`docs/refs/research/gpt6-hardware-design.md`](refs/research/gpt6-hardware-design.md) | 梳理从原理图、PSpice 仿真到 PCB 的视频演示和验证范围。 |
+| [`docs/refs/research/gpt6-hardware-frames1.png`](refs/research/gpt6-hardware-frames1.png) | 硬件设计视频前半段的计算曲线、原理图、仿真和板图画面。 |
+| [`docs/refs/research/gpt6-hardware-frames2.png`](refs/research/gpt6-hardware-frames2.png) | 硬件设计视频后半段的板图、操作耗时和模型用量统计。 |
+| [`docs/refs/research/lceda-tutorial.md`](refs/research/lceda-tutorial.md) | 对照四层板教程，记录经 CLI 调用嘉立创 EDA 专业版的设计步骤。 |
+| [`docs/refs/research/lceda-video-8min.md`](refs/research/lceda-video-8min.md) | 嘉立创 EDA 入门演示笔记，按操作流程对照关键画面。 |
+| [`docs/refs/research/lceda-video-stills.png`](refs/research/lceda-video-stills.png) | 入门演示的 12 格截图，展示编辑器、原理图和 PCB 操作。 |
 
 ## 核对文件索引
 
