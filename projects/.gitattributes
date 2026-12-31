@@ -1,0 +1,3 @@
+# The R3 acceptance receipt identifies the original LCEDA files by their raw bytes.
+# Keep this rule outside the project so it does not enter the archived snapshot.
+BREATH-555-R3/BREATH-555-R3/** -text

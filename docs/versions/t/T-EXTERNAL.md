@@ -2,6 +2,8 @@
 
 **结论：已完成本机具备条件的原生软件复验。两块样板均未通过制造验收。** 本轮不改原工程，不投板、不上电、不并网。详见[脱敏回执摘要](../../proofs/T-external.json)和[复跑脚本](../../../scripts/acceptance/t_external.py)。摘要用于定位和复查，不能导入充当签认。
 
+> **复核旧版**　回执中 `source_sha256` 记录的 10 个文件均与 [v0.2.0 源码](https://github.com/Oarf203/Reda/tree/v0.2.0) 逐字节一致。[原验收脚本](https://github.com/Oarf203/Reda/blob/v0.2.0/scripts/t_external.py)和[原铺铜脚本](https://github.com/Oarf203/Reda/blob/v0.2.0/scripts/t_repour.js)按当时的路径查找。主线现用[验收脚本](../../../scripts/acceptance/t_external.py)和[铺铜脚本](../../../scripts/acceptance/t_repour.js)，见[迁移表](../AM-paths.csv)。
+
 基线为公开版 `4606bc8` 加未发布的 T 系列工作区。Windows，系统 Python 3.14.2，嘉立创 EDA 专业版 4.1.128，FreeCAD 26.3.0 / Python 3.13.18 / OCCT 8.0.2，ngspice 47。本轮使用公开样例、本机原生工具及临时工程，未取得板厂审单、供应商报价或新增实测。料库调用可能查询厂商服务，不代表全程断网。
 
 ## 软件验证

@@ -1110,7 +1110,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
-| [`docs/proofs/T-external.json`](proofs/T-external.json) | T 系列原生软件外部复验的脱敏回执，含副本摘要、检查结果和制造阻断状态。 |
+| [`docs/proofs/T-external.json`](proofs/T-external.json) | T 系列原生复验的脱敏回执。保留 v0.2.0 的 10 个源文件路径与摘要、工程副本校验及制造阻断状态。 |
 | [`docs/proofs/backup-placement-check.json`](proofs/backup-placement-check.json) | 备份版逐件坐标差异与哈希。 |
 | [`docs/proofs/backup-placement-check.xlsx`](proofs/backup-placement-check.xlsx) | 与早期备份同版的官方贴片表。 |
 | [`docs/proofs/cli-smoke.md`](proofs/cli-smoke.md) | 官方 CLI 能力探测记录。 |
@@ -1162,6 +1162,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
+| [`projects/.gitattributes`](../projects/.gitattributes) | 固定 R3 原生工程文件的字节，避免 Windows 检出时转换换行导致历史回执失效。 |
 | [`projects/README.md`](../projects/README.md) | 三个硬件项目的版本、评审状态与入口，区分 R1 原板和 AJ 自动布线候选。 |
 
 ## 四层 MP4 播放器与 FM 收音机

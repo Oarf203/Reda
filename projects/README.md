@@ -13,6 +13,12 @@
 - [R1 原始项目](MP4-FM-R1/README.md)的 `board/` 中是 309 段布线板，`engineering/` 中是同步空板。
 - [AJ 自动生成的候选](../docs/versions/AJ-AUTOBOARD.md)从同步空板重新计算，含 321 段走线。请用独立的[审查包](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip)复核，保留 R1 目录和快照原样。
 
+## 核对原始文件
+
+工程回执按原始字节核验，换行变化也会影响结果。[R3 的检出规则](.gitattributes)放在工程外，避免将额外文件计入快照。MP4 和逆变器分别沿用各自的 [MP4 规则](MP4-FM-R1/.gitattributes)与[逆变器规则](INV48-CN/.gitattributes)。
+
+运行 `python -B scripts/isolated_regression.py test_v_acceptance` 可以同时检查 R3 和 R10 的回放条件。旧工作区若出现摘要不符，先保留改动并用全新检出副本比对。原生工程请保持板文件、图页和配置目录完整。
+
 ## 目录约定
 
 - 一个项目一个目录，目录名即工作台中的项目名；项目入口统一为 `README.md`。
