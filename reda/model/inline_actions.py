@@ -55,7 +55,10 @@ def _present(db,path,row,state,approval,project,thread):
     item = dict(id=row['id'],agent=state['stage'],turn=state['last'],expires=row['expiry'],
                 route=state['route'],delegated=bool(state['dispatch']),task=state['payload']['question'][:140])
     if not approval:
-        return dict(item,kind='question',questions=state['questions'])
+        from .questions import visible, GROUP_SIZE
+        if len(state['questions'])>GROUP_SIZE:
+            item.update(group=2 if state.get('group_answers') else 1,groups=2)
+        return dict(item,kind='question',questions=visible(state))
     preview = _preview(row,state)
     item.update(kind='approval',action=row['action'],resource=row['resource'],state=row['state'],
                 digest=row['digest'],preview=preview,task_allowed=cloud_tasks.matches(row,state),

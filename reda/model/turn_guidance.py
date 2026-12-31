@@ -130,7 +130,7 @@ def argument_hint(step,allowed):
     if step.get('code')!='invalid_arguments' or name not in allowed:
         return ''
     if name=='ask_user_question':
-        return ('\n上次提问未展示。请仅更正一次，用 questions 数组，每项只填 question，'
+        return ('\n上次提问未展示。请仅更正一次，用 questions 数组，每次最多 4 项，每项只填 question，'
                 '可附 2–4 个不同的 options，省略 recommended 与 reason。勿重问 user_inputs 或重做项目复核。')
     fields = tool_registry.TOOLS[name].fields
     form = ('所有输入都与 mode 同级。许愿用 {"mode":"wish","text":"用户原话"}，'

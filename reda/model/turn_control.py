@@ -88,6 +88,7 @@ class TurnControl:
                     self.slots.setdefault(target,index)
         self.revisions = {}
         self.previous = previous
+        self.absent = {}
 
     def checkpoint(self):
         # Page cursors and board indexes are not serialized by Pages.checkpoint.
@@ -126,6 +127,12 @@ class TurnControl:
         batch = set()
         for name,args in calls:
             signature = digest([name,args])
+            if name=='read_input' and signature in self.absent:
+                status = stage_tools.input_status(self.project,self.stage,[args['file']])
+                if args['file'] in status.get('missing_inputs',()):
+                    source = self.absent[signature]
+                    self.audit('stop','missing_input',(name,args),len(self.steps)+1,source)
+                    return f'第 {source} 步所需的输入仍缺失，已停止重复读取。请先核对上游记录或准备本工序文件。'
             prior = self.slots.get(slot(name,args))
             if prior:
                 self.audit('suppress','duplicate_write',(name,args),len(self.steps)+1,prior)
@@ -241,6 +248,11 @@ class TurnControl:
         number = len(self.steps)
         signature = digest([name,args])
         previous = self.seen.setdefault(signature,number)
+        if name=='read_input' and set(args)=={'file'}:
+            if step.get('code')=='missing_input':
+                self.absent[signature] = number
+            else:
+                self.absent.pop(signature,None)
         if name=='engineering_decide' and step['result'].get('mode')=='project':
             self.seen[signature] = number
         target = slot(name,args)

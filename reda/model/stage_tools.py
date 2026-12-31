@@ -42,6 +42,29 @@ def catalog(stage, project=None, *, unfiltered=False):
     return dict(plugin=rule['kind'],inputs=inputs,tools=names)
 
 
+def input_status(project,stage,inputs):
+    """Presence is a hint only. Do not inspect hidden sign-offs or bypass a job snapshot."""
+    from reda.core import security
+    from .job_inputs import input_path
+    if security.denied_actions(project,stage,{'read'},include_approval=True):
+        return {}
+    available, missing = [], []
+    for file in inputs:
+        if file.startswith('reviews/'):
+            continue
+        try:
+            path = security.safe_path(project,file)
+            if path!=project.resolve()/file:
+                continue
+            source = input_path(project,stage,file,path)
+            (available if source.is_file() else missing).append(file)
+        except FileNotFoundError:
+            missing.append(file)
+        except (OSError,ValueError):
+            continue
+    return dict(available_inputs=available,missing_inputs=missing)
+
+
 def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None, turn_id=None):
     from reda.core import security
     args = registry.validate(name,args)

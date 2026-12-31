@@ -395,8 +395,10 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             source = next((t for t in previous['turns'] if t['id']==continuation['last']),None)
             if not source or source['question']!=continuation.get('turn_question',question):
                 raise ValueError('原问题已变化，请重新核对')
-            dialogue.claim(project,stage,continuation,identity(source['id'],source['created']),
-                           continuations._inputs(project,stage),continuations._route_digest(route))
+            if not dialogue.claim(project,stage,continuation,identity(source['id'],source['created']),
+                                  continuations._inputs(project,stage),continuations._route_digest(route)):
+                return dict(answer='已暂存第一组答复，请继续核对下一组。',awaiting_input=True,
+                            reason='input_required',status='unverified')
         if retrying:
             from reda.engine.operations import record
             last = previous['turns'][-1]

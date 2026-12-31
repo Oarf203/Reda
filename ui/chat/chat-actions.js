@@ -137,6 +137,8 @@ function chatActions(messages,project,stage,session,active,run){
     const state=drafts.get(item.id)??{page:0,values:{},custom:{},folded:false};
     drafts.set(item.id,state);
     const qs=item.questions;
+    const more=item.group<item.groups;
+    if(item.groups>1)el('b','第 '+item.group+' / '+item.groups+' 组',header);
     const last=state.page===qs.length-1;
     const q=qs[state.page], id=q.id;
     if(qs.length>1)el('b',(state.page+1)+' / '+qs.length,header);
@@ -198,7 +200,7 @@ function chatActions(messages,project,stage,session,active,run){
     const nav=state.page||custom||q.multi?line(panel):row;
     if(state.page)action(nav,'上一题',()=>{state.page--;paint();});
     if(custom||q.multi){
-      const submit=action(nav,last?'提交并继续':'下一题',()=>{
+      const submit=action(nav,last?(more?'下一组':'提交并继续'):'下一题',()=>{
         if(custom)return next({text:field.value.trim()});
         return next({selected:chosen});
       },'primary');
@@ -215,7 +217,7 @@ function chatActions(messages,project,stage,session,active,run){
       if(field)field.onkeydown=null;
       nav.replaceChildren();
       panel.onkeydown=null;
-      el('span','放弃这组问题？取消后无法从这里继续。',nav);
+      el('span',item.groups>1?'放弃全部问题和已暂存的答复？':'放弃这组问题？取消后无法从这里继续。',nav);
       action(nav,'确认取消',()=>send({choice:'dismiss'}));
       action(nav,'返回',paint);
     },'link');

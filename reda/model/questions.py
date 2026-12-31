@@ -4,6 +4,7 @@ from reda.core.arguments import InvalidArguments
 from reda.core.digest import fingerprint
 
 NAME = 'ask_user_question'
+GROUP_SIZE = 4
 DESCRIPTION = ('向用户澄清需求或比较方案。questions 为 1–4 项数组，每项含 question，'
                '可选 impact、options（2–4 个 {label,description?}）、recommended（选项原文）、reason、multi（布尔）。'
                'recommended 必须逐字匹配一个 label 并给出 reason，否则省略这两项。允许自填。不得询问授权、密钥或签认。')
@@ -75,6 +76,26 @@ def validate(args, *, omit_invalid_recommendation=False):
             raise InvalidArguments('多选或推荐需要提供选项')
         result.append(item)
     return dict(questions=result)
+
+
+def for_dialogue(args):
+    """Repair one oversized request as at most two independently valid groups."""
+    items = args.get('questions') if isinstance(args,dict) else None
+    if (not isinstance(items,list) or set(args)!={'questions'}
+            or not GROUP_SIZE<len(items)<=2*GROUP_SIZE):
+        return validate(args,omit_invalid_recommendation=True)
+    result = []
+    for start in (0,GROUP_SIZE):
+        group = validate(dict(questions=items[start:start+GROUP_SIZE]),omit_invalid_recommendation=True)
+        result.extend(group['questions'])
+    if len({q['question'] for q in result})!=len(result):
+        raise InvalidArguments('同一问题只能提交一次')
+    return dict(questions=result)
+
+
+def visible(state):
+    offset = len(state.get('group_answers',[]))
+    return state['questions'][offset:offset+GROUP_SIZE]
 
 
 def bind(items):

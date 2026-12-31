@@ -82,13 +82,25 @@ def claim(project,stage,state,identity,inputs,model_digest):
             or model_digest!=state['model_digest']):
         raise ValueError('模型、会话或工程输入已变化，请重新核对问题')
     identifier = state['answer_id']
-    rows = state['answers']
+    rows = state.get('group_answers',[])+state['answers']
     security.checkpoint()
     with security.database() as db:
-        if get(db,project,stage,identifier)!=state.pop('_raw'):
+        state_raw = state.pop('_raw')
+        if get(db,project,stage,identifier)!=state_raw:
             raise ValueError('问题已变化，请重新核对')
         path = security.key(project)
         epoch = db.execute('SELECT epoch FROM control').fetchone()[0]
+        if len(rows)<len(state['questions']):
+            # Keep the same expiry/bindings. Nothing is eligible for answer reuse
+            # or inference until the second group has been explicitly submitted.
+            pending = json.loads(state_raw)
+            pending['group_answers'] = rows
+            body = json.dumps(pending,ensure_ascii=False,allow_nan=False)
+            if len(body.encode())>2*1024**2:
+                raise ValueError('问题断点过大，请取消并分次提问')
+            db.execute('UPDATE question_frames SET id=?,body=? WHERE id=?',(uuid4().hex,body,identifier))
+            security.log(db,path,stage,'answer_question',identifier,'pending')
+            return False
         for item,answer in zip(state['questions'],rows,strict=True):
             if answer['status']=='user_draft':
                 db.execute('INSERT OR REPLACE INTO question_answers VALUES(?,?,?,?,?,?)',
@@ -96,4 +108,6 @@ def claim(project,stage,state,identity,inputs,model_digest):
         db.execute('DELETE FROM question_frames WHERE id=?',(identifier,))
         security.log(db,path,stage,'answer_question',identifier,'answered')
     frame = state['frame']
+    state['answers'] = rows
     questions.apply(frame,state['previous_answers']+rows)
+    return True

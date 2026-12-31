@@ -34,6 +34,7 @@ def _prefix(text,room):
 class Pages:
     def __init__(self,queries=None):
         self.entries = {}
+        self.record_versions = {}
         self.lock = Lock()
         self.queries = dict(queries or {})
 
@@ -103,6 +104,31 @@ class Pages:
             raise InvalidArguments('偏移超出结果范围')
         return dict(query_id=query_id,code=code,untrusted=True,authorized=False,
                     **page(raw,hashlib.sha256(raw.encode()).hexdigest(),offset))
+
+    def note_record(self,snapshot,stage,page):
+        if page.get('truncated') and type(page.get('next_offset')) is int:
+            key = (snapshot,stage,page['key'],page['next_offset'])
+            with self.lock:
+                self.record_versions.setdefault(key,set()).add(page['version'])
+
+    def complete(self,snapshot,stage,name,args):
+        """Use only live page bindings. Leave all other arguments for strict validation."""
+        if (name=='lookup_record' and set(args)=={'key','offset'} and isinstance(args['key'],str)
+                and type(args['offset']) is int and args['offset']>0):
+            key = (snapshot,stage,args['key'],args['offset'])
+            with self.lock:
+                versions = self.record_versions.get(key,())
+                if len(versions)==1:
+                    return dict(args,version=next(iter(versions)))
+        if name in ('read_input','board_query') and isinstance(args.get('cursor'),str):
+            with self.lock:
+                entry = self.entries.get(args['cursor'])
+            if entry and entry[0][:3]==(snapshot,stage,name):
+                params = entry[0][3]
+                provided = {k:v for k,v in args.items() if k!='cursor'}
+                if provided.keys()<params.keys() and all(params[k]==v for k,v in provided.items()):
+                    return dict(params,cursor=args['cursor'])
+        return args
 
     def issue(self,source,*state):
         key = secrets.token_hex(8)

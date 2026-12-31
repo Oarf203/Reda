@@ -57,13 +57,14 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             raise security.AccessDenied('后台分析只允许读取')
         if name not in allowed or not contracts.in_scope(name,scope):
             raise security.AccessDenied('当前代理或外发范围不允许使用此工具')
+        if name=='ask_user_question':
+            from . import dialogue, continuations, questions
+            items = questions.for_dialogue(args)['questions']
+            return dialogue.propose(project,stage,items,context,scope,continuations._inputs)
         args = contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
         if master and name in ('delegate','followup_task','delegate_background'):
             from .review_status import validate_assignment
             validate_assignment(args['task'],directory)
-        if name=='ask_user_question':
-            from . import dialogue, continuations
-            return dialogue.propose(project,stage,args['questions'],context,scope,continuations._inputs)
         if control is not None:
             hit = control.lookup(name,args,snapshot)
             if hit is not None:
@@ -118,7 +119,9 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                       stage_tools.execute(project,stage,name,args))
             snapshot.pin_record(record['key'],record['current_version'])
             from .pages import record_page
-            return record_page(record,args.get('offset',0))
+            page = record_page(record,args.get('offset',0))
+            pages.note_record(snapshot,stage,page)
+            return page
         if master:
             number, task = args.get('stage'), args.get('task')
             if name not in ('delegate','delegate_background','followup_task') or not isinstance(number, str) or number not in directory or not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:

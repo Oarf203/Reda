@@ -531,6 +531,24 @@ test('询问卡片分页、多选、暂缓与自填独立于输入草稿，双�
   assert.equal(view.messages.querySelector('.chat-actions').hidden,true);
 });
 
+test('分组提问只提交当前组，下一组使用新的待办编号',async()=>{
+  const data=thread(1,[turn(1)]);
+  const common={kind:'question',agent:'P0',turn:1,route:'local',task:'需求',groups:2};
+  data.pending=[{...common,id:'first',group:1,questions:[1,2,3,4].map(i=>({id:'q'+i,question:'输入'+i}))}];
+  const ui=fixture(data),view=await ui.open();
+  assert.match(view.messages.textContent,/第 1 \/ 2 组/);
+  const second={...data,pending:[{...common,id:'second',group:2,questions:[{id:'q5',question:'补充'}]}]};
+  ui.handle=async action=>action==='chat_respond'?{awaiting_input:true}:second;
+  for(let n=0;n<3;n++)view.messages.button('此项待定').click();
+  view.messages.querySelector('.chat-actions').querySelector('textarea').input('复核');
+  await view.messages.button('下一组').click();
+  assert.deepEqual(ui.calls[1].data,{id:'first',answers:{q1:{defer:true},q2:{defer:true},q3:{defer:true},q4:{text:'复核'}}});
+  assert.match(view.messages.textContent,/第 2 \/ 2 组/);
+  ui.handle=async action=>action==='chat_respond'?{}:thread();
+  await view.messages.button('此项待定').click();
+  assert.deepEqual(ui.calls.filter(c=>c.action==='chat_respond').at(-1).data,{id:'second',answers:{q5:{defer:true}}});
+});
+
 test('只用实时待办生成审批按钮，预览按文本显示，拒绝只提交指纹和决定',async()=>{
   const data=thread(1,[turn(1,{answer:'仅允许本次并继续',steps:[{tool:'publish_record',status:'error',
     code:'approval_required',result:{preview:'不可执行'}}]})]);

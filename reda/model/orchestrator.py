@@ -155,7 +155,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     if master:
         guide += ' 先看 active_jobs 和 late_receipts，已运行的工序勿重复派工。追加要求用 followup_task。以 delivery.verification 和同版签认判断交付，历史保存与本轮写入分开描述。'
     if 'ask_user_question' in eligible:
-        guide += (' 需要用户作决定时调用 ask_user_question，一次集中询问影响下一步的关键选择，说明方案取舍。'
+        guide += (' 需要用户作决定时调用 ask_user_question，每次最多 4 项，集中询问影响下一步的关键选择，说明方案取舍。'
                   'user_inputs 是用户答复草稿，unknown 仍待定。勿重问、代答或把建议当作已确认。用户答复不代替授权、签认或实测。')
         if master:
             guide += ' 若有独立且已获委托的只读分析，可先用 delegate_background 入队，再提问。'
@@ -201,6 +201,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             allowed.remove('shared_status')
         context['_shared_listed'] = listed
         context = {**context,'capabilities':dict(spec,tools=allowed)}
+        if 'read_input' in allowed:
+            context['capabilities'].update(stage_tools.input_status(project,stage,spec['inputs']))
         if receipts:
             context['operation_index'] = operation_index(receipts)
         context['_deferred'] = deferred
@@ -210,6 +212,10 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         prompt = ('调用时只用已声明的原生函数，不在文本中模拟调用。' if native else
                   '使用文本 JSON 协议。需要工具时整条回复只能是一个 {"tool":"工具名","args":{}}，'
                   '不加说明、代码围栏、XML 或 DSML。参数后缀 ? 表示可选。') + guide
+        if context['capabilities'].get('missing_inputs'):
+            prompt += ' inputs 是工序允许的文件。available_inputs 仅表明文件存在，missing_inputs 尚缺，勿重复读取。'
+            if 'lookup_record' in allowed:
+                prompt += '上游资料先按生效编号用 lookup_record 核对，本工序还未生成的输出先准备草稿。'
         if references and allowed:
             prompt += reference_turn.guide(context,receipts,allowed)
         if deferred and remaining:
@@ -333,6 +339,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         if native:
             ids = [c['id'] for c in assistant['tool_calls']]
             original.update(assistant=assistant,answer='')
+        calls = tuple((name,pages.complete(snapshot,stage,name,args) if name in allowed else args)
+                      for name,args in calls)
         rejection = control.reject(calls)
         if rejection:
             result.update(status='unverified',reason='duplicate_call',answer=rejection)
@@ -392,13 +400,16 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                     # Preserve the protocol ID pair without replaying rejected input.
                     assistant['tool_calls'][i]['function']['arguments'] = '{}'
             else:
+                if native and args is not proposal.calls[i][1] and status!='error' and 'function' in assistant['tool_calls'][i]:
+                    assistant['tool_calls'][i]['function']['arguments'] = json.dumps(args,ensure_ascii=False)
                 if native and name=='engineering_decide' and status!='error':
                     assistant['tool_calls'][i]['function']['arguments'] = decide_args.model_arguments(args)
                 if native and name=='engineering_search' and status!='error':
                     assistant['tool_calls'][i]['function']['arguments'] = contracts.validate(name,args)['params']
                 if native and name=='ask_user_question' and status!='error':
                     # Replay only the choices actually offered to the user.
-                    assistant['tool_calls'][i]['function']['arguments'] = json.dumps(contracts.validate(name,args),ensure_ascii=False)
+                    from .questions import for_dialogue
+                    assistant['tool_calls'][i]['function']['arguments'] = json.dumps(for_dialogue(args),ensure_ascii=False)
                 if master and turn_guidance.matches_plan(question,calls[i],step):
                     step['matches_question'] = True
             if isinstance(receipt, tool_errors.Failure) and receipt['code'] in tool_errors.STOP:
