@@ -4,7 +4,7 @@
 
 [界面](#界面) · [引擎](#引擎与工程) · [代理](#代理与工序) · [PCB](#aj-四层自动布局布线) · [工序模板](#工序模板) · [脚本](#评测脚本与基线) · [回归测试](#回归测试) · [文档与样例](#文档与样例) · [硬件工程](#项目目录) · [参考资料](#参考资料) · [本地数据](#本地数据位置) · [核对索引](#核对文件索引)
 
-Archify 的本地入口、样例和测试列在[本地图解](#archify-本地图解)。原样引入或经提取时修订的上游文件逐项列在[带摘要的来源清单](../third_party/archify/UPSTREAM.json)。运行数据、构建缓存和下载包不属于源码索引。
+Archify 的本地入口、样例和测试列在[本地图解](#archify-本地图解)。上游文件按用途分组，见[Archify 逐文件说明](architecture/ARCHIFY-FILES.md)和[带摘要的来源清单](../third_party/archify/UPSTREAM.json)。运行数据、构建缓存和下载包不属于源码索引。
 
 ## 按任务查找
 
@@ -96,7 +96,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## Archify 本地图解
 
-[Archify 3.4.0](../third_party/archify/README.md) 的上游文件由 [UPSTREAM.json](../third_party/archify/UPSTREAM.json) 逐项记录路径和 SHA-256，保留原许可和第三方声明。下表列出 Reda 在该目录中维护的文件。
+[Archify 3.4.0](../third_party/archify/README.md) 的上游文件由 [UPSTREAM.json](../third_party/archify/UPSTREAM.json) 逐项记录路径和 SHA-256，保留原许可和第三方声明。下表列出 Reda 在该目录中维护的文件。另有[上游 427 个文件的中文职责索引](architecture/ARCHIFY-FILES.md)。
 
 | 文件 | 用途 |
 |---|---|
@@ -703,7 +703,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`scripts/build-portable.py`](../scripts/build-portable.py) | 将便携外壳单独编译到 `shell/target/portable/`，校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
 | [`scripts/check-native.py`](../scripts/check-native.py) | 检查原生编辑器与工具链可用性。 |
 | [`scripts/check_architecture.py`](../scripts/check_architecture.py) | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
-| [`scripts/check_repository.py`](../scripts/check_repository.py) | 按 Git 索引检查文件职责、路径链接、Markdown 标题、界面资源和 Archify 上游摘要，只读且不联网。 |
+| [`scripts/check_repository.py`](../scripts/check_repository.py) | 按 Git 索引检查两份逐文件说明的覆盖范围、路径链接、Markdown 标题、界面资源和 Archify 上游摘要，只读且不联网。 |
 | [`scripts/isolated_regression.py`](../scripts/isolated_regression.py) | 临时项目和配置内运行指定测试，兼容旧短名。--all 执行 Python 与基准，--ui 检查前端，--desktop 另做桌面联测。 |
 | [`scripts/model_samples.py`](../scripts/model_samples.py) | 需显式指定配置名的固定接口样本，每次运行上限六个请求。 |
 | [`scripts/profile_workflow.py`](../scripts/profile_workflow.py) | 在合成工程上采集 H-06、H-07、H-08 的耗时与关键调用次数。 |
@@ -1057,6 +1057,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 文件 | 用途 |
 |---|---|
+| [`docs/architecture/ARCHIFY-FILES.md`](architecture/ARCHIFY-FILES.md) | 按 14 个分区说明 Archify 上游文件用途，标明提取时经调整的 4 项。 |
 | [`docs/architecture/ARCHITECTURE-BASELINE.md`](architecture/ARCHITECTURE-BASELINE.md) | 架构分层、共享契约、工作流整合、性能基线与回退边界。 |
 | [`docs/architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) | 模块边界、历史与交付查询、离线学堂数据流和前后端回归入口。 |
 | [`docs/architecture/DESIGN.md`](architecture/DESIGN.md) | 工序设计、权限与验收目标。 |
@@ -1617,6 +1618,6 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 python -B -X utf8 scripts/check_repository.py
 ```
 
-每个跟踪文件只能在本页的路径列或 Archify 上游清单中出现一次。新增条目时，沿用同组表格的格式，路径以仓库根目录为准，链接从 `docs/FILES.md` 出发。用途应指出这个文件负责的操作、输入或证据。
+每个跟踪文件只在本页或[上游文件说明](architecture/ARCHIFY-FILES.md)中登记一次。上游条目还要与原始清单逐一对应。新增条目时，沿用同组表格的格式，路径以仓库根目录为准，链接从 `docs/FILES.md` 出发。用途应指出这个文件负责的操作、输入或证据。
 
 退出码为零表示清单覆盖、上游摘要、本仓库 Markdown 行内相对链接与标题、界面资源路径均通过检查。脚本按 Git 中的大小写比对，忽略外站可用性与上游文档内部链接。职责是否准确仍需对照实现、测试和验收记录。

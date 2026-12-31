@@ -17,6 +17,9 @@ class RepositoryGuide(unittest.TestCase):
         self.put('third_party/archify/UPSTREAM.json', json.dumps({
             'files': {'archify/entry.mjs': {'sha256': sha256(b'source').hexdigest()}}
         }))
+        self.catalog = 'docs/architecture/ARCHIFY-FILES.md'
+        self.entry = f'| [`archify/entry.mjs`](../../{self.upstream}) | 组件 |'
+        self.put(self.catalog, self.entry)
         self.put('ui/index.html', '<script src="chat/chat.js"></script><link href="theme/base.css">')
         self.put('ui/theme/base.css', 'header { background: url("../icon.svg") }')
         self.put('ui/icon.svg', '<svg/>')
@@ -63,6 +66,13 @@ class RepositoryGuide(unittest.TestCase):
         self.assertIn('changed upstream file:', self.issues())
         self.tracked.add('new.py')
         self.assertIn('missing file: new.py', self.issues())
+
+    def test_upstream_description_is_required_once_with_the_exact_link(self):
+        for content in ('', self.entry + '\n' + self.entry):
+            self.put(self.catalog, content)
+            self.assertIn('upstream catalog mismatch: archify/entry.mjs', self.issues())
+        self.put(self.catalog, self.entry.replace('../../' + self.upstream, '../../README.md'))
+        self.assertIn('wrong upstream link: archify/entry.mjs', self.issues())
 
     def test_anchors_repeated_headings_and_code_samples(self):
         slugs, links = markdown(

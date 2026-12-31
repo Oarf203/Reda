@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = 'docs/FILES.md'
+VENDOR_INDEX = 'docs/architecture/ARCHIFY-FILES.md'
 ARCHIFY = 'third_party/archify/'
 ROW = re.compile(r'^\| \[`([^`\n]+)`\]\(([^)\n]+)\) \| (\S[^\n]*) \|$', re.M)
 LINK = re.compile(r'\]\(([^()\n]+)\)')
@@ -78,6 +79,14 @@ def audit(root, tracked):
     rows = ROW.findall((root/INDEX).read_text(encoding='utf-8'))
     counts = Counter(name for name, _, _ in rows)
     counts.update(upstream.keys())
+    catalog = ROW.findall((root/VENDOR_INDEX).read_text(encoding='utf-8'))
+    listed = Counter(name for name, _, _ in catalog)
+    for name in sorted(vendor.keys() | listed.keys()):
+        if name not in vendor or listed[name] != 1:
+            errors.append(f'upstream catalog mismatch: {name} ({listed[name]} rows)')
+    for name, url, _ in catalog:
+        if local_target(VENDOR_INDEX, url) != (ARCHIFY + name, ''):
+            errors.append(f'wrong upstream link: {name} -> {url}')
     for path in sorted(tracked | counts.keys()):
         if not counts[path]:
             errors.append(f'missing entry: {path}')
@@ -131,7 +140,7 @@ def audit(root, tracked):
     for path in sorted(tracked - assets):
         if path.startswith('ui/') and path.endswith(('.js', '.css', '.svg')):
             errors.append(f'UI asset not referenced: {path}')
-    summary = (f'{len(tracked)} tracked, {len(rows)} documented, {len(upstream)} upstream, '
+    summary = (f'{len(tracked)} tracked, {len(rows)} main entries, {len(catalog)} upstream entries, '
                f'{checked} local links, {len(assets)} UI assets')
     return summary, errors
 

@@ -439,6 +439,7 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-01 | 归档文档 | 给求解与代理提案补充章节导航、适用范围和历史基线，保留原文件历史。 | AA、AG | 已通过 · [99da6cc](https://github.com/Oarf203/Reda/commit/99da6cc) |
 | 2026-12-31 | AM-02 | 合并与目录 | 依次合入 AK、AL，按职责整理界面、测试、脚本和文档。旧短名仍可运行，制造附件仅保留工程原件。 | AJ-11、AK-08、AL-09 | 已通过 · [目录迁移提交 ee74973](https://github.com/Oarf203/Reda/commit/ee74973b3c6ffa6684ae7512576d443f43c93b2b) · [迁移表](versions/AM-paths.csv) · [复验](versions/AM-ORGANIZATION.md#本轮复核) |
 | 2026-12-31 | AM-03 | 仓库导航与检查 | 从版本定位实现、测试和交付。逐文件表与 Git 路径一致，内部链接、界面资源和上游摘要可离线核验。 | AM-02 | 已通过 · [版本索引](versions/README.md) · [检查脚本](../scripts/check_repository.py) · [反例](../tests/maintenance/test_repository.py) |
+| 2026-12-31 | AM-04 | 上游文件说明 | 逐项说明 Archify 的渲染、分析和查看器文件，标注提取时的改动，漏项、重复或错链应被检查拦截。 | AM-03 | 已通过 · [上游索引](architecture/ARCHIFY-FILES.md) · [反例](../tests/maintenance/test_repository.py) |
 
 AM 记录仓库整理工作。AK 的 v1.11.0 和 AL 的 v1.12.0 均为源码里程碑，Windows 便携版继续使用 v1.10.0。
 

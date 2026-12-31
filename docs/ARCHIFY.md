@@ -1,5 +1,7 @@
 # Reda 本地图解与源码分析
 
+[本地组件](../third_party/archify/README.md) · [Reda 接入文件](FILES.md#archify-本地图解) · [Archify 上游文件说明](architecture/ARCHIFY-FILES.md)
+
 ## 从聊天看图
 
 在项目或工序对话上方点 **图解 → 载入本项目工序 → 预览**。显示的是当前界面的工序编号、名称和状态快照，连线表示目录顺序，不代表并行依赖、实际交付或验收。也可以恢复示例，或粘贴下面的 JSON。两种用法都不需要配置模型。
