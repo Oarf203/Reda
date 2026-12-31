@@ -852,6 +852,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/workflow/test_ah8_research.py`](../tests/workflow/test_ah8_research.py) | P1 报告交接、权限与分页、P2 问答及两份文档联合签认。 |
 | [`tests/workflow/test_ai_board_evidence.py`](../tests/workflow/test_ai_board_evidence.py) | PCB 与制造附件变更、清单路径、旧版文档和过期签认。 |
 | [`tests/workflow/test_am_board_selection.py`](../tests/workflow/test_am_board_selection.py) | 核对临时副本隔离、同版查板、过期证据、权限和手动选板。 |
+| [`tests/workflow/test_am_replay.py`](../tests/workflow/test_am_replay.py) | 临时工程内从两组需求、一次审批、绘图超时到网表登记和工程选版的完整回放。 |
 | [`tests/workflow/test_ai_first_article.py`](../tests/workflow/test_ai_first_article.py) | 首件演练禁签、旧通过失效、独立两脚样例的全部工序和补件复核。 |
 | [`tests/workflow/test_ak_delivery.py`](../tests/workflow/test_ak_delivery.py) | 验证长路径候选、回放去重和同版预览，覆盖板文件、源工程、约束、报告或发布索引异常时的失效处理。 |
 | [`tests/workflow/test_delivery.py`](../tests/workflow/test_delivery.py) | 交付草案、证据有效期、实测记录、导出复查与防覆盖。 |
