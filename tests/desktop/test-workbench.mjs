@@ -9,7 +9,18 @@ import assert from 'node:assert/strict';
 
 const root = mkdtempSync(join(tmpdir(),'reda-ui-'));
 // Only the freshly allocated test root is ever removed. Cover errors before app startup as well.
-const cleanup = () => rmSync(root,{recursive:true,force:true,maxRetries:8,retryDelay:90});
+const cleanup = () => rmSync(root,{recursive:true,force:true});
+async function finishCleanup(){
+  // WebView2 child processes can hold a profile handle after the shell exits.
+  // On Windows an rmSync EPERM may return immediately despite maxRetries.
+  for(let attempt=0;;attempt++){
+    try{cleanup();return;}
+    catch(error){
+      if(attempt>=50||!['EPERM','EBUSY','ENOTEMPTY'].includes(error.code))throw error;
+      await pause(200);
+    }
+  }
+}
 process.once('exit',cleanup);
 const scratch = join(root,'tmp');
 mkdirSync(scratch);
@@ -1531,6 +1542,63 @@ with writer(project):
       console.log('PASS: opt-in model task scope, exact endpoint, rejection without sending');
     }
   }
+  if (env.REDA_PYTHON) {
+    // Publish a tiny drawing with the same offline editor as the Python tests,
+    // then use only the desktop for registration and same-version navigation.
+    const before=probes.length;
+    execFileSync(fixturePython,['-B','-c',`
+from pathlib import Path
+import os, shutil
+from tests.eda.test_ac15_16_schematic import Native
+target = Path(os.environ['REDA_PROJECTS'])/'同版登记'
+case = Native()
+try:
+    case.setUp()
+    assert case.build()['level']=='L3'
+    shutil.copytree(case.root,target)
+    private = target/'.local/history'
+    private.mkdir(parents=True)
+    (private/'archived.eprj3').write_text('{}')
+    (private/'archived.epcb2').write_text('ignored')
+finally:
+    case.doCleanups()
+`],{env,windowsHide:true});
+    await run("addFolder('同版登记').node.open=true");
+    await wait('同版登记项目',()=>run("selectedProject==='同版登记'&&!!folders.get(selectedProject)?.data"));
+    await run("select('同版登记','P4')");
+    await wait('绘图待登记',()=>run("document.querySelector('.stage-head .stage-run')?.textContent==='继续核对网表'"));
+    assert.equal(await run("folders.get(selectedProject).data.files.length"),1);
+    const revision=await run("folders.get(selectedProject).data.stages.find(s=>s.id==='P4').registration.revision");
+    await click('.stage-head .stage-run');
+    await wait('同版网表通过',()=>run("document.querySelector('.stage-head .stage-run:disabled')?.textContent==='网表已登记'"));
+    const proof=JSON.parse(readFileSync(join(env.REDA_PROJECTS,'同版登记','.pipeline','P4.json'),'utf8'));
+    assert.equal(proof.native_revision,revision);
+    assert.equal(proof.status,'passed');
+    assert.ok(!existsSync(join(env.REDA_PROJECTS,'同版登记','reviews')));
+    await run("document.querySelector('#deliverables').open=true");
+    await wait('已核对的同步板',()=>run("document.querySelector('#deliverables .proof-board button')?.textContent.includes('原理图同步板')"));
+    await click('#deliverables .proof-board button');
+    await wait('已打开注册版本',()=>run("document.querySelector('#drawing').open&&document.querySelector('#dv-board').value===folders.get(selectedProject).data.board_selection.current"));
+    assert.equal(await run("document.querySelector('#dv-board').options.length"),1);
+    assert.equal(probes.length,before);
+    await click('#dv-close');
+    await wait('关闭登记预览',()=>run("!document.querySelector('#drawing').open"));
+    await run("select('同版登记','P8')");
+    await wait('布线检查无成品板',()=>run("document.querySelector('#deliverables')?.textContent.includes('本工序还没有匹配的板文件')"));
+    assert.ok(await run("!document.querySelector('#deliverables .proof-board button').textContent.includes('当前')"));
+    await click('#open-drawing');
+    await wait('未自动选择同步板',()=>run("document.querySelector('#drawing').open&&!document.querySelector('#dv-board').disabled&&document.querySelector('#dv-board').value===''&&document.querySelector('#dv-board').options.length===2"));
+    assert.ok(await run("document.querySelector('#dv-note').textContent.includes('请选择板文件')"));
+    await run("(()=>{const s=document.querySelector('#dv-board');s.selectedIndex=1;s.dispatchEvent(new Event('change'));})()");
+    await wait('手动打开同步板',()=>run("!document.querySelector('#dv-board').disabled&&document.querySelector('#dv-list').innerText.includes('R1')"));
+    assert.equal(await run("document.querySelector('#dv-board').value===folders.get(selectedProject).data.board_selection.current"),true);
+    await click('#dv-close');
+    await wait('退出手动选板',()=>run("!document.querySelector('#drawing').open"));
+    assert.equal(probes.length,before);
+    console.log('PASS AM one-click registration, pinned baseline, hidden history, no model requests');
+    await run("workbench.go('临时验证')");
+    await wait('恢复工作台测试项目',()=>run("selectedProject==='临时验证'"));
+  }
   if (env.REDA_CANVAS_DESKTOP==='1') {
     const real=resolve('projects/BREATH-555-R3/BREATH-555-R3/BREATH-555-R3.eprj3');
     const stamp=readFileSync(real);
@@ -1645,8 +1713,8 @@ try {
       assert.ok(!running(),'测试启动器未退出');
     }
   } finally {
-    cleanup();
     process.off('exit',cleanup);
+    await finishCleanup();
     assert.ok(!existsSync(root),'测试临时目录仍存在');
   }
 }

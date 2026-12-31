@@ -15,6 +15,7 @@ Archify 的本地入口、样例和测试列在[本地图解](#archify-本地图
 | 技能为何未出现或无法调用 | 先查[技能引擎](#技能引擎-n-01n-10)的工序范围、版本和手动限制，再查[代理偏好](#本地数据位置)与模型的数据范围。具体操作见[技能使用说明](guides/SKILL-ENGINE.md)。 |
 | 如何从需求走到工程交付 | [项目工作流](#项目工作流-h-01h-08) 负责阶段衔接，[参考检索](#参考设计检索-f-01f-08) 负责证据交接，[统一硬件模型](#统一硬件模型与模块组合) 负责工程读取与候选变更。 |
 | 一份交付来自哪次委托、是否仍为同版 | [AK 操作与验收](versions/AK-TRACE.md)。先看 `turn_evidence.py` 的原回执和 `turn_trace.py` 的关联，再查 `delivery_review.py` 的版本核对。 |
+| 新建项目如何选择协作方式，绘图后如何继续 | [AM 设计协作与绘图恢复](versions/AM-WORKFLOW.md) · [工作台操作](guides/WORKBENCH.md#选择设计协作方式) |
 | 想改课程、出题或图上的互动 | [硬件学堂](versions/AL-LEARNING.md)。先看 `hardware-lessons.js`，再按需修改 `hardware-labs.js`、`hardware-figures.js` 和 `learning.js`。 |
 | 如何核查板上连接和性能 | 分别查[逻辑拓扑](#电路分析与手册)、[铜箔与布线](#pcb-布局布线与机械协同)、[逆变器分析](#单相逆变器-m-01m-10)和[工程视图](guides/ENGINEERING-VIEW.md)。 |
 | 如何复现问题 | 从[回归测试](#回归测试)找对应模块，用[评测脚本与基线](#评测脚本与基线)比较结果。 |
@@ -568,7 +569,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/schematic/__init__.py`](../reda/schematic/__init__.py) | 原生原理图候选入口，与逻辑草图和制造签认分开。 |
 | [`reda/schematic/preflight.py`](../reda/schematic/preflight.py) | 绘制原生原理图前检查设计输入、独立逐脚意图和上游状态，列出缺项与后续工序，不启动编辑器。 |
 | [`reda/schematic/native.py`](../reda/schematic/native.py) | O-02/O-03 在新建的 Reda 所属工作区中调用原生编辑器，不接受模型提供的 JS 或会话 ID。 |
-| [`reda/schematic/native.js`](../reda/schematic/native.js) | 在编辑器内执行原生原理图绘制与回读。 |
+| [`reda/schematic/native.js`](../reda/schematic/native.js) | 在原生编辑器中试放器件、回读引脚和属性、检查料号匹配，并执行绘制和整图导出。 |
 | [`reda/schematic/layout.py`](../reda/schematic/layout.py) | 在原生编辑器坐标内做语义分页与有界正交布线。 |
 | [`reda/schematic/semantics.py`](../reda/schematic/semantics.py) | 为原生渲染器提供有界语义提示，不从提示推导接线。 |
 | [`reda/schematic/review.py`](../reda/schematic/review.py) | 不调用编辑器的独立物理端点与已保存图纸检查。 |
@@ -1035,7 +1036,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | [`tests/desktop/m0-recycle-test.ps1`](../tests/desktop/m0-recycle-test.ps1) | 早期工作台启动与退出循环检查，依赖当时的窗口标题和进程关系。 |
 | [`tests/desktop/test-native-canvas.ps1`](../tests/desktop/test-native-canvas.ps1) | 启用立创原生画布测试，对照运行前后的样板窗口，可选桌面联测。 |
-| [`tests/desktop/test-workbench.mjs`](../tests/desktop/test-workbench.mjs) | 用隔离 WebView2 验证项目、图纸、模型、技能、草稿追溯与搜索，并检查学堂首启、公式、答题、双网络定位、焦点和画布选区。 |
+| [`tests/desktop/test-workbench.mjs`](../tests/desktop/test-workbench.mjs) | 用隔离 WebView2 验证协作偏好、同版网表登记、工程选板、模型、技能、草稿追溯、搜索、学堂与画布交互。 |
 
 ## 文档与样例
 
@@ -1097,6 +1098,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/versions/AK-TRACE.md`](versions/AK-TRACE.md) | 只读对话追溯与交付卡操作，说明分页、版本核对、旧库兼容边界和复验结果。 |
 | [`docs/versions/AL-LEARNING.md`](versions/AL-LEARNING.md) | 硬件学堂、工序与课程对照、四层板认网、公式前提、进度边界和实测结果。 |
 | [`docs/versions/AM-ORGANIZATION.md`](versions/AM-ORGANIZATION.md) | 记录 AK 与 AL 的合入边界、目录分类依据、保留项、迁移命令和实测结果。 |
+| [`docs/versions/AM-WORKFLOW.md`](versions/AM-WORKFLOW.md) | 说明 v1.13.0 的协作方式、分组答复、器件预检、同版登记、选板与隔离验收。 |
 | [`docs/versions/AM-paths.csv`](versions/AM-paths.csv) | AM 整理时的完整旧路径与新路径对照，区别普通移动和内容相同的制造附件合并。 |
 | [`docs/versions/Q-AUTOMATION.md`](versions/Q-AUTOMATION.md) | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | [`docs/versions/README.md`](versions/README.md) | 按专题从版本与提交追溯到实现、测试、样板和发布物，列出合并前的两个源码检查点。 |

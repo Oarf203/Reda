@@ -28,7 +28,8 @@
 | AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](versions/AJ-AUTOBOARD.md) |
 | AK | **v1.11.0** | [工程交付追溯与长对话体验](versions/AK-TRACE.md)，源码版 |
 | AL | **v1.12.0** | [工作台布局与离线硬件学堂](versions/AL-LEARNING.md)，[Windows 单文件版](https://github.com/Oarf203/Reda/releases/tag/v1.12.0)与源码 |
-| AM → AY | v1.13.0 → v1.25.0 | 后续专题 |
+| AM | **v1.13.0** | [设计协作、绘图恢复与工序选板](versions/AM-WORKFLOW.md)，源码版 |
+| AN → AY | v1.14.0 → v1.25.0 | 后续专题 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
 | BZ | **v3.0.0** | 第三轮完成 |
@@ -44,10 +45,10 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-当前源码和 [Windows 单文件版](../README.md#windows-单文件版)均为 AL，对应 v1.12.0。本次打包包括 AK 的交付追溯和 [AM 目录整理](versions/AM-ORGANIZATION.md)。AM 的仓库维护工作沿用 AL 版本。AL 产品修订使用 `AL.1`。确定 AM 产品里程碑后再换版。
+当前源码为 AM，对应 v1.13.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AL，对应 v1.12.0，包含 AK 的交付追溯和 [AM 目录整理](versions/AM-ORGANIZATION.md)。AM-11 至 AM-18 组成[本次产品里程碑](versions/AM-WORKFLOW.md)。同专题下一次独立修订使用 `AM.1`。
 
 ```powershell
-python -B scripts/release_version.py --set AL
+python -B scripts/release_version.py --set AM
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```

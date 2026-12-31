@@ -1,8 +1,14 @@
 # Reda 优化路线
 
+## AM · v1.13.0 源码
+
+[设计协作与绘图恢复](versions/AM-WORKFLOW.md)解决三个容易卡住的环节。需求多时分组确认，进入连线前核对试放器件，对话超时后从已保存的原理图继续登记网表。工作台与工序查询依据同一组工序记录选择板文件。
+
+原生编辑器后台已复核双页分压器与错误封装。后续用可见画布复测多图页、引脚不符和属性冲突，再用经授权的模型比较重复提问、重复绘图和无效读取的次数。保留完整 DRC、工程复核和人工签认。
+
 ## AM · 仓库整理
 
-已按原顺序纳入 AK、AL 的实现和回归。源码和 [Windows 单文件版](../README.md#windows-单文件版)均为 v1.12.0。查看[合并与验证记录](versions/AM-ORGANIZATION.md)、[版本对照](versions/README.md)或[移动前后的文件名](versions/AM-paths.csv)。
+已按原顺序纳入 AK、AL 的实现和回归。这部分随 [Windows 单文件版 v1.12.0](../README.md#windows-单文件版)归档。查看[合并与验证记录](versions/AM-ORGANIZATION.md)、[版本对照](versions/README.md)或[移动前后的文件名](versions/AM-paths.csv)。
 
 日常维护时，先按[改动编号](CHANGES.md)登记目标，再把实现和对应测试放进相同的功能分区。新增文件补入[逐文件说明](FILES.md)，检查目录引用与测试后再合入主线。
 

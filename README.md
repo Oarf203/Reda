@@ -1,6 +1,6 @@
 # Reda（许愿机）· 嘉立创 EDA 硬件开发工作台
 
-**源码版 v1.12.0（AL）** · **[Windows v1.12.0 下载](#windows-单文件版)** · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [更新说明](https://github.com/Oarf203/Reda/releases/tag/v1.12.0) · [文档导航](docs/README.md)
+**源码版 v1.13.0（AM）** · **[Windows v1.12.0 下载](#windows-单文件版)** · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [AM 源码说明](docs/versions/AM-WORKFLOW.md) · [文档导航](docs/README.md)
 
 Reda 把需求讨论、原理图、PCB 和交付检查放在同一个 Windows 工作台里。你可以让 AI 按 13 道工序协助设计，在图上查看焊盘连接，也可以从一份报告回到生成它的那次对话，确认它对应哪一版板子。
 
@@ -12,6 +12,16 @@ Reda 把需求讨论、原理图、PCB 和交付检查放在同一个 Windows �
 | 复核样板 | [PCB 工程与版次](projects/README.md) · [通用测试输入](examples/README.md) · [工序与文件对照](steps/README.md) |
 | 阅读源码 | [引擎](reda/README.md) · [界面](ui/README.md) · [测试分组](tests/README.md) · [逐文件说明](docs/FILES.md) |
 | 追溯变化 | [版本与验收](docs/versions/README.md) · [改动编号](docs/CHANGES.md) · [旧路径对照](docs/versions/AM-paths.csv) |
+
+## v1.13.0 源码版
+
+想让 Reda 先拿出一套方案，在[桌面开发版](#启动桌面开发版)新建项目时选「自主拟案」。遇到暂时拿不准的取舍，可以点「请 Reda 拟案」。Reda 会把这项记为待定。项目主页的「协作与授权」可以调整提问方式，查看已有授权。
+
+- **接着上次画好的图做。** 若绘图已完成，后续对话超时，在「原理图」点「继续核对网表」。核对通过会显示「网表已登记」。如果编辑器本身超时，Reda 会提示是哪一步并停止本轮。输入或图纸已变化时先复核。
+- **看清正在用哪张板。** 在「交付文件」中区分原理图同步板、布局板和布线板。当前工序没有唯一对应版本时，可以手动选择。
+- **提前定位器件问题。** 连线前核对整图的试放器件和属性，遇到引脚或封装差异，先按位号检查选型。
+
+这些功能见 [AM 操作与验收](docs/versions/AM-WORKFLOW.md)。下方的 Windows 下载仍为 v1.12.0。协作方式不增加权限，云端请求、工程副本和人工签认按各自流程办理。
 
 ## v1.12.0 可以做什么
 
@@ -136,6 +146,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
+- **[v1.13.0 · 源码](docs/versions/AM-WORKFLOW.md)** 增加协作偏好、分组问答和器件预检。绘图中断后可以核对已保存版本，工程视图按工序选择板文件。
 - **[v1.12.0 · Windows 与源码](https://github.com/Oarf203/Reda/releases/tag/v1.12.0)** 加入[硬件学堂](docs/versions/AL-LEARNING.md)，精简工序栏和对话工具栏。Windows 版同时收录交付追溯功能。旧工程路径见[迁移表](docs/versions/AM-paths.csv)。
 - **v1.11.0 · 源码** 加入[来路侧栏、交付卡与本段目录](docs/versions/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
 - **v1.10.0** 支持[从同步空板生成四层候选](docs/versions/AJ-AUTOBOARD.md)。按[工程约束](projects/MP4-FM-AJ/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。

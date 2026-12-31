@@ -453,8 +453,10 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-14 | 工作台续跑和版本提示 | 展示可继续的下一步、当前工程及备选入口。切换项目、输入变更或旧记录不得沿用执行目标。 | AM-11、AM-13 | [工作台](../ui/app.js) · [登记校验](../reda/schematic/registration.py) · [同版登记](../tests/eda/test_am_registration.py) · [交互回归](../tests/ui/test-chat.mjs) |
 | 2026-12-31 | AM-15 | 原生器件预检 | 正式绘图前发现真实引脚与封装不一致，区分输入就绪、试放和整图复核。不能以试放代替签认。 | Q-09、AM-11 | [试放校验](../reda/schematic/device_check.py) · [整图回归](../tests/eda/test_am_precheck.py) · [适配器回归](../tests/ui/test-schematic-adapter.mjs) |
 | 2026-12-31 | AM-16 | 设计任务与授权 | 让用户在新建时选择辅助程度，复用项目正式授权和撤销机制，明确预授权的范围及仍需确认的动作。 | Q-02、AH-07 | [协作偏好](../reda/model/assistance.py) · [授权回归](../tests/workspace/test_am_assistance.py) · [安全中心交互](../tests/workspace/test_ac_security_ui.py) |
-| 2026-12-31 | AM-17 | 自主设计回放与源码版 | 脱敏复跑复杂项目的中断、选版及预检场景，验证相邻反例、版本一致性和本机资料隔离。 | AM-11～AM-16 | 开发中 |
+| 2026-12-31 | AM-17 | 自主设计回放与源码版 | 脱敏复跑复杂项目的中断、选版及预检场景，验证相邻反例、版本一致性和本机资料隔离。 | AM-11～AM-16、AM-18 | [源码验收](versions/AM-WORKFLOW.md#源码验收记录) · [隔离回放](../tests/workflow/test_am_replay.py) · [桌面交互](../tests/desktop/test-workbench.mjs) |
 | 2026-12-31 | AM-18 | 原生接口超时 | 原生调用超时时提示实际步骤，隔离未确认的结果，终止同轮自动重画和当前批次查料。保留上一版，隐藏内部调用信息。 | AM-11、AM-15、AM-17 | [接口与进程超时](../tests/eda/test_am_native_timeout.py) · [按批查料](../tests/analysis/test_ac_devices.py) |
+
+v1.13.0 为 [AM 源码里程碑](versions/AM-WORKFLOW.md)，覆盖 AM-11 至 AM-18 的设计协作、绘图恢复与同版核对。
 
 v1.12.0 的 Windows 单文件版包含 AK 的工程追溯、AL 的硬件学堂和 AM 的样板目录调整。v1.11.0 保留为源码里程碑。
 

@@ -1,6 +1,12 @@
 # Reda 开发交接
 
-## 当前交接 · v1.12.0
+## 当前交接 · v1.13.0 源码
+
+- [AM 操作与验收](../versions/AM-WORKFLOW.md)覆盖协作方式、分组答复、续读、超时、同版登记和选板。先跑[隔离回放](../../tests/workflow/test_am_replay.py)，再按验收页运行全量和桌面测试。
+- 协作偏好与权限分开保存。绘图预检用隔离工程，网表登记复核已保存文件。涉及原生编辑器和真实模型的复验要单列环境、用量和失败证据。
+- [Windows 下载](../../README.md#windows-单文件版)仍指向 AL，换版本身不会打包或发布。
+
+## v1.12.0 工作台与硬件学堂
 
 - 先查[版本索引](../versions/README.md)和[路径迁移表](../versions/AM-paths.csv)。按[测试目录](../../tests/README.md)复验，旧测试短名仍可传给隔离入口。
 - 未暂存的文件移动可在根目录用 `python -B -X utf8 scripts/check_repository.py --worktree` 核对。去掉 `--worktree` 则按 Git 索引检查。已归档的工程与上游文件须按各自清单核对。

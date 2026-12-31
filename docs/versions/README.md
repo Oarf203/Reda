@@ -4,10 +4,11 @@
 
 ## 先选版本
 
-**[Windows 单文件版](../../README.md#windows-单文件版)与源码均为 v1.12.0**。从 v1.10.0 升级后，可用「查看来路」追溯交付，或在「学习」里做离线实验。AM 记录工程归档和目录调整，沿用 AL 的产品版本。下面的提交链接保留各阶段的代码快照。
+**[源码版 v1.13.0](AM-WORKFLOW.md)** 包含自主拟案、器件预检、中断恢复与按工序选板。**[Windows 单文件版 v1.12.0](../../README.md#windows-单文件版)** 包含交付追溯和硬件学堂。AM-01 至 AM-10 的仓库整理已随 AL 归档。下面的提交链接保留各阶段的代码快照。
 
 | 版本与记录 | 实现入口 | 验证与交付 |
 |---|---|---|
+| [AM · v1.13.0](AM-WORKFLOW.md)  设计协作与绘图恢复 | [协作偏好](../../reda/model/assistance.py) · [器件预检](../../reda/schematic/device_check.py) · [工序选板](../../reda/pipeline/board_selection.py) | [隔离回放](../../tests/workflow/test_am_replay.py) · [桌面验收](../../tests/desktop/test-workbench.mjs) · 源码版 |
 | [AM 仓库整理](AM-ORGANIZATION.md) | [检查脚本](../../scripts/check_repository.py) · [旧路径对照](AM-paths.csv) | [维护测试](../../tests/maintenance/test_repository.py) · [逐文件说明](../FILES.md) |
 | [AL · v1.12.0](AL-LEARNING.md)  工作台与硬件学堂 | [课程](../../ui/learning/hardware-lessons.js) · [认网与回图](../../ui/learning/learning.js) | [学堂测试](../../tests/ui/test-learning.mjs) · [认网截图](../proofs/screenshots/al-learning.png) · [Windows 发行说明](https://github.com/Oarf203/Reda/releases/tag/v1.12.0) · [开发快照](https://github.com/Oarf203/Reda/tree/07654f6e917d2c1bb874a1f1ae0ec72b59eb8e0a) |
 | [AK · v1.11.0](AK-TRACE.md)  工程交付追溯 | [来路](../../reda/model/turn_trace.py) · [交付核对](../../reda/engine/delivery_review.py) · [侧栏](../../ui/chat/turn-inspector.js) | [千轮与四层候选复验](../../scripts/acceptance/ak_acceptance.py) · [源码快照](https://github.com/Oarf203/Reda/tree/7f0abd8ddfb42fe0ec228f0307ca38cdf4a77153) |
