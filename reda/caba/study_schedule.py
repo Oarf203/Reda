@@ -8,7 +8,7 @@ from reda.core.jsonio import parse_json
 from . import adaptive, boundaries
 
 
-# Canonical JSON fingerprint of the system.json pinned by scripts/x_acceptance.py.
+# Canonical JSON fingerprint of the system.json pinned by scripts/acceptance/x_acceptance.py.
 R10 = 'de225cab51c0860931976b78768d976e26fe5c670f1409a41b7ec719491eedb7'
 _KEY = secrets.token_bytes(32)
 

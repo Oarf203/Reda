@@ -6,8 +6,37 @@ import sys
 from tempfile import TemporaryDirectory
 
 
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_names(args, root=ROOT):
+    """Keep test_pcb[.Class.method] and tests.test_pcb working after grouping."""
+    modules = {}
+    for path in (root/'tests').glob('*/test_*.py'):
+        if path.stem in modules:
+            raise ValueError(f'测试短名重复，请重命名 {path.stem}')
+        modules[path.stem] = '.'.join(path.relative_to(root).with_suffix('').parts)
+    result = []
+    for arg in args:
+        name, dot, member = arg.removeprefix('tests.').partition('.')
+        result.append(modules[name] + dot + member if name in modules else arg)
+    return result
+
+
+def ui_checks(root):
+    """Only local JS and in-memory tests. No desktop application is launched."""
+    suites = sorted((root/'tests/ui').glob('test-*.mjs'))
+    if not suites:
+        raise ValueError('tests/ui 中没有前端测试')
+    return [
+        ['node', '--test', *map(str, suites)],
+        *[['node', '--check', str(path)] for path in sorted((root/'ui').rglob('*.js'))],
+        ['node', '--check', 'tests/desktop/test-workbench.mjs'],
+    ]
+
+
 def main(args):
-    root = Path(__file__).resolve().parents[1]
+    root = ROOT
     canvas = args in (['--native-canvas'], ['--native-canvas','--desktop'])
     if canvas:
         args = args[1:] or ['test_canvas']
@@ -22,43 +51,42 @@ def main(args):
                    REDA_CANVAS_DESKTOP=str(int(canvas)), PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1',
                    GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='init.defaultBranch', GIT_CONFIG_VALUE_0='main',
                    HTTP_PROXY='http://127.0.0.1:1', HTTPS_PROXY='http://127.0.0.1:1', NO_PROXY='localhost,127.0.0.1')
-        env['PYTHONPATH'] = os.pathsep.join([str(root/'tests'), str(root), env.get('PYTHONPATH','')])
-        if args==['--desktop']:
+        env['PYTHONPATH'] = os.pathsep.join([str(root), env.get('PYTHONPATH','')])
+        if args in (['--ui'], ['--desktop']):
             env['REDA_PYTHON'] = sys.executable
-            checks = [['node','scripts/test-ui-state.mjs'], ['node','scripts/test-chat.mjs'],
-                      ['node','scripts/test-archify-ui.mjs'],
-                      ['node','scripts/test-learning.mjs'],
-                      ['node','scripts/test-autoboard.mjs'],
-                      ['node','scripts/test-decisions.mjs'],
-                      ['node','scripts/test-understanding.mjs'], ['node','scripts/test-gateway.mjs'],
-                      [sys.executable,'-B','-m','unittest','test_canvas','test_pcb','test_design','test_synthesis','test_inverter','test_workspace','test_e3_index',
-                       'test_application','test_operations','test_library',
-                       'test_agent_routing','test_native','test_tool_progress'],
-                      *[['node','--check',str(path)] for path in [*sorted((root/'ui').glob('*.js')),
-                                                                  root/'scripts/test-workbench.mjs']],
-                      ['cargo','build','--locked','--offline','--manifest-path','shell/Cargo.toml'],
-                      ['node','scripts/test-workbench.mjs','shell/target/debug/reda-shell.exe']]
+            checks = ui_checks(root)
+            if args==['--desktop']:
+                modules = test_names([
+                    'test_canvas','test_pcb','test_design','test_synthesis','test_inverter',
+                    'test_workspace','test_e3_index','test_application','test_operations',
+                    'test_library','test_agent_routing','test_native','test_tool_progress',
+                ])
+                checks.extend([
+                    [sys.executable,'-B','-m','unittest',*modules],
+                    ['cargo','build','--locked','--offline','--manifest-path','shell/Cargo.toml'],
+                    ['node','tests/desktop/test-workbench.mjs','shell/target/debug/reda-shell.exe'],
+                ])
             for check in checks:
                 code = subprocess.call(check,cwd=root,env=env)
                 if code:
                     return code
             return 0
         if args==['--all']:
-            for cmd in [['unittest','discover','-s','tests'],['scripts.tool_benchmark','--strict'],
+            for cmd in [['unittest','discover','-s','tests','-t','.'],['scripts.tool_benchmark','--strict'],
                         ['scripts.benchmark','--strict'],['scripts.profile_workflow']]:
                 code = subprocess.call([sys.executable,'-B','-m',*cmd],cwd=root,env=env)
                 if code:
                     return code
             return 0
         if args[:1]==['--tools']:
-            code = subprocess.call([sys.executable,'-B','-m','unittest',*args[1:]],cwd=root,env=env)
+            code = subprocess.call([sys.executable,'-B','-m','unittest',*test_names(args[1:])],cwd=root,env=env)
             if code:
                 return code
             args = ['tool_benchmark','--strict']
         if args[:1] in (['benchmark'], ['tool_benchmark'], ['profile_workflow']):
             cmd = ['scripts.'+args[0],*args[1:]]
         else:
-            cmd = ['unittest',*(args or ['discover','-s','tests','-v'])]
+            cmd = ['unittest',*(test_names(args) or ['discover','-s','tests','-t','.','-v'])]
         return subprocess.call([sys.executable,'-B','-m',*cmd],cwd=root,env=env)
 
 

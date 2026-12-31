@@ -20,14 +20,14 @@
 | Z | **v1.0.0** | 第一轮完成 |
 | AA → AG | v1.1.0 → v1.7.0 | 第二轮开始 |
 | AH → AH.4 | v1.8.0 → **v1.8.4** | 新规则从 AH.4 启用 |
-| AH.5 | **v1.8.5** | [四项核心修复](AH5-CORE-FIXES.md) |
-| AH.6 | **v1.8.6** | [当前进度、派工与审批](AH6-STATUS.md) |
-| AH.7 | **v1.8.7** | [审批与工序协作](AH7-APPROVALS.md) |
-| AH.8 | **v1.8.8** | [调研、需求确认与外部检索](AH8-RESEARCH.md) |
+| AH.5 | **v1.8.5** | [四项核心修复](versions/ah/AH5-CORE-FIXES.md) |
+| AH.6 | **v1.8.6** | [当前进度、派工与审批](versions/ah/AH6-STATUS.md) |
+| AH.7 | **v1.8.7** | [审批与工序协作](versions/ah/AH7-APPROVALS.md) |
+| AH.8 | **v1.8.8** | [调研、需求确认与外部检索](versions/ah/AH8-RESEARCH.md) |
 | AI | **v1.9.0** | [四层 MP4 / FM 样机与同版工序复核](AI-MP4-FM.md) |
-| AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](AJ-AUTOBOARD.md) |
-| AK | **v1.11.0** | [工程交付追溯与长对话体验](AK-TRACE.md)，源码版 |
-| AL | **v1.12.0** | [工作台布局与离线硬件学堂](AL-LEARNING.md)，源码版 |
+| AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](versions/AJ-AUTOBOARD.md) |
+| AK | **v1.11.0** | [工程交付追溯与长对话体验](versions/AK-TRACE.md)，源码版 |
+| AL | **v1.12.0** | [工作台布局与离线硬件学堂](versions/AL-LEARNING.md)，源码版 |
 | AM → AY | v1.13.0 → v1.25.0 | 后续专题 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
@@ -66,7 +66,7 @@ $dir = "dist/v$version"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 python -B scripts/build-portable.py --node-dir $nodeDir --output "$dir/Reda.exe"
 Get-FileHash -Algorithm SHA256 -LiteralPath "$dir/Reda.exe"
-node scripts/test-workbench.mjs "$dir/Reda.exe"
+node tests/desktop/test-workbench.mjs "$dir/Reda.exe"
 ```
 
 - 首次构建需要获取依赖。脚本核对嵌入式 Python 的 SHA-256，按目标 Python 版本安装 PCB 与 PDF 依赖，并校验 Archify 清单。省略 `--node-dir` 时需另行提供 Node.js。

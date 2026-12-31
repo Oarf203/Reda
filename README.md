@@ -4,15 +4,15 @@
 
 Reda 是一款面向硬件开发者的 Windows 桌面工作台。默认的 13 道工序串起调研、需求、选型、原理图、PCB 和首件复核。你可以在同一窗口查看图纸、追踪设计变更，并检查每份报告对应的工程版本。
 
-**源码版可以边看图边学硬件。** 从「学习」进入[硬件学堂](docs/AL-LEARNING.md)，在工程视图选中器件后点「学一学」，或从候选 PCB 的[交付核对](docs/AK-TRACE.md)读懂 DRC 与 CAM。下方 v1.10.0 Windows 下载不含这些源码版入口。
+**源码版可以边看图边学硬件。** 从「学习」进入[硬件学堂](docs/versions/AL-LEARNING.md)，在工程视图选中器件后点「学一学」，或从候选 PCB 的[交付核对](docs/versions/AK-TRACE.md)读懂 DRC 与 CAM。下方 v1.10.0 Windows 下载不含这些源码版入口。
 
 只想试电路实验时，下载源码并保留整个 `ui/` 目录，双击 [ui/learn.html](ui/learn.html)。调节 LED 的限流电阻、拖动去耦电容、练习判断网络和封装方向。无需配置模型或连接 EDA。实际工程的认网练习需在桌面版选中器件。
 
-[![工作台中的 C12 认网练习和去耦示意图](docs/proofs/al-learning.png)](docs/AL-LEARNING.md)
+[![工作台中的 C12 认网练习和去耦示意图](docs/proofs/screenshots/al-learning.png)](docs/versions/AL-LEARNING.md)
 
 > 我想做一块呼吸灯板，用单节锂电池供电，支持 USB-C 充电。
 
-新建项目后点「开始调研」。P1 分析可行性，P2 汇总需要你决定的问题并整理规格。在「核对调研和需求」里对照两份全文，一次签认。详见[工作台操作](docs/WORKBENCH.md)和[主代理指南](docs/AGENT.md)。
+新建项目后点「开始调研」。P1 分析可行性，P2 汇总需要你决定的问题并整理规格。在「核对调研和需求」里对照两份全文，一次签认。详见[工作台操作](docs/guides/WORKBENCH.md)和[主代理指南](docs/guides/AGENT.md)。
 
 ## Windows 单文件版
 
@@ -32,7 +32,7 @@ d7d0e219d35e736edc09714ff85db43ad00cdc7017e5821df0a9fea15dd14c40  Reda.exe
 
 | 液态玻璃 | 像素风格 | 方舟风格 |
 |---|---|---|
-| [![液态玻璃：交互式装配图](docs/proofs/wall-glass.png)](docs/proofs/wall-glass.png) | [![像素风格：物料清单与原理图定位](docs/proofs/wall-pixel.png)](docs/proofs/wall-pixel.png) | [![方舟风格：PCB 布局布线](docs/proofs/wall-ark.png)](docs/proofs/wall-ark.png) |
+| [![液态玻璃：交互式装配图](docs/proofs/screenshots/wall-glass.png)](docs/proofs/screenshots/wall-glass.png) | [![像素风格：物料清单与原理图定位](docs/proofs/screenshots/wall-pixel.png)](docs/proofs/screenshots/wall-pixel.png) | [![方舟风格：PCB 布局布线](docs/proofs/screenshots/wall-ark.png)](docs/proofs/screenshots/wall-ark.png) |
 | 交互式装配图 | 物料清单与原理图定位 | PCB 布局布线 |
 
 ## 先跑一个离线案例
@@ -67,7 +67,7 @@ python -B -X utf8 -m reda.engine check P8-drc --report examples/breath555/pcb-dr
 
 | 版本 | 从哪里看 | 可复核内容 |
 |---|---|---|
-| [AJ 自动布局布线候选](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip) | 解压后打开 `MP4-FM-AJ/index.html` | **321 段**、119 个过孔。切换四层铜箔、按网查看走线，对照[求解与原生复验记录](docs/AJ-AUTOBOARD.md)。 |
+| [AJ 自动布局布线候选](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip) | 解压后打开 `MP4-FM-AJ/index.html` | **321 段**、119 个过孔。切换四层铜箔、按网查看走线，对照[求解与原生复验记录](docs/versions/AJ-AUTOBOARD.md)。 |
 | [R1 原始项目](https://github.com/Oarf203/Reda/releases/download/v1.9.0/MP4-FM-R1.zip) | 解压后打开 `projects/MP4-FM-R1/docs/board.html` | **309 段**，由工程人员完成布局和布线。附五页原理图、播放器源码与 13 道工序记录。校验方式见[样例说明](docs/AI-MP4-FM.md#windows-单文件版与样例包)。 |
 
 请勿混用两块板的制造资料。工程索引中的 `2 层 · 0 段` 是生成 AJ 候选使用的[同步空板](projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/)。
@@ -76,15 +76,15 @@ R1 前 11 道工序完成同版核验，其中 8 份为模拟评审。电脑完�
 
 ### BREATH-555 R3 单节锂电呼吸灯
 
-[下载完整工程包](projects/BREATH-555-R3.zip) · [工程与接线](projects/BREATH-555-R3/) · [制造文件](projects/BREATH-555-R3/fab/) · [验收记录](docs/验收报告.md)
+[下载完整工程包](projects/BREATH-555-R3.zip) · [工程与接线](projects/BREATH-555-R3/) · [制造文件](projects/BREATH-555-R3/fab/) · [验收记录](docs/proofs/验收报告.md)
 
 TLC555 产生缓慢变化的定时电压，TLV9002 缓冲该信号并调节红色 LED 电流。按标称值计算，一个呼吸周期约 **4.23 秒**。Type-C 接口提供 5 V 输入，TP4056 的充电电流设计目标约 200 mA。需另配带保护板的单节 4.2 V 锂电池包和 10 kΩ NTC 探头。
 
 ![BREATH-555 R3 电路板](projects/BREATH-555-R3/fab/R3-board.png)
 
-**首件评审版，暂不投板或上电。** 35 个器件、104 个逻辑引脚，网表与预期接线一致，PCB DRC 为零违规。但 U2 的供电低于该料号推荐下限，J1 的四处铜环未通过本地工艺预检，原理图仍有 7 条警告。见[外部验收记录](docs/T-EXTERNAL.md)。呼吸效果、温升、充电终止和温度保护未实测，J2、J3 同型插座还有误插风险。
+**首件评审版，暂不投板或上电。** 35 个器件、104 个逻辑引脚，网表与预期接线一致，PCB DRC 为零违规。但 U2 的供电低于该料号推荐下限，J1 的四处铜环未通过本地工艺预检，原理图仍有 7 条警告。见[外部验收记录](docs/versions/t/T-EXTERNAL.md)。呼吸效果、温升、充电终止和温度保护未实测，J2、J3 同型插座还有误插风险。
 
-本版用嘉立创 EDA 专业版 CLI 和专用脚本完成改版。Reda 用这些文件做离线复核，独立完成全流程设计的验证仍在[计划](docs/PLAN.md)中。
+本版用嘉立创 EDA 专业版 CLI 和专用脚本完成改版。Reda 用这些文件做离线复核，独立完成全流程设计的验证仍在[计划](docs/archive/PLAN.md)中。
 
 ### INV48-CN 48 W 离网逆变器
 
@@ -116,9 +116,9 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
-- **v1.12.0 源码版** 精简工序头和对话工具栏，加入[硬件学堂](docs/AL-LEARNING.md)。15 节课覆盖 13 个内置工序，包含 10 个交互实验、5 组案例、30 个术语和 30 道练习。
-- **v1.11.0 源码版** 加入[来路侧栏、交付卡与本段目录](docs/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
-- **v1.10.0** 支持[从同步空板生成四层候选](docs/AJ-AUTOBOARD.md)。按[工程约束](examples/mp4-fm/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。
+- **v1.12.0 源码版** 精简工序头和对话工具栏，加入[硬件学堂](docs/versions/AL-LEARNING.md)。15 节课覆盖 13 个内置工序，包含 10 个交互实验、5 组案例、30 个术语和 30 道练习。
+- **v1.11.0 源码版** 加入[来路侧栏、交付卡与本段目录](docs/versions/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
+- **v1.10.0** 支持[从同步空板生成四层候选](docs/versions/AJ-AUTOBOARD.md)。按[工程约束](examples/mp4-fm/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。
 - **v1.9.0** 加入[四层 MP4 / FM 原始项目](docs/AI-MP4-FM.md)，可核对 BOM、布线、DRC 和制造附件是否属于同一版工程。
 
 [早期版本](docs/HISTORY.md) · [逐项改动](docs/CHANGES.md) · [版本规划](docs/VERSIONING.md)
@@ -130,13 +130,13 @@ cargo run --locked --manifest-path shell/Cargo.toml
 ```powershell
 python -B -X utf8 scripts/release_version.py --check
 python -B -X utf8 scripts/check_architecture.py
-node --test scripts/test-learning.mjs scripts/test-chat.mjs
+node --test tests/ui/test-learning.mjs tests/ui/test-chat.mjs
 python -B -X utf8 -m scripts.agent_eval
 python -B -X utf8 -m scripts.agent_eval --skills
 python -B -X utf8 scripts/isolated_regression.py --all
 ```
 
-[逐文件索引](docs/FILES.md) · [架构与桌面回归](docs/ARCHITECTURE.md) · [开发交接](docs/HANDOFF.md) · [技术设计](docs/DESIGN.md) · [开发路线](docs/ROADMAP.md)
+[逐文件索引](docs/FILES.md) · [架构与桌面回归](docs/architecture/ARCHITECTURE.md) · [开发交接](docs/architecture/HANDOFF.md) · [技术设计](docs/architecture/DESIGN.md) · [开发路线](docs/ROADMAP.md)
 
 ## 许可证
 

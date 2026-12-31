@@ -35,7 +35,7 @@ def measure(fn):
 
 
 def main():
-    from test_delivery import Project
+    from tests.workflow.test_delivery import Project
     case = Project()
     try:
         case.setUp()

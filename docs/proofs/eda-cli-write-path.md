@@ -1,4 +1,4 @@
-> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](../验收报告.md)和[配套制造文件](../../projects/BREATH-555-R3/fab/)。
+> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](验收报告.md)和[配套制造文件](../../projects/BREATH-555-R3/fab/)。
 
 # 写路径打通：CLI + Source API 实测记录（2026-12-08）
 
@@ -153,9 +153,9 @@ CC1/CC2   J1.3 → R5 → GND；J1.11 → R6 → GND（USB-C 5.1k 下拉）
 
 | 项 | 结果 |
 |---|---|
-| **BOM** | ✅ 18 个器件，字段：位号 / 型号 / LCSC 编号 / 封装 / datasheet URL；落 `docs/refs/breath-555-bom.csv` |
+| **BOM** | ✅ 18 个器件，字段：位号 / 型号 / LCSC 编号 / 封装 / datasheet URL；落 `docs/refs/breath555/breath-555-bom.csv` |
 | 器件属性全部可读 | `Supplier Part`、`Manufacturer Part`、`Supplier Footprint`、`Datasheet`、`JLCPCB Part Class` |
-| 窗口截图 | ✅ 能抓到窗口（`docs/refs/breath-555-window.png`），但**画布是空的**（见下） |
+| 窗口截图 | ✅ 能抓到窗口（`docs/refs/breath555/breath-555-window.png`），但**画布是空的**（见下） |
 
 ### 拿不到 / 需要人做的
 
@@ -189,7 +189,7 @@ dmt_EditorControl.zoomToAllPrimitives(tabId)   → {left:-83.5, right:1172.5, bo
 dmt_EditorControl.getCurrentRenderedAreaImage(tabId) → Blob(image/png, 253,681 B)
 ```
 
-产物：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)（1794×1432）。
+产物：[`docs/refs/breath555/breath-555-schematic.png`](../refs/breath555/breath-555-schematic.png)（1794×1432）。
 
 三个关键点：
 
@@ -218,7 +218,7 @@ waitForPersistReady                           → ok
 openDocument + waitForDocumentReady + zoomToAllPrimitives + getCurrentRenderedAreaImage
 ```
 
-结果：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)（1794×1432，297 KB）。
+结果：[`docs/refs/breath555/breath-555-schematic.png`](../refs/breath555/breath-555-schematic.png)（1794×1432，297 KB）。
 
 网格坐标（A4 图框内）：
 
@@ -242,7 +242,7 @@ openDocument + waitForDocumentReady + zoomToAllPrimitives + getCurrentRenderedAr
 
 第一版 4 列 × 5 行用 y=740 起步，U1/U2 的符号体越过了顶部图框线。
 改为 **y = 650 / 520 / 390 / 260 / 130**（每行比原来低 90），全部落在框内。
-出图：[`docs/refs/breath-555-schematic.png`](../refs/breath-555-schematic.png)。
+出图：[`docs/refs/breath555/breath-555-schematic.png`](../refs/breath555/breath-555-schematic.png)。
 
 ### DRC：接口存在，但报 doctype 不支持
 
@@ -427,7 +427,7 @@ getAutoJobStatus(jobId)     → running 10% → 24% → … → 96% → complete
 pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
 ```
 
-**PCB DRC：0 违规。** 出图：[`docs/refs/breath-555-pcb-routed.png`](../refs/breath-555-pcb-routed.png)
+**PCB DRC：0 违规。** 出图：[`docs/refs/breath555/breath-555-pcb-routed.png`](../refs/breath555/breath-555-pcb-routed.png)
 
 ### 过程（含一次走错）
 
@@ -477,7 +477,7 @@ pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
 ### v3：把电池座挪到下边缘、输出级靠近 U2
 
 `J2 → (900,180)`、`R3/D3 → (1900/2060,480)`，重布后仍 **0 违规**。
-出图：[`docs/refs/breath-555-pcb-v3.png`](../refs/breath-555-pcb-v3.png)
+出图：[`docs/refs/breath555/breath-555-pcb-v3.png`](../refs/breath555/breath-555-pcb-v3.png)
 
 ### 仍不理想的地方（诚实记录）
 
@@ -498,7 +498,7 @@ pcb_Drc.checkDetailed()     → { state:"passed", totalCount:0 }
 ```
 
 按优化结果重摆 18 个器件 → 内置布线器重布 → **DRC 0 违规**。
-出图：[`docs/refs/breath-555-pcb-hpwl.png`](../refs/breath-555-pcb-hpwl.png)
+出图：[`docs/refs/breath555/breath-555-pcb-hpwl.png`](../refs/breath555/breath-555-pcb-hpwl.png)
 
 **代价**：器件全挤到左三分之一，板子右侧空着（板还是 60×40）。要根治得缩板框。
 
@@ -562,7 +562,7 @@ FreeRouting 的结果没有留在板上。
 按 IPC-2221（1 oz、10 °C、外层）：0.5 mm 约 1.6 A，**主干满足 1 A 需求**；
 7 mil 的段是进焊盘前的短颈缩，可接受。
 
-出图：[`docs/refs/breath-555-pcb-modular.png`](../refs/breath-555-pcb-modular.png)
+出图：[`docs/refs/breath555/breath-555-pcb-modular.png`](../refs/breath555/breath-555-pcb-modular.png)
 
 ### 还没做到的
 
@@ -585,7 +585,7 @@ FreeRouting 的结果没有留在板上。
 新板框：**2000 × 1150 mil = 50.8 × 29.2 mm**。
 焊盘 bbox：x[79,1875]、y[100,1017] —— 四边都有 79–133 mil 余量，全部在板内。
 
-出图：[`docs/refs/breath-555-pcb-shrunk.png`](../refs/breath-555-pcb-shrunk.png)
+出图：[`docs/refs/breath555/breath-555-pcb-shrunk.png`](../refs/breath555/breath-555-pcb-shrunk.png)
 
 ### 制造文件（三个都导出来了）
 

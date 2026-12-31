@@ -71,7 +71,7 @@ python -m venv .venv/archify
 [本地核心与许可证](../third_party/archify/README.md)随源码保留。便携构建按清单校验并收集运行文件，不打包开发环境和 Cargo 缓存。源码运行时默认使用本机 Node；构建时加 `--node-dir` 指向含 node.exe、LICENSE 的可信 Windows Node 解压目录，可把运行时随包附带。v0.5.0 的 Windows 单文件版已附带 Node 24（MIT 许可证随包保留）。没有 Node 时，聊天和表格仍可用，图解保留原文并提示所需依赖。
 
 ```powershell
-node --test scripts/test-archify-ui.mjs scripts/test-chat.mjs
+node --test tests/ui/test-archify-ui.mjs tests/ui/test-chat.mjs
 node --test third_party/archify/test/core.test.mjs third_party/archify/test/browser.test.mjs
 $env:REDA_ARCHIFY_NATIVE='1'  # 已准备 Rust、libclang 时才打开
 python -B -X utf8 scripts/isolated_regression.py test_archify

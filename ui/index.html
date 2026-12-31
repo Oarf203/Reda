@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reda</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="themes/glass.css">
 <aside><header><strong>Reda</strong><button id="all-projects" title="全部项目、置顶与分组">全部项目</button></header><details id="create-box" class="create-box"><summary>＋ 新建项目</summary><form id="create"><input aria-label="新项目名称" placeholder="新项目名称" required><select id="create-scheme" aria-label="新项目模型方案"><option value="default">默认方案</option><option value="custom" disabled>自定义方案（待配置）</option></select><button title="创建项目文件夹" aria-label="创建项目文件夹">＋</button><div id="create-security"></div></form></details><nav id="tree" aria-label="项目与工序"></nav>
 <details id="workspace-settings" class="workspace-settings"><summary>工作区设置<small id="app-version"></small></summary>
 <div class="workspace-actions"><button id="security">安全中心</button><button id="models" type="button">模型设置</button><button id="trash">回收站</button><button id="diagnostics" title="断点检查、环境体检、离线评测">诊断</button>
@@ -9,14 +9,14 @@
 <div class="workspace-stop"><button id="stop-all" class="danger" title="全局停止 Ctrl+Alt+Esc">停止</button></div></aside>
 <dialog id="manager" aria-labelledby="manager-title"><div class="model-head"><h2 id="manager-title"></h2><button id="manager-close">关闭</button></div>
 <div id="manager-body"></div><p role="alert" id="manager-error"></p></dialog>
-<link rel="stylesheet" href="library.css">
-<link rel="stylesheet" href="pixel.css">
-<link rel="stylesheet" href="canvas.css">
-<link rel="stylesheet" href="workbench.css">
-<link rel="stylesheet" href="boardview.css">
+<link rel="stylesheet" href="workspace/library.css">
+<link rel="stylesheet" href="themes/pixel.css">
+<link rel="stylesheet" href="engineering/canvas.css">
+<link rel="stylesheet" href="workspace/workbench.css">
+<link rel="stylesheet" href="engineering/boardview.css">
 <link rel="stylesheet" href="layout.css">
-<link rel="stylesheet" href="ark.css">
-<link rel="stylesheet" href="archify.css">
+<link rel="stylesheet" href="themes/ark.css">
+<link rel="stylesheet" href="chat/archify.css">
 <main><div id="project-strip"><div id="open-projects" aria-label="已打开项目"></div><button id="open-understanding" aria-controls="understanding">工程理解</button><button id="all-jobs" title="所有项目的后台任务">全部任务</button><button id="palette-open" title="搜索并执行命令" aria-keyshortcuts="Control+K">命令 <kbd>Ctrl K</kbd></button></div>
 <p role="status" id="message"></p><section id="content"></section></main>
 <div id="dv-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="browser" aria-label="工程视图宽度" title="拖动调整宽度，双击恢复"></div>
@@ -121,7 +121,7 @@
   <div id="provider-actions"><button class="primary" id="save-provider">保存配置</button> <button type="button" id="cancel-provider">返回列表</button></div>
 </form>
 <p role="alert" id="model-error"></p></dialog>
-<link rel="stylesheet" href="understanding.css">
+<link rel="stylesheet" href="engineering/understanding.css">
 <dialog id="understanding" aria-labelledby="uz-title">
   <header><h2 id="uz-title">工程理解</h2><small>只读 · 不导入项目 · 不联网</small><button id="uz-close">关闭</button></header>
   <div class="uz-bar">
@@ -140,7 +140,7 @@
   </div>
   <div class="uz-grid"><div id="uz-list"></div><div id="uz-content"></div><div id="uz-detail"></div></div>
 </dialog>
-<link rel="stylesheet" href="gateway.css">
+<link rel="stylesheet" href="engineering/gateway.css">
 <dialog id="gateway" aria-labelledby="gw-title" aria-describedby="gw-policy">
   <header><h2 id="gw-title">实时 EDA</h2><span id="gw-state" class="badge">未连接</span><button id="gw-close">关闭</button></header>
   <p id="gw-policy">仅观察本机嘉立创 EDA，不写入工程，不授权验收通过。断开或关闭即清除本次观察。</p>
@@ -204,36 +204,36 @@
     <details id="gw-details" hidden><summary id="gw-count"></summary><ol id="gw-items"></ol></details>
   </div>
 </dialog>
-<link rel="stylesheet" href="learning.css">
-<script src="hardware-lessons.js"></script>
-<script src="hardware-labs.js"></script>
-<script src="hardware-figures.js"></script>
-<script src="learning.js"></script>
+<link rel="stylesheet" href="learning/learning.css">
+<script src="learning/hardware-lessons.js"></script>
+<script src="learning/hardware-labs.js"></script>
+<script src="learning/hardware-figures.js"></script>
+<script src="learning/learning.js"></script>
 <script src="state.js"></script>
-<script src="decisions.js"></script>
+<script src="workspace/decisions.js"></script>
 <script src="app.js"></script>
-<script src="providers.js"></script>
-<script src="tool-progress.js"></script>
-<script src="archify.js"></script>
-<link rel="stylesheet" href="chat-actions.css">
-<script src="chat-actions.js"></script>
-<link rel="stylesheet" href="turn-inspector.css">
-<script src="turn-deliveries.js"></script>
-<script src="turn-inspector.js"></script>
-<script src="chat-history.js"></script>
-<script src="chat.js"></script>
-<script src="versions.js"></script>
-<script src="library.js"></script>
-<script src="security.js"></script>
-<script src="timeline.js"></script>
-<script src="operations.js"></script>
-<script src="drawing-surface.js"></script>
-<script src="canvas.js"></script>
-<script src="workbench.js"></script>
-<script src="boardview.js"></script>
-<script src="inspector.js"></script>
-<script src="autoboard.js"></script>
-<script src="pcb.js"></script>
-<script src="palette.js"></script>
-<script src="understanding.js"></script>
-<script src="gateway.js"></script></html>
+<script src="workspace/providers.js"></script>
+<script src="chat/tool-progress.js"></script>
+<script src="chat/archify.js"></script>
+<link rel="stylesheet" href="chat/chat-actions.css">
+<script src="chat/chat-actions.js"></script>
+<link rel="stylesheet" href="chat/turn-inspector.css">
+<script src="chat/turn-deliveries.js"></script>
+<script src="chat/turn-inspector.js"></script>
+<script src="chat/chat-history.js"></script>
+<script src="chat/chat.js"></script>
+<script src="workspace/versions.js"></script>
+<script src="workspace/library.js"></script>
+<script src="workspace/security.js"></script>
+<script src="workspace/timeline.js"></script>
+<script src="workspace/operations.js"></script>
+<script src="engineering/drawing-surface.js"></script>
+<script src="engineering/canvas.js"></script>
+<script src="workspace/workbench.js"></script>
+<script src="engineering/boardview.js"></script>
+<script src="engineering/inspector.js"></script>
+<script src="engineering/autoboard.js"></script>
+<script src="engineering/pcb.js"></script>
+<script src="workspace/palette.js"></script>
+<script src="engineering/understanding.js"></script>
+<script src="engineering/gateway.js"></script></html>

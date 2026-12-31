@@ -1,7 +1,7 @@
 # ADR 0001：Reda 的产品形态与桌面壳
 
-- **状态**：已定（2026-12-08）；**2026-12-11 起进入实施**（立项通过，按 B-00 先做壳骨架，见 [IMPLEMENTATION.md](../IMPLEMENTATION.md)）
-- **相关**：[DESIGN.md](../DESIGN.md) · [PLAN.md](../PLAN.md) · [合规检查.md](../合规检查.md)
+- **状态**：已定（2026-12-08）；**2026-12-11 起进入实施**（立项通过，按 B-00 先做壳骨架，见 [IMPLEMENTATION.md](../archive/IMPLEMENTATION.md)）
+- **相关**：[DESIGN.md](../architecture/DESIGN.md) · [PLAN.md](../archive/PLAN.md) · [合规检查.md](../archive/合规检查.md)
 
 ## 背景
 

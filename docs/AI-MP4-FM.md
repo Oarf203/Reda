@@ -80,7 +80,7 @@ J3 C5372850 2=GND 3=LINE_R 4=LINE_L
 ```powershell
 python -B scripts/isolated_regression.py test_ai_catalog_design test_ai_board_evidence test_ai_first_article
 python -B scripts/isolated_regression.py test_ah_dialogue test_ac_security test_ad_grants test_security test_ah7_approvals
-node scripts/test-ui-state.mjs
+node tests/ui/test-ui-state.mjs
 python -B scripts/release_version.py --check
 python -B scripts/isolated_regression.py test_release_version test_af_build_info
 ```
@@ -91,7 +91,7 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 
 [下载当前 Windows 程序](../README.md#windows-单文件版) · [下载 MP4-FM-R1.zip](https://github.com/Oarf203/Reda/releases/download/v1.9.0/MP4-FM-R1.zip) · [v1.9.0 归档说明](https://github.com/Oarf203/Reda/releases/tag/v1.9.0)
 
-v1.9.0 的便携程序已下架，R1 工程包继续提供。用 `Get-FileHash .\MP4-FM-R1.zip -Algorithm SHA256` 核对原始项目。该包不含本机模型配置、授权、聊天数据库或十分钟长片。如需 321 段的自动布局布线候选，请改看 [AJ 独立审查包](AJ-AUTOBOARD.md#下载与离线查板)。
+v1.9.0 的便携程序已下架，R1 工程包继续提供。用 `Get-FileHash .\MP4-FM-R1.zip -Algorithm SHA256` 核对原始项目。该包不含本机模型配置、授权、聊天数据库或十分钟长片。如需 321 段的自动布局布线候选，请改看 [AJ 独立审查包](versions/AJ-AUTOBOARD.md#下载与离线查板)。
 
 ```text
 e59b876588fc4166d0d01cfdfbb612ef6f1ee2c2df987f9643fd912cc3aa6def  MP4-FM-R1.zip
@@ -103,4 +103,4 @@ e59b876588fc4166d0d01cfdfbb612ef6f1ee2c2df987f9643fd912cc3aa6def  MP4-FM-R1.zip
 
 v1.9.0 的历史发布构建使用 `7a0b447` 的应用代码。首次解包和复用缓存启动均进入工作台并正常退出。在隔离目录中用内置 Python 3.13.9 和 Node.js 24.12.0 核对空模型配置、13 道工序、104 脚网表、DRC 正反例、SVG 图解、五页 PDF 读取和两份 PCB 的区分。发布前 22 项定向测试和界面状态检查通过。硬件验收仍以首件实测为准。
 
-[版本规则](VERSIONING.md) · [逐文件索引](FILES.md#四层-mp4-播放器与-fm-收音机) · [模型操作指南](AGENT.md)
+[版本规则](VERSIONING.md) · [逐文件索引](FILES.md#四层-mp4-播放器与-fm-收音机) · [模型操作指南](guides/AGENT.md)
