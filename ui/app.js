@@ -640,7 +640,8 @@ function stageHead(center,project,stage,data,s){
     el('span',`${passed} / ${data.stages.length} 道工序通过`,row).className='stage-progress';
     const tools=el('div','',row);tools.className='stage-nav';
     const assistance=el('button','协作与授权',tools);
-    assistance.title=assistanceChoices[data.assistance||'standard'][0]+' · 查看协作方式和授权';
+    assistance.id='assistance-open';
+    describeAssistance(assistance,data.assistance||'standard');
     assistance.onclick=()=>{if(project===selectedProject)securityCenter('协作');};
     el('button','决策台账',tools).onclick=()=>showDecisions(data);
     el('button','检查报告',tools).onclick=showProof;

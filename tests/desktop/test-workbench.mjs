@@ -491,6 +491,15 @@ async function exerciseWorkbench(){
   await wait('交付文件增量刷新',()=>run(`window.aeRefresh`));
   assert.equal(await run('window.aeRefresh'),'ok');
   assert.ok(await run(`window.aeComposer===document.querySelector('.chat-composer')`));
+  assert.equal(await run("folders.get(selectedProject).data.assistance"),'guided');
+  await run("[...document.querySelectorAll('.stage-head button')].find(b=>b.textContent==='协作与授权').click()");
+  await wait('协作偏好',()=>run("document.querySelector('#project-assistance')?.value==='guided'"));
+  await run("(()=>{const s=document.querySelector('#project-assistance');s.value='autonomous';s.dispatchEvent(new Event('change'));[...document.querySelectorAll('#manager-body button')].find(b=>b.textContent==='保存协作方式').click();})()");
+  await wait('自主拟案单独保存',()=>run("document.querySelector('#manager-body')?.innerText.includes('下一次新任务使用自主拟案')"));
+  assert.ok(await run("document.querySelector('#assistance-open')?.title.startsWith('自主拟案')"));
+  assert.ok(await run("document.querySelector('#manager-body').innerText.includes('项目级授权 · 0')"));
+  await click('#manager-close');
+  console.log('PASS AM assistance choice without a new grant');
   const journal=join(env.REDA_PROJECTS,'临时验证','.pipeline','ledger.jsonl');
   writeFileSync(journal,Array.from({length:51},(_,i)=>JSON.stringify({stage:'P0',kind:'selection',owner:'fixture',reason:'记录-'+i})).join('\n'));
   await run(`[...document.querySelectorAll('.stage-head button')].find(b=>b.textContent==='决策台账').click()`);

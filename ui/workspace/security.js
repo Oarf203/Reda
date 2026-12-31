@@ -12,6 +12,9 @@ const assistanceChoices={
   expert:['专业协作','优先给出指标、计算条件、版本依据和风险。'],
   standard:['常规协作','沿用原有的问答与工序引导。']
 };
+function describeAssistance(button,style){
+  button.title=assistanceChoices[style][0]+' · 查看协作方式和授权';
+}
 function assistanceSelector(container,value,id){
   const label=el('label','设计协作方式',container);
   label.htmlFor=id;
@@ -50,6 +53,8 @@ function assistancePanel(body,project,state,current,feedback){
       if(!current())return;
       const data=folders.get(project)?.data;
       if(data)data.assistance=result.assistance;
+      const button=$('#assistance-open');
+      if(button&&selectedProject===project)describeAssistance(button,result.assistance);
       await securityCenter('协作',false,'已保存，下一次新任务使用'+assistanceChoices[result.assistance][0]+'。');
     }catch(e){
       if(current()){field.disabled=save.disabled=false;notice.textContent=String(e);}
