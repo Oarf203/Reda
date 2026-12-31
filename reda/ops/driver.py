@@ -14,6 +14,10 @@ import time
 from reda.ops.parse_eprj3 import read_pcb
 
 
+class RequestTimeout(ValueError):
+    """The editor may still be processing a CLI request. Never assume it finished."""
+
+
 def cli_path():
     path = shutil.which('lceda-pro')
     if path or not sys.platform.startswith('win'):
@@ -44,6 +48,9 @@ def call(*args, timeout=45):
     except ValueError as exc:
         raise ValueError(f'invalid CLI response: {proc.stderr.decode(errors="replace")[:500]}') from exc
     if not isinstance(reply, dict) or reply.get('ok') is not True or proc.returncode or 'value' not in reply:
+        if (args[0]=='invoke' and isinstance(reply,dict) and reply.get('ok') is False
+                and isinstance(reply.get('error'),dict) and reply['error'].get('code')=='REQUEST_TIMEOUT'):
+            raise RequestTimeout('编辑器请求超时，执行结果尚未确认')
         raise ValueError(f'{args[0]} failed: {str(reply)[:600]}')
     return reply['value']
 

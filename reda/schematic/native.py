@@ -49,6 +49,20 @@ def seed(folder, count=1):
     return path
 
 
+class NativeTimeout(ValueError):
+    """Present the local step only. A renderer timeout does not cancel the operation."""
+    def __init__(self,action,page):
+        labels = {'devices':'读取器件库','lookup':'查找器件','place':'试放器件','check_devices':'核对器件属性',
+                  'wire':'连线','frame':'读取绘图画面','export':'重开检查网表','sync':'同步 PCB'}
+        self.detail = dict(action=action)
+        where = ''
+        if action in ('place','wire','frame'):
+            self.detail['page'] = page+1
+            where = f'第 {page+1} 页'
+        super().__init__(f"嘉立创 EDA {where}{labels.get(action,'执行操作')}超时，结果尚未确认。"
+                         '请先核对编辑器状态和已保存的工程版本。')
+
+
 class _SessionMismatch(ValueError):
     """The native document guard failed. Never dispatch another query."""
 
@@ -88,6 +102,8 @@ def editor(path, visible=False, *, deadline=None):
                 if deadline is not None and isinstance(exc.__cause__,TimeoutExpired):
                     # The subprocess was killed. Its editor action may still be running.
                     raise exc.__cause__ from None
+                if isinstance(exc,driver.RequestTimeout) or isinstance(exc.__cause__,TimeoutExpired):
+                    raise NativeTimeout(action,page) from exc
                 raise ValueError(f'{action} / page {page+1}: {exc}') from exc
             if not isinstance(out,dict) or out.get('error'):
                 raise ValueError(f'{action}: {str(out)[:480]}')
@@ -211,8 +227,8 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                         r'time[ -]?out|timed out|超时',str(exc),re.I)
                     row.update(status='timeout' if timeout else 'error',
                                error='器件检索超时' if timeout else '器件检索失败或回执无效')
-                    if killed:
-                        stop_reason = 'process_timeout'
+                    if killed or isinstance(exc,NativeTimeout):
+                        stop_reason = 'process_timeout' if killed else 'request_timeout'
                         break
                     continue
                 security.checkpoint()

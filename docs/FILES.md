@@ -880,6 +880,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/eda/test_ad_native.py`](../tests/eda/test_ad_native.py) | 原生绘图的输入预检、独立逐脚意图、隔离执行、回读和上游失效。 |
 | [`tests/eda/test_am_registration.py`](../tests/eda/test_am_registration.py) | 验证网表登记只作用于当前项目、工序和同版 L3 原理图，检查停用、重复和过期分支。 |
 | [`tests/eda/test_am_precheck.py`](../tests/eda/test_am_precheck.py) | 覆盖跨页试放、真实引脚差异、封装与属性冲突、前置检查和最终 DRC 的边界。 |
+| [`tests/eda/test_am_native_timeout.py`](../tests/eda/test_am_native_timeout.py) | 模拟编辑器请求和进程超时，核对当前步骤、只读复核提示、停止重试、保留旧版及隐藏调用信息。 |
 | [`tests/eda/test_archify.py`](../tests/eda/test_archify.py) | 图解按需提示、输入校验、运行时隔离、预览与导出边界、源码分析与便携包清单。 |
 | [`tests/eda/test_board_versions.py`](../tests/eda/test_board_versions.py) | 模拟写入失败、误改网络和 Git 恢复。 |
 | [`tests/eda/test_canvas.py`](../tests/eda/test_canvas.py) | 画布引用、双向选区、过期视图、查看副本和会话清理。 |

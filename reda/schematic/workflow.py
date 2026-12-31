@@ -217,6 +217,8 @@ def blocked(root,attempts,previous,gaps,native_copy=None,*,plan=None,**binding):
               attempts=attempts,previous=previous,**draft.GUARDS)
     if attempts and 'device_check' in attempts[-1] and reason==attempts[-1]['reason']:
         info.update(device_check=attempts[-1]['device_check'],next='prepare_design')
+    if attempts and 'native_timeout' in attempts[-1]:
+        info.update(native_timeout=attempts[-1]['native_timeout'],next='audit_native')
     if plan:
         info.update({k:v for k,v in plan.items() if k!='missing'})
     if (root/'.pipeline').is_dir():
@@ -299,6 +301,12 @@ def build(root,mode='source',previous=''):
                 attempts.append(dict(name=name,reason=reason))
                 if isinstance(exc,device_check.Mismatch):
                     attempts[-1]['device_check']=exc.detail
+                if isinstance(exc,native.NativeTimeout):
+                    attempts[-1]['native_timeout']=exc.detail
+                    # Even if there are files on disk they may be incomplete.
+                    # Do not rank this attempt or reuse a previous attempt as its result.
+                    native_copy=None
+                    break
                 try:
                     native_copy=candidate(root,name,ir)
                 except (security.AccessDenied,security.ApprovalRequired):
@@ -315,6 +323,7 @@ def build(root,mode='source',previous=''):
             return blocked(root,attempts,previous,plan['missing'],plan=plan)
         if latest!=ready or current()!=previous:
             return blocked(root,attempts,previous,['绘图期间输入变化，请核对版本后重试'])
-        return blocked(root,attempts,previous,[attempts[-1]['reason'],
-                       '修正后重新绘制并重开检查网表、DRC、图面和 PCB 焊盘'],native_copy,
+        hint = ('本次尝试未发布，先核对已有版本，勿自动重画。' if 'native_timeout' in attempts[-1] else
+                '修正后重新绘制并重开检查网表、DRC、图面和 PCB 焊盘')
+        return blocked(root,attempts,previous,[attempts[-1]['reason'],hint],native_copy,
                        inputs=inputs,upstream=parents)

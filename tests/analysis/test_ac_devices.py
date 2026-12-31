@@ -117,6 +117,20 @@ class Batch(unittest.TestCase):
         self.assertEqual(self.process_timeout,2)
         self.assertFalse(self.manifest.exists())
 
+    def test_server_reports_a_request_may_still_be_running(self):
+        def answer(query):
+            if query=='C1':
+                return reply(query)
+            raise native.driver.RequestTimeout('diagnostic')
+        self.answer = answer
+        result = native.find_devices(['C1','C2','C3'])
+        self.assertEqual(self.calls,['open','invoke','invoke','session'])
+        self.assertEqual(result['stop_reason'],'request_timeout')
+        self.assertEqual([r['status'] for r in result['results']],['ok','timeout','skipped'])
+        self.assertEqual(list(result['devices']),['C1'])
+        self.assertEqual(result['pending_queries'],['C2','C3'])
+        self.assertNotIn('diagnostic',str(result))
+
     def test_deadline_discards_late_reply(self):
         def answer(query):
             self.now += 3

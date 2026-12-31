@@ -412,6 +412,10 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                     assistant['tool_calls'][i]['function']['arguments'] = json.dumps(for_dialogue(args),ensure_ascii=False)
                 if master and turn_guidance.matches_plan(question,calls[i],step):
                     step['matches_question'] = True
+            if name=='draw_native' and status=='BLOCKED' and isinstance(receipt.get('native_timeout'),dict):
+                result.update(status='unverified',reason='native_timeout',
+                              answer=receipt['reason']+'本次尝试未发布，本轮已停止，未自动重画。')
+                break
             if isinstance(receipt, tool_errors.Failure) and receipt['code'] in tool_errors.STOP:
                 result.update(status='unverified',reason=receipt['code'],
                               answer=receipt['error']+'。'+receipt['hint'])

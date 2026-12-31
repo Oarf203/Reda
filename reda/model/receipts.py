@@ -291,9 +291,9 @@ def _compact(value, name=None):
         if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
             return short
     if (name=='draw_native' and isinstance(value,dict) and value.get('status')=='BLOCKED'
-            and isinstance(value.get('device_check'),dict)):
+            and any(isinstance(value.get(k),dict) for k in ('device_check','native_timeout'))):
         short = {k:value[k] for k in ('scope','status','level','next','authorized','release','hardware',
-                                      'reason','device_check','previous','error') if k in value}
+                                      'reason','device_check','native_timeout','previous','error') if k in value}
         short['truncated'] = True
         if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
             return short
