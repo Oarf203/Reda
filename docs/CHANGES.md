@@ -444,6 +444,7 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-06 | 回归缓存 | 退出隔离测试时清理超过 260 个字符的 Windows 编译路径，子进程仍使用普通路径。 | AM-02 | 已通过 · [异常退出用例](../tests/maintenance/test_repository.py) · 连续两次运行原生分析均未遗留新目录 |
 | 2026-12-31 | AM-07 | 索引诊断 | 缺少逐文件说明或上游清单时一次列出缺失路径。清单无法解析时指出来源。 | AM-03、AM-04 | 已通过 · [缺失与格式错误用例](../tests/maintenance/test_repository.py) |
 | 2026-12-31 | AM-08 | 工程归档与说明 | 核对工程包与仓库的对应关系，补全工序交接、插图内容和本机目录职责，按目录汇总迁移数量。 | AM-02、AM-05 | 已通过 · [归档对照](../projects/README.md#核对原始文件) · [维护记录](versions/AM-ORGANIZATION.md) |
+| 2026-12-31 | AM-09 | 早期提交追溯 | 修复版本回顾中 5 个失效链接，对照 11 个早期提交号，保留原编号用于搜索。 | AM-03 | 已通过 · [旧提交号对照](HISTORY.md#旧提交号对照) · 已核对当前提交的 GitHub 与本地文件树标识 |
 
 AM 记录仓库整理工作。AK 的 v1.11.0 和 AL 的 v1.12.0 均为源码里程碑，Windows 便携版继续使用 v1.10.0。
 
@@ -463,27 +464,27 @@ X-01～X-24 的适用范围、示例、验收命令与耗时口径见 [X 工程�
 
 ## 历史对照表
 
-日期采用提交记录中的东八区日期，表示首次收录时间。一次提交可能包含多个专题，表中同一提交内的排列只用于区分专题。计划、实现和验收状态请以各专题文档为准。
+日期采用提交记录中的东八区日期，表示首次收录时间。一次提交可能包含多个专题，表中同一提交内的排列只用于区分专题。计划、实现和验收状态请以各专题文档为准。旧资料中的提交号可查[旧提交号对照](HISTORY.md#旧提交号对照)。
 
 | 首次收录 | 提交 | 新编号 | 专题 | 旧编号 |
 |---|---|---|---|---|
-| 2026-12-08 | `3593a04` | A-01–A-04 | [初版设计里程碑](architecture/DESIGN.md) | M1–M4 |
-| 2026-12-11 | `bd6f2e0` | B-00–B-05 | [桌面工作台实施计划](archive/IMPLEMENTATION.md) | M0–M5 |
-| 2026-12-12 | `4ae40c4` | C-01–C-07 | [工序、调度与工程版本优化](ROADMAP.md) | R1–R7 |
-| 2026-12-12 | `03ef5fc` | D-01 | [原生工具调用与执行预算](../README.md#启动桌面开发版) | E1 |
-| 2026-12-13 | `5f91ea5` | D-02 | [模型协议、流式响应与端点恢复](../tests/agent/test_e2_streaming.py) | E2 |
-| 2026-12-14 | `57f3506` | D-03 | [工程索引与引脚证据](../tests/eda/test_e3_index.py) | E3 |
-| 2026-12-15 | `a288a69` | E-01–E-08 | [架构基线、工作流整合与回归](architecture/ARCHITECTURE-BASELINE.md) | A1–A8 |
-| 2026-12-15 | `a288a69` | F-01–F-08 | [参考设计检索与交接](engineering/REFERENCES.md) | S1–S8 |
-| 2026-12-15 | `a288a69` | G-01–G-13 | [统一工程模型、模块库与副本编辑](engineering/HARDWARE-IR.md) | S9–S21 |
-| 2026-12-15 | `a288a69` | H-01–H-08 | [需求、审批、复验与交付](FILES.md#项目工作流-h-01h-08) | H1–H8 |
-| 2026-12-16 | `0c5bb51` | I-01–I-05 | [PCB 布局布线与工程复验](engineering/PCB-DESIGN.md) | D1–D5 |
-| 2026-12-17 | `cc88bd9` | J-01–J-10 | [模块边界与回归检查](architecture/ARCHITECTURE.md) | B1–B10 |
-| 2026-12-17 | `cc88bd9` | K-01–K-12 | [主代理与工具调度](guides/AGENT.md) | C1–C12 |
-| 2026-12-17 | `cc88bd9` | L-01–L-04 | [模块匹配、物料报价与自动组合](engineering/SYNTHESIS.md) | D6–D9 |
-| 2026-12-17 | `cc88bd9` | M-01–M-10 | [单相全桥逆变器分析](INVERTER.md) | E1–E10 |
-| 2026-12-17 | `cc88bd9` | N-01–N-10 | [技能引擎](guides/SKILL-ENGINE.md) | K1–K10 |
-| 2026-12-18 | `6a9dbae` | O-01–O-14 | [嘉立创 EDA 原生原理图](engineering/SCHEMATIC.md) | G1–G14 |
+| 2026-12-08 | [`3593a04`](https://github.com/Oarf203/Reda/commit/3593a04c3dad5f77119751fa615619ac62e11ce5) | A-01–A-04 | [初版设计里程碑](architecture/DESIGN.md) | M1–M4 |
+| 2026-12-11 | [`a998ee3`](https://github.com/Oarf203/Reda/commit/a998ee33f95fa79a95d6ccf8faf8ebc2193462d9) | B-00–B-05 | [桌面工作台实施计划](archive/IMPLEMENTATION.md) | M0–M5 |
+| 2026-12-12 | [`a3e93a3`](https://github.com/Oarf203/Reda/commit/a3e93a3f4775b16816fdfecd16d7cf8c269e12ac) | C-01–C-07 | [工序、调度与工程版本优化](ROADMAP.md) | R1–R7 |
+| 2026-12-12 | [`a26c2c8`](https://github.com/Oarf203/Reda/commit/a26c2c82473b23e3603bce7b333129e8f8e0fdac) | D-01 | [原生工具调用与执行预算](../README.md#启动桌面开发版) | E1 |
+| 2026-12-13 | [`34dc9c2`](https://github.com/Oarf203/Reda/commit/34dc9c263e10b3ce64427e6014186fc47618657e) | D-02 | [模型协议、流式响应与端点恢复](../tests/agent/test_e2_streaming.py) | E2 |
+| 2026-12-14 | [`0cde657`](https://github.com/Oarf203/Reda/commit/0cde65762c7014d2de0d198a68428cc91153a432) | D-03 | [工程索引与引脚证据](../tests/eda/test_e3_index.py) | E3 |
+| 2026-12-15 | [`d845077`](https://github.com/Oarf203/Reda/commit/d84507710ae23fef52d41c1165b835120998d416) | E-01–E-08 | [架构基线、工作流整合与回归](architecture/ARCHITECTURE-BASELINE.md) | A1–A8 |
+| 2026-12-15 | [`d845077`](https://github.com/Oarf203/Reda/commit/d84507710ae23fef52d41c1165b835120998d416) | F-01–F-08 | [参考设计检索与交接](engineering/REFERENCES.md) | S1–S8 |
+| 2026-12-15 | [`d845077`](https://github.com/Oarf203/Reda/commit/d84507710ae23fef52d41c1165b835120998d416) | G-01–G-13 | [统一工程模型、模块库与副本编辑](engineering/HARDWARE-IR.md) | S9–S21 |
+| 2026-12-15 | [`d845077`](https://github.com/Oarf203/Reda/commit/d84507710ae23fef52d41c1165b835120998d416) | H-01–H-08 | [需求、审批、复验与交付](FILES.md#项目工作流-h-01h-08) | H1–H8 |
+| 2026-12-16 | [`1d650ab`](https://github.com/Oarf203/Reda/commit/1d650abfd277ea47da71b0d0fbbbd04fc92893cb) | I-01–I-05 | [PCB 布局布线与工程复验](engineering/PCB-DESIGN.md) | D1–D5 |
+| 2026-12-17 | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | J-01–J-10 | [模块边界与回归检查](architecture/ARCHITECTURE.md) | B1–B10 |
+| 2026-12-17 | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | K-01–K-12 | [主代理与工具调度](guides/AGENT.md) | C1–C12 |
+| 2026-12-17 | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | L-01–L-04 | [模块匹配、物料报价与自动组合](engineering/SYNTHESIS.md) | D6–D9 |
+| 2026-12-17 | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | M-01–M-10 | [单相全桥逆变器分析](INVERTER.md) | E1–E10 |
+| 2026-12-17 | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | N-01–N-10 | [技能引擎](guides/SKILL-ENGINE.md) | K1–K10 |
+| 2026-12-18 | [`8af381f`](https://github.com/Oarf203/Reda/commit/8af381fbe7045480d2c6fb4557a956a074509e7a) | O-01–O-14 | [嘉立创 EDA 原生原理图](engineering/SCHEMATIC.md) | G1–G14 |
 
 ## 旧编号怎么查
 

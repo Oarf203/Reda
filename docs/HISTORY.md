@@ -38,10 +38,32 @@ T-01～T-17 已接入源码和 Windows 工作台。见 [T 系列使用说明](ve
 
 [改动编号规则](CHANGES.md) · [按时间查看新旧编号对照](CHANGES.md#历史对照表) · [Q 系列工程自动化与离线回放](versions/Q-AUTOMATION.md)
 
+## 早期源码功能
+
+以下链接指向现存主线中的实现。按早期文档上的提交号查找时，见[旧提交号对照](#旧提交号对照)。
+
 | 日期 | 提交 | 源码版更新 |
 |---|---|---|
-| 2026-12-18 | [`a69d570`](https://github.com/Oarf203/Reda/commit/a69d5708b8e14c28251a9b82f00534a812ec88e3) | 发布 [INV48-CN R10 预研主板](../projects/INV48-CN/R10/README.md)、控制模型和复核记录。53 个网络均已连通，整机安全尚未验证，禁止投板、上电或并网。 |
-| 2026-12-18 | [`6a9dbae`](https://github.com/Oarf203/Reda/commit/6a9dbae63c66622a75fb17c1b0f0979cd0997ba4) | **O** · 可在嘉立创 EDA 中[自动绘制多页原理图](engineering/SCHEMATIC.md)。保存并重新打开工程后，逐项核对引脚接线和 PCB 焊盘。 |
-| 2026-12-17 | [`cc88bd9`](https://github.com/Oarf203/Reda/commit/cc88bd9134c18542ef0552c05171d1f518acb911) | **J–N** · 把工具分派、模型通信和回执存储拆成独立模块，新增代理和硬件技能的[离线回归检查](architecture/ARCHITECTURE.md)。 |
-| 2026-12-16 | [`0c5bb51`](https://github.com/Oarf203/Reda/commit/0c5bb51544f886c85c9d5dff7fc97e622b0b05d2) | **I** · [比较 PCB 布局布线方案](engineering/PCB-DESIGN.md)时，可查看未连通的网络数、走线总长和过孔数。选定方案后，可在工程副本上运行原生 DRC。 |
-| 2026-12-15 | [`a288a69`](https://github.com/Oarf203/Reda/commit/a288a69224363e567226d7aa80b8c4272a801bf4) | **E–H** · [工程视图](guides/ENGINEERING-VIEW.md)按项目和工序保留图页与选区。支持用嘉立创 EDA 打开临时副本、对比两块板的器件差异和检查模块复用条件。 |
+| 2026-12-18 | [`7423145`](https://github.com/Oarf203/Reda/commit/74231458c1cbd97a82a71a408dd5ef111759bde3) | 发布 [INV48-CN R10 预研主板](../projects/INV48-CN/R10/README.md)、控制模型和复核记录。53 个网络均已连通，整机安全尚未验证，禁止投板、上电或并网。 |
+| 2026-12-18 | [`8af381f`](https://github.com/Oarf203/Reda/commit/8af381fbe7045480d2c6fb4557a956a074509e7a) | **O** · 可在嘉立创 EDA 中[自动绘制多页原理图](engineering/SCHEMATIC.md)。保存并重新打开工程后，逐项核对引脚接线和 PCB 焊盘。 |
+| 2026-12-17 | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | **J–N** · 把工具分派、模型通信和回执存储拆成独立模块，新增代理和硬件技能的[离线回归检查](architecture/ARCHITECTURE.md)。 |
+| 2026-12-16 | [`1d650ab`](https://github.com/Oarf203/Reda/commit/1d650abfd277ea47da71b0d0fbbbd04fc92893cb) | **I** · [比较 PCB 布局布线方案](engineering/PCB-DESIGN.md)时，可查看未连通的网络数、走线总长和过孔数。选定方案后，可在工程副本上运行原生 DRC。 |
+| 2026-12-15 | [`d845077`](https://github.com/Oarf203/Reda/commit/d84507710ae23fef52d41c1165b835120998d416) | **E–H** · [工程视图](guides/ENGINEERING-VIEW.md)按项目和工序保留图页与选区。支持用嘉立创 EDA 打开临时副本、对比两块板的器件差异和检查模块复用条件。 |
+
+## 旧提交号对照
+
+部分早期编号在当前 Git 历史中已无法解析。下表按登记日期、变更主题及涉及的文件定位到主线记录，保留原编号供搜索。链接指向可核查的实现或计划。旧提交对象缺失，无法据此证明两个提交的文件树逐字节一致。
+
+| 旧记录 | 当前主线提交 | 对照依据 |
+|---|---|---|
+| `bd6f2e0` | [`a998ee3`](https://github.com/Oarf203/Reda/commit/a998ee33f95fa79a95d6ccf8faf8ebc2193462d9) | B · 首次加入 M0–M5 实施计划 |
+| `2ed4118` | [`f2341b0`](https://github.com/Oarf203/Reda/commit/f2341b0134b71111332940947c51a4c3480fa089) | B · 多代理工作台、工序验收与版本管理的实现基线 |
+| `4ae40c4` | [`a3e93a3`](https://github.com/Oarf203/Reda/commit/a3e93a3f4775b16816fdfecd16d7cf8c269e12ac) | C · 工序调度和工程版本路线 |
+| `03ef5fc` | [`a26c2c8`](https://github.com/Oarf203/Reda/commit/a26c2c82473b23e3603bce7b333129e8f8e0fdac) | D-01 · 原生工具调用与预算 |
+| `5f91ea5` | [`34dc9c2`](https://github.com/Oarf203/Reda/commit/34dc9c263e10b3ce64427e6014186fc47618657e) | D-02 · 模型协议、端点与流式回归 |
+| `57f3506` | [`0cde657`](https://github.com/Oarf203/Reda/commit/0cde65762c7014d2de0d198a68428cc91153a432) | D-03 · 工程索引与引脚证据 |
+| `a288a69224363e567226d7aa80b8c4272a801bf4` | [`d845077`](https://github.com/Oarf203/Reda/commit/d84507710ae23fef52d41c1165b835120998d416) | E 至 H · 工程视图、参考检索和交付流程 |
+| `0c5bb51544f886c85c9d5dff7fc97e622b0b05d2` | [`1d650ab`](https://github.com/Oarf203/Reda/commit/1d650abfd277ea47da71b0d0fbbbd04fc92893cb) | I · PCB 工程复验 |
+| `cc88bd9134c18542ef0552c05171d1f518acb911` | [`0bd9902`](https://github.com/Oarf203/Reda/commit/0bd99021388db29c3bfb41268e1110ae84cb97a8) | J 至 N · 模块拆分、主代理、组合、逆变器与技能 |
+| `6a9dbae63c66622a75fb17c1b0f0979cd0997ba4` | [`8af381f`](https://github.com/Oarf203/Reda/commit/8af381fbe7045480d2c6fb4557a956a074509e7a) | O · 多页原生原理图绘制与回读 |
+| `a69d5708b8e14c28251a9b82f00534a812ec88e3` | [`7423145`](https://github.com/Oarf203/Reda/commit/74231458c1cbd97a82a71a408dd5ef111759bde3) | INV48-CN R10 · 布线主板、控制模型与验证资料 |

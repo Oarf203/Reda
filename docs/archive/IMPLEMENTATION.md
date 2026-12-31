@@ -2,7 +2,7 @@
 
 > 依据：[DESIGN.md](../architecture/DESIGN.md)（13 工序）· [decisions/0001](../decisions/0001-desktop-shell.md)（产品形态）·
 > [PLAN.md](PLAN.md)（赛程）· [验收报告.md](../proofs/验收报告.md)（BREATH-555 实跑实证）
-2026-12-11 的工作台基线为 `2ed4118`。当时 B-00–B-04 已可运行，B-05 的同教程复刻、三个额外项目与演示视频仍待交付。
+2026-12-11 的工作台基线旧记为 `2ed4118`，主线可查 [`f2341b0`](https://github.com/Oarf203/Reda/commit/f2341b0134b71111332940947c51a4c3480fa089)。当时 B-00–B-04 已可运行，B-05 的同教程复刻、三个额外项目与演示视频仍待交付。
 
 ## 0. 当前实现
 

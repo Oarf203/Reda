@@ -44,4 +44,4 @@ git log --follow --oneline -- ui/learning/learning.js
 | V、W | [决策中心](VW-CABA.md) · [回放与预览](VW-ACCEPTANCE.md) |
 | Q、T | [工程自动化](Q-AUTOMATION.md) · [决策](t/T-CABA.md) · [选料](t/T-PARTS.md) · [原理图](t/T-SCHEMATIC.md) · [布局布线](t/T-STRATEGY.md) · [铜箔](t/T-COPPER.md) · [装配](t/T-ASSEMBLY.md) · [外部复查](t/T-EXTERNAL.md) |
 
-没有独立专题文档的改动可查[历史编号](../CHANGES.md#历史对照表)和[版本回顾](../HISTORY.md)。早期计划与参赛文案保存在[历史资料](../archive/)。
+没有独立专题文档的改动可查[历史编号](../CHANGES.md#历史对照表)和[版本回顾](../HISTORY.md)。若早期提交号已查不到，见[原编号与主线提交对照](../HISTORY.md#旧提交号对照)。早期计划与参赛文案保存在[历史资料](../archive/)。

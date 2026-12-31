@@ -25,7 +25,7 @@
 
 ## 工作台历史基线（2026-12-11）
 
-提交 `2ed4118` 包含多代理工作台、工序验收和项目版本管理。启动方式见[首页](../../README.md)，模块分工见[实施记录](../archive/IMPLEMENTATION.md)。
+[旧记录](../HISTORY.md#旧提交号对照)中的 `2ed4118` 对应主线 [`f2341b0`](https://github.com/Oarf203/Reda/commit/f2341b0134b71111332940947c51a4c3480fa089)，包含多代理工作台、工序验收和项目版本管理。启动方式见[首页](../../README.md)，模块分工见[实施记录](../archive/IMPLEMENTATION.md)。
 
 ### 当时可复查的结果
 
