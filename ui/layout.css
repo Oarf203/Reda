@@ -121,6 +121,11 @@ button.link {padding:0;border:0;background:none;box-shadow:none;color:var(--acce
 
 /* Right panel: evidence and activity */
 #proof .proof-files p {white-space:pre-wrap;font-size:12px}
+#proof .proof-board {display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:6px 0}
+#proof .proof-board small {font-family:monospace;color:var(--muted)}
+#proof .proof-board code,#proof .proof-files p {overflow-wrap:anywhere}
+#proof .proof-board code {flex:1 0 100%;font-size:12px}
+.stage-meta .drawing-state {color:var(--accent)}
 #proof summary,#tasks summary {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .activity-filter {display:flex;gap:4px;margin:2px 0 6px}
 .activity-filter button {flex:1;font-size:12px;padding:3px 0;margin:0!important}

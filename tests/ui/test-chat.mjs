@@ -398,6 +398,60 @@ test('共享输入过期可查看最新版本并准备新消息，不重放旧�
   assert.equal(a.question.value,'');
 });
 
+test('绘图后继续只登记同一版网表，离开页面或双击不会误操作',async()=>{
+  const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('function runDrawingCheck('),app.indexOf('function stageHead('));
+  const calls=[],effects=[],request=Promise.withResolvers(),row=new Element('root');
+  const context={selectedProject:'A',selectedStage:'P4',error:assert.fail,
+    invoke:async(action,project,stage,data)=>{calls.push([action,project,stage,JSON.parse(data)]);return request.promise;},
+    load:async p=>effects.push(p),switchPanel:p=>effects.push(p)};
+  const bind=new Script(source+'\nbindCheck').runInNewContext(context);
+  const run=new Element('button');
+  row.append(run);
+  bind(run,'A','P4',{registration:{state:'ready',revision:'a'.repeat(64)}});
+  assert.equal(run.textContent,'继续核对网表');
+  context.selectedStage='P7';await run.onclick();
+  assert.equal(calls.length,0);
+  context.selectedStage='P4';
+  const first=run.click();await run.onclick();
+  assert.deepEqual(calls,[['run','A','P4',{project:'A',stage:'P4',native_revision:'a'.repeat(64)}]]);
+  context.selectedProject='B';
+  request.resolve({status:'passed'});await first;
+  assert.deepEqual(effects,[]);
+  for(const state of ['disabled','stale','checking','registered']){
+    bind(run,'A','P4',{registration:{state}});
+    assert.ok(run.disabled);
+  }
+});
+
+test('工程版本保留手动入口，已核对的板必须再次核实文件与快照',async()=>{
+  const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('function boardVersions('),app.indexOf('function showDeliverables('));
+  const panel=new Element('root'),errors=[],opened=[];
+  const entry={role:'routed',file:'done/pcb/a.epcb2',sha256:'a'.repeat(64),manifest:'done/a.eprj3'};
+  const selection={versions:[entry],current:entry.file,role:entry.role,revision:'revision'};
+  const data={files:['done\\a.eprj3','candidate/b.eprj3'],board_selection:selection,stage_revision:'stages'};
+  let current={...entry,snapshot:'s'};
+  const context={selectedProject:'A',selectedStage:'',error:e=>errors.push(String(e)),
+    el(tag,text,parent){const node=new Element(tag);node.textContent=text;parent.append(node);return node;},
+    invoke:async action=>action==='deliverables'?data:{board:current},
+    openProjectView:(...args)=>opened.push(args)};
+  new Script(source+'\nboardVersions').runInNewContext(context)(panel,data,'A','');
+  assert.match(panel.textContent,/其他工程 · 1/);
+  const button=panel.button('当前 · 布线板');
+  await button.click();
+  assert.deepEqual(opened,[[entry.file,'s']]);
+  current={...current,sha256:'b'.repeat(64)};
+  await button.click();
+  assert.match(errors[0],/板文件已变化/);
+  data.board_selection={...selection,revision:'later'};
+  await button.click();
+  assert.match(errors[1],/工序或版本已变化/);
+  context.selectedProject='B';await button.click();
+  assert.equal(errors.length,2);
+  assert.equal(opened.length,1);
+});
+
 test('历史环显示影响和证据，核对后才能按原版本解除',async()=>{
   const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
   const source=app.slice(app.indexOf('function renderReferenceCycles('),app.indexOf('function render()'));

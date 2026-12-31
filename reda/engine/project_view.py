@@ -47,6 +47,32 @@ def native_projects(project):
     return sorted(str(p.relative_to(project)) for p in engineering_files(project,'.eprj3'))
 
 
+def _registration(directory,state):
+    """Describe a possible next check, without entering the editor or writing a stage."""
+    from reda.core import security
+    from reda.core.preferences import preferences
+    from reda.schematic import draft, workflow
+    revision = state['current_revision']
+    if state['status']=='skipped' or security.denied_actions(directory,'P4',{'read'},include_approval=True):
+        return dict(state='disabled')
+    if (state['status']=='passed' and state.get('native_revision')==revision
+            and state.get('scope')=='engineering_schematic'):
+        return dict(state='registered',revision=revision)
+    if ('check_netlist' in preferences(directory,'P4')['disabled']
+            or security.denied_actions(directory,'P4',{'check'})):
+        return dict(state='disabled')
+    if state['status'] in ('running','checking'):
+        return dict(state='checking')
+    try:
+        proof = workflow.inspect(directory)
+        if (proof['level']=='L3' and proof['status']=='pass'
+                and proof['artifacts'][workflow.POINTER]==revision):
+            return dict(state='ready',revision=revision,**{k:proof[k] for k in ('pages','parts','nets','pins')})
+    except draft.ERRORS:
+        pass
+    return dict(state='stale')
+
+
 def overview(directory, *, known_revision=''):
     from reda.core.digest import policy_digest
     from reda.engine.files import deliverable_index
@@ -70,6 +96,7 @@ def overview(directory, *, known_revision=''):
             marker = directory/'native-schematic.json'
             if marker.resolve()==marker and marker.is_file():
                 state['current_revision'] = sha(marker)
+                state['registration'] = _registration(directory,state)
         if state.get('native_revision') and key in ('P4','P5'):
             files = ['design.json','native-schematic.json'] if key=='P4' else [
                 next((k for k in state.get('artifacts',{}) if k.endswith('/parts.csv')),'parts.csv'),'reviews/P5.json']

@@ -145,12 +145,54 @@ async function refreshDeliverables(project,reply){
   // A just-prepared design may now be drawable. Do not remount the composer
   // or replace the controls of a check/drawing that is still in progress.
   const head=$('.stage-head'),stage=view.stages.find(s=>s.id===selectedStage);
-  if(head&&(!selectedStage||stage)&&!head.querySelector('.stage-run:disabled')){
+  if(head&&(!selectedStage||stage)&&!head.querySelector('.stage-run[data-busy="true"]')){
     const replacement=document.createDocumentFragment();
     stageHead(replacement,project,selectedStage,folder.data,stage);
     head.replaceWith(replacement);
   }
 }
+function boardVersions(panel,data,project,stage){
+  const info=data.board_selection||{},roles={schematic:'原理图同步板',layout:'布局板',routed:'布线板'};
+  const pinned=new Set();
+  const current=()=>panel.isConnected&&project===selectedProject&&stage===selectedStage;
+  if(info.reason)el('p',info.reason,panel);
+  for(const entry of info.versions||[]){
+    if(entry.manifest)pinned.add(entry.manifest);
+    const item=el('section','',panel);item.className='proof-board';
+    const role=roles[entry.role]||'板文件';
+    const name=(info.current===entry.file&&info.role===entry.role?'当前 · ':'')+role;
+    const open=el('button',name,item);
+    open.title='打开同版工程视图';
+    el('small',entry.sha256.slice(0,12),item);
+    el('code',entry.manifest||entry.file,item).title=entry.file;
+    open.onclick=async()=>{
+      if(!current()||!open.isConnected||open.disabled)return;
+      open.disabled=true;
+      try{
+        const view=await invoke('deliverables',project,'',data.stage_revision);
+        if(!current()||!open.isConnected)return;
+        if(!info.revision||view.board_selection?.revision!==info.revision)throw Error('工序或版本已变化，请刷新后再选板');
+        const result=await invoke('canvas_view',project,stage||'project',JSON.stringify({board_file:entry.file}));
+        if(!current()||!open.isConnected)return;
+        if(result.board?.file!==entry.file||result.board.sha256!==entry.sha256||!result.board.snapshot)
+          throw Error('板文件已变化，请刷新后再选板');
+        openProjectView(entry.file,result.board.snapshot);
+      }catch(e){if(current())error(e);}
+      finally{open.disabled=false;}
+    };
+  }
+  const others=data.files.filter(file=>!pinned.has(file.replaceAll('\\','/')));
+  if(others.length){
+    const more=el('details','',panel);
+    el('summary','其他工程 · '+others.length,more);
+    if(!pinned.size&&others.length<=3)more.open=true;
+    for(const file of others)el('p',file,more);
+  }
+  if(info.reason||others.length)el('button','手动选择板文件',panel).onclick=()=>{
+    if(current())openProjectView();
+  };
+}
+
 function showDeliverables(data,stage){
   const panel=$('#deliverables');
   if(!panel)return;
@@ -158,8 +200,8 @@ function showDeliverables(data,stage){
   panel.replaceChildren();
   el('summary',`交付文件 · ${items.length} / 原生工程 · ${data.files.length}`,panel);
   for(const item of items)fileShortcut(panel,item);
-  if(data.files.length)el('p',data.files.join('\n'),panel);
-  if(!items.length&&!data.files.length)el('p','暂无交付文件。对话和待审提案不会被当作正式成果。',panel);
+  boardVersions(panel,data,selectedProject,stage);
+  if(!items.length&&!data.files.length&&!data.board_selection?.versions?.length)el('p','暂无交付文件。对话和待审提案不会被当作正式成果。',panel);
 }
 $('#jump').disabled=true;
 $('#jump').onclick=()=>browse('','stage_dir').catch(error);
@@ -246,6 +288,7 @@ async function load(project) {
   if(folder.generation!==generation||folder!==folders.get(project))return;
   if(folder.fileRevision>ticket){
     data.files=folder.data.files;
+    data.board_selection=folder.data.board_selection;
     data.deliverables=folder.data.deliverables;
     data.stages=folder.data.stages;
     data.stage_revision=folder.data.stage_revision;
@@ -505,11 +548,11 @@ function nextStage(head,project,stages){
   el('b','下一步',section);
   const content=el('span','',section);
   el('span',target.number+' '+target.name,content);
-  const detail=doc?.hint?doc.hint:doc?.handoff_to||doc?.joint_file?
+  const detail=target.registration?.state==='ready'?'原理图已保存，继续核对网表即可。':doc?.hint?doc.hint:doc?.handoff_to||doc?.joint_file?
     (doc.status==='stale'?'文档已变化，请重新核对两份全文。':action.hint):review?(doc?.status==='stale'?'版本已变化，请重新核对 ':'请核对正文 ')+action.file:
     doc?'准备正文 '+doc.file:action.missing?.length?'待准备 '+action.missing[0]:'核对工序输入和检查结果';
   el('small',detail,content);
-  const open=el('button',review?(doc?.joint_file?'核对调研和需求':'查看全文与签认'):
+  const open=el('button',target.registration?.state==='ready'?'前往核对网表':review?(doc?.joint_file?'核对调研和需求':'查看全文与签认'):
     action.action==='clarify_requirements'?'汇总调研并提问':doc?.handoff_to&&doc.status==='missing'?'开始调研':'进入工序',section);
   open.setAttribute('aria-label',open.textContent+' · '+target.number+' '+target.name);
   if(doc?.handoff_to)open.title='把输入框里的项目想法带到调研工序，核对后由你发送';
@@ -545,6 +588,39 @@ function pendingDocumentAction(row,kind,label){
     panel.tabIndex=-1;
     panel.focus({preventScroll:true});
     panel.scrollIntoView({block:'nearest'});
+  };
+}
+
+function runDrawingCheck(project,stage,revision){
+  if(stage!=='P4'||!revision||project!==selectedProject||stage!==selectedStage)
+    throw Error('原理图已保存，请返回原项目核对网表。');
+  return invoke('run',project,stage,JSON.stringify({project,stage,native_revision:revision}));
+}
+
+function bindCheck(run,project,stage,s){
+  const reg=s.registration;
+  const ready=reg?.state==='ready';
+  if(ready){
+    run.textContent='继续核对网表';
+    run.title='检查已保存的原理图并登记工序 · '+reg.revision.slice(0,12);
+  }
+  if(reg?.state==='registered')run.textContent='网表已登记';
+  run.disabled=s.status==='skipped'||['disabled','checking','stale','registered'].includes(reg?.state);
+  run.onclick=async()=>{
+    if(!run.isConnected||run.disabled||selectedProject!==project||selectedStage!==stage)return;
+    run.disabled=true;run.dataset.busy='true';
+    try{
+      const result=ready?await runDrawingCheck(project,stage,reg.revision):await invoke('run',project,stage);
+      if(selectedProject!==project||selectedStage!==stage)return;
+      switchPanel('proof');
+      if(ready&&result.status!=='passed')error(result.evidence?.error||'检查未通过，请核对工序证据。');
+      await load(project);
+    }catch(e){
+      if(selectedProject===project&&selectedStage===stage){
+        error(e);
+        if(ready)await load(project).catch(error);
+      }
+    }finally{delete run.dataset.busy;run.disabled=false;}
   };
 }
 
@@ -606,8 +682,8 @@ function stageHead(center,project,stage,data,s){
     }
   }else{
     run=el('button','运行 '+s.number+' 检查',row);
-    run.className=doc?.ready?'stage-run':'primary stage-run';run.disabled=s.status==='skipped';
-    run.onclick=async()=>{run.disabled=true;try{await invoke('run',project,stage);if(selectedProject===project&&selectedStage===stage)switchPanel('proof');await load(project);}catch(e){error(e);run.disabled=false;}};
+    run.className=doc?.ready?'stage-run':'primary stage-run';
+    bindCheck(run,project,stage,s);
   }
   menu(row,'⋯',[['编辑工序',()=>editStage(project,stage)],
     [s.custom?'删除工序':'停用内置工序',()=>confirmArchive(project,stage,displayStage(data,stage),!s.custom),true]],'更多工序操作');
@@ -637,9 +713,16 @@ function stageHead(center,project,stage,data,s){
     review.onclick=()=>reviewDocument(project,s.id);
   }
   if(s.id==='P4' && !s.custom && s.status!=='skipped'){
+    const reg=s.registration;
+    if(reg){
+      const note={ready:'原理图已保存 · '+reg.pages+' 页 · '+reg.parts+' 个器件 · '+reg.nets+' 个网络 · 待登记',
+        registered:'同版网表已登记',stale:'工程或输入已变化，请先复核图纸',
+        disabled:'网表检查不可用，请核对权限和插件',checking:'正在核对网表'}[reg.state];
+      if(note)el('span',note,meta).className='drawing-state';
+    }
     const preview=el('button','分级图纸与缺项',meta);preview.className='link';
     preview.onclick=()=>schematicPreview(project,stage);
-    const draw=el('button','原生绘图',meta);draw.className='link';
+    const draw=el('button',reg?.state==='ready'?'另绘副本':'原生绘图',meta);draw.className='link';
     draw.disabled=!s.can_draw;
     const gaps=s.drawing.missing;
     draw.title=s.can_draw?'用可见嘉立创画布绘制新副本，保留现有工程':gaps.join('\n');
@@ -656,7 +739,9 @@ function stageHead(center,project,stage,data,s){
       });
     }
     draw.onclick=async()=>{
-      draw.disabled=run.disabled=true;
+      if(!draw.isConnected||draw.disabled||run.dataset.busy||project!==selectedProject||stage!==selectedStage)return;
+      const wasDisabled=run.disabled;
+      draw.disabled=run.disabled=true;run.dataset.busy='true';
       try{
         openProjectView();
         const job=invoke('draw_native',project,stage,JSON.stringify({mode:'canvas',previous:s.current_revision||''}));
@@ -666,11 +751,16 @@ function stageHead(center,project,stage,data,s){
         },1800);
         const result=await job.finally(()=>clearTimeout(follow));
         if(result.status!=='pass')throw Error(result.reason||result.missing?.join('；')||result.attempts?.at(-1)?.reason||'原生绘制未通过');
-        const check=await invoke('run',project,stage);
+        if(selectedProject!==project||selectedStage!==stage||!draw.isConnected)return;
+        const check=await runDrawingCheck(project,stage,result.revision);
         if(check.status!=='passed')throw Error(check.evidence?.error||'请核对验收证据');
         await load(project);
-      }catch(e){error(e);}
-      finally{draw.disabled=run.disabled=false;}
+      }catch(e){
+        if(selectedProject===project&&selectedStage===stage){
+          error(e);
+          await load(project).catch(error);
+        }
+      }finally{delete run.dataset.busy;draw.disabled=false;run.disabled=wasDisabled;}
     };
   }
   if(s.scope==='logical_draft')el('span','逻辑草案 · 仅供器件预审',meta);

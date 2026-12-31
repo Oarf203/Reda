@@ -171,7 +171,7 @@ def recover_checks(project):
         return
 
 
-def run(project, stage, cards=None):
+def run(project, stage, cards=None, *, expected_native_revision=None):
     from reda.core.locks import writer
     from reda.core.preferences import preferences
     with writer(project):
@@ -180,10 +180,29 @@ def run(project, stage, cards=None):
         tool = 'check_' + card_for(project,stage,cards)['rule']['kind']
         if tool in preferences(project,stage)['disabled']:
             raise ValueError('检查插件已停用，请先在「能力管理 → 插件」启用')
-        return _run(project, stage, cards)
+        if expected_native_revision is not None:
+            from reda.core import security
+            from reda.schematic import workflow, draft
+            from reda.pipeline.progress import reviewed_states
+            if (stage!='P4' or tool!='check_netlist' or not expected_native_revision
+                    or security.denied_actions(project,stage,{'read'},include_approval=True)):
+                raise ValueError('请在原理图工序核对当前版本和读取权限')
+            current = reviewed_states(project,through=stage)[-1]
+            if current['status'] in ('skipped','running','checking'):
+                raise ValueError('工序已停用或正在检查')
+            if current['status']=='passed' and current.get('native_revision')==expected_native_revision:
+                raise ValueError('同版网表已登记，请刷新工序')
+            try:
+                proof = workflow.inspect(project)
+                if (proof['artifacts'][workflow.POINTER]!=expected_native_revision
+                        or proof['level']!='L3' or proof['status']!='pass'):
+                    raise ValueError('需要当前版本的原生图')
+            except draft.ERRORS as exc:
+                raise ValueError('原理图或上游版本已变化，请刷新后再核对网表') from exc
+        return _run(project, stage, cards, expected_native_revision=expected_native_revision)
 
 
-def _run(project, stage, cards=None):
+def _run(project, stage, cards=None, *, expected_native_revision=None):
     state = read_stage(project, stage)
     if state['status'] == 'skipped' or stage==catalog.RESEARCH:
         return state
@@ -191,6 +210,8 @@ def _run(project, stage, cards=None):
     state_path = root / f'{stage}.json'
     card_root = cards or CARDS
     native=stage in IDS[4:] and (project/'native-schematic.json').exists()
+    if expected_native_revision is not None and not native:
+        raise ValueError('原生工程记录已丢失，请刷新')
     if not native and state.get('native_revision'):
         return dict(state,status='blocked',requires=['原生工程版本记录缺失'])
     from reda.pipeline import evidence
@@ -252,6 +273,8 @@ def _run(project, stage, cards=None):
             proof=inspect(project)
             artifacts=proof.pop('artifacts')
             state['native_revision']=artifacts['native-schematic.json']
+            if expected_native_revision is not None and state['native_revision']!=expected_native_revision:
+                raise ValueError('网表检查期间原生工程已变化')
             if stage in ('P4','P5'):
                 state.update(scope=proof['scope'],artifacts=artifacts)
                 names=[] if stage=='P4' else [proof['bom'],names[1]]

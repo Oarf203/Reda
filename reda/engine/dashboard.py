@@ -329,6 +329,14 @@ def _dashboard(action, project='', stage='', artifact=''):
         from reda.engine.files import files
         return files(directory,action,stage,artifact)
     if action == 'run':
+        if artifact:
+            from reda.core.jsonio import parse_json
+            binding = parse_json(artifact)
+            if (stage!='P4' or not isinstance(binding,dict) or set(binding)!={'project','stage','native_revision'}
+                    or binding['stage']!=stage or binding['project']!=project
+                    or not isinstance(binding['native_revision'],str)):
+                raise ValueError('请在原项目的原理图工序核对版本')
+            return stages.run(directory,stage,expected_native_revision=binding['native_revision'])
         return stages.run(directory, stage)
     if action == 'evidence':
         state = stages.read_stage(directory, stage)

@@ -109,6 +109,7 @@ const openProjectView=(()=>{
         details.replaceChildren();list.replaceChildren();
       }
       if (model?.board) board.value=model.board.file;
+      else board.value='';
       notify(String(e),true);
     } finally {
       pending=false;
@@ -440,7 +441,14 @@ const openProjectView=(()=>{
     perform(async()=>{
       if(!prior)return present(await load(file,snapshot));
       try {
-        const data=await load(prior.file,prior.snapshot,prior.document);
+        // A remembered viewport must not silently choose an obsolete PCB.
+        const current=await load();
+        if(!current.board||current.board.file!==prior.file||current.board.snapshot!==prior.snapshot){
+          present(current);
+          if(current.board)notify('工程版本已变化，已重置选区');
+          return;
+        }
+        const data=current.document?.id===prior.document?current:await load(prior.file,prior.snapshot,prior.document);
         const ids=new Set(data.parts.map(p=>p.object));
         query.value=prior.filter||'';
         present(data,null,prior.selection.filter(id=>ids.has(id)));
