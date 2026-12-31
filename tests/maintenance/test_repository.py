@@ -6,7 +6,9 @@ import tempfile
 import unittest
 
 from scripts.check_repository import audit, markdown
-from scripts.isolated_regression import test_names as resolve_modules, ui_checks
+from scripts.isolated_regression import (
+    regression_directory, test_names as resolve_modules, ui_checks, windows_temp_parent,
+)
 
 
 class RepositoryGuide(unittest.TestCase):
@@ -92,3 +94,22 @@ class RepositoryGuide(unittest.TestCase):
         self.put('tests/pcb/test_demo.py', '')
         with self.assertRaisesRegex(ValueError, 'test_demo'):
             resolve_modules(['test_demo'], self.root)
+
+
+class RegressionCleanup(unittest.TestCase):
+    def test_drive_network_and_already_extended_paths(self):
+        self.assertEqual(windows_temp_parent(r'C:\TEMP'), r'\\?\C:\TEMP')
+        self.assertEqual(windows_temp_parent(r'\\server\share\tmp'), r'\\?\UNC\server\share\tmp')
+        self.assertEqual(windows_temp_parent(r'\\?\C:\TEMP'), r'\\?\C:\TEMP')
+
+    def test_nested_build_cache_is_removed_even_after_a_failed_run(self):
+        with self.assertRaisesRegex(RuntimeError, 'fixture failed'):
+            with regression_directory() as folder:
+                self.assertFalse(folder.startswith(r'\\?'))
+                path = Path(windows_temp_parent(folder) if Path(folder).drive else folder)
+                nested = path / ('build-' + 'a'*80) / ('b'*85) / ('c'*85)
+                nested.mkdir(parents=True)
+                (nested/'example.o').write_bytes(b'fixture')
+                self.assertGreater(len(str(nested)), 260)
+                raise RuntimeError('fixture failed')
+        self.assertFalse(Path(folder).exists())

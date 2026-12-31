@@ -704,7 +704,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`scripts/check-native.py`](../scripts/check-native.py) | 检查原生编辑器与工具链可用性。 |
 | [`scripts/check_architecture.py`](../scripts/check_architecture.py) | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
 | [`scripts/check_repository.py`](../scripts/check_repository.py) | 按 Git 索引检查两份逐文件说明的覆盖范围、路径链接、Markdown 标题、界面资源和 Archify 上游摘要，只读且不联网。 |
-| [`scripts/isolated_regression.py`](../scripts/isolated_regression.py) | 临时项目和配置内运行指定测试，兼容旧短名。--all 执行 Python 与基准，--ui 检查前端，--desktop 另做桌面联测。 |
+| [`scripts/isolated_regression.py`](../scripts/isolated_regression.py) | 隔离项目、配置和临时缓存，兼容旧测试短名，退出时清理 Windows 长路径。用 `--all` 跑 Python 与基准，`--ui` 检查前端，`--desktop` 另做桌面联测。 |
 | [`scripts/model_samples.py`](../scripts/model_samples.py) | 需显式指定配置名的固定接口样本，每次运行上限六个请求。 |
 | [`scripts/profile_workflow.py`](../scripts/profile_workflow.py) | 在合成工程上采集 H-06、H-07、H-08 的耗时与关键调用次数。 |
 | [`scripts/release_version.py`](../scripts/release_version.py) | 预览专题对应版本，检查并同步源码、桌面、Cargo 与 README 的产品版本。 |
@@ -992,7 +992,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/maintenance/test_benchmark.py`](../tests/maintenance/test_benchmark.py) | 按具体案例识别回归，拒绝混用不同评测集。 |
 | [`tests/maintenance/test_contracts.py`](../tests/maintenance/test_contracts.py) | 摘要兼容性、能力目录、写入竞争及单次审批。 |
 | [`tests/maintenance/test_release_version.py`](../tests/maintenance/test_release_version.py) | 跨 Z 进位、版本一致性、历史保留和换版失败回滚。 |
-| [`tests/maintenance/test_repository.py`](../tests/maintenance/test_repository.py) | 在临时文件树模拟缺项、误链、大小写、重复项、篡改、脚本遗漏、重复短名及跨目录测试调用。 |
+| [`tests/maintenance/test_repository.py`](../tests/maintenance/test_repository.py) | 模拟索引缺项、错链、大小写、重复项、上游篡改、遗漏脚本和短名冲突。检查跨目录调用、Windows 网络路径及异常退出时的深层缓存清理。 |
 | [`tests/maintenance/test_structure.py`](../tests/maintenance/test_structure.py) | 回归导入顺序、边界、权限、预算、工程证据、会话归属、存储与缓存。 |
 | [`tests/maintenance/test_tool_benchmark.py`](../tests/maintenance/test_tool_benchmark.py) | 逐项基准差异、版本变化、异常隔离与报告兼容性。 |
 | [`tests/maintenance/test_y_benchmark.py`](../tests/maintenance/test_y_benchmark.py) | 成对基准的执行顺序、结果一致性、测量噪声与启用门槛。 |

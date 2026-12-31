@@ -440,7 +440,8 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-02 | 合并与目录 | 依次合入 AK、AL，按职责整理界面、测试、脚本和文档。旧短名仍可运行，制造附件仅保留工程原件。 | AJ-11、AK-08、AL-09 | 已通过 · [目录迁移提交 ee74973](https://github.com/Oarf203/Reda/commit/ee74973b3c6ffa6684ae7512576d443f43c93b2b) · [迁移表](versions/AM-paths.csv) · [复验](versions/AM-ORGANIZATION.md#本轮复核) |
 | 2026-12-31 | AM-03 | 仓库导航与检查 | 从版本定位实现、测试和交付。逐文件表与 Git 路径一致，内部链接、界面资源和上游摘要可离线核验。 | AM-02 | 已通过 · [版本索引](versions/README.md) · [检查脚本](../scripts/check_repository.py) · [反例](../tests/maintenance/test_repository.py) |
 | 2026-12-31 | AM-04 | 上游文件说明 | 逐项说明 Archify 的渲染、分析和查看器文件，标注提取时的改动，漏项、重复或错链应被检查拦截。 | AM-03 | 已通过 · [上游索引](architecture/ARCHIFY-FILES.md) · [反例](../tests/maintenance/test_repository.py) |
-| 2026-12-31 | AM-05 | 工程快照 | Windows 自动换行转换开启时也应逐字节复现 R3 快照。检出规则放在工程外，保留历史回执中的文件名和摘要。 | AM-02、T | [检出规则](../projects/.gitattributes) · [回放测试](../tests/decisions/test_v_acceptance.py) · [原始回执](proofs/T-external.json) |
+| 2026-12-31 | AM-05 | 工程快照 | Windows 自动换行转换开启时也应逐字节复现 R3 快照。检出规则放在工程外，保留历史回执中的文件名和摘要。 | AM-02、T | 已通过 · [检出规则](../projects/.gitattributes) · [回放测试](../tests/decisions/test_v_acceptance.py) · [原始回执](proofs/T-external.json) |
+| 2026-12-31 | AM-06 | 回归缓存 | 退出隔离测试时清理超过 260 个字符的 Windows 编译路径，子进程仍使用普通路径。 | AM-02 | 已通过 · [异常退出用例](../tests/maintenance/test_repository.py) · 连续两次运行原生分析均未遗留新目录 |
 
 AM 记录仓库整理工作。AK 的 v1.11.0 和 AL 的 v1.12.0 均为源码里程碑，Windows 便携版继续使用 v1.10.0。
 

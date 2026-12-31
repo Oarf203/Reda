@@ -1,12 +1,32 @@
 """Run named unittest modules or full discovery against temporary offline roots."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def windows_temp_parent(path):
+    """Use verbatim paths for cleanup, including on hosts without long paths enabled."""
+    if path.startswith('\\\\?\\'):
+        return path
+    if path.startswith('\\\\'):
+        return '\\\\?\\UNC' + path[1:]
+    return '\\\\?\\' + path
+
+
+@contextmanager
+def regression_directory():
+    # Cargo may create descendants longer than MAX_PATH. Only tempfile needs
+    # the extended prefix. CLI/Node subprocesses expect ordinary paths.
+    parent = Path(gettempdir()).resolve()
+    base = windows_temp_parent(str(parent)) if os.name == 'nt' else str(parent)
+    with TemporaryDirectory(prefix='reda-test-', dir=base) as folder:
+        yield str(parent / Path(folder).name)
 
 
 def test_names(args, root=ROOT):
@@ -40,7 +60,7 @@ def main(args):
     canvas = args in (['--native-canvas'], ['--native-canvas','--desktop'])
     if canvas:
         args = args[1:] or ['test_canvas']
-    with TemporaryDirectory(prefix='reda-test-') as folder:
+    with regression_directory() as folder:
         # Killed background workers cannot run their own TemporaryDirectory cleanup.
         # Keep their scratch space inside the isolated parent for the final sweep.
         scratch = str(Path(folder)/'tmp')
