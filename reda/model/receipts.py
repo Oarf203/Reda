@@ -290,10 +290,17 @@ def _compact(value, name=None):
         short = _fabrication_summary(value)
         if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
             return short
+    if (name=='draw_native' and isinstance(value,dict) and value.get('status')=='BLOCKED'
+            and isinstance(value.get('device_check'),dict)):
+        short = {k:value[k] for k in ('scope','status','level','next','authorized','release','hardware',
+                                      'reason','device_check','previous','error') if k in value}
+        short['truncated'] = True
+        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+            return short
     if name=='draw_native' and isinstance(value,dict) and value.get('level')=='L3':
         # Keep the verifiable identity even if the part-rule findings exceed the chat allowance.
         short = {k:value[k] for k in ('scope','status','level','manifest','revision','next','authorized',
-                 'release','hardware','review','pages','parts','pins','pads','nets','checks','error',
+                 'release','hardware','review','pages','parts','pins','pads','nets','checks','device_check','error',
                  'reused','replayed') if k in value}
         if isinstance(value.get('pending'),list):
             short['pending_count'] = len(value['pending'])

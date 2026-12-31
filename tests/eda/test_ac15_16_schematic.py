@@ -206,6 +206,8 @@ class Native(LocalProject):
             if action=='devices':
                 return dict(board=True,devices={} if self.error=='library' else {'C123':self.device},
                             missing={k:[] for k in ('library','source','export','pcb')})
+            if action=='check_devices':
+                return dict(drc=[])
             if action=='place':
                 self.parts=params['parts']
                 return dict(geometry={r:dict(primitiveId=r,pins=[
@@ -243,7 +245,7 @@ class Native(LocalProject):
     def test_reopen_verify_real_parsers_and_never_sign(self):
         result=self.build()
         self.assertLevel(result,'L3','pass')
-        self.assertEqual(self.events,['open','devices','place','wire','close','open','export','sync','close'])
+        self.assertEqual(self.events,['open','devices','place','check_devices','wire','close','open','export','sync','close'])
         self.assertEqual((result['parts'],result['pins'],result['pads']),(2,4,4))
         self.assertEqual(result['next'],'check_netlist')
         self.assertEqual(tools.execute(self.root,'audit_native',{})['revision'],result['revision'])

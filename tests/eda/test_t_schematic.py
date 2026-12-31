@@ -303,6 +303,8 @@ class DiskReview(unittest.TestCase):
                 if action=='devices':
                     return dict(missing={k:[] for k in ('library','source','export','pcb','canvas')},
                                 board=True,devices=devices(ir))
+                if action=='check_devices':
+                    return dict(drc=[])
                 if action=='place':
                     geom = {}
                     for ref,_,x,y,_ in args['parts']:

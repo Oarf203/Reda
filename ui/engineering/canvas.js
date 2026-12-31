@@ -22,13 +22,13 @@ const openProjectView=(()=>{
     if(connection||pending||closing)return;
     const token=++watch;
     progress.setAttribute('aria-pressed','true');
-    const phases={library:'读取真实器件库',placement:'放置器件',wiring:'按实际引脚连线',reopen:'重开工程并检查网表',pcb:'核对 PCB 焊盘'};
+    const phases={library:'读取真实器件库',placement:'试放并核对引脚',checking_devices:'核对器件属性与料号',wiring:'按实际引脚连线',reopen:'重开工程并检查网表',pcb:'核对 PCB 焊盘'};
     async function tick(){
       if(token!==watch||!dialog.open)return;
       try{
         const state=await call('progress');
         if(token!==watch||!dialog.open)return;
-        if(state.phase==='failed'){stopWatching();notify('绘图未通过，请检查工序回执',true);return;}
+        if(state.phase==='failed'){stopWatching();notify(state.reason||'绘图未通过，请检查工序回执',true);return;}
         if(state.phase==='verified'&&state.board&&!pending&&!connection){
           stopWatching();
           await perform(async()=>{

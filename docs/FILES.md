@@ -577,6 +577,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/schematic/tools.py`](../reda/schematic/tools.py) | 工序面向的小型 API，所有编辑限于当前项目。 |
 | [`reda/schematic/diagram.py`](../reda/schematic/diagram.py) | AC-15 为未验证草稿生成静态 SVG，用户文本只作为转义文本。 |
 | [`reda/schematic/draft.py`](../reda/schematic/draft.py) | AC-15 项目内 L0/L1 分级草图：预览与保存，不生成 ENET、不写签核记录。 |
+| [`reda/schematic/device_check.py`](../reda/schematic/device_check.py) | 在连线前核对器件库、试放后的引脚和封装属性，保留位号与差异。 |
 | [`reda/schematic/registration.py`](../reda/schematic/registration.py) | 只读显示同版网表登记状态，在工序写锁内重新校验原生工程版本。 |
 
 ## 工程理解 Z-01–Z-32
@@ -875,6 +876,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/eda/test_ac15_16_schematic.py`](../tests/eda/test_ac15_16_schematic.py) | AC-15/16：L0/L1 草图与 L2/L3 原生复验（离线合成数据）。 |
 | [`tests/eda/test_ad_native.py`](../tests/eda/test_ad_native.py) | 原生绘图的输入预检、独立逐脚意图、隔离执行、回读和上游失效。 |
 | [`tests/eda/test_am_registration.py`](../tests/eda/test_am_registration.py) | 验证网表登记只作用于当前项目、工序和同版 L3 原理图，检查停用、重复和过期分支。 |
+| [`tests/eda/test_am_precheck.py`](../tests/eda/test_am_precheck.py) | 覆盖跨页试放、真实引脚差异、封装与属性冲突、前置检查和最终 DRC 的边界。 |
 | [`tests/eda/test_archify.py`](../tests/eda/test_archify.py) | 图解按需提示、输入校验、运行时隔离、预览与导出边界、源码分析与便携包清单。 |
 | [`tests/eda/test_board_versions.py`](../tests/eda/test_board_versions.py) | 模拟写入失败、误改网络和 Git 恢复。 |
 | [`tests/eda/test_canvas.py`](../tests/eda/test_canvas.py) | 画布引用、双向选区、过期视图、查看副本和会话清理。 |
@@ -1016,6 +1018,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/ui/test-archify-ui.mjs`](../tests/ui/test-archify-ui.mjs) | 加载聊天与来路模块，离线检查图解卡片、历史回复、预览与导出流程。 |
 | [`tests/ui/test-autoboard.mjs`](../tests/ui/test-autoboard.mjs) | 检查四层预览、图层切换、网络高亮和候选操作的前端交互。 |
 | [`tests/ui/test-chat.mjs`](../tests/ui/test-chat.mjs) | 对话发送、跨段翻页、来路、目录、Esc、草稿、交付预览失效、候选学堂入口与迟到回包回归。 |
+| [`tests/ui/test-schematic-adapter.mjs`](../tests/ui/test-schematic-adapter.mjs) | 用内存编辑器运行原生试放适配器，核对器件属性、检查缺失和活动文档切换。 |
 | [`tests/ui/test-decisions.mjs`](../tests/ui/test-decisions.mjs) | 检查「待决定 · 查证与修复」面板脚本。 |
 | [`tests/ui/test-gateway.mjs`](../tests/ui/test-gateway.mjs) | 检查实时 EDA 对话框的授权、视图与失效处理。 |
 | [`tests/ui/test-learning.mjs`](../tests/ui/test-learning.mjs) | 校验课程、术语、工序和位号映射、焊盘练习、实验边界、SVG、错题复习及存储降级。 |

@@ -199,6 +199,8 @@ class Reflow(unittest.TestCase):
                 if action=='devices':
                     return dict(missing={k:[] for k in ('library','source','export','pcb')},
                                 board=True,devices=library)
+                if action=='check_devices':
+                    return dict(drc=[])
                 if action=='place':
                     placed[page] = args['parts']
                     geom = {r:dict(primitiveId=r,pins=[dict(pinId=n,pinName=n,pinNumber=n,

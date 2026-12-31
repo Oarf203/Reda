@@ -100,6 +100,16 @@ if(a.action==='sync'){
   if(!await eda.pcb_Document.save())throw Error('PCB save failed');
   return {refs:(await eda.pcb_PrimitiveComponent.getAll()).map(c=>c.designator)};
 }
+if(a.action==='check_devices'){
+  await open(page.uuid);
+  await eda.sch_Document.waitForAllDocsConsistent({timeoutMs:30000});
+  const drc=await eda.sch_Drc.check(false,false,true);
+  if(!Array.isArray(drc))throw Error('Missing device precheck');
+  if((await eda.dmt_SelectControl.getCurrentDocumentInfo())?.uuid!==a.page)throw Error('Active page changed');
+  return {drc:drc.filter(row=>row?.rule==='ATTRMATCHCODE').slice(0,8).map(row=>({
+    rule:row.rule,type:row.type,primitives:(row.primitives||[]).slice(0,20).map(p=>({name:String(p?.name||'').slice(0,80)}))
+  }))};
+}
 if(a.action==='export'){
   await open(page.uuid);
   await eda.sch_Document.waitForAllDocsConsistent({timeoutMs:30000});
@@ -165,6 +175,8 @@ if(a.action==='place'||a.action==='wire'){
     const actual=checked(await eda.sch_SourcePrimitiveComponent.get({...id,designator:ref}));
     if(!a.live && await restoreValueName(actual,selected.get(ref)))changed=true;
     item.primitiveId=actual.primitiveId;
+    const props=actual.properties||{};
+    item.identity={code:props['Supplier Part'],mpn:props['Manufacturer Part'],package:props['Supplier Footprint']};
     item.pins=checked(await eda.sch_SourcePin.getGeometry({...id,primitiveId:actual.primitiveId}));
   }
   if(changed)await persist();

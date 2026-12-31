@@ -14,7 +14,7 @@ from reda.hardware_ir import checked,inventory
 from .semantics import port_index
 from .preflight import POINTER, assess, load_inputs
 from . import review
-from . import native,layout,audit,reflow,draft
+from . import native,layout,audit,reflow,draft,device_check
 
 
 def progress(root,phase,**data):
@@ -56,25 +56,40 @@ def render(root,folder,ir,intent,live,retry):
         missing=sorted(set(codes)-devices.keys())
         if missing:
             raise ValueError('器件库缺少真实料号 '+','.join(missing[:8]))
+        device_check.catalogue(ir,devices)
+        staged, wiring = {}, {}
+        def update(index,phase,**kw):
+            progress(root,phase,page=index+1,total=len(pages),refs=pages[index],**kw)
+
+        # All placements belong to this isolated attempt. Do not issue a single
+        # wire until every page and the editor's attribute check have succeeded.
         for index in order:
             refs=pages[index]
-            def update(phase,**kw):
-                progress(root,phase,page=index+1,total=len(pages),refs=refs,**kw)
-            update('placement')
+            update(index,'placement')
             local = not affected.isdisjoint(refs)
             parts,boxes=layout.place(placement,refs,devices,220 if retry else 120,local=local)
             geometry=go('place',page=index,parts=parts)['geometry']
+            device_check.placed(ir,geometry,refs)
+            staged[index]=(geometry,boxes,local)
+        progress(root,'checking_devices',count=len(ir['components']))
+        checked_devices=device_check.check_rules(ir,go('check_devices').get('drc'))
+        for index in order:
+            security.checkpoint()
+            geometry,boxes,local=staged[index]
             routes,nc=layout.route(ir,geometry,boxes,retry,prefer_short=local,native_labels=not live)
             planned[index]=review.planned(ir,intent,geometry,boxes,routes,nc,ports)
+            wiring[index]=(routes,nc)
+        for index in order:
+            routes,nc=wiring[index]
             labels=[[net,line[1]] for net,line,visible in routes if visible]
             if live and (nc or labels):
                 deferred.append((index,nc,labels))
                 nc=[]
-            update('wiring',**(go('frame',page=index) if live else {}))
+            update(index,'wiring',**(go('frame',page=index) if live else {}))
             for j in range(0,max(len(routes),len(nc)),50):
                 go('wire',page=index,routes=routes[j:j+50],nc=nc[j:j+50])
                 if live:
-                    update('wiring',**go('frame',page=index))
+                    update(index,'wiring',**go('frame',page=index))
     if deferred:
         with native.editor(manifest) as go:
             for index,nc,labels in deferred:
@@ -82,7 +97,7 @@ def render(root,folder,ir,intent,live,retry):
                     go('wire',page=index,nc=nc[j:j+50],labels=labels[j:j+50])
     # Keep a closed candidate independently diagnosable even if the next session
     # cannot open. Never synthesize an export or default an absent DRC to [].
-    report=dict(devices=devices,pages=pages,live=live,planned=planned)
+    report=dict(devices=devices,pages=pages,live=live,planned=planned,device_check=checked_devices)
     if trace is not None:
         report['reflow']=trace
     store(folder/'physical-ir.json',ir)
@@ -113,7 +128,9 @@ def render(root,folder,ir,intent,live,retry):
         raise ValueError('独立引脚意图发生变化')
     store(folder/'report.json',report)
     (folder/'parts.csv').write_bytes(audit.manifest_csv(actual))
-    return audit.audit(folder,ir,intent)
+    check=audit.audit(folder,ir,intent)
+    check['device_check']=checked_devices
+    return check
 
 
 def inspect(root,*,allow_candidate=False):
@@ -198,6 +215,8 @@ def blocked(root,attempts,previous,gaps,native_copy=None,*,plan=None,**binding):
     info=dict(view,status='BLOCKED',requested='L3',reason=reason,
               missing=gaps+view.get('missing',[]),next=next_action(reason),
               attempts=attempts,previous=previous,**draft.GUARDS)
+    if attempts and 'device_check' in attempts[-1] and reason==attempts[-1]['reason']:
+        info.update(device_check=attempts[-1]['device_check'],next='prepare_design')
     if plan:
         info.update({k:v for k,v in plan.items() if k!='missing'})
     if (root/'.pipeline').is_dir():
@@ -278,6 +297,8 @@ def build(root,mode='source',previous=''):
                         pass  # The staging directory is already excluded from board discovery.
                 repeated=any(a['reason']==reason for a in attempts)
                 attempts.append(dict(name=name,reason=reason))
+                if isinstance(exc,device_check.Mismatch):
+                    attempts[-1]['device_check']=exc.detail
                 try:
                     native_copy=candidate(root,name,ir)
                 except (security.AccessDenied,security.ApprovalRequired):
