@@ -4,14 +4,14 @@
 
 ## 先选版本
 
-当前主线包含 AK 和 AL 两个完整的源码里程碑。**源码为 v1.12.0，Windows 下载为 v1.10.0**。AM 记录仓库整理工作，未产生新的程序包。下面的提交链接固定在当时的代码，文件与回归链接指向整理后的目录。
+**[Windows 单文件版](../../README.md#windows-单文件版)与源码均为 v1.12.0**。从 v1.10.0 升级后，可用「查看来路」追溯交付，或在「学习」里做离线实验。AM 记录工程归档和目录调整，沿用 AL 的产品版本。下面的提交链接保留各阶段的代码快照。
 
 | 版本与记录 | 实现入口 | 验证与交付 |
 |---|---|---|
 | [AM 仓库整理](AM-ORGANIZATION.md) | [检查脚本](../../scripts/check_repository.py) · [旧路径对照](AM-paths.csv) | [维护测试](../../tests/maintenance/test_repository.py) · [逐文件说明](../FILES.md) |
-| [AL · v1.12.0](AL-LEARNING.md)  工作台与硬件学堂 | [课程](../../ui/learning/hardware-lessons.js) · [认网与回图](../../ui/learning/learning.js) | [学堂测试](../../tests/ui/test-learning.mjs) · [认网截图](../proofs/screenshots/al-learning.png) · [源码快照](https://github.com/Oarf203/Reda/tree/07654f6e917d2c1bb874a1f1ae0ec72b59eb8e0a) |
+| [AL · v1.12.0](AL-LEARNING.md)  工作台与硬件学堂 | [课程](../../ui/learning/hardware-lessons.js) · [认网与回图](../../ui/learning/learning.js) | [学堂测试](../../tests/ui/test-learning.mjs) · [认网截图](../proofs/screenshots/al-learning.png) · [Windows 发行说明](https://github.com/Oarf203/Reda/releases/tag/v1.12.0) · [开发快照](https://github.com/Oarf203/Reda/tree/07654f6e917d2c1bb874a1f1ae0ec72b59eb8e0a) |
 | [AK · v1.11.0](AK-TRACE.md)  工程交付追溯 | [来路](../../reda/model/turn_trace.py) · [交付核对](../../reda/engine/delivery_review.py) · [侧栏](../../ui/chat/turn-inspector.js) | [千轮与四层候选复验](../../scripts/acceptance/ak_acceptance.py) · [源码快照](https://github.com/Oarf203/Reda/tree/7f0abd8ddfb42fe0ec228f0307ca38cdf4a77153) |
-| [AJ · v1.10.0](AJ-AUTOBOARD.md)  四层自动布局布线 | [约束](../../projects/MP4-FM-AJ/board-constraints.json) · [求解与读回](../../reda/pcb/autoboard/) | [复核程序](../../scripts/acceptance/aj_acceptance.py) · [Windows 与候选审查包](https://github.com/Oarf203/Reda/releases/tag/v1.10.0) |
+| [AJ · v1.10.0](AJ-AUTOBOARD.md)  四层自动布局布线 | [约束](../../projects/MP4-FM-AJ/board-constraints.json) · [求解与读回](../../reda/pcb/autoboard/) | [复核程序](../../scripts/acceptance/aj_acceptance.py) · [AJ 候选审查包与历史说明](https://github.com/Oarf203/Reda/releases/tag/v1.10.0) |
 | [AI · v1.9.0](../AI-MP4-FM.md)  播放器和收音机 | [R1 原工程](../../projects/MP4-FM-R1/README.md) · [问题记录](../../projects/MP4-FM-R1/engineering-log.md) | [同版核验](../../projects/MP4-FM-R1/checks/verify_project.py) · [原始样例包](https://github.com/Oarf203/Reda/releases/tag/v1.9.0) |
 
 ## 从问题追到一次提交

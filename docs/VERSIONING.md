@@ -27,7 +27,7 @@
 | AI | **v1.9.0** | [四层 MP4 / FM 样机与同版工序复核](AI-MP4-FM.md) |
 | AJ | **v1.10.0** | [四层自动布局布线、原生复验与按网返工](versions/AJ-AUTOBOARD.md) |
 | AK | **v1.11.0** | [工程交付追溯与长对话体验](versions/AK-TRACE.md)，源码版 |
-| AL | **v1.12.0** | [工作台布局与离线硬件学堂](versions/AL-LEARNING.md)，源码版 |
+| AL | **v1.12.0** | [工作台布局与离线硬件学堂](versions/AL-LEARNING.md)，[Windows 单文件版](https://github.com/Oarf203/Reda/releases/tag/v1.12.0)与源码 |
 | AM → AY | v1.13.0 → v1.25.0 | 后续专题 |
 | AZ | **v2.0.0** | 第二轮完成 |
 | AZ.1 → BA | v2.0.1 → v2.1.0 | 大版本修订后进入下一轮 |
@@ -44,7 +44,7 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-当前源码为 AL，对应 v1.12.0。[AM 目录整理](versions/AM-ORGANIZATION.md)登记为仓库维护工作，沿用 AL 源码版本。[Windows 单文件版](../README.md#windows-单文件版)仍为 AJ，对应 v1.10.0。AL 产品修订使用 `AL.1`。确定 AM 产品里程碑后再换版。
+当前源码和 [Windows 单文件版](../README.md#windows-单文件版)均为 AL，对应 v1.12.0。本次打包包括 AK 的交付追溯和 [AM 目录整理](versions/AM-ORGANIZATION.md)。AM 的仓库维护工作沿用 AL 版本。AL 产品修订使用 `AL.1`。确定 AM 产品里程碑后再换版。
 
 ```powershell
 python -B scripts/release_version.py --set AL
@@ -56,7 +56,7 @@ python -B scripts/isolated_regression.py test_release_version test_af_build_info
 
 ## 打包与清理
 
-在 Windows x64 仓库根目录执行。先按[开发版说明](../README.md#启动桌面开发版)安装构建工具，并准备 .NET Framework 的 64 位 C# 编译器。若要随包提供本地图解，请将 `$nodeDir` 设为包含 `node.exe` 和 `LICENSE` 的 Windows x64 Node.js 发行目录。AJ 发布包使用 Node.js 24.12.0、嵌入式 Python 3.13.9。
+在 Windows x64 仓库根目录执行。先按[开发版说明](../README.md#启动桌面开发版)安装构建工具，并准备 .NET Framework 的 64 位 C# 编译器。若要随包提供本地图解，请将 `$nodeDir` 设为包含 `node.exe` 和 `LICENSE` 的 Windows x64 Node.js 发行目录。v1.12.0 使用 Node.js 24.12.0 和嵌入式 Python 3.13.9。
 
 ```powershell
 python -B scripts/release_version.py --check
@@ -78,7 +78,7 @@ node tests/desktop/test-workbench.mjs "$dir/Reda.exe"
 
 正式 Git 标签采用 `v主版本.次版本.修订号`。换版命令只更新本地版本字段。打包、创建标签和发布附件分别执行。README 的下载区指向已经发布的程序。
 
-GitHub Releases 仅提供当前版的 Windows 便携程序。旧版保留标签、源代码、发布说明和原程序摘要。v1.9.0 的 [MP4-FM-R1 原始工程](AI-MP4-FM.md#windows-单文件版与样例包)仍可单独下载。请按对应版本的校验值核对文件，切勿混用历史构建的摘要。
+从 [GitHub Releases 的最新版本](https://github.com/Oarf203/Reda/releases/latest)下载当前 Windows 程序与同版校验表。旧版保留标签、源代码、发布说明和原程序摘要。v1.9.0 的 [MP4-FM-R1 原始工程](AI-MP4-FM.md#windows-单文件版与样例包)仍可单独下载。请按对应版本的校验值核对文件，切勿混用历史构建的摘要。
 
 早期版本按当时标识存档。`0.5.2+AH.4` 与 `1.8.4` 对应同一专题修订。v0.5.0 Windows x64 单文件构建的 SHA-256 为 `c977dd8cfa2e31134d85fef92adad3b6bf18749612c47cef1f6420effa545dcc`。
 

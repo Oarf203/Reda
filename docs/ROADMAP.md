@@ -2,11 +2,11 @@
 
 ## AM · 仓库整理
 
-已按原顺序纳入 AK、AL 的实现和回归。当前源码仍为 v1.12.0。查看[合并与验证记录](versions/AM-ORGANIZATION.md)、[版本对照](versions/README.md)或[移动前后的文件名](versions/AM-paths.csv)。
+已按原顺序纳入 AK、AL 的实现和回归。源码和 [Windows 单文件版](../README.md#windows-单文件版)均为 v1.12.0。查看[合并与验证记录](versions/AM-ORGANIZATION.md)、[版本对照](versions/README.md)或[移动前后的文件名](versions/AM-paths.csv)。
 
 日常维护时，先按[改动编号](CHANGES.md)登记目标，再把实现和对应测试放进相同的功能分区。新增文件补入[逐文件说明](FILES.md)，检查目录引用与测试后再合入主线。
 
-## AL · v1.12.0 源码
+## AL · v1.12.0
 
 把学习入口放进实际设计流程。先由工序或器件指向一个问题，再通过可调示例、两道练习和图纸复查判断自己是否理解。详见[硬件学堂操作与验收](versions/AL-LEARNING.md)。
 

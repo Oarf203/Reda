@@ -436,6 +436,7 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-30 | AL-07 | 新手与小窗口 | 空工作区直达实验。30 个术语可查。重做单道错题可完成课程。三主题窄栏保留器件学习入口。 | AL-01、AL-06 | [工序与课程](versions/AL-LEARNING.md#课程与工序) · `da8c87f` |
 | 2026-12-30 | AL-08 | 说明与复核 | 登记工序映射、公式、截图、数据范围和验证结果，核对所有跟踪文件的职责说明。 | AL-07 | [学习与验收](versions/AL-LEARNING.md) · [逐文件说明](FILES.md) · `28f4af0` |
 | 2026-12-30 | AL-09 | 回图核对 | 正确识别网络后可把焦点移回原焊盘行，保留搜索条件。模拟切换选区后拒绝旧题回跳。双网络桌面回归同时检查 VCC 和 GND。 | AL-06、AL-07 | [操作与条件](versions/AL-LEARNING.md#跟着一颗器件看图) · [桌面验收](../tests/desktop/test-workbench.mjs) · `3603420` |
+| 2026-12-31 | AL-10 | Windows 单文件版 | 将交付追溯、硬件学堂和按工程归档的离线检查样例打入 v1.12.0，核对首次启动、缓存复用和发行摘要。 | AK-08、AL-09、AM-10 | [程序与校验](../README.md#windows-单文件版) · [发行记录](https://github.com/Oarf203/Reda/releases/tag/v1.12.0) |
 | 2026-12-31 | AM-01 | 归档文档 | 给求解与代理提案补充章节导航、适用范围和历史基线，保留原文件历史。 | AA、AG | 已通过 · [99da6cc](https://github.com/Oarf203/Reda/commit/99da6cc) |
 | 2026-12-31 | AM-02 | 合并与目录 | 依次合入 AK、AL，按职责整理界面、测试、脚本和文档。旧短名仍可运行，制造附件仅保留工程原件。 | AJ-11、AK-08、AL-09 | 已通过 · [目录迁移提交 ee74973](https://github.com/Oarf203/Reda/commit/ee74973b3c6ffa6684ae7512576d443f43c93b2b) · [迁移表](versions/AM-paths.csv) · [复验](versions/AM-ORGANIZATION.md#本轮复核) |
 | 2026-12-31 | AM-03 | 仓库导航与检查 | 从版本定位实现、测试和交付。逐文件表与 Git 路径一致，内部链接、界面资源和上游摘要可离线核验。 | AM-02 | 已通过 · [版本索引](versions/README.md) · [检查脚本](../scripts/check_repository.py) · [反例](../tests/maintenance/test_repository.py) |
@@ -447,7 +448,7 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-09 | 早期提交追溯 | 修复版本回顾中 5 个失效链接，对照 11 个早期提交号，保留原编号用于搜索。 | AM-03 | 已通过 · [旧提交号对照](HISTORY.md#旧提交号对照) · 已核对当前提交的 GitHub 与本地文件树标识 |
 | 2026-12-31 | AM-10 | PCB 工程归位 | 按工程与版次归档 32 项资料，保留原包与同版回执。核对检索范围、诊断打包清单和未暂存的工作树路径。 | AM-03、AM-08 | [工程索引](../projects/README.md) · [路径表](versions/AM-paths.csv) · [维护测试](../tests/maintenance/test_repository.py) · [参考检索测试](../tests/analysis/test_references.py) |
 
-AM 记录仓库整理工作。AK 的 v1.11.0 和 AL 的 v1.12.0 均为源码里程碑，Windows 便携版继续使用 v1.10.0。
+v1.12.0 的 Windows 单文件版包含 AK 的工程追溯、AL 的硬件学堂和 AM 的样板目录调整。v1.11.0 保留为源码里程碑。
 
 v1.10.0 源码和 Windows 单文件版包含 AJ-01～AJ-10。正式候选 46 网连通，故障实验另行记录。未做实物或制造签认。
 

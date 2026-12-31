@@ -1,8 +1,10 @@
-# Reda（许愿机）· 嘉立创 EDA 硬件开发 Agent
+# Reda（许愿机）· 嘉立创 EDA 硬件开发工作台
 
-**源码版 v1.12.0（AL）** · [Windows v1.10.0 下载](#windows-单文件版) · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [文档导航](docs/README.md)
+**源码版 v1.12.0（AL）** · **[Windows v1.12.0 下载](#windows-单文件版)** · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [更新说明](https://github.com/Oarf203/Reda/releases/tag/v1.12.0) · [文档导航](docs/README.md)
 
-Reda 是一款面向硬件开发者的 Windows 桌面工作台。默认的 13 道工序串起调研、需求、选型、原理图、PCB 和首件复核。你可以在同一窗口查看图纸、追踪设计变更，并检查每份报告对应的工程版本。
+Reda 把需求讨论、原理图、PCB 和交付检查放在同一个 Windows 工作台里。你可以让 AI 按 13 道工序协助设计，在图上查看焊盘连接，也可以从一份报告回到生成它的那次对话，确认它对应哪一版板子。
+
+**第一次使用可以先试 LED 限流。** 打开 `Reda.exe`，在空工作区点「试试 LED 限流」。把电源从 3.3 V 调到 5 V，观察电流变化，再调整电阻。这个实验无需账号、模型密钥或 EDA 编辑器。
 
 | 想做什么 | 从这里开始 |
 |---|---|
@@ -11,29 +13,39 @@ Reda 是一款面向硬件开发者的 Windows 桌面工作台。默认的 13 �
 | 阅读源码 | [引擎](reda/README.md) · [界面](ui/README.md) · [测试分组](tests/README.md) · [逐文件说明](docs/FILES.md) |
 | 追溯变化 | [版本与验收](docs/versions/README.md) · [改动编号](docs/CHANGES.md) · [旧路径对照](docs/versions/AM-paths.csv) |
 
-**源码版可以边看图边学硬件。** 从「学习」进入[硬件学堂](docs/versions/AL-LEARNING.md)，在工程视图选中器件后点「学一学」，或从候选 PCB 的[交付核对](docs/versions/AK-TRACE.md)读懂 DRC 与 CAM。下方 v1.10.0 Windows 下载不含这些源码版入口。
+## v1.12.0 可以做什么
 
-只想试电路实验时，下载源码并保留整个 `ui/` 目录，双击 [ui/learn.html](ui/learn.html)。调节 LED 的限流电阻、拖动去耦电容、练习判断网络和封装方向。无需配置模型或连接 EDA。实际工程的认网练习需在桌面版选中器件。
+- **跟着图纸学硬件。** 在工程视图选中器件，点「学一学」。当已载入的焊盘能区分至少两个网络时，可以练习认网，答对后点「回图核对」返回原焊盘。也可以按 Ctrl+K 搜索「硬件学堂」，从 15 节课、10 个交互实验和 30 道练习中选一项。
+- **核对一份交付物。** 在回复下方点「查看来路」，回查需求、工具回执和关联问答。再点交付卡上的「核对本版」，检查报告和当前文件能否对应。长对话可通过「本段目录」按问题翻页。
+- **按板卡查资料。** [PCB 工程目录](projects/README.md)按设计和版次分开存放图纸、检查记录与制造附件。[通用示例](examples/README.md)提供小型测试输入。源码版新建的本机工程默认由 Git 忽略。
+
+使用源码时，保留整个 `ui/` 目录，双击本地 [ui/learn.html](ui/learn.html) 就能用浏览器练习。结合自己板卡的认网题需要在桌面工作台中打开工程。
 
 [![工作台中的 C12 认网练习和去耦示意图](docs/proofs/screenshots/al-learning.png)](docs/versions/AL-LEARNING.md)
 
+### 从一句需求开始设计
+
 > 我想做一块呼吸灯板，用单节锂电池供电，支持 USB-C 充电。
 
-新建项目后点「开始调研」。P1 分析可行性，P2 汇总需要你决定的问题并整理规格。在「核对调研和需求」里对照两份全文，一次签认。详见[工作台操作](docs/guides/WORKBENCH.md)和[主代理指南](docs/guides/AGENT.md)。
+配置模型后，新建项目并点「开始调研」。P1 分析可行性，P2 汇总需要你决定的问题并整理规格。在「核对调研和需求」里对照两份全文，一次签认。后续操作见[工作台指南](docs/guides/WORKBENCH.md)和[主代理指南](docs/guides/AGENT.md)。
 
 ## Windows 单文件版
 
-**[下载 Reda.exe · v1.10.0 · Windows x64 · 89.0 MiB](https://github.com/Oarf203/Reda/releases/download/v1.10.0/Reda.exe)** · [四层板审查包](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip) · [SHA-256 校验文件](https://github.com/Oarf203/Reda/releases/download/v1.10.0/SHA256SUMS.txt) · [发布说明](https://github.com/Oarf203/Reda/releases/tag/v1.10.0)
+**[下载 Reda.exe · v1.12.0 · Windows x64 · 89.1 MiB](https://github.com/Oarf203/Reda/releases/download/v1.12.0/Reda.exe)** · [SHA-256 校验表](https://github.com/Oarf203/Reda/releases/download/v1.12.0/SHA256SUMS.txt) · [发布说明](https://github.com/Oarf203/Reda/releases/tag/v1.12.0)
 
-1. 下载 `Reda.exe`。程序未签名，运行前用 PowerShell 执行 `Get-FileHash .\Reda.exe -Algorithm SHA256`，与下方摘要核对。
-2. 关闭旧版，双击启动。需要 WebView2 和 .NET Framework，包内含 Python 和 Node.js。首次运行会解包到 `%LOCALAPPDATA%\Reda\runtime`。项目默认保存在 `%LOCALAPPDATA%\Reda\projects`。
-3. 新环境的模型列表为空。使用对话功能前，在「模型设置」添加供应商。操作原生工程需另装带 `lceda-pro` 的嘉立创 EDA 专业版，电路仿真需另装 ngspice，可用 `REDA_NGSPICE` 指定其路径。
+需要 Windows x64、WebView2 和 .NET Framework。程序内置 Python 3.13.9 和 Node.js 24.12.0。
+
+1. 升级前关闭旧版，备份项目与配置。默认项目目录为 `%LOCALAPPDATA%\Reda\projects`，用户配置位于 `%USERPROFILE%\.reda`。自定义位置见[本地数据说明](docs/FILES.md#本地数据位置)。
+2. 程序未签名。在下载目录打开 PowerShell，运行 `Get-FileHash .\Reda.exe -Algorithm SHA256`，确认结果与下方一致。
+3. 双击 `Reda.exe`。程序首次运行时会解包到 `%LOCALAPPDATA%\Reda\runtime`。新环境的模型列表为空。使用 AI 对话前，请在「模型设置」里添加供应商。离线学堂可直接使用。
 
 ```text
-d7d0e219d35e736edc09714ff85db43ad00cdc7017e5821df0a9fea15dd14c40  Reda.exe
+e21c278d68cfc44e32b64a3d261fa09d2b7d11006b8809589717920f3c27e97e  Reda.exe
 ```
 
-只想看四层板时，单独下载审查包，完整解压后打开 `MP4-FM-AJ/index.html`。查板无需模型或 EDA 编辑器。[AJ 自动生成的候选和 R1 原板](#工程样板)各自有独立的检查记录，均未完成实板验证。
+操作原生工程需另装带 `lceda-pro` 的嘉立创 EDA 专业版。电路仿真需另装 ngspice，可用 `REDA_NGSPICE` 指定路径。项目快照功能需要 Git。
+
+**只想看四层 PCB？** 下载 [AJ 四层板审查包](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip)，用 [v1.10.0 校验表](https://github.com/Oarf203/Reda/releases/download/v1.10.0/SHA256SUMS.txt)里的 ZIP 记录核对。完整解压后打开 `MP4-FM-AJ/index.html`，无需模型或 EDA 编辑器。[AJ 候选和 R1 原板](#工程样板)分别保留自己的检查记录，均未完成实板验证。
 
 在「工作区设置 → 壁纸」切换外观。下图来自 BREATH-555-R3 示例，点击可查看大图。
 
@@ -107,7 +119,7 @@ Windows 需要 Python 3.11+、Rust/Cargo、MSVC C++ 构建工具和 WebView2。�
 cargo run --locked --manifest-path shell/Cargo.toml
 ```
 
-用 `cargo build --locked --release --manifest-path shell/Cargo.toml` 可生成 `shell/target/release/reda-shell.exe`。开发版依赖源码和本机 Python，默认读取仓库下的 `projects/`。两个版本均可用 `REDA_PROJECTS` 指定项目目录，用 `REDA_CONFIG_HOME` 隔离配置。项目快照需要 Git，本地图解需要 Node.js。
+用 `cargo build --locked --release --manifest-path shell/Cargo.toml` 可生成 `shell/target/release/reda-shell.exe`。开发版依赖源码和本机 Python，默认读取仓库下的 `projects/`。两个版本均可用 `REDA_PROJECTS` 指定项目目录，用 `REDA_CONFIG_HOME` 隔离配置。项目快照需要 Git，在开发版中使用本地图解还需安装 Node.js。
 
 ## 源码目录
 
@@ -124,10 +136,8 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
-主线已依次纳入 AK、AL 的 21 个提交。[维护记录](docs/versions/AM-ORGANIZATION.md)说明合并边界和目录调整。按[版本索引](docs/versions/README.md)可以从具体功能找到实现、回归和当时的源码快照。
-
-- **v1.12.0 源码版** 精简工序头和对话工具栏，加入[硬件学堂](docs/versions/AL-LEARNING.md)。15 节课覆盖 13 个内置工序，包含 10 个交互实验、5 组案例、30 个术语和 30 道练习。
-- **v1.11.0 源码版** 加入[来路侧栏、交付卡与本段目录](docs/versions/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
+- **[v1.12.0 · Windows 与源码](https://github.com/Oarf203/Reda/releases/tag/v1.12.0)** 加入[硬件学堂](docs/versions/AL-LEARNING.md)，精简工序栏和对话工具栏。Windows 版同时收录交付追溯功能。旧工程路径见[迁移表](docs/versions/AM-paths.csv)。
+- **v1.11.0 · 源码** 加入[来路侧栏、交付卡与本段目录](docs/versions/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
 - **v1.10.0** 支持[从同步空板生成四层候选](docs/versions/AJ-AUTOBOARD.md)。按[工程约束](projects/MP4-FM-AJ/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。
 - **v1.9.0** 加入[四层 MP4 / FM 原始项目](docs/AI-MP4-FM.md)，可核对 BOM、布线、DRC 和制造附件是否属于同一版工程。
 

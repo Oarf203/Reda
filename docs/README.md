@@ -1,6 +1,6 @@
 # Reda 文档导航
 
-[返回首页](../README.md) · [Windows 下载](../README.md#windows-单文件版) · [工程样板](../projects/README.md) · [源码索引](FILES.md)
+[返回首页](../README.md) · [Windows v1.12.0 下载](../README.md#windows-单文件版) · [工程样板](../projects/README.md) · [源码索引](FILES.md)
 
 ## 按用途选目录
 
@@ -21,7 +21,7 @@
 
 | 想做什么 | 建议入口 |
 |---|---|
-| 不建项目先试实验，或跟着自己的图纸学硬件 | [硬件学堂与工作台](versions/AL-LEARNING.md) · [本地网页入口](../ui/learn.html) · [器件学习与认网](guides/ENGINEERING-VIEW.md#从器件学硬件) |
+| 在 Windows 版先试 LED 限流，或跟着自己的图纸学硬件 | [硬件学堂与工作台](versions/AL-LEARNING.md) · [本地网页入口](../ui/learn.html) · [器件学习与认网](guides/ENGINEERING-VIEW.md#从器件学硬件) |
 | 不连接模型，先确认引擎能工作 | [呼吸灯的网表与 DRC 正反例](../README.md#先跑一个离线案例) |
 | 新建项目，配置模型和密钥 | [工作台操作](guides/WORKBENCH.md) · [调研与需求确认](versions/ah/AH8-RESEARCH.md) · [模型对话与评审](versions/ah/AH-DIALOGUE.md) |
 | 从工程文件回查委托、答复、审批和当前版本 | [AK 来路侧栏与交付卡](versions/AK-TRACE.md) · [长对话翻页](guides/WORKBENCH.md#从回复回查交付) |

@@ -9,11 +9,11 @@
 | AJ | [v1.10.0](https://github.com/Oarf203/Reda/releases/tag/v1.10.0) 发布后，主线又在 [6e5b6e4](https://github.com/Oarf203/Reda/commit/6e5b6e4) 补上逐文件索引。这是本轮合并起点。 |
 | AK | 11 个提交截至 [7f0abd8](https://github.com/Oarf203/Reda/commit/7f0abd8)，加入长对话分页和工程交付追溯。 |
 | AL | 接续 AK 的 10 个提交截至 [07654f6](https://github.com/Oarf203/Reda/commit/07654f6)，加入紧凑布局、硬件学堂和回图核对。 |
-| AM | 在 AL 上完成[目录迁移提交 ee74973](https://github.com/Oarf203/Reda/commit/ee74973b3c6ffa6684ae7512576d443f43c93b2b)，原提交顺序和历史标签保留。源码字段维持 v1.12.0。Windows 下载和带校验表的 AJ 审查包保持 v1.10.0。 |
+| AM | 在 AL 上完成[目录迁移提交 ee74973](https://github.com/Oarf203/Reda/commit/ee74973b3c6ffa6684ae7512576d443f43c93b2b)，原提交顺序和历史标签保留。源码和 Windows 单文件版沿用 AL 的 v1.12.0。AJ 候选审查包保留在 v1.10.0。 |
 
 [早期 PR 1](https://github.com/Oarf203/Reda/pull/1) 与 [PR 2](https://github.com/Oarf203/Reda/pull/2) 的旧分支提交号与合入后的提交号不同。逐项比对 Git 树后，两对内容各自一致。后续 [PR 3](https://github.com/Oarf203/Reda/pull/3) 和 [PR 4](https://github.com/Oarf203/Reda/pull/4) 已在主线历史中。
 
-[v1.9.0 的原始校验表](https://github.com/Oarf203/Reda/releases/download/v1.9.0/SHA256SUMS.txt)仍列出当年的程序摘要，现存工程包用其中的 `MP4-FM-R1.zip` 行核对。下载 Windows 程序时以 [v1.10.0 的校验表](https://github.com/Oarf203/Reda/releases/download/v1.10.0/SHA256SUMS.txt)为准。
+[v1.9.0 的原始校验表](https://github.com/Oarf203/Reda/releases/download/v1.9.0/SHA256SUMS.txt)仍列出当年的程序摘要，现存工程包用其中的 `MP4-FM-R1.zip` 行核对。核对 `MP4-FM-AJ-review.zip` 时使用 [v1.10.0 校验表](https://github.com/Oarf203/Reda/releases/download/v1.10.0/SHA256SUMS.txt)。核对当前 Windows 程序时使用 [v1.12.0 校验表](https://github.com/Oarf203/Reda/releases/download/v1.12.0/SHA256SUMS.txt)。
 
 ## 文件如何分类
 

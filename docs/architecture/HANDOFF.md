@@ -1,11 +1,10 @@
 # Reda 开发交接
 
-## 当前交接 · v1.12.0 源码
+## 当前交接 · v1.12.0
 
 - 先查[版本索引](../versions/README.md)和[路径迁移表](../versions/AM-paths.csv)。按[测试目录](../../tests/README.md)复验，旧测试短名仍可传给隔离入口。
 - 未暂存的文件移动可在根目录用 `python -B -X utf8 scripts/check_repository.py --worktree` 核对。去掉 `--worktree` 则按 Git 索引检查。已归档的工程与上游文件须按各自清单核对。
-
-- [AL 工作台与硬件学堂](../versions/AL-LEARNING.md)涵盖 15 课、工序推荐、器件认网、候选交付入口和本机错题记录。用浏览器直接打开本地 [ui/learn.html](../../ui/learn.html) 即可检查课程。完整工程入口需启动开发版。
+- [AL 工作台与硬件学堂](../versions/AL-LEARNING.md)涵盖 15 课、工序推荐、器件认网、候选交付入口和本机错题记录。用浏览器直接打开本地 [ui/learn.html](../../ui/learn.html) 即可检查课程。要在工程里选中器件并认网，请启动 [Windows 单文件版](../../README.md#windows-单文件版)或开发版。
 - 执行 `node --test tests/ui/test-learning.mjs tests/ui/test-chat.mjs` 检查课程、公式、进度、焊盘筛选和交付入口。桌面回归见[架构说明](ARCHITECTURE.md#本地验证)。课程键与题目顺序关联已存进度，调整题序时需要同步考虑旧进度。
 - 使用测试工作区时分别设置 `REDA_CONFIG_HOME`、`REDA_PROJECTS` 和 `WEBVIEW2_USER_DATA_FOLDER`。项目迁移后交付索引按目录变化，需重新核对原记录。学习演示不需要真实模型或原生绘图。
 
@@ -13,9 +12,9 @@
 
 - [AK 来路侧栏与交付卡](../versions/AK-TRACE.md)覆盖长对话分页、跨工序追溯、版本核对和流式刷新。[工作台操作](../guides/WORKBENCH.md#从回复回查交付)列出入口。
 - 执行 `python -B -X utf8 scripts/acceptance/ak_acceptance.py` 核对千轮读取与翻页。提供 AJ 原始 ZIP 时可额外核对真实板文件和报告。测试只写临时项目。
-- 开发版与已发布的 v1.10.0 分开使用。并行验证时为开发进程单独设置 `REDA_CONFIG_HOME`、`REDA_PROJECTS` 和 `WEBVIEW2_USER_DATA_FOLDER`，隔离配置、工程和界面数据。
+- 在 [v1.12.0 发行版](https://github.com/Oarf203/Reda/releases/tag/v1.12.0)中可以直接从交付卡回查来源。要重跑千轮回归，请使用同版源码和临时项目。
 
-## 已发布的 v1.10.0 与样板
+## 独立工程样板
 
 - 从[仓库首页](../../README.md)运行网表和 DRC 正反例。开发环境与测试入口见[架构与回归](ARCHITECTURE.md)，打包与目录约定见[版本说明](../VERSIONING.md#打包与清理)。
 - [MP4-FM-R1](../AI-MP4-FM.md)保存原始工程与 13 道工序记录。[AJ 四层候选](../versions/AJ-AUTOBOARD.md)使用同一同步空板，提供独立的审查包和离线复核命令。请勿将两份工程的光绘、检查结果或签认混用。
