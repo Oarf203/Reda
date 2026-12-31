@@ -780,6 +780,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/agent/test_af_progress.py`](../tests/agent/test_af_progress.py) | 按回执顺序识别实际进展、循环和重复查询，避免复用结果重复计数。 |
 | [`tests/agent/test_af_questions.py`](../tests/agent/test_af_questions.py) | 工具失败与历史压缩后保留仍可回答的问题和对应证据。 |
 | [`tests/agent/test_ag_recovery.py`](../tests/agent/test_ag_recovery.py) | 六轮合成回放、断流降级、断点与权限、写入去重和样本边界。 |
+| [`tests/agent/test_am_recovery.py`](../tests/agent/test_am_recovery.py) | 用隔离编辑器复现绘图保存后超时，核对同版成果、输入漂移、已登记与继承回执。 |
 | [`tests/agent/test_agent_eval.py`](../tests/agent/test_agent_eval.py) | 离线评分、模型缺失时的阻断，以及从修改建议到复验的证据交接。 |
 | [`tests/agent/test_agent_extensions.py`](../tests/agent/test_agent_extensions.py) | 联网审批、外部资料隔离、旧版 JSON 技能和并行派工。 |
 | [`tests/agent/test_agent_routing.py`](../tests/agent/test_agent_routing.py) | 模型继承与代理切换后的对话归属。 |

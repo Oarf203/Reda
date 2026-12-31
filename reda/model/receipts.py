@@ -290,6 +290,17 @@ def _compact(value, name=None):
         short = _fabrication_summary(value)
         if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
             return short
+    if name=='draw_native' and isinstance(value,dict) and value.get('level')=='L3':
+        # Keep the verifiable identity even if the part-rule findings exceed the chat allowance.
+        short = {k:value[k] for k in ('scope','status','level','manifest','revision','next','authorized',
+                 'release','hardware','review','pages','parts','pins','pads','nets','checks','error',
+                 'reused','replayed') if k in value}
+        if isinstance(value.get('pending'),list):
+            short['pending_count'] = len(value['pending'])
+            short['pending'] = [s[:100] for s in value['pending'][:3] if isinstance(s,str)]
+        short['truncated'] = True
+        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+            return short
     if name=='prepare_design' and isinstance(value,dict) and 'error' not in value:
         # A long choices table must not hide the versioned drawing command.
         short = {k:value[k] for k in ('file','revision','parts','nets','can_draw','next','actions',

@@ -114,6 +114,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     elif stage=='P5':
         guide += ' 已有原生工程时先 audit_native，核对返回的工程内 BOM 和封装，签认绑定当前版本。'
     receipts, wire = frame.get('receipts',[]), frame.get('wire',[])
+    inherited = len(receipts)
     from .coordination import track, completed_progress
     track(receipts)
     control = TurnControl(project,stage,receipts,frame,previous_plan)
@@ -483,7 +484,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 result.update(status='unverified',reason='review_conflict',
                               answer=review_status.describe(doc)+'\n签认记录不列在交付文件中，无需委派代理补写。')
     if receipts:
-        turn_guidance.fallback(result,receipts)
+        turn_guidance.fallback(result,receipts,project=project,stage=stage,inherited=inherited)
         result['steps'] = receipts
         result['answer'] += '\n\n执行回执\n' + '\n'.join(json.dumps(r,ensure_ascii=False) for r in receipts)
     return result

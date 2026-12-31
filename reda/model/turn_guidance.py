@@ -144,9 +144,56 @@ def repeated_error(steps,base):
     return any(s.get('code')=='invalid_arguments' and errors.count(s['tool'])>1 for s in steps[base:])
 
 
-def fallback(result,steps):
+def _drawing_summary(project,steps,inherited):
+    """A published drawing can outlive the assistant turn. Never repeat a write here."""
+    from .turn_evidence import digest, fresh
+    from reda.pipeline import stages
+    from reda.schematic import workflow, draft
+    from reda.core import security
+
+    latest = next(((step,data) for _,step,data in reversed(list(fresh(steps,inherited)))
+                   if step.get('tool')=='draw_native'),None)
+    if latest is None:
+        return
+    step,data = latest
+    if (step.get('status')!='pass' or data.get('status')!='pass' or 'error' in data
+            or data.get('scope')!='engineering_schematic' or data.get('level')!='L3'
+            or data.get('authorized') is not False or data.get('release')!='BLOCKED'
+            or data.get('hardware')!='UNVERIFIED' or not digest(data.get('revision'))):
+        return
+    retry = '绘图曾返回成功，当前文件或前置条件未能核实。请先重新核对工程版本，勿重复绘制。'
+    try:
+        if security.denied_actions(project,'P4',{'read'},include_approval=True):
+            return retry
+        proof = workflow.inspect(project)
+        state = stages.read_stage(project,'P4')
+        if (proof['artifacts'][workflow.POINTER]!=data['revision'] or proof['manifest']!=data.get('manifest')
+                or proof['level']!='L3' or proof['status']!='pass'
+                or any(proof[k]!=data.get(k) for k in ('pages','parts','pins','nets'))):
+            return retry
+    except draft.ERRORS:
+        return retry
+    summary = (f"原理图已保存，共 {proof['pages']} 页、{proof['parts']} 个器件、"
+               f"{proof['pins']} 个引脚、{proof['nets']} 个网络。")
+    if state['status']=='passed' and state.get('native_revision')==data['revision']:
+        return summary+'同版网表检查已登记，无需重复绘图或检查。'
+    if state['status']=='skipped':
+        return summary+'当前工序已停用。'
+    if state['status'] in ('blocked','failed'):
+        return summary+'网表检查未通过，请查看工序提示并核对前置条件。'
+    if state['status'] in ('running','checking'):
+        return summary+'工序仍在检查，请等待本次检查结果。'
+    return summary+'请继续网表核对并登记工序，无需重新绘图。'
+
+
+def fallback(result,steps,*,project=None,stage=None,inherited=0):
     if result.get('reason') not in ('protocol_mismatch','invalid_arguments','no_progress','budget_limit','model_error'):
         return
+    if stage=='P4' and project is not None:
+        drawing = _drawing_summary(project,steps,inherited)
+        if drawing:
+            result['answer'] = drawing+'\n'+result['answer']
+            return
     plan = next((s for s in reversed(steps) if s['tool'] in ('workflow_plan','engineering_decide')
                  and s['status']!='error'),None)
     if plan and plan.get('matches_question') and plan['status'] in ('completed','DRAFT'):
