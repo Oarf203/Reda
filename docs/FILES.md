@@ -577,6 +577,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/schematic/tools.py`](../reda/schematic/tools.py) | 工序面向的小型 API，所有编辑限于当前项目。 |
 | [`reda/schematic/diagram.py`](../reda/schematic/diagram.py) | AC-15 为未验证草稿生成静态 SVG，用户文本只作为转义文本。 |
 | [`reda/schematic/draft.py`](../reda/schematic/draft.py) | AC-15 项目内 L0/L1 分级草图：预览与保存，不生成 ENET、不写签核记录。 |
+| [`reda/schematic/registration.py`](../reda/schematic/registration.py) | 只读显示同版网表登记状态，在工序写锁内重新校验原生工程版本。 |
 
 ## 工程理解 Z-01–Z-32
 

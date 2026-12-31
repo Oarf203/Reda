@@ -181,24 +181,8 @@ def run(project, stage, cards=None, *, expected_native_revision=None):
         if tool in preferences(project,stage)['disabled']:
             raise ValueError('检查插件已停用，请先在「能力管理 → 插件」启用')
         if expected_native_revision is not None:
-            from reda.core import security
-            from reda.schematic import workflow, draft
-            from reda.pipeline.progress import reviewed_states
-            if (stage!='P4' or tool!='check_netlist' or not expected_native_revision
-                    or security.denied_actions(project,stage,{'read'},include_approval=True)):
-                raise ValueError('请在原理图工序核对当前版本和读取权限')
-            current = reviewed_states(project,through=stage)[-1]
-            if current['status'] in ('skipped','running','checking'):
-                raise ValueError('工序已停用或正在检查')
-            if current['status']=='passed' and current.get('native_revision')==expected_native_revision:
-                raise ValueError('同版网表已登记，请刷新工序')
-            try:
-                proof = workflow.inspect(project)
-                if (proof['artifacts'][workflow.POINTER]!=expected_native_revision
-                        or proof['level']!='L3' or proof['status']!='pass'):
-                    raise ValueError('需要当前版本的原生图')
-            except draft.ERRORS as exc:
-                raise ValueError('原理图或上游版本已变化，请刷新后再核对网表') from exc
+            from reda.schematic.registration import require
+            require(project,stage,tool,expected_native_revision)
         return _run(project, stage, cards, expected_native_revision=expected_native_revision)
 
 
