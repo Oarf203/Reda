@@ -104,7 +104,10 @@ def handle(project, actor, action, args):
             info=load_json(path)
             if not isinstance(info,dict) or time.time()-path.stat().st_mtime>180:
                 return {}
-            return {k:info[k] for k in ('phase','page','total','updated','png','board') if k in info}
+            result = {k:info[k] for k in ('phase','page','total','updated','png','board') if k in info}
+            if info.get('phase')=='failed' and isinstance(info.get('reason'),str):
+                result['reason'] = info['reason'][:480]
+            return result
         if action=='canvas_view':
             if set(args)-{'board_file','snapshot','document'}:
                 raise ValueError('未知工程视图参数')

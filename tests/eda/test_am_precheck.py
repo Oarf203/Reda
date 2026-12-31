@@ -85,6 +85,11 @@ class PlacementPrecheck(unittest.TestCase):
         self.assertEqual(data['device_check']['field'],'ATTRMATCHCODE')
         self.assertIn('R2',data['reason'])
         self.assertNotIn('UNWIRED',data['reason'])
+        from reda.ops import canvas
+        progress = canvas.handle(self.root,'P4','canvas_progress',{})
+        self.assertEqual(progress['reason'],data['reason'])
+        self.assertNotIn('attempts',progress)
+        self.assertNotIn('device_check',progress)
 
     def test_preliminary_drc_is_not_a_final_check_or_an_approval(self):
         self.drc = [dict(rule='UNWIRED',primitives=[])]
