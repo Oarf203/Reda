@@ -147,8 +147,8 @@ def repeated_error(steps,base):
 def _drawing_summary(project,steps,inherited):
     """A published drawing can outlive the assistant turn. Never repeat a write here."""
     from .turn_evidence import digest, fresh
-    from reda.pipeline import stages
-    from reda.schematic import workflow, draft
+    from reda.pipeline.progress import reviewed_states
+    from reda.schematic import workflow, draft, registration
     from reda.core import security
 
     latest = next(((step,data) for _,step,data in reversed(list(fresh(steps,inherited)))
@@ -166,23 +166,33 @@ def _drawing_summary(project,steps,inherited):
         if security.denied_actions(project,'P4',{'read'},include_approval=True):
             return retry
         proof = workflow.inspect(project)
-        state = stages.read_stage(project,'P4')
+        state = reviewed_states(project,through='P4')[-1]
         if (proof['artifacts'][workflow.POINTER]!=data['revision'] or proof['manifest']!=data.get('manifest')
                 or proof['level']!='L3' or proof['status']!='pass'
                 or any(proof[k]!=data.get(k) for k in ('pages','parts','pins','nets'))):
             return retry
+        reg = registration.describe(project,dict(state,current_revision=data['revision']),proof=proof)
     except draft.ERRORS:
         return retry
     summary = (f"原理图已保存，共 {proof['pages']} 页、{proof['parts']} 个器件、"
                f"{proof['pins']} 个引脚、{proof['nets']} 个网络。")
-    if state['status']=='passed' and state.get('native_revision')==data['revision']:
+    if reg['state']=='registered':
         return summary+'同版网表检查已登记，无需重复绘图或检查。'
     if state['status']=='skipped':
         return summary+'当前工序已停用。'
-    if state['status'] in ('blocked','failed'):
-        return summary+'网表检查未通过，请查看工序提示并核对前置条件。'
-    if state['status'] in ('running','checking'):
+    if reg['state']=='checking':
         return summary+'工序仍在检查，请等待本次检查结果。'
+    if reg['state']=='disabled':
+        return summary+'请核对网表检查插件和工序权限。'
+    # A verified replacement invalidates the old registration immediately.
+    # That old pass says nothing about checks on the newly published drawing.
+    replaced = (state['status']=='blocked' and state.get('scope')=='engineering_schematic'
+                and digest(state.get('native_revision')) and state['native_revision']!=data['revision']
+                and not state['engineering']['blocked_by'])
+    if state['status'] in ('blocked','failed') and not replaced:
+        return summary+'网表检查未通过，请查看工序提示并核对前置条件。'
+    if reg['state']!='ready':
+        return retry
     return summary+'请继续网表核对并登记工序，无需重新绘图。'
 
 

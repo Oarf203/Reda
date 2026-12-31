@@ -78,7 +78,7 @@ class ReceiptRecovery(unittest.TestCase):
         for status,text in [('skipped','已停用'),('blocked','检查未通过'),('failed','检查未通过'),
                             ('checking','等待'),('running','等待')]:
             def state(project,stage,**kwargs):
-                return dict(status=status) if stage=='P4' else read(project,stage,**kwargs)
+                return dict(id=stage,status=status) if stage=='P4' else read(project,stage,**kwargs)
             with patch.object(stages,'read_stage',side_effect=state):
                 answer = dict(reason='model_error',answer='中断')
                 turn_guidance.fallback(answer,[step],project=self.root,stage='P4')
@@ -89,6 +89,33 @@ class ReceiptRecovery(unittest.TestCase):
             turn_guidance.fallback(answer,[step],project=self.root,stage='P4')
             inspect.assert_not_called()
             self.assertNotIn('原理图已保存',answer['answer'])
+
+    def test_superseded_registration_is_not_a_failure_of_the_new_drawing(self):
+        from reda.engine.project_view import overview
+        first = self.eda.build()
+        self.assertEqual(stages.run(self.root,'P4')['status'],'passed')
+        second = self.eda.build(previous=first['revision'])
+        self.assertNotEqual(first['revision'],second['revision'])
+        state = next(s for s in overview(self.root)['stages'] if s['id']=='P4')
+        self.assertEqual((state['status'],state['registration']['state']),('blocked','ready'))
+        self.assertEqual(state['registration']['revision'],second['revision'])
+        step = dict(tool='draw_native',status='pass',result=second)
+        answer = dict(reason='budget_limit',answer='中断')
+        turn_guidance.fallback(answer,[step],project=self.root,stage='P4')
+        self.assertIn('继续网表核对',answer['answer'])
+        self.assertNotIn('检查未通过',answer['answer'])
+        self.assertNotIn('已登记',answer['answer'])
+        self.assertEqual(stages.read_stage(self.root,'P4')['native_revision'],first['revision'])
+
+    def test_disabled_check_does_not_offer_an_inactive_button(self):
+        from reda.core.jsonio import store
+        step = dict(tool='draw_native',status='pass',result=self.eda.build())
+        store(self.root/'.pipeline/extensions.json',dict(P4=dict(skills=[],disabled=['check_netlist'])))
+        answer = dict(reason='budget_limit',answer='中断')
+        turn_guidance.fallback(answer,[step],project=self.root,stage='P4')
+        self.assertIn('原理图已保存',answer['answer'])
+        self.assertIn('插件',answer['answer'])
+        self.assertNotIn('继续网表',answer['answer'])
 
     def test_long_results_keep_identity_and_check_is_not_repeated(self):
         data = workflow.build(self.root)

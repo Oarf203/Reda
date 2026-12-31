@@ -1,5 +1,5 @@
 """Read the desktop check state and validate a bound request under the stage writer lock."""
-def describe(directory,state):
+def describe(directory,state,*,proof=None):
     """Describe a possible next check, without entering the editor or writing a stage."""
     from reda.core import security
     from reda.core.preferences import preferences
@@ -16,7 +16,8 @@ def describe(directory,state):
     if state['status'] in ('running','checking'):
         return dict(state='checking')
     try:
-        proof = workflow.inspect(directory)
+        if proof is None:
+            proof = workflow.inspect(directory)
         if (proof['level']=='L3' and proof['status']=='pass'
                 and proof['artifacts'][workflow.POINTER]==revision):
             return dict(state='ready',revision=revision,**{k:proof[k] for k in ('pages','parts','nets','pins')})
