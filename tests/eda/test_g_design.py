@@ -7,20 +7,21 @@ from reda.pipeline import stages
 
 class Gates(unittest.TestCase):
     def test_latest_native_board_is_used_by_default(self):
-        from unittest.mock import patch
         from reda.ops.canvas import drawing
-        with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp).resolve()
-            name='G-0123456789abcdef'
-            store(root/'native-schematic.json',dict(name=name))
-            new='engineering/'+name+'/pcb/PCB1.epcb2'
-            with patch('reda.ops.canvas.workspace.EngineeringSnapshot') as cls:
-                obj=cls.return_value
-                obj.board_files.return_value=['engineering/A/pcb/PCB1.epcb2',new]
-                obj.drawing.side_effect=RuntimeError
-                with self.assertRaises(RuntimeError):
-                    drawing(root)
-                obj.drawing.assert_called_once_with(new)
+        from tests.eda.test_ac15_16_schematic import Native
+        case = Native()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        first = case.build()
+        self.assertEqual(stages.run(case.root,'P4')['status'],'passed')
+        old = drawing(case.root)['board']['file']
+        second = case.build(previous=first['revision'])
+        self.assertNotIn('board',drawing(case.root))
+        self.assertEqual(stages.run(case.root,'P4')['status'],'passed')
+        view = drawing(case.root)
+        self.assertIn(old,view['files'])
+        self.assertNotEqual(old,view['board']['file'])
+        self.assertEqual(view['board']['manifest'],second['manifest'])
 
     def test_downstream_loses_status_after_input_change(self):
         from reda.ops.driver import sha

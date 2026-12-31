@@ -424,6 +424,24 @@ test('绘图后继续只登记同一版网表，离开页面或双击不会误�
   }
 });
 
+test('工序与工程视图使用同一版次，缺少对应角色时保留手动选择',()=>{
+  const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('function boardVersions('),app.indexOf('function showDeliverables('));
+  const versions=['layout','routed'].map(role=>({role,file:role+'.epcb2',sha256:'a'.repeat(64)}));
+  const data={files:[],board_selection:{role:'routed',current:versions[1].file,versions,by_stage:{P4:null,P6:'layout',P8:'routed'}}};
+  const render=new Script(source+'\nboardVersions').runInNewContext({
+    el(tag,text,parent){const node=new Element(tag);node.textContent=text;parent.append(node);return node;}
+  });
+  const panel=new Element('root');
+  render(panel,data,'A','P6');
+  assert.match(panel.textContent,/当前 · 布局板/);
+  assert.doesNotMatch(panel.textContent,/当前 · 布线板/);
+  const empty=new Element('root');
+  render(empty,data,'A','P4');
+  assert.doesNotMatch(empty.textContent,/当前 ·/);
+  assert.match(empty.textContent,/手动选择板文件/);
+});
+
 test('工程版本保留手动入口，已核对的板必须再次核实文件与快照',async()=>{
   const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
   const source=app.slice(app.indexOf('function boardVersions('),app.indexOf('function showDeliverables('));

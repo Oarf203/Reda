@@ -155,12 +155,14 @@ function boardVersions(panel,data,project,stage){
   const info=data.board_selection||{},roles={schematic:'原理图同步板',layout:'布局板',routed:'布线板'};
   const pinned=new Set();
   const current=()=>panel.isConnected&&project===selectedProject&&stage===selectedStage;
-  if(info.reason)el('p',info.reason,panel);
+  const roleHere=stage&&info.by_stage?info.by_stage[stage]:info.role;
+  const reason=info.reason||(!roleHere&&info.versions?.length?'本工序还没有匹配的板文件，请手动选择。':'');
+  if(reason)el('p',reason,panel);
   for(const entry of info.versions||[]){
     if(entry.manifest)pinned.add(entry.manifest);
     const item=el('section','',panel);item.className='proof-board';
     const role=roles[entry.role]||'板文件';
-    const name=(info.current===entry.file&&info.role===entry.role?'当前 · ':'')+role;
+    const name=(roleHere===entry.role?'当前 · ':'')+role;
     const open=el('button',name,item);
     open.title='打开同版工程视图';
     el('small',entry.sha256.slice(0,12),item);
@@ -188,7 +190,7 @@ function boardVersions(panel,data,project,stage){
     if(!pinned.size&&others.length<=3)more.open=true;
     for(const file of others)el('p',file,more);
   }
-  if(info.reason||others.length)el('button','手动选择板文件',panel).onclick=()=>{
+  if(reason||others.length)el('button','手动选择板文件',panel).onclick=()=>{
     if(current())openProjectView();
   };
 }

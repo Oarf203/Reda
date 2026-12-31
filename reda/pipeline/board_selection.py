@@ -8,6 +8,8 @@ from reda.core.paths import linked
 from . import board_evidence, evidence
 
 _REPORTS = {'P7':'routing.md','P8':'pcb-drc.json','P10':'fab-manifest.json'}
+_ROLES = {'P4':('schematic',),'P5':('schematic',),'P6':('layout','schematic'),
+          'P7':('routed','layout'),'project':('routed','layout','schematic')}
 
 
 def _text(project,row,name):
@@ -99,10 +101,12 @@ def resolve(project,files,*,states=None,stage='project'):
         return blocked('stale','当前板的工序记录或文件已变化，请重新核对版本。')
     # A routable board is not the synchronized schematic baseline. Downstream
     # checks must never inspect a fallback blank PCB as if it had been routed.
-    roles = {'P4':('schematic',),'P5':('schematic',),'P6':('layout','schematic'),
-             'P7':('routed','layout'),'project':('routed','layout','schematic')}.get(stage,('routed',))
-    selected = next((versions[role] for role in roles if role in versions),None)
+    def role_for(key):
+        return next((role for role in _ROLES.get(key,('routed',)) if role in versions),None)
+    selected = versions.get(role_for(stage))
     result = dict(versions=list(versions.values()))
+    if versions and stage=='project':
+        result['by_stage'] = {key:role_for(key) for key in by_id}
     if selected:
         result.update(status='verified',current=selected['file'],role=selected['role'],
                       revision=policy_digest([selected,revisions]))

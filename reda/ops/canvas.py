@@ -26,12 +26,12 @@ def _page(project, page):
     return positions, lines
 
 
-def drawing(project, board_file='', snapshot='', document=''):
+def drawing(project, board_file='', snapshot='', document='', *, stage='project'):
     index = workspace.EngineeringSnapshot(project)
     files = index.board_files()
     if not files and not board_file:
         return dict(files=[],documents=[],parts=[],lines=[],pads=[],native=False)
-    selection = {} if board_file else index.selection('project')
+    selection = {} if board_file else index.selection(stage)
     key = board_file or selection.get('current')
     if not key:
         if selection.get('status')=='single':
@@ -108,6 +108,6 @@ def handle(project, actor, action, args):
         if action=='canvas_view':
             if set(args)-{'board_file','snapshot','document'}:
                 raise ValueError('未知工程视图参数')
-            return drawing(project,**args)
+            return drawing(project,stage=actor,**args)
         from reda.ops import canvas_bridge
         return canvas_bridge.run(project,actor,epoch,action,args)

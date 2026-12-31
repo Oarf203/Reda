@@ -46,6 +46,7 @@ class BoardSelection(unittest.TestCase):
         snap = workspace.EngineeringSnapshot(e.root)
         self.assertIn('current',snap.selection('P6'))
         self.assertNotIn('current',snap.selection('P8'))
+        self.assertNotIn('board',canvas.handle(e.root,'P8','canvas_view',{}))
         view = stage_tools.execute(e.root,'P8','board_query',dict(query='R1'),snapshot=snap,pages=Pages())
         self.assertIn('select',view)
         self.assertFalse(snap.boards)
@@ -80,6 +81,14 @@ class BoardSelection(unittest.TestCase):
 
     def test_unreviewed_and_forged_outputs_never_select_one_of_equal_boards(self):
         self.assertEqual(self.selection()['status'],'manual')
+        # A file name by itself is not evidence that the second drawing supersedes the first.
+        name = 'G-0123456789abcdef'
+        hint = self.p/'engineering'/name/'pcb'/'PCB1.epcb2'
+        hint.parent.mkdir(parents=True)
+        hint.write_bytes(self.other.read_bytes())
+        store(self.p/'native-schematic.json',dict(name=name))
+        self.assertNotIn('board',canvas.drawing(self.p))
+        hint.unlink()
         self.assertNotIn('board',canvas.drawing(self.p))
         self.assertEqual(len(workspace.index(self.p)['boards']),2)
         state = self.p/'.pipeline/P7.json'
@@ -161,6 +170,12 @@ class BoardSelection(unittest.TestCase):
         info = self.selection()
         self.assertEqual(info['current'],self.key)
         self.assertEqual({v['role'] for v in info['versions']},{'routed','layout'})
+        self.assertEqual(canvas.handle(self.p,'P6','canvas_view',{})['board']['file'],self.old)
+        self.assertEqual(canvas.handle(self.p,'P8','canvas_view',{})['board']['file'],self.key)
+        self.assertNotIn('board',canvas.handle(self.p,'P4','canvas_view',{}))
+        self.assertEqual(info['by_stage']['P6'],'layout')
+        self.assertEqual(info['by_stage']['P8'],'routed')
+        self.assertIsNone(info['by_stage']['P4'])
         snap = workspace.EngineeringSnapshot(self.p)
         result = stage_tools.execute(self.p,'P6','board_query',dict(query='J0'),snapshot=snap,pages=Pages())
         self.assertEqual(result['boards'][0]['file'],self.old)
