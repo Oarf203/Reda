@@ -1,5 +1,7 @@
 # Reda 版本回顾
 
+[当前版本与实现](versions/README.md) · [近期仓库整理](versions/AM-ORGANIZATION.md) · [历史编号](CHANGES.md#历史对照表)
+
 [当前版本与下载](../README.md#windows-单文件版) · [按编号查改动](CHANGES.md) · [版本规则](VERSIONING.md)
 
 下文按各版本交付时的状态记录。部分版本仅发布了源码或本机构建，旧版便携程序已下架。历史版本的实测范围、问题与硬件限制以对应专题记录为准。

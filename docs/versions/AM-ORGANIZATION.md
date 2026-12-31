@@ -9,7 +9,7 @@
 | AJ | [v1.10.0](https://github.com/Oarf203/Reda/releases/tag/v1.10.0) 发布后，主线又在 [6e5b6e4](https://github.com/Oarf203/Reda/commit/6e5b6e4) 补上逐文件索引。这是本轮合并起点。 |
 | AK | 11 个提交截至 [7f0abd8](https://github.com/Oarf203/Reda/commit/7f0abd8)，加入长对话分页和工程交付追溯。 |
 | AL | 接续 AK 的 10 个提交截至 [07654f6](https://github.com/Oarf203/Reda/commit/07654f6)，加入紧凑布局、硬件学堂和回图核对。 |
-| AM | 在 AL 上整理仓库，原提交顺序和历史标签保留。源码字段维持 v1.12.0。Windows 下载和带校验表的 AJ 审查包保持 v1.10.0。 |
+| AM | 在 AL 上完成[目录迁移提交 ee74973](https://github.com/Oarf203/Reda/commit/ee74973b3c6ffa6684ae7512576d443f43c93b2b)，原提交顺序和历史标签保留。源码字段维持 v1.12.0。Windows 下载和带校验表的 AJ 审查包保持 v1.10.0。 |
 
 [早期 PR 1](https://github.com/Oarf203/Reda/pull/1) 与 [PR 2](https://github.com/Oarf203/Reda/pull/2) 的旧分支提交号与合入后的提交号不同。逐项比对 Git 树后，两对内容各自一致。后续 [PR 3](https://github.com/Oarf203/Reda/pull/3) 和 [PR 4](https://github.com/Oarf203/Reda/pull/4) 已在主线历史中。
 
@@ -21,7 +21,12 @@
 - [界面](../../ui/README.md)按功能移动 42 个文件，保留两个页面入口及原脚本执行顺序。测试按 [9 个 Python 功能域、前端和桌面](../../tests/README.md)分开。
 - 18 个专题验收程序和配套文件集中到 [scripts/acceptance](../../scripts/acceptance/)。与基准套件摘要关联的用例和脚本保留原名与原路径。
 - [R3 制造附件](../../projects/BREATH-555-R3/fab/)与原文档目录中的 BOM、Gerber、贴片坐标表逐字节一致。原件保留在工程内，测试改从工程取数。独立示例和带版次的工程内相同的输入保留各自副本。
-- [路径表](AM-paths.csv)记录本轮 345 次移动与 3 份内容合并。定位旧提交时可先按旧文件名找现路径，再用 `git log --follow -- 现路径` 追查。此表是 AM 整理时的快照。
+- [路径表](AM-paths.csv)记录本轮 345 次移动与 3 份内容合并。定位旧提交时可先按旧文件名找现路径，再用 `git log --follow -- 现路径` 追查。此表是 AM 整理时的快照。下列命令可直接查看这次迁移及单个文件的历史。
+
+```powershell
+git show --stat --find-renames ee74973
+git log --follow --oneline -- docs/versions/AA-SOLVER.md
+```
 
 本机 `dist/`、`tmp/`、`refs/`、`tools/`、虚拟环境、开发缓存、模型设置与项目的 `.pipeline/` 不属于公开仓库，位置见[本地数据](../FILES.md#本地数据位置)。
 

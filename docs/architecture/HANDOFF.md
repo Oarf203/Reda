@@ -2,6 +2,9 @@
 
 ## 当前交接 · v1.12.0 源码
 
+- 先查[版本索引](../versions/README.md)和[路径迁移表](../versions/AM-paths.csv)。按[测试目录](../../tests/README.md)复验，旧测试短名仍可传给隔离入口。
+- 调整文件后先把相关路径加入 Git 索引，再从根目录运行 `python -B -X utf8 scripts/check_repository.py`。已归档的工程与上游文件须按各自清单核对。
+
 - [AL 工作台与硬件学堂](../versions/AL-LEARNING.md)涵盖 15 课、工序推荐、器件认网、候选交付入口和本机错题记录。用浏览器直接打开本地 [ui/learn.html](../../ui/learn.html) 即可检查课程。完整工程入口需启动开发版。
 - 执行 `node --test tests/ui/test-learning.mjs tests/ui/test-chat.mjs` 检查课程、公式、进度、焊盘筛选和交付入口。桌面回归见[架构说明](ARCHITECTURE.md#本地验证)。课程键与题目顺序关联已存进度，调整题序时需要同步考虑旧进度。
 - 使用测试工作区时分别设置 `REDA_CONFIG_HOME`、`REDA_PROJECTS` 和 `WEBVIEW2_USER_DATA_FOLDER`。项目迁移后交付索引按目录变化，需重新核对原记录。学习演示不需要真实模型或原生绘图。

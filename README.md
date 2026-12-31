@@ -1,8 +1,15 @@
 # Reda（许愿机）· 嘉立创 EDA 硬件开发 Agent
 
-**源码版 v1.12.0（AL）** · [Windows 下载](#windows-单文件版) · [离线案例](#先跑一个离线案例) · [源码启动](#启动桌面开发版) · [文档导航](docs/README.md) · [版本记录](#近期更新)
+**源码版 v1.12.0（AL）** · [Windows v1.10.0 下载](#windows-单文件版) · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [文档导航](docs/README.md)
 
 Reda 是一款面向硬件开发者的 Windows 桌面工作台。默认的 13 道工序串起调研、需求、选型、原理图、PCB 和首件复核。你可以在同一窗口查看图纸、追踪设计变更，并检查每份报告对应的工程版本。
+
+| 想做什么 | 从这里开始 |
+|---|---|
+| 体验软件 | [工作台操作](docs/guides/WORKBENCH.md) · [离线学硬件](docs/versions/AL-LEARNING.md) · [查看图纸](docs/guides/ENGINEERING-VIEW.md) |
+| 复核样板 | [三个硬件项目](projects/README.md) · [最小测试输入](examples/README.md) · [工序与文件对照](steps/README.md) |
+| 阅读源码 | [引擎](reda/README.md) · [界面](ui/README.md) · [测试分组](tests/README.md) · [逐文件说明](docs/FILES.md) |
+| 追溯变化 | [版本与验收](docs/versions/README.md) · [改动编号](docs/CHANGES.md) · [旧路径对照](docs/versions/AM-paths.csv) |
 
 **源码版可以边看图边学硬件。** 从「学习」进入[硬件学堂](docs/versions/AL-LEARNING.md)，在工程视图选中器件后点「学一学」，或从候选 PCB 的[交付核对](docs/versions/AK-TRACE.md)读懂 DRC 与 CAM。下方 v1.10.0 Windows 下载不含这些源码版入口。
 
@@ -102,19 +109,21 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 用 `cargo build --locked --release --manifest-path shell/Cargo.toml` 可生成 `shell/target/release/reda-shell.exe`。开发版依赖源码和本机 Python，默认读取仓库下的 `projects/`。两个版本均可用 `REDA_PROJECTS` 指定项目目录，用 `REDA_CONFIG_HOME` 隔离配置。项目快照需要 Git，本地图解需要 Node.js。
 
-### 源码目录
+## 源码目录
 
 | 目录 | 主要内容 |
 |---|---|
-| [reda/](reda/) · [steps/](steps/) | Python 引擎、代理、EDA 工具和工序模板。 |
-| [ui/](ui/) · [shell/](shell/) | 工作台前端和 Rust / Tauri 桌面程序。 |
-| [examples/](examples/) · [projects/](projects/README.md) | 小型离线输入与可独立核验的完整样板工程。 |
-| [scripts/](scripts/) · [tests/](tests/) | 构建、离线回放、版本检查和回归测试。 |
+| [reda/](reda/README.md) · [steps/](steps/README.md) | Python 引擎、代理、EDA 工具和工序模板。 |
+| [ui/](ui/README.md) · [shell/](shell/) | 工作台前端和 Rust / Tauri 桌面程序。 |
+| [examples/](examples/README.md) · [projects/](projects/README.md) | 小型离线输入与可独立核验的完整样板工程。 |
+| [scripts/](scripts/README.md) · [tests/](tests/README.md) | 构建、离线回放、版本检查和回归测试。 |
 | [docs/](docs/README.md) · [third_party/](third_party/archify/README.md) | 使用与设计文档、第三方组件及许可说明。 |
 
 本地 `dist/` 放发布附件，`tmp/` 放临时工作文件。两者都不进入 Git。详见[本地数据位置](docs/FILES.md#本地数据位置)和[构建与清理说明](docs/VERSIONING.md#打包与清理)。
 
 ## 近期更新
+
+主线已依次纳入 AK、AL 的 21 个提交。[维护记录](docs/versions/AM-ORGANIZATION.md)说明合并边界和目录调整。按[版本索引](docs/versions/README.md)可以从具体功能找到实现、回归和当时的源码快照。
 
 - **v1.12.0 源码版** 精简工序头和对话工具栏，加入[硬件学堂](docs/versions/AL-LEARNING.md)。15 节课覆盖 13 个内置工序，包含 10 个交互实验、5 组案例、30 个术语和 30 道练习。
 - **v1.11.0 源码版** 加入[来路侧栏、交付卡与本段目录](docs/versions/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
@@ -128,9 +137,10 @@ cargo run --locked --manifest-path shell/Cargo.toml
 从仓库根目录运行。离线评测使用脚本化模型与本地工具，真实供应商、原生编辑器和实物性能需分别验证。
 
 ```powershell
+python -B -X utf8 scripts/check_repository.py
 python -B -X utf8 scripts/release_version.py --check
 python -B -X utf8 scripts/check_architecture.py
-node --test tests/ui/test-learning.mjs tests/ui/test-chat.mjs
+python -B -X utf8 scripts/isolated_regression.py --ui
 python -B -X utf8 -m scripts.agent_eval
 python -B -X utf8 -m scripts.agent_eval --skills
 python -B -X utf8 scripts/isolated_regression.py --all

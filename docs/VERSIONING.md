@@ -44,7 +44,7 @@ python -B scripts/release_version.py --check
 python -B scripts/release_version.py --preview AZ
 ```
 
-当前源码为 AL，对应 v1.12.0。[Windows 单文件版](../README.md#windows-单文件版)仍为 AJ，对应 v1.10.0。AL 修订使用 `AL.1`，进入下一专题使用 `AM`。
+当前源码为 AL，对应 v1.12.0。[AM 目录整理](versions/AM-ORGANIZATION.md)登记为仓库维护工作，沿用 AL 源码版本。[Windows 单文件版](../README.md#windows-单文件版)仍为 AJ，对应 v1.10.0。AL 产品修订使用 `AL.1`。确定 AM 产品里程碑后再换版。
 
 ```powershell
 python -B scripts/release_version.py --set AL

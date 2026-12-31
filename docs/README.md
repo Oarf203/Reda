@@ -2,6 +2,19 @@
 
 [返回首页](../README.md) · [Windows 下载](../README.md#windows-单文件版) · [工程样板](../projects/README.md) · [源码索引](FILES.md)
 
+## 按用途选目录
+
+| 目录 | 查什么 |
+|---|---|
+| [guides](guides/) | 工作台、代理、技能和工程视图的操作 |
+| [engineering](engineering/) · [methods](methods/) | 参考检索、手册、电路、PCB 和设计方法 |
+| [architecture](architecture/) · [decisions](decisions/) | 实现边界、依赖、交接和技术选型 |
+| [versions](versions/README.md) | 版本、专题、提交、回归与发布附件，也能按[旧文件名](versions/AM-paths.csv)查现位置 |
+| [proofs](proofs/) · [refs](refs/) | 验证证据和截图、背景资料与实验笔记 |
+| [archive](archive/) | 早期计划、提案、参赛资料。当前能力请查对应版本的验收范围 |
+
+[MP4 原始工程](AI-MP4-FM.md)、[逆变器](INVERTER.md)和 [Archify](ARCHIFY.md) 的入口保留在文档顶层，方便从工程快照与组件说明直接跳转。
+
 ## 开始使用
 
 | 想做什么 | 建议入口 |

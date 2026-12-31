@@ -23,7 +23,7 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 | J-06 硬件工程 | `hardware_ir/document.py`、`layout.py`、`facts.py`、`edit.py` | 区分未知、失败和快照过期。候选发布前后检查源工程与回读结果 |
 | J-07 外部工具 | `integrations/` | 立创会话先验证副本路径。FreeCAD 只交换版本绑定的毫米制数据。ngspice 使用模板。项目版本走独立 Git 索引 |
 | J-08 存储 | `core/database.py`、`model/thread_store.py`、`model/job_inputs.py` | 连接不跨项目复用。旧表由各业务模块初始化。事务异常回滚，关闭连接。后台输入绑定当前任务 |
-| J-09 工作台 | `ui/state.js`、`providers.js`、`chat.js`、`tool-progress.js`、`timeline.js`、`drawing-surface.js`、`decisions.js`、`understanding.js`、`gateway.js` | 保留脚本加载顺序和现有工作台入口。多项目并行时仅更新对应运行实例 |
+| J-09 工作台 | [状态](../../ui/state.js)、[工作区](../../ui/workspace/)、[对话](../../ui/chat/)、[工程视图](../../ui/engineering/)、[学堂](../../ui/learning/) | 保留脚本加载顺序和现有工作台入口。多项目并行时仅更新对应运行实例 |
 | AC-01–17 工作流 | `model/activation.py`、`assertions.py`、`continuations.py`、`project_security.py`、`scheduler.py`、`pipeline/shared_drafts.py`、`references/hub.py`、`part_evidence.py`、`schematic/draft.py` | 工具菜单和草稿不授予权限；续跑只覆盖执行前被拦下的单条调用；共享草稿不冒充签核；L0/L1 草图不是原生工程或验收证据 |
 | J-10 性能和回归 | `scripts/check_architecture.py`、`tests/maintenance/test_structure.py`、`tests/ui/test-ui-state.mjs` | 最多缓存 256 组技能元数据分词，不缓存问题、授权、启用状态或验证结论。符号排序先建立位号索引 |
 
@@ -46,8 +46,8 @@ Reda 继续使用 Python 模块化单体和 Tauri 桌面壳。旧的模型、工
 ```powershell
 python -B -X utf8 scripts/check_architecture.py
 python -B -X utf8 scripts/isolated_regression.py test_structure
-node tests/ui/test-ui-state.mjs
-node --test tests/ui/test-learning.mjs tests/ui/test-chat.mjs
+python -B -X utf8 scripts/check_repository.py
+python -B -X utf8 scripts/isolated_regression.py --ui
 python -B -X utf8 -m scripts.agent_eval
 python -B -X utf8 -m scripts.agent_eval --skills
 python -B -X utf8 scripts/isolated_regression.py --all
