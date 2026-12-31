@@ -205,6 +205,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 snapshot_task.pin_record(key,version)
             for target,(versions,pending) in continuation.get('dependencies',{}).items():
                 snapshot_task.dependencies.setdefault(target,(versions,pending))
+            for target,version in continuation.get('board_selections',{}).items():
+                snapshot_task.pin_selection(target,version)
             if continuation['boards'] is not None:
                 if sorted(snapshot_task.board_files())!=continuation['boards']:
                     raise ValueError('续跑板文件清单已变化')

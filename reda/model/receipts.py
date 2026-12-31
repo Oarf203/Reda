@@ -513,11 +513,11 @@ def record_step(project, stage, snapshot, updates, receipts, name, args, outcome
     status = 'completed'
     if isinstance(receipt,dict):
         status = 'error' if 'error' in receipt else receipt.get('status',receipt.get('state',status))
-    if name=='board_query' and status=='completed' and args.get('query','').strip():
-        boards = receipt['boards']
+    if name=='board_query' and status=='completed' and (args.get('query','').strip() or receipt.get('selection')):
+        boards = receipt.get('boards',[])
         if receipt.get('select'):
             status = 'select_board'
-        elif not receipt.get('page'):
+        elif args.get('query','').strip() and not receipt.get('page'):
             if boards and boards[0].get('topology_status'):
                 status = boards[0]['topology_status']
             elif not boards or not (boards[0]['link_count'] or boards[0]['match_count'] or boards[0]['placements']):

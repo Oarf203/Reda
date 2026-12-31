@@ -126,6 +126,7 @@ def timeline(project, scope='project'):
 
 
 def doctor(project):
+    from reda.core.paths import engineering_files
     from reda.model.profiles import has_credential
     active = ''
     try:
@@ -144,8 +145,7 @@ def doctor(project):
             '默认模型':model, '模型凭据':'已设置' if has_credential(active, profile) else '未设置',
             '离线样例':'缺少 ' + '、'.join(missing) if missing else '齐全',
             '项目工序':len(stages.catalog.ids(project)),
-            '工程清单':sorted(p.relative_to(project).as_posix() for p in project.rglob('*.eprj3')
-                          if not {'.pipeline','.git'}.intersection(p.parts) and p.is_file()),
+            '工程清单':sorted(p.relative_to(project).as_posix() for p in engineering_files(project,'.eprj3')),
             '运行状态':'已停止' if security.control()[1] else '可运行'}
 
 

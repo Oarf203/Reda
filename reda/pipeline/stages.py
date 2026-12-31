@@ -272,7 +272,7 @@ def _run(project, stage, cards=None):
             state['artifacts'].update(_generated_sources(project,state['artifacts']['schematic.net']))
         result = proof if native and stage=='P4' else evaluate(card['rule'], paths)
         attached = {}
-        if stage in ('P7','P8','P10') and result['status']=='pass':
+        if stage in ('P6','P7','P8','P10') and result['status']=='pass':
             from reda.pipeline import board_evidence
             prior = {'P8':'P7','P10':'P8'}.get(stage)
             parent = next((p for p in parents if p['id']==prior),None)

@@ -1,9 +1,8 @@
 """Read projections for the desktop project tree and its decision journal."""
 import json
 import os
-from pathlib import Path
 
-from reda.core.paths import linked
+from reda.core.paths import engineering_files, linked
 from reda.pipeline import stages
 
 
@@ -45,13 +44,7 @@ def decision_page(project, cursor):
 
 
 def native_projects(project):
-    files = []
-    for root, folders, names in os.walk(project):
-        parent = Path(root)
-        folders[:] = [f for f in folders if f.lower() not in ('.pipeline','native-attempts') and not linked(parent/f)]
-        files.extend(str((parent/f).relative_to(project)) for f in names
-                     if f.lower().endswith('.eprj3') and not linked(parent/f))
-    return sorted(files)
+    return sorted(str(p.relative_to(project)) for p in engineering_files(project,'.eprj3'))
 
 
 def overview(directory, *, known_revision=''):
@@ -82,8 +75,12 @@ def overview(directory, *, known_revision=''):
                 next((k for k in state.get('artifacts',{}) if k.endswith('/parts.csv')),'parts.csv'),'reviews/P5.json']
             state['rule'] = dict(state['rule'], files=files)
     revision = policy_digest(states)
+    from reda.pipeline.board_selection import resolve
+    files = [p.relative_to(directory) for p in engineering_files(directory)]
+    boards = [p.as_posix() for p in files if p.suffix.lower()=='.epcb2']
     result = dict(stage_revision=revision,deliverables=deliverable_index(directory,states=states),
-                  files=native_projects(directory))
+                  files=sorted(str(p) for p in files if p.suffix.lower()=='.eprj3'),
+                  board_selection=resolve(directory,boards,states=states))
     if revision != known_revision:
         result['stages'] = states
     return result

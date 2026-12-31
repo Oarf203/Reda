@@ -1,8 +1,9 @@
-"""Optional same-board evidence for routing, native DRC and fabrication reviews."""
+"""Optional same-board evidence for placement, routing, native DRC and fabrication reviews."""
 import re
 from pathlib import PurePosixPath
 
 from reda.core.jsonio import mapping, parse_json
+from reda.core.paths import internal_engineering_name
 from reda.pipeline.evidence import _digest
 
 ROUTING = '<!-- reda-board '
@@ -10,6 +11,10 @@ FAB = 'reda-fab-v1'
 
 
 def _source(text, stage, bound):
+    if stage == 'P6':
+        data = mapping(parse_json(text),'布局记录')
+        if 'board_file' in data or 'pcb_sha256' in data:
+            return data
     if stage == 'P7':
         if '<!-- reda-board' not in text:
             return
@@ -38,6 +43,8 @@ def _attachment(project, name, expected, *, board=False):
         raise ValueError('需要规范的项目相对文件名')
     path = PurePosixPath(name)
     if board:
+        if any(internal_engineering_name(p) for p in path.parts):
+            raise ValueError('内部或试绘副本不能登记为工程板')
         if path.suffix.lower() != '.epcb2':
             raise ValueError('板文件需要 .epcb2 后缀')
     elif len(path.parts) < 2 or path.parts[0] != 'fab':

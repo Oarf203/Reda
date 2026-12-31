@@ -163,8 +163,8 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         from reda.ops import workspace
         if name=='board_query':
             if snapshot is not None:
-                return snapshot.query(**args,full=True)
-            return workspace.index(project, **args)
+                return snapshot.query(**args,full=True,stage=stage)
+            return workspace.index(project, **args,stage=stage)
         return workspace.move(project,args,snapshot=snapshot)
     if name in ('find_device','record_intent','prepare_design','draw_draft','draw_native','audit_native'):
         from reda.schematic.tools import execute as native_execute

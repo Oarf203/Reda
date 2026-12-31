@@ -72,7 +72,7 @@ const openProjectView=(()=>{
   function controls() {
     progress.disabled=!!connection||pending||closing;
     if(connection)stopWatching();
-    board.disabled=pending||!!connection||!model?.board;
+    board.disabled=pending||!!connection||!model?.files?.length;
     connect.disabled=pending||(!connection&&(!model?.native||stale));
     connect.textContent=connection?'断开立创':'连接立创 EDA';
     connect.dataset.linked=String(!!connection);
@@ -206,6 +206,7 @@ const openProjectView=(()=>{
     selection=selected;
     if (changed) {
       board.replaceChildren();
+      if(!data.board&&data.files.length)board.add(new Option('请手动选择板文件',''));
       for (const file of data.files) {
         const short=file.split('/').at(-1);
         const label=data.files.length===1?short:file;
@@ -215,7 +216,7 @@ const openProjectView=(()=>{
       }
       board.title=data.board?.file||'';
       if (data.board) board.value=data.board.file;
-      $('#dv-empty').hidden=!!data.board;
+      $('#dv-empty').hidden=!!data.files.length;
       const tabs=$('#dv-docs');tabs.replaceChildren();
       for (const doc of data.documents) {
         const button=el('button',doc.kind==='pcb'?'PCB':`原理图 · ${doc.title}`,tabs);
@@ -231,7 +232,7 @@ const openProjectView=(()=>{
       if (selection.length) $('#dv-panel').scrollTop=0;
     }
     const warnings=data.board?.warnings||[];
-    notify(!data.board?'未导入板文件':image?`原生画布 · 选中 ${selected.length} 个器件 · ${new Date().toLocaleTimeString()}`:
+    notify(!data.board?(data.board_selection?.reason||'未导入板文件'):image?`原生画布 · 选中 ${selected.length} 个器件 · ${new Date().toLocaleTimeString()}`:
       warnings[0]||(data.truncated?'仅显示前 30000 段线':`${data.parts.length} 个器件 · ${data.lines.length} 段线`));
   }
   const load=(board_file='',snapshot='',document='')=>call('view',{board_file,snapshot,document});

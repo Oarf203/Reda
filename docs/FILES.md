@@ -350,6 +350,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/model/tool_registry.py`](../reda/model/tool_registry.py) | 统一文本和原生工具的参数、代理范围、只读批次、外发范围及权限过滤。 |
 | [`reda/pipeline/catalog.py`](../reda/pipeline/catalog.py) | 固定存储键与可变显示编号、插入及归档顺序。 |
 | [`reda/pipeline/board_evidence.py`](../reda/pipeline/board_evidence.py) | AI-13～17 核对布线、DRC 和制造资料中的同版 PCB、制造附件、配置与独立引脚意图。 |
+| [`reda/pipeline/board_selection.py`](../reda/pipeline/board_selection.py) | 按已核对的工序、绑定路径与文件摘要区分原理图同步板、布局板和布线板。 |
 | [`reda/pipeline/evidence.py`](../reda/pipeline/evidence.py) | 复核工序依赖、文件摘要、原生 BOM 来源与未实测标记，不改写项目状态。 |
 | [`reda/pipeline/human_review.py`](../reda/pipeline/human_review.py) | 桌面预览及签认，绑定正文、旧版签认、原生工程、上游、共享输入及附件。 |
 | [`reda/pipeline/dashboard.py`](../reda/pipeline/dashboard.py) | 旧版桌面命令兼容入口。 |
@@ -846,6 +847,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/workflow/test_ah5_cycles.py`](../tests/workflow/test_ah5_cycles.py) | AH-42 新引用环拦截、历史环人工处理和事务回滚测试。 |
 | [`tests/workflow/test_ah8_research.py`](../tests/workflow/test_ah8_research.py) | P1 报告交接、权限与分页、P2 问答及两份文档联合签认。 |
 | [`tests/workflow/test_ai_board_evidence.py`](../tests/workflow/test_ai_board_evidence.py) | PCB 与制造附件变更、清单路径、旧版文档和过期签认。 |
+| [`tests/workflow/test_am_board_selection.py`](../tests/workflow/test_am_board_selection.py) | 核对临时副本隔离、同版查板、过期证据、权限和手动选板。 |
 | [`tests/workflow/test_ai_first_article.py`](../tests/workflow/test_ai_first_article.py) | 首件演练禁签、旧通过失效、独立两脚样例的全部工序和补件复核。 |
 | [`tests/workflow/test_ak_delivery.py`](../tests/workflow/test_ak_delivery.py) | 验证长路径候选、回放去重和同版预览，覆盖板文件、源工程、约束、报告或发布索引异常时的失效处理。 |
 | [`tests/workflow/test_delivery.py`](../tests/workflow/test_delivery.py) | 交付草案、证据有效期、实测记录、导出复查与防覆盖。 |

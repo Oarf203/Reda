@@ -23,3 +23,27 @@ def relative(path):
 
 def linked(path):
     return path.is_symlink() or bool(getattr(path.lstat(),'st_file_attributes',0) & 0x400)
+
+
+_INTERNAL = {'.pipeline','.git','.local','.reda','native-attempts'}
+
+
+def internal_engineering_name(name):
+    return name.casefold() in _INTERNAL
+
+
+def engineering_files(project,suffixes=('.eprj3','.epcb2')):
+    """The same visible tree for desktop, diagnostics, and read-only PCB indexes."""
+    def ordinary(path):
+        try:
+            return not linked(path)
+        except OSError:
+            return False
+
+    files = []
+    for root,folders,names in os.walk(project):
+        directory = Path(root)
+        folders[:] = [f for f in folders if not internal_engineering_name(f) and ordinary(directory/f)]
+        files.extend(directory/f for f in names if f.casefold().endswith(suffixes)
+                     and ordinary(directory/f) and (directory/f).is_file())
+    return sorted(files)

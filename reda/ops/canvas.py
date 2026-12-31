@@ -31,17 +31,14 @@ def drawing(project, board_file='', snapshot='', document=''):
     files = index.board_files()
     if not files and not board_file:
         return dict(files=[],documents=[],parts=[],lines=[],pads=[],native=False)
-    marker=project/'native-schematic.json'
-    if not board_file and marker.is_file() and marker.resolve()==marker and marker.stat().st_size<=1024**2:
-        from reda.core.jsonio import load_json
-        import re
-        record=load_json(marker)
-        name=record.get('name') if isinstance(record,dict) else None
-        if isinstance(name,str) and re.fullmatch(r'G-[0-9a-f]{16}',name):
-            current=f'engineering/{name}/pcb/PCB1.epcb2'
-            if current in files:
-                board_file=current
-    key = board_file or next((k for k in files if k.startswith('engineering/')),files[0])
+    selection = {} if board_file else index.selection('project')
+    key = board_file or selection.get('current')
+    if not key:
+        if selection.get('status')=='single':
+            key = files[0]
+        else:
+            return dict(files=files,documents=[],parts=[],lines=[],pads=[],native=False,
+                        board_selection=selection,authorized=False)
     info,board,pages,links = index.drawing(key)
     if snapshot and snapshot!=info['snapshot']:
         raise workspace.SnapshotChanged()
@@ -85,7 +82,7 @@ def drawing(project, board_file='', snapshot='', document=''):
     index.validate()
     native = bool(info['manifest'] and Path(info['manifest']).parts[0] in ('engineering','candidates')
                   and all(ids) and driver.cli_path())
-    return dict(files=files,board=info,documents=documents,document=active,parts=parts,pads=board['pads'],
+    return dict(files=files,board=info,board_selection=selection,documents=documents,document=active,parts=parts,pads=board['pads'],
                 lines=lines[:30000],truncated=len(lines)>30000,native=native,authorized=False)
 
 

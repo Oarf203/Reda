@@ -236,8 +236,14 @@ def board_receipt(result,issue=None):
     boards = result['boards']
     if not boards:
         return result
-    row,fields = _overview(boards)
-    compact = row if len(boards)>1 else dict(boards=[row])
+    if result.get('select'):
+        row = dict(board_count=len(boards),select=result['select'])
+        fields = dict(boards=boards)
+    else:
+        row,fields = _overview(boards)
+    compact = row if len(boards)>1 or result.get('select') else dict(boards=[row])
+    if result.get('selection'):
+        compact['selection'] = result['selection']
     row.setdefault('truncated',False)
     # Try without cursor overhead first, stopping at the page boundary even on large boards.
     row.update(fields)

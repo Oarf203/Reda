@@ -102,6 +102,7 @@ def save(project, stage, paused, snapshot, route, payload, history, segment, las
                       model_digest=model_digest,inputs=inputs,
                       sources=snapshot.sources,record_heads=snapshot.record_heads,dependencies=snapshot.dependencies,
                       boards=sorted(snapshot.files) if snapshot.all_boards else None,
+                      board_selections=snapshot.selections,
                       payload={k:payload[k] for k in ('question','provider','once','drawing') if k in payload},
                       segment=segment,last=last,history=history,frame=frame,job=job_id,dispatch=dispatch_id,**extra),
                       ensure_ascii=False,allow_nan=False)
@@ -242,6 +243,8 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
             snapshot.pin_record(key,version)
         for file,digest in state['sources'].items():
             snapshot.pin_input(file,digest)
+        for target,version in state.get('board_selections',{}).items():
+            snapshot.pin_selection(target,version)
         if state['boards'] is not None:
             if sorted(snapshot.board_files())!=state['boards']:
                 raise ValueError('板文件清单已变化，请重新核对')

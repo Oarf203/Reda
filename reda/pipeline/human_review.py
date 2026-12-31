@@ -41,7 +41,7 @@ def _reviewable(project, stage):
     raw,text = read_review_body(project,name)
     if sample_on_hold(name,raw):
         raise ValueError(SAMPLE_HOLD)
-    if stage in ('P7','P10'):
+    if stage in ('P6','P7','P10'):
         from reda.pipeline import board_evidence
         parent = stages.read_stage(project,'P8') if stage=='P10' and 'P8' in stages.catalog.ids(project) else None
         details, attached = board_evidence.verify(project,stage,text,parent)

@@ -182,9 +182,8 @@ class SnapshotChanged(ValueError):
 
 
 def _board_files(project):
-    return {f.relative_to(project).as_posix():f for f in sorted(project.rglob('*.epcb2'))
-            if f.relative_to(project).parts[0]!='native-attempts'
-            and not any(p.casefold() in ('.pipeline','.git') for p in f.relative_to(project).parts)}
+    from reda.core.paths import engineering_files
+    return {f.relative_to(project).as_posix():f for f in engineering_files(project,'.epcb2')}
 
 
 class EngineeringSnapshot:
@@ -198,6 +197,7 @@ class EngineeringSnapshot:
         self.sources = {}
         self.dependencies = {}
         self.record_heads = {}
+        self.selections = {}
         self.stale = False
         self.shared_issue = None
 
@@ -248,6 +248,21 @@ class EngineeringSnapshot:
             self.files = _board_files(_root(self.project))
         return list(self.files)
 
+    def pin_selection(self,stage,revision):
+        if self.selections.setdefault(stage,revision)!=revision:
+            self.stale = True
+
+    def selection(self,stage):
+        from reda.pipeline.board_selection import resolve
+        files = self.board_files()
+        if security.denied_actions(self.project,stage,{'read'},include_approval=True):
+            return dict(status='manual',versions=[],reason='请指定板文件。')
+        data = resolve(self.project,files,stage=stage)
+        if data.get('current'):
+            self.all_boards = True
+            self.pin_selection(stage,data['revision'])
+        return data
+
     def drawing(self, key):
         if key not in self.board_files():
             raise UnknownBoard('指定的板文件不在项目索引中')
@@ -255,7 +270,7 @@ class EngineeringSnapshot:
             self._load(key)
         return self.boards[key]
 
-    def query(self, query='', board_file='', *, full=False):
+    def query(self, query='', board_file='', *, full=False, stage=None):
         if not isinstance(query,str) or not isinstance(board_file,str):
             raise ValueError('请输入有效的查询文本与板文件')
         if self.files is None:
@@ -263,6 +278,16 @@ class EngineeringSnapshot:
         if board_file and board_file not in self.files:
             raise UnknownBoard('指定的板文件不在项目索引中')
         self.all_boards |= not board_file
+        selection = None
+        if not board_file and stage is not None and self.files:
+            decision = self.selection(stage)
+            if decision.get('current'):
+                board_file = decision['current']
+                selection = dict(status='verified',role=decision['role'],count=len(self.files))
+            elif decision['status'] in ('stale','conflict') or (decision.get('versions') and len(self.files)==1):
+                # Do not parse a candidate on behalf of an ambiguous request.
+                return dict(boards=[dict(file=f) for f in self.files],select='query again with board_file',
+                            selection=dict(status=decision['status'],reason=decision['reason']))
         results = []
         for key in ([board_file] if board_file else self.files):
             security.checkpoint()
@@ -273,7 +298,7 @@ class EngineeringSnapshot:
                     result[field] = result[field][:limit]
             results.append(dict(info,**result))
         results.sort(key=lambda b: (not b['placements'],not b['file'].startswith('engineering/')))
-        return {'boards':results}
+        return dict(boards=results,selection=selection) if selection else dict(boards=results)
 
     def pin_input(self, key, digest):
         if self.sources.setdefault(key,digest) != digest:
@@ -290,7 +315,7 @@ class EngineeringSnapshot:
 
     @property
     def active(self):
-        return (self.stale or self.all_boards or bool(self.boards or self.sources or self.record_heads)
+        return (self.stale or self.all_boards or bool(self.boards or self.sources or self.record_heads or self.selections)
                 or any(versions or pending for versions,pending in self.dependencies.values()))
 
     def _current(self):
@@ -298,6 +323,14 @@ class EngineeringSnapshot:
         project = _root(self.project)
         if self.all_boards and _board_files(project).keys()!=self.files.keys():
             return False
+        if self.selections:
+            from reda.pipeline.board_selection import resolve
+            from reda.pipeline.progress import reviewed_states
+            states = reviewed_states(project)
+            for stage,revision in self.selections.items():
+                if (security.denied_actions(project,stage,{'read'},include_approval=True)
+                        or resolve(project,self.board_files(),states=states,stage=stage).get('revision')!=revision):
+                    return False
         for key,(info,*_) in self.boards.items():
             profile = _checked(project,self.files[key].with_suffix('.topology.json'))
             if profile.is_file() != (profile.relative_to(project).as_posix() in self.sources):
@@ -329,9 +362,9 @@ class EngineeringSnapshot:
         raise SnapshotChanged(str(self.shared_issue) if self.shared_issue else None)
 
 
-def index(project, query='', board_file=''):
+def index(project, query='', board_file='', *, stage=None):
     snapshot = EngineeringSnapshot(project)
-    result = snapshot.query(query,board_file)
+    result = snapshot.query(query,board_file,stage=stage)
     snapshot.validate()
     return result
 

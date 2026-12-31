@@ -138,6 +138,8 @@ def _sources_current(project, row):
         if security.safe_path(project,name)!=project.resolve()/name:
             return False
         snapshot.pin_input(name,digest)
+    for stage,version in sources.get('board_selections',{}).items():
+        snapshot.pin_selection(stage,version)
     if sources['boards'] is not None and sorted(snapshot.board_files())!=sources['boards']:
         return False
     try:
@@ -177,7 +179,7 @@ class _Snapshot(EngineeringSnapshot):
             raise SnapshotChanged() from exc
         # Save any additional sources read by board_query before the conversation
         # commits 'done', so a simultaneous resubmit never sees an unpinned result.
-        pins = json.dumps(dict(files=self.sources,records=self.record_heads,
+        pins = json.dumps(dict(files=self.sources,records=self.record_heads,board_selections=self.selections,
                                boards=sorted(self.files) if self.all_boards else None))
         if pins != self.saved:
             with self.db:
