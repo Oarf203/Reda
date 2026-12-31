@@ -43,6 +43,19 @@ class RepositoryGuide(unittest.TestCase):
     def test_complete_inventory_and_css_relative_to_its_own_folder(self):
         self.assertEqual(self.issues(), '')
 
+    def test_missing_guides_and_manifest_report_paths_once(self):
+        required = ['docs/FILES.md', self.catalog, 'third_party/archify/UPSTREAM.json']
+        for name in required:
+            (self.root/name).unlink()
+        self.assertEqual(audit(self.root, self.tracked)[1],
+                         [f'missing file: {name}' for name in required])
+
+    def test_malformed_manifest_identifies_the_source(self):
+        for text in ('{', '{}', '{"files":[]}', '{"files":{"entry.mjs":{}}}'):
+            with self.subTest(text=text):
+                self.put('third_party/archify/UPSTREAM.json', text)
+                self.assertIn('invalid manifest: third_party/archify/UPSTREAM.json', self.issues())
+
     def test_missing_duplicate_and_untracked_paths(self):
         del self.rows['README.md']
         self.rows['old.js'] = '| [`old.js`](../old.js) | 已移动 |'

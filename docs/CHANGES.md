@@ -442,6 +442,7 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-04 | 上游文件说明 | 逐项说明 Archify 的渲染、分析和查看器文件，标注提取时的改动，漏项、重复或错链应被检查拦截。 | AM-03 | 已通过 · [上游索引](architecture/ARCHIFY-FILES.md) · [反例](../tests/maintenance/test_repository.py) |
 | 2026-12-31 | AM-05 | 工程快照 | Windows 自动换行转换开启时也应逐字节复现 R3 快照。检出规则放在工程外，保留历史回执中的文件名和摘要。 | AM-02、T | 已通过 · [检出规则](../projects/.gitattributes) · [回放测试](../tests/decisions/test_v_acceptance.py) · [原始回执](proofs/T-external.json) |
 | 2026-12-31 | AM-06 | 回归缓存 | 退出隔离测试时清理超过 260 个字符的 Windows 编译路径，子进程仍使用普通路径。 | AM-02 | 已通过 · [异常退出用例](../tests/maintenance/test_repository.py) · 连续两次运行原生分析均未遗留新目录 |
+| 2026-12-31 | AM-07 | 索引诊断 | 缺少逐文件说明或上游清单时一次列出缺失路径。清单无法解析时指出来源。 | AM-03、AM-04 | 已通过 · [缺失与格式错误用例](../tests/maintenance/test_repository.py) |
 
 AM 记录仓库整理工作。AK 的 v1.11.0 和 AL 的 v1.12.0 均为源码里程碑，Windows 便携版继续使用 v1.10.0。
 

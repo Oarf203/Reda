@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INDEX = 'docs/FILES.md'
 VENDOR_INDEX = 'docs/architecture/ARCHIFY-FILES.md'
 ARCHIFY = 'third_party/archify/'
+MANIFEST = ARCHIFY + 'UPSTREAM.json'
 ROW = re.compile(r'^\| \[`([^`\n]+)`\]\(([^)\n]+)\) \| (\S[^\n]*) \|$', re.M)
 LINK = re.compile(r'\]\(([^()\n]+)\)')
 HEADING = re.compile(r'^#{1,6} +(.+?) *#*$', re.M)
@@ -73,13 +74,23 @@ class AssetLinks(HTMLParser):
 
 def audit(root, tracked):
     """Read working-tree bytes for paths in the Git index. Never access remote URLs."""
-    errors = []
-    vendor = json.loads((root/ARCHIFY/'UPSTREAM.json').read_bytes())['files']
-    upstream = {ARCHIFY + name: entry['sha256'] for name, entry in vendor.items()}
-    rows = ROW.findall((root/INDEX).read_text(encoding='utf-8'))
+    # Report the missing prerequisites together, without cascading row errors.
+    incomplete = f'{len(tracked)} tracked, inventory unavailable'
+    errors = [f'missing file: {path}' for path in (INDEX, VENDOR_INDEX, MANIFEST)
+              if not (root/path).is_file()]
+    if errors:
+        return incomplete, errors
+    try:
+        vendor = json.loads((root/MANIFEST).read_bytes())['files']
+        if not isinstance(vendor, dict):
+            raise ValueError('files must be a mapping')
+        upstream = {ARCHIFY + name: entry['sha256'] for name, entry in vendor.items()}
+    except (KeyError, ValueError, TypeError) as exc:
+        return incomplete, [f'invalid manifest: {MANIFEST} ({exc})']
+    rows = ROW.findall((root/INDEX).read_text(encoding='utf-8-sig'))
     counts = Counter(name for name, _, _ in rows)
     counts.update(upstream.keys())
-    catalog = ROW.findall((root/VENDOR_INDEX).read_text(encoding='utf-8'))
+    catalog = ROW.findall((root/VENDOR_INDEX).read_text(encoding='utf-8-sig'))
     listed = Counter(name for name, _, _ in catalog)
     for name in sorted(vendor.keys() | listed.keys()):
         if name not in vendor or listed[name] != 1:
