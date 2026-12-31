@@ -57,4 +57,4 @@ if plan["candidate"]:
 
 **PASS 仅覆盖声明接口、网表、物料映射及已知供电检查。** 检查器重新读取 ENET，对照各来源引脚和接线表，重新运行供电规则和支路计算。候选没有新绘制的原理图和 PCB，整板基线仍可能是 UNVERIFIED。未执行原生 ERC、DRC、仿真或实物验证。
 
-运行 `python -B scripts/isolated_regression.py test_synthesis test_references`。呼吸灯测试从 examples/breath555/pins.enet.json 提取 J2 和 C3，配合合成网表验证重编号与电源网络。示例中所有额定值和报告仅作测试输入。
+运行 `python -B scripts/isolated_regression.py test_synthesis test_references`。呼吸灯测试从 projects/BREATH-555-R3/checks/offline/pins.enet.json 提取 J2 和 C3，配合合成网表验证重编号与电源网络。示例中所有额定值和报告仅作测试输入。

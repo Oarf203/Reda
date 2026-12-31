@@ -11,7 +11,7 @@
 | [AM 仓库整理](AM-ORGANIZATION.md) | [检查脚本](../../scripts/check_repository.py) · [旧路径对照](AM-paths.csv) | [维护测试](../../tests/maintenance/test_repository.py) · [逐文件说明](../FILES.md) |
 | [AL · v1.12.0](AL-LEARNING.md)  工作台与硬件学堂 | [课程](../../ui/learning/hardware-lessons.js) · [认网与回图](../../ui/learning/learning.js) | [学堂测试](../../tests/ui/test-learning.mjs) · [认网截图](../proofs/screenshots/al-learning.png) · [源码快照](https://github.com/Oarf203/Reda/tree/07654f6e917d2c1bb874a1f1ae0ec72b59eb8e0a) |
 | [AK · v1.11.0](AK-TRACE.md)  工程交付追溯 | [来路](../../reda/model/turn_trace.py) · [交付核对](../../reda/engine/delivery_review.py) · [侧栏](../../ui/chat/turn-inspector.js) | [千轮与四层候选复验](../../scripts/acceptance/ak_acceptance.py) · [源码快照](https://github.com/Oarf203/Reda/tree/7f0abd8ddfb42fe0ec228f0307ca38cdf4a77153) |
-| [AJ · v1.10.0](AJ-AUTOBOARD.md)  四层自动布局布线 | [约束](../../examples/mp4-fm/board-constraints.json) · [求解与读回](../../reda/pcb/autoboard/) | [复核程序](../../scripts/acceptance/aj_acceptance.py) · [Windows 与候选审查包](https://github.com/Oarf203/Reda/releases/tag/v1.10.0) |
+| [AJ · v1.10.0](AJ-AUTOBOARD.md)  四层自动布局布线 | [约束](../../projects/MP4-FM-AJ/board-constraints.json) · [求解与读回](../../reda/pcb/autoboard/) | [复核程序](../../scripts/acceptance/aj_acceptance.py) · [Windows 与候选审查包](https://github.com/Oarf203/Reda/releases/tag/v1.10.0) |
 | [AI · v1.9.0](../AI-MP4-FM.md)  播放器和收音机 | [R1 原工程](../../projects/MP4-FM-R1/README.md) · [问题记录](../../projects/MP4-FM-R1/engineering-log.md) | [同版核验](../../projects/MP4-FM-R1/checks/verify_project.py) · [原始样例包](https://github.com/Oarf203/Reda/releases/tag/v1.9.0) |
 
 ## 从问题追到一次提交

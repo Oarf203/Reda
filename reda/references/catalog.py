@@ -14,6 +14,9 @@ from reda.core.jsonio import _unique_object
 
 MIB = 1024**2
 LIMIT = 16 * MIB
+PROJECTS = Path(__file__).resolve().parents[2]/'projects'
+BUILTIN_PROJECTS = {'BREATH-555-R3', 'INV48-CN', 'MP4-FM-R1', 'MP4-FM-AJ'}
+R3_INPUTS = Path('BREATH-555-R3/checks/offline')
 KINDS = {'.epcb2':'pcb', '.esch2':'schematic', '.eprj3':'project', '.pdf':'manual',
          '.kicad_pcb':'pcb', '.kicad_sch':'schematic', '.schdoc':'schematic',
          '.pcbdoc':'pcb', '.sch':'schematic', '.brd':'pcb'}
@@ -131,7 +134,7 @@ class Index:
 
 def roots(project):
     yield 'project', project.resolve()
-    yield 'projects', Path(__file__).resolve().parents[2]/'projects'
+    yield 'projects', PROJECTS
     for i, raw in enumerate(os.environ.get('REDA_REFERENCE_ROOTS','').split(os.pathsep)):
         if raw.strip():
             yield f'library{i}', Path(raw).resolve()
@@ -140,7 +143,11 @@ def roots(project):
 def local_bytes(project, origin, name):
     key, folder = origin.split('/', 1)
     root = dict(roots(project))[key]
-    path = security.safe_path(root, Path(folder)/name)
+    relative = Path(folder)/name
+    if key == 'projects' and (not relative.parts or relative.parts[0] not in BUILTIN_PROJECTS
+                              or any(part.startswith('.') for part in relative.parts)):
+        raise ValueError('此文件不属于内置参考工程')
+    path = security.safe_path(root, relative)
     if path != root/folder/name or not path.is_file() or path.stat().st_size > LIMIT:
         raise ValueError('本地文件无效、含链接或超过 16 MiB')
     with path.open('rb') as stream:
@@ -157,7 +164,13 @@ def discover(root):
     count = 0
     for folder, dirs, files in os.walk(root):
         base = Path(folder)
+        # The development project's parent is also the default user workspace.
+        # Only the bundled boards are shared with unrelated projects.
+        if base == root == PROJECTS:
+            dirs[:] = [d for d in dirs if d in BUILTIN_PROJECTS]
+            files = []
         dirs[:] = sorted(d for d in dirs if not d.startswith('.') and d.casefold() not in skip
+                         and base/d != PROJECTS/R3_INPUTS
                          and (base/d).resolve() == base/d and len(base.relative_to(root).parts) < 7)
         if len(groups) >= 200 or count > 5000:
             raise ValueError('参考库过大，请缩小目录范围')
@@ -211,7 +224,7 @@ def local(project, index, errors):
                 license_id = str(meta.get('license') or 'unknown')[:80]
                 # The checked-in example profile belongs only to this exact board.
                 if key=='projects' and origin=='projects/BREATH-555-R3/BREATH-555-R3':
-                    profile = root.parent/'examples/breath555/r3.topology.json'
+                    profile = PROJECTS/R3_INPUTS/'r3.topology.json'
                     if profile.is_file() and profile.resolve()==profile:
                         data = profile.read_bytes()
                         files.append(dict(path='pcb/PCB1.topology.json', kind='profile',

@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.release_version import checked_version
+from reda.engine.schematic_eval import R3_OFFLINE, SAMPLE
 
 URL = 'https://www.python.org/ftp/python/3.13.9/python-3.13.9-embed-amd64.zip'
 SHA = '91d828c2da3a029b41699e918674a0cb379c02cf20dab9c501306885f837402a'
@@ -44,6 +45,23 @@ def add_archify(archive, node_dir=None):
         # Opt-in only: use the supplied Windows distribution, not an arbitrary PATH binary.
         for name in ('node.exe', 'LICENSE'):
             archive.write(node_dir/name, 'runtime/node/'+name)
+
+
+def add_samples(archive, root=ROOT):
+    """Bundle only the diagnostic inputs, even when the checkout holds live projects."""
+    groups = (
+        (R3_OFFLINE, ('pins.enet.json', 'intent.json', 'pcb-drc-pass.json',
+                      'pcb-drc-fail.json', 'r3.topology.json')),
+        ('examples/inverter48', ('demo.json', 'measurements.template.json')),
+        ('examples', (SAMPLE,)),
+    )
+    for folder, names in groups:
+        for name in names:
+            relative = Path(folder) / name
+            path = root / relative
+            if path.resolve() != path:
+                raise ValueError('Redirected diagnostic input: ' + str(relative))
+            archive.write(path, relative)
 
 
 def launcher_version(label=None):
@@ -121,13 +139,7 @@ def build(out, node_dir=None, label=None):
                     archive.write(file,file.relative_to(ROOT))
             archive.write(ROOT/'reda/checks/ocr.ps1', 'reda/checks/ocr.ps1')
             add_archify(archive, node_dir)
-            for sample in ('pins.enet.json','intent.json','pcb-drc-pass.json','pcb-drc-fail.json','r3.topology.json'):
-                relative = Path('examples/breath555') / sample
-                archive.write(ROOT/relative, relative)
-            for sample in ('demo.json','measurements.template.json'):
-                relative = Path('examples/inverter48') / sample
-                archive.write(ROOT/relative, relative)
-            archive.write(ROOT/'examples/schematic-v1.esch2','examples/schematic-v1.esch2')
+            add_samples(archive)
             archive.write(ROOT/'LICENSE','LICENSE')
             archive.write(executable,'reda-shell.exe')
         version_file = Path(tmp)/'Version.cs'

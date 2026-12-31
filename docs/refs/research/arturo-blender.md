@@ -18,5 +18,5 @@ arturo-blender 将 Blender 的 Python 接口组织为 129 个 Arturo 操作词�
 ## 在 Reda 中复核
 
 - [工具注册表](../../../reda/model/tool_registry.py)和[分派器](../../../reda/model/dispatch.py)负责工具范围、参数校验和受限重试。
-- [工程编辑日志](../../../reda/ops/edit_journal.py)记录需要核对的操作。[写入验证记录](../../proofs/eda-cli-write-path.md)说明如何检查宿主实际保存的结果。
+- [工程编辑日志](../../../reda/ops/edit_journal.py)记录需要核对的操作。[写入验证记录](../../../projects/BREATH-555-R3/history/early/eda-cli-write-path.md)说明如何检查宿主实际保存的结果。
 - [架构与回归说明](../../architecture/ARCHITECTURE.md)区分离线用例、桌面交互和真实 EDA 验证。上表列出评审条件，各项覆盖程度以对应测试记录为准。

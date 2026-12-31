@@ -8,13 +8,15 @@ from reda.core.jsonio import load_json
 
 
 SAMPLE = 'schematic-v1.esch2'
+R3_OFFLINE = 'projects/BREATH-555-R3/checks/offline'
 
 
 def evaluate(examples):
     cases = []
     source = examples / SAMPLE
-    enet = examples / 'breath555/pins.enet.json'
-    spec = examples / 'breath555/intent.json'
+    board = examples.parent / R3_OFFLINE
+    enet = board / 'pins.enet.json'
+    spec = board / 'intent.json'
     paths = (source, enet, spec)
     try:
         before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}

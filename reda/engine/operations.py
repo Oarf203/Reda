@@ -135,9 +135,9 @@ def doctor(project):
         model = f"{active} / {profile['protocol']}" if active else '请添加并激活模型配置'
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         profile, model = {}, '配置无效，请检查模型设置'
-    root = stages.CARDS.parent / 'examples/breath555'
+    root = stages.CARDS.parent / schematic_eval.R3_OFFLINE
     missing = [file for file in SAMPLES if not (root/file).is_file()]
-    if not (root.parent/schematic_eval.SAMPLE).is_file():
+    if not (stages.CARDS.parent/'examples'/schematic_eval.SAMPLE).is_file():
         missing.append(schematic_eval.SAMPLE)
     return {'Python':sys.version.split()[0], 'Git':shutil.which('git') or '未安装，无法使用快照',
             'EDA CLI':driver.cli_path() or '未找到 lceda-pro，检查 PATH',
@@ -150,7 +150,7 @@ def doctor(project):
 
 
 def evaluate():
-    root = stages.CARDS.parent / 'examples/breath555'
+    root = stages.CARDS.parent / schematic_eval.R3_OFFLINE
     results = []
     for name, expected, fn, files, counts in [
             ('netlist', 'pass', netlist.check, SAMPLES[:2], {'actual_pins':104, 'expected_pins':104}),
@@ -163,7 +163,7 @@ def evaluate():
         except (OSError, ValueError, KeyError, TypeError):
             actual, ok = 'unverified', False
         results.append(dict(case=name, expected=expected, actual=actual, ok=ok))
-    schematic = schematic_eval.evaluate(root.parent)
+    schematic = schematic_eval.evaluate(stages.CARDS.parent / 'examples')
     return dict(ok=all(r['ok'] for r in results) and schematic['ok'], cases=results, schematic=schematic)
 
 

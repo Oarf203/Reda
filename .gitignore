@@ -5,6 +5,15 @@
 *.eprj3/
 !examples/**/*.eprj3
 
+# 工作台默认在 projects/ 下新建本机项目。仅列出的样板随源码保存。
+/projects/*/
+!/projects/BREATH-555-R3/
+!/projects/INV48-CN/
+!/projects/MP4-FM-R1/
+!/projects/MP4-FM-AJ/
+/projects/*/.local/
+/projects/本机项目.md
+
 # 流水线状态与运行产物
 .pipeline/
 out/

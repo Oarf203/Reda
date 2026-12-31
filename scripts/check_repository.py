@@ -1,4 +1,5 @@
-"""Audit the tracked file guide, Archify digests, Markdown links and UI assets."""
+"""Audit the file guide, Archify digests, Markdown links and UI assets."""
+import argparse
 from collections import Counter
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -156,10 +157,25 @@ def audit(root, tracked):
     return summary, errors
 
 
+def inventory(root, worktree=False):
+    """Inspect pending moves without writing to the user's Git index."""
+    def paths(*flags):
+        raw = subprocess.check_output(['git', 'ls-files', '-z', *flags], cwd=root)
+        return set(raw.decode('utf-8').split('\0')) - {''}
+
+    if worktree:
+        return paths('--cached', '--others', '--exclude-standard') - paths('--deleted')
+    return paths('--cached')
+
+
 def main():
-    raw = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT)
-    tracked = set(raw.decode('utf-8').rstrip('\0').split('\0'))
-    summary, errors = audit(ROOT, tracked)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--worktree', action='store_true',
+                        help='include untracked, non-ignored files and omit locally deleted paths')
+    args = parser.parse_args()
+    summary, errors = audit(ROOT, inventory(ROOT, args.worktree))
+    if args.worktree:
+        summary = summary.replace(' tracked,', ' worktree files,', 1)
     print(summary)
     for error in errors:
         print(error, file=sys.stderr)

@@ -224,7 +224,7 @@ class SyncedMp4(unittest.TestCase):
         src,=(ROOT/'projects/MP4-FM-R1/engineering').glob('G-*/*.eprj3')
         source='engineering/'+src.stem+'/'+src.name
         shutil.copytree(src.parent,(folder/source).parent)
-        spec=load_json(ROOT/'examples/mp4-fm/board-constraints.json')
+        spec=load_json(ROOT/'projects/MP4-FM-AJ/board-constraints.json')
         digest=hardware_ir.read(folder,source)['snapshot']
         d,p,choice=planning.plan(folder,source,digest,dict(autoboard=spec))
         self.assertTrue(choice,p['versions'])

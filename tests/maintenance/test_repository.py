@@ -1,11 +1,19 @@
 """Regression cases for the file guide, local navigation, and test entry points."""
 from hashlib import sha256
+from io import BytesIO
 import json
+import os
 from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
 
-from scripts.check_repository import audit, markdown
+from scripts.check_repository import ROOT, audit, inventory, markdown
 from scripts.isolated_regression import (
     regression_directory, test_names as resolve_modules, ui_checks, windows_temp_parent,
 )
@@ -107,6 +115,94 @@ class RepositoryGuide(unittest.TestCase):
         self.put('tests/pcb/test_demo.py', '')
         with self.assertRaisesRegex(ValueError, 'test_demo'):
             resolve_modules(['test_demo'], self.root)
+
+
+class ProjectFolders(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+
+    @unittest.skipUnless(shutil.which('git'), 'Git required for workspace inventory')
+    def test_pending_moves_exclude_local_projects_and_keep_the_index(self):
+        def git(*args):
+            subprocess.run(['git', *args], cwd=self.root, check=True, capture_output=True)
+
+        git('init', '-q')
+        shutil.copyfile(ROOT/'.gitignore', self.root/'.gitignore')
+        old = self.root/'old.md'
+        old.write_bytes(b'project note')
+        git('add', '.gitignore', 'old.md')
+        before = inventory(self.root)
+        target = self.root/'projects/MP4-FM-AJ/README.md'
+        target.parent.mkdir(parents=True)
+        old.rename(target)
+        for private in ('private/board.eprj3', 'MP4-FM-AJ/.local/review/index.html',
+                        'BREATH-555-R3/out/review.zip', 'INV48-CN/.pipeline/stage.json'):
+            path = self.root/'projects'/private
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'private')
+        self.assertEqual(inventory(self.root, True), {'.gitignore', 'projects/MP4-FM-AJ/README.md'})
+        self.assertEqual(inventory(self.root), before)
+
+    def test_portable_diagnostics_only_ship_the_selected_inputs(self):
+        from reda.engine import operations, schematic_eval
+        add_samples = runpy.run_path(str(ROOT/'scripts/build-portable.py'))['add_samples']
+        expected = {
+            'examples/schematic-v1.esch2', 'examples/inverter48/demo.json',
+            'examples/inverter48/measurements.template.json',
+            *(f'projects/BREATH-555-R3/checks/offline/{n}' for n in
+              ('intent.json', 'pins.enet.json', 'r3.topology.json',
+               'pcb-drc-pass.json', 'pcb-drc-fail.json')),
+        }
+        src = self.root/'src'
+        for name in expected:
+            (src/name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT/name, src/name)
+        (src/schematic_eval.R3_OFFLINE/'private.json').write_bytes(b'private')
+        (src/'examples/notes.txt').write_bytes(b'private')
+        stream = BytesIO()
+        with ZipFile(stream, 'w') as archive:
+            add_samples(archive, src)
+        with ZipFile(stream) as archive:
+            self.assertCountEqual(archive.namelist(), expected)
+            archive.extractall(self.root/'runtime')
+        with patch.object(operations.stages, 'CARDS', self.root/'runtime/steps'):
+            result = operations.evaluate()
+        self.assertTrue(result['ok'], result)
+
+    def test_r3_archive_excludes_local_state_and_preserves_the_original(self):
+        project = self.root/'BREATH-555-R3'
+        original = ROOT/'projects/BREATH-555-R3/archive/BREATH-555-R3.zip'
+        with ZipFile(original) as archive:
+            members = archive.namelist()
+        self.assertEqual(len(members), 19)
+        for entry in members:
+            target = self.root/entry
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT/'projects'/entry, target)
+        for folder in ('.local', '.pipeline', 'checks/offline', 'history/early', 'archive'):
+            (project/folder).mkdir(parents=True, exist_ok=True)
+            (project/folder/'extra.txt').write_bytes(b'private')
+        snapshot = project/'archive'/original.name
+        shutil.copyfile(original, snapshot)
+        report = project/'checks/review.json'
+        recorded = report.read_bytes()
+        package = project/'out'/original.name
+        package.parent.mkdir()
+        # Replacing an existing output must not change an archive sharing its inode.
+        try:
+            os.link(snapshot, package)
+        except OSError:
+            package.write_bytes(b'old package')
+        subprocess.run([sys.executable, '-B', '-X', 'utf8', str(project/'review.py')],
+                       cwd=self.root, check=True, capture_output=True)
+        self.assertEqual(snapshot.read_bytes(), original.read_bytes())
+        self.assertEqual(report.read_bytes(), recorded)
+        self.assertFalse((self.root/original.name).exists())
+        with ZipFile(package) as archive:
+            self.assertCountEqual(archive.namelist(), members)
+            self.assertIsNone(archive.testzip())
+            self.assertEqual(json.loads(archive.read('BREATH-555-R3/checks/review.json')),
+                             json.loads(recorded))
 
 
 class RegressionCleanup(unittest.TestCase):

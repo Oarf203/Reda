@@ -1,7 +1,7 @@
 # Reda 实施计划（2026-12-11 起）
 
 > 依据：[DESIGN.md](../architecture/DESIGN.md)（13 工序）· [decisions/0001](../decisions/0001-desktop-shell.md)（产品形态）·
-> [PLAN.md](PLAN.md)（赛程）· [验收报告.md](../proofs/验收报告.md)（BREATH-555 实跑实证）
+> [PLAN.md](PLAN.md)（赛程）· [验收报告.md](../../projects/BREATH-555-R3/docs/验收报告.md)（BREATH-555 实跑实证）
 2026-12-11 的工作台基线旧记为 `2ed4118`，主线可查 [`f2341b0`](https://github.com/Oarf203/Reda/commit/f2341b0134b71111332940947c51a4c3480fa089)。当时 B-00–B-04 已可运行，B-05 的同教程复刻、三个额外项目与演示视频仍待交付。
 
 ## 0. 当前实现
@@ -16,7 +16,7 @@
 
 ## 验证入口
 
-仓库根目录运行 `python -B -m unittest discover -s tests -v`。2026-12-11 本机通过 16 项测试。`cargo build --locked --manifest-path shell/Cargo.toml` 构建桌面开发版。代理调度用例使用模拟模型，样板实证见[验收报告](../proofs/验收报告.md)。
+仓库根目录运行 `python -B -m unittest discover -s tests -v`。2026-12-11 本机通过 16 项测试。`cargo build --locked --manifest-path shell/Cargo.toml` 构建桌面开发版。代理调度用例使用模拟模型，样板实证见[验收报告](../../projects/BREATH-555-R3/docs/验收报告.md)。
 
 ## 1. 要解决什么（痛点 → 判据）
 
@@ -83,7 +83,7 @@
 
 | 运行 | 工具环境 | 取证范围 | 状态 |
 |---|---|---|---|
-| BREATH-555 R3 | 嘉立创 EDA 专业版 CLI 与专用改版脚本 | [样板验收记录](../proofs/验收报告.md) | 已核对 104 个引脚，待实测 |
+| BREATH-555 R3 | 嘉立创 EDA 专业版 CLI 与专用改版脚本 | [样板验收记录](../../projects/BREATH-555-R3/docs/验收报告.md) | 已核对 104 个引脚，待实测 |
 | BREATH-555 教程复刻 | Reda，在新工程中按同一教程操作 | 同一规格、逐项网表、DRC 与制造文件 | 待运行 |
 | 额外项目 1、2、3 | Reda，三个独立项目目录 | 各自需求、模型、人工介入和验收结果 | 待选题并运行 |
 

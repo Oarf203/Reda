@@ -7,7 +7,7 @@ Reda 是一款面向硬件开发者的 Windows 桌面工作台。默认的 13 �
 | 想做什么 | 从这里开始 |
 |---|---|
 | 体验软件 | [工作台操作](docs/guides/WORKBENCH.md) · [离线学硬件](docs/versions/AL-LEARNING.md) · [查看图纸](docs/guides/ENGINEERING-VIEW.md) |
-| 复核样板 | [三个硬件项目](projects/README.md) · [最小测试输入](examples/README.md) · [工序与文件对照](steps/README.md) |
+| 复核样板 | [PCB 工程与版次](projects/README.md) · [通用测试输入](examples/README.md) · [工序与文件对照](steps/README.md) |
 | 阅读源码 | [引擎](reda/README.md) · [界面](ui/README.md) · [测试分组](tests/README.md) · [逐文件说明](docs/FILES.md) |
 | 追溯变化 | [版本与验收](docs/versions/README.md) · [改动编号](docs/CHANGES.md) · [旧路径对照](docs/versions/AM-paths.csv) |
 
@@ -47,9 +47,9 @@ d7d0e219d35e736edc09714ff85db43ad00cdc7017e5821df0a9fea15dd14c40  Reda.exe
 用呼吸灯样例核对引脚接线，再对比两份 PCB 设计规则检查报告。在仓库根目录用 Python 3.11 或更高版本运行以下命令，无需模型密钥或 EDA 编辑器。
 
 ```powershell
-python -B -X utf8 -m reda.engine check P4-netlist --netlist examples/breath555/pins.enet.json --intent examples/breath555/intent.json
-python -B -X utf8 -m reda.engine check P8-drc --report examples/breath555/pcb-drc-pass.json
-python -B -X utf8 -m reda.engine check P8-drc --report examples/breath555/pcb-drc-fail.json
+python -B -X utf8 -m reda.engine check P4-netlist --netlist projects/BREATH-555-R3/checks/offline/pins.enet.json --intent projects/BREATH-555-R3/checks/offline/intent.json
+python -B -X utf8 -m reda.engine check P8-drc --report projects/BREATH-555-R3/checks/offline/pcb-drc-pass.json
+python -B -X utf8 -m reda.engine check P8-drc --report projects/BREATH-555-R3/checks/offline/pcb-drc-fail.json
 ```
 
 | 检查 | 预期结果 | 退出码 |
@@ -64,7 +64,7 @@ python -B -X utf8 -m reda.engine check P8-drc --report examples/breath555/pcb-dr
 
 ## 工程样板
 
-仓库中的三个[样板项目](projects/README.md)各有独立的工程和检查记录。请在副本上修改，保留原件用于复核。
+从[PCB 工程目录](projects/README.md)选择板卡和版次。每个工程的需求、图纸、检查输入、制造资料和历史版本都放在自己的目录内。Reda 的[引擎](reda/)、[界面](ui/)、[通用示例](examples/README.md)和[软件文档](docs/README.md)单独维护。请在副本上修改设计，保留原件用于复核。
 
 ### MP4-FM-R1 四层播放器与调频收音机
 
@@ -74,7 +74,7 @@ python -B -X utf8 -m reda.engine check P8-drc --report examples/breath555/pcb-dr
 
 | 版本 | 从哪里看 | 可复核内容 |
 |---|---|---|
-| [AJ 自动布局布线候选](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip) | 解压后打开 `MP4-FM-AJ/index.html` | **321 段**、119 个过孔。切换四层铜箔、按网查看走线，对照[求解与原生复验记录](docs/versions/AJ-AUTOBOARD.md)。 |
+| [AJ 自动布局布线候选](projects/MP4-FM-AJ/README.md) | 解压[审查包](https://github.com/Oarf203/Reda/releases/download/v1.10.0/MP4-FM-AJ-review.zip)后打开 `MP4-FM-AJ/index.html` | **321 段**、119 个过孔。切换四层铜箔、按网查看走线，对照[求解与原生复验记录](docs/versions/AJ-AUTOBOARD.md)。 |
 | [R1 原始项目](https://github.com/Oarf203/Reda/releases/download/v1.9.0/MP4-FM-R1.zip) | 解压后打开 `projects/MP4-FM-R1/docs/board.html` | **309 段**，由工程人员完成布局和布线。附五页原理图、播放器源码与 13 道工序记录。校验方式见[样例说明](docs/AI-MP4-FM.md#windows-单文件版与样例包)。 |
 
 请勿混用两块板的制造资料。工程索引中的 `2 层 · 0 段` 是生成 AJ 候选使用的[同步空板](projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9/)。
@@ -83,7 +83,7 @@ R1 前 11 道工序完成同版核验，其中 8 份为模拟评审。电脑完�
 
 ### BREATH-555 R3 单节锂电呼吸灯
 
-[下载完整工程包](projects/BREATH-555-R3.zip) · [工程与接线](projects/BREATH-555-R3/) · [制造文件](projects/BREATH-555-R3/fab/) · [验收记录](docs/proofs/验收报告.md)
+[下载完整工程包](projects/BREATH-555-R3/archive/BREATH-555-R3.zip) · [工程与接线](projects/BREATH-555-R3/) · [制造文件](projects/BREATH-555-R3/fab/) · [验收记录](projects/BREATH-555-R3/docs/验收报告.md)
 
 TLC555 产生缓慢变化的定时电压，TLV9002 缓冲该信号并调节红色 LED 电流。按标称值计算，一个呼吸周期约 **4.23 秒**。Type-C 接口提供 5 V 输入，TP4056 的充电电流设计目标约 200 mA。需另配带保护板的单节 4.2 V 锂电池包和 10 kΩ NTC 探头。
 
@@ -115,7 +115,8 @@ cargo run --locked --manifest-path shell/Cargo.toml
 |---|---|
 | [reda/](reda/README.md) · [steps/](steps/README.md) | Python 引擎、代理、EDA 工具和工序模板。 |
 | [ui/](ui/README.md) · [shell/](shell/) | 工作台前端和 Rust / Tauri 桌面程序。 |
-| [examples/](examples/README.md) · [projects/](projects/README.md) | 小型离线输入与可独立核验的完整样板工程。 |
+| [examples/](examples/README.md) | Reda 通用教学输入和检查反例。 |
+| [projects/](projects/README.md) | 按板卡与版次独立存放的 PCB 工程、约束、检查记录和附件。 |
 | [scripts/](scripts/README.md) · [tests/](tests/README.md) | 构建、离线回放、版本检查和回归测试。 |
 | [docs/](docs/README.md) · [third_party/](third_party/archify/README.md) | 使用与设计文档、第三方组件及许可说明。 |
 
@@ -127,14 +128,14 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 - **v1.12.0 源码版** 精简工序头和对话工具栏，加入[硬件学堂](docs/versions/AL-LEARNING.md)。15 节课覆盖 13 个内置工序，包含 10 个交互实验、5 组案例、30 个术语和 30 道练习。
 - **v1.11.0 源码版** 加入[来路侧栏、交付卡与本段目录](docs/versions/AK-TRACE.md)。长对话按 20 轮分页，流式文字按帧合并显示，工具进度即时更新。
-- **v1.10.0** 支持[从同步空板生成四层候选](docs/versions/AJ-AUTOBOARD.md)。按[工程约束](examples/mp4-fm/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。
+- **v1.10.0** 支持[从同步空板生成四层候选](docs/versions/AJ-AUTOBOARD.md)。按[工程约束](projects/MP4-FM-AJ/board-constraints.json)比较方案，重开副本后核对原生 DRC、网表与光绘。MP4 / FM 样例的 46 个网络全部连通。单独的 MOSI 断线实验仅重布该网，保留其他 45 网。
 - **v1.9.0** 加入[四层 MP4 / FM 原始项目](docs/AI-MP4-FM.md)，可核对 BOM、布线、DRC 和制造附件是否属于同一版工程。
 
 [早期版本](docs/HISTORY.md) · [逐项改动](docs/CHANGES.md) · [版本规划](docs/VERSIONING.md)
 
 ## 验证与开发
 
-从仓库根目录运行。离线评测使用脚本化模型与本地工具，真实供应商、原生编辑器和实物性能需分别验证。
+从仓库根目录运行。文件移动尚未暂存时，第一条命令加 `--worktree`。离线评测使用脚本化模型与本地工具，真实供应商、原生编辑器和实物性能需分别验证。
 
 ```powershell
 python -B -X utf8 scripts/check_repository.py

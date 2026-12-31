@@ -25,7 +25,7 @@ class ProjectDispatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, REDA_PROJECTS=tmp), patch('reda.model.providers.ask', side_effect=model):
             project = Path(tmp) / 'demo'
             stages.init(project, stages.IDS[:8])
-            shutil.copyfile(stages.CARDS.parent/'examples/breath555/pcb-drc-fail.json', project/'pcb-drc.json')
+            shutil.copyfile(stages.CARDS.parent/'projects/BREATH-555-R3/checks/offline/pcb-drc-fail.json', project/'pcb-drc.json')
             result = dashboard('ask','demo','project',json.dumps({'question':'复查 PCB'}))
             self.assertIn('Safe Spacing', result['answer'])
             self.assertEqual(stages.read_stage(project,'P8')['status'], 'failed')

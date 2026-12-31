@@ -11,7 +11,7 @@ from reda.core import security
 from reda.engine.dashboard import dashboard
 from reda.model import stage_tools
 from reda.pipeline import stages
-from reda.references import analysis, service, sources
+from reda.references import analysis, catalog, service, sources
 from reda.references.catalog import Candidate, Index
 
 
@@ -67,6 +67,31 @@ class References(unittest.TestCase):
         self.assertGreaterEqual(size,20)
         self.assertGreaterEqual(total,20)
         self.assertLessEqual(len(misses),total*0.1,misses)
+
+    def test_private_siblings_and_diagnostic_inputs_are_not_reference_projects(self):
+        bundled = self.project.parent/'projects'
+        board = bundled/'BREATH-555-R3'
+        for file in (bundled/'private/board.epcb2', board/'.local/notes.pdf',
+                     board/'BREATH-555-R3/main.eprj3', board/'checks/offline/pins.enet.json',
+                     board/'checks/offline/r3.topology.json'):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b'{}')
+        errors = []
+        with patch.object(catalog, 'PROJECTS', bundled):
+            hits = list(catalog.local(self.project, Index(self.project), errors))
+            self.assertEqual(errors, [])
+            self.assertEqual({h['origin'] for h in hits},
+                             {'project/design', 'projects/BREATH-555-R3/BREATH-555-R3'})
+            fixture = next(h for h in hits if h['origin'].startswith('projects/'))
+            self.assertEqual([f['kind'] for f in fixture['files']], ['project', 'profile'])
+            for origin, name in [('projects/private', 'board.epcb2'),
+                                 ('projects/BREATH-555-R3/.local', 'notes.pdf')]:
+                with self.assertRaises(ValueError):
+                    catalog.local_bytes(self.project, origin, name)
+            with patch.dict(os.environ, REDA_REFERENCE_ROOTS=str(bundled/'private')):
+                hits = list(catalog.local(self.project, Index(self.project), errors))
+                self.assertIn('library0/.', [h['origin'] for h in hits])
+                self.assertEqual(errors, [])
 
     def test_content_similarity_and_revision(self):
         found = self.call('search',query='TLC555QDRG4')['candidates']

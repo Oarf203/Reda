@@ -6,6 +6,8 @@
 
 R10 是保留原理图和元件位置的新副本，打开时保留同目录的 sch、pcb 文件夹。下方 R9 及更早轮次保留当时的工程状态。
 
+**初版需求只用于追溯。** [0.1 版评审稿](history/initial-spec/README.md)按阻性负载拟定，配套的[设计依据](history/initial-spec/design-basis.json)、[测试矩阵](history/initial-spec/test-matrix.csv)和[工作台输入](history/initial-spec/workbench.txt)一起保存在历史目录。后续预研采用整流负载，复核 R10 时使用对应轮次的资料。
+
 **复核公开工程**　从仓库根目录运行 `python -B projects/INV48-CN/verify_snapshot.py`。脚本核对 46 份文件的摘要，检查 PCB 与报告是否对应同一版本，并确认制造仍被阻断。
 
 仓库包含关键基线、反例和最终副本。完整的 R9、R10 派工审计还需要原始工序数据库。该数据库、人工签认文件和部分中间工程未随项目发布。

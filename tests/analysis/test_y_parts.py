@@ -33,7 +33,7 @@ class Rail(unittest.TestCase):
     def test_r3_real_enet_and_profile_via_reference(self):
         root = Path(__file__).resolve().parents[2]
         document = json.loads((root / 'projects/BREATH-555-R3/checks/actual.json').read_bytes())
-        profile = json.loads((root / 'examples/breath555/r3.topology.json').read_bytes())
+        profile = json.loads((root / 'projects/BREATH-555-R3/checks/offline/r3.topology.json').read_bytes())
         graph = from_netlist(document, profile).describe()
         board = dict(graph, file='actual.json', sha256='a' * 64)
         entry, = service.design_inputs(dict(boards=[board]))

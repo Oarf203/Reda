@@ -105,7 +105,7 @@ def replay(root=ROOT):
     check('R3.wrong_pin',[item['pin'] for item in negative['differences']]==['U3.1'])
     rule = document(base+'pcb.js.json')['drc']
     check('R3.drc',drc.inspect_report(rule)['status']=='pass')
-    example = document('examples/breath555/pcb-drc-fail.json')
+    example = document(base+'offline/pcb-drc-fail.json')
     check('R3.spacing',drc.inspect_report(example)['status']=='fail')
     checks.update(exercise_pipeline(actual,intent,rule,example))
     check('R3.unmeasured',document(base+'review.json')['measured'] is False)

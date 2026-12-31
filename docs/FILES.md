@@ -53,7 +53,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 | 所在目录 | 相对路径 | 内容 |
 |---|---|---|
-| 开发目录 | `dist/` | 本机构建、发布校验表与样例归档。公开下载以 GitHub Releases 的附件为准。 |
+| 开发目录 | `projects/<工程名>/` | 板级需求、图纸、物料、约束、检查与归档。本机附件在工程内的 `.local/`，生成结果写入工程内的 `out/`。 |
+| 开发目录 | `dist/` | 本机构建、发行清单和校验表绑定的发行附件。公开下载以 GitHub Releases 的附件为准。 |
 | 开发目录 | `tmp/` | 临时工作材料和导出中间文件，清理前先核对是否还在使用。 |
 | 开发目录 | `refs/`、`tools/` | 本机参考工程与外部工具。仓库中可公开的背景材料在 `docs/refs/`。 |
 | 开发目录 | `.vendor/`、`.venv/` | 本机第三方源码及 Python 虚拟环境，随仓库分发的组件单独放在 `third_party/`。 |
@@ -484,7 +485,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ### AJ 四层自动布局布线
 
-[前端](../ui/engineering/autoboard.js) · [约束输入](../examples/mp4-fm/board-constraints.json) · [验收脚本](../scripts/acceptance/aj_acceptance.py) · [PCB 测试](../tests/pcb/)
+[前端](../ui/engineering/autoboard.js) · [约束输入](../projects/MP4-FM-AJ/board-constraints.json) · [验收脚本](../scripts/acceptance/aj_acceptance.py) · [PCB 测试](../tests/pcb/)
 
 [使用与验收记录](versions/AJ-AUTOBOARD.md)说明如何从同步空板生成候选，再检查原生工程和实际光绘。按数据流查阅以下文件。
 
@@ -705,10 +706,10 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`scripts/agent_eval.py`](../scripts/agent_eval.py) | K-12 代理用例和 N-09 技能评测。默认离线核对工具回执，`--skills` 选择技能组，`--live` 显式使用配置的模型。 |
 | [`scripts/benchmark.py`](../scripts/benchmark.py) | 在合成工程执行查询、换料、影响传播、副本和恢复用例，逐项对比工程基线。 |
 | [`scripts/build-icon.py`](../scripts/build-icon.py) | 用带 librsvg 的 ffmpeg 渲染图标 SVG，再用 Pillow 打包多尺寸 `icon.ico`。找不到 ffmpeg 时设置 `REDA_FFMPEG`。 |
-| [`scripts/build-portable.py`](../scripts/build-portable.py) | 将便携外壳单独编译到 `shell/target/portable/`，校验嵌入式 Python，收集源码、工序模板、内置技能 Markdown 与计算附件、样例、Archify 运行文件和桌面程序。 |
+| [`scripts/build-portable.py`](../scripts/build-portable.py) | 将便携外壳单独编译到 `shell/target/portable/`，校验嵌入式 Python，收集源码、工序模板、内置技能与计算附件、8 个指定诊断输入、Archify 运行文件和桌面程序。 |
 | [`scripts/check-native.py`](../scripts/check-native.py) | 检查原生编辑器与工具链可用性。 |
 | [`scripts/check_architecture.py`](../scripts/check_architecture.py) | 静态检查顶层依赖环、直接双向依赖、分层约束和数据库访问入口。 |
-| [`scripts/check_repository.py`](../scripts/check_repository.py) | 按 Git 索引检查两份逐文件说明的覆盖范围、路径链接、Markdown 标题、界面资源和 Archify 上游摘要，只读且不联网。 |
+| [`scripts/check_repository.py`](../scripts/check_repository.py) | 默认按 Git 索引检查两份逐文件说明、路径链接、Markdown 标题、界面资源和 Archify 上游摘要。加 `--worktree` 可检查未暂存的移动，只读且不联网。 |
 | [`scripts/isolated_regression.py`](../scripts/isolated_regression.py) | 隔离项目、配置和临时缓存，兼容旧测试短名，退出时清理 Windows 长路径。用 `--all` 跑 Python 与基准，`--ui` 检查前端，`--desktop` 另做桌面联测。 |
 | [`scripts/model_samples.py`](../scripts/model_samples.py) | 需显式指定配置名的固定接口样本，每次运行上限六个请求。 |
 | [`scripts/profile_workflow.py`](../scripts/profile_workflow.py) | 在合成工程上采集 H-06、H-07、H-08 的耗时与关键调用次数。 |
@@ -1116,11 +1117,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | [`docs/proofs/T-external.json`](proofs/T-external.json) | T 系列原生复验的脱敏回执。保留 v0.2.0 的 10 个源文件路径与摘要、工程副本校验及制造阻断状态。 |
-| [`docs/proofs/backup-placement-check.json`](proofs/backup-placement-check.json) | 备份版逐件坐标差异与哈希。 |
-| [`docs/proofs/backup-placement-check.xlsx`](proofs/backup-placement-check.xlsx) | 与早期备份同版的官方贴片表。 |
 | [`docs/proofs/cli-smoke.md`](proofs/cli-smoke.md) | 官方 CLI 能力探测记录。 |
-| [`docs/proofs/eda-cli-write-path.md`](proofs/eda-cli-write-path.md) | 原理图和 PCB 写入验证。 |
-| [`docs/proofs/netlist-and-bom-check.md`](proofs/netlist-and-bom-check.md) | 网表、物料与设计复核过程。 |
 | [`docs/proofs/screenshots/al-learning.png`](proofs/screenshots/al-learning.png) | 四层候选 C12 的认网反馈、快照信息和去耦回路实验截图。 |
 | [`docs/proofs/screenshots/al-workbench.png`](proofs/screenshots/al-workbench.png) | P7 布局的工序头、对话、候选 PCB 交付卡和右栏推荐的桌面截图。 |
 | [`docs/proofs/screenshots/m4-report.png`](proofs/screenshots/m4-report.png) | 早期 Reda 工作台的工程、工序与报告切换入口。 |
@@ -1129,7 +1126,6 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/proofs/screenshots/wall-glass.png`](proofs/screenshots/wall-glass.png) | 液态玻璃主题下的交互装配图、器件列表和原理图联动。 |
 | [`docs/proofs/screenshots/wall-pixel.png`](proofs/screenshots/wall-pixel.png) | 像素主题下的物料表和原理图定位，展示位号与图上器件的对应关系。 |
 | [`docs/proofs/screenshots/workspace-tree.png`](proofs/screenshots/workspace-tree.png) | 旧版 BREATH-555 的项目树、工序状态和检查输入界面。 |
-| [`docs/proofs/验收报告.md`](proofs/验收报告.md) | BREATH-555 R3 的电路和网表结果、供电与铜环限制、实物待验项和制造附件来源。 |
 
 ### 历史规划与参赛资料
 
@@ -1147,32 +1143,27 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 文件 | 用途 |
 |---|---|
 | [`examples/README.md`](../examples/README.md) | 离线样例输入、预期结果、与完整工程及生产授权的区别。 |
-| [`examples/breath555/intent.json`](../examples/breath555/intent.json) | 按位号和引脚列出预期网络，用于独立核对 R3 的 104 个逻辑引脚。 |
-| [`examples/breath555/pcb-drc-fail.json`](../examples/breath555/pcb-drc-fail.json) | 旧版板框与开槽间距违规报告，用于验证检查器能检出一项问题并返回 1。 |
-| [`examples/breath555/pcb-drc-pass.json`](../examples/breath555/pcb-drc-pass.json) | R3 的零违规 DRC 报告，首页离线案例使用它验证退出码 0。 |
-| [`examples/breath555/pins.enet.json`](../examples/breath555/pins.enet.json) | 从样板导出网表提取的引脚记录。 |
-| [`examples/breath555/r3.topology.json`](../examples/breath555/r3.topology.json) | R3 拓扑分析使用的来源、供电电压与器件参数。 |
 | [`examples/buck-boost-ports/board.enet.json`](../examples/buck-boost-ports/board.enet.json) | 离线升降压接口样例的器件、物理引脚和网络连接。 |
 | [`examples/buck-boost-ports/reviews.json`](../examples/buck-boost-ports/reviews.json) | 指定换料后要复核的器件、网络、工序和前后依赖。 |
 | [`examples/buck-boost-ports/system.json`](../examples/buck-boost-ports/system.json) | 声明示例的功能模块、驱动端、负载端及允许电压范围。 |
-| [`examples/mp4-fm/.gitattributes`](../examples/mp4-fm/.gitattributes) | 固定约束文件为 LF 行尾，保持跨平台输入摘要一致。 |
-| [`examples/mp4-fm/board-constraints.json`](../examples/mp4-fm/board-constraints.json) | 声明 MP4/FM 同步板的板框、层叠、器件区域及网络布线要求。 |
+| [`examples/inverter48/demo.json`](../examples/inverter48/demo.json) | 逆变器分析使用的合成演示输入，工作台以 @demo 加载。 |
+| [`examples/inverter48/measurements.template.json`](../examples/inverter48/measurements.template.json) | 样品、仪表、测量边界和各负载点的记录模板。 |
 | [`examples/native-divider/design.json`](../examples/native-divider/design.json) | 为原生原理图示例声明分压电阻的候选料号、端口、模块和接线。 |
 | [`examples/native-divider/intent.json`](../examples/native-divider/intent.json) | 单独列明四个电阻的逐引脚目标网络，供原生图纸回读比对。 |
 | [`examples/schematic-v1.esch2`](../examples/schematic-v1.esch2) | 离线原理图结构评测的基础图页。 |
 
 ## 项目目录
 
-按项目查看 [MP4 播放器与 FM 收音机](#四层-mp4-播放器与-fm-收音机)、[逆变器预研工程](#逆变器预研工程)或[呼吸灯 R3](#呼吸灯-r3-工程与评审资料)。下面只列随仓库保存的工程文件。各项目的工序编号以当时记录为准，模拟签认和软件复核均不代表实物验收。
+按项目查看 [MP4 原板](#四层-mp4-播放器与-fm-收音机)、[AJ 独立候选](#aj-独立候选)、[逆变器预研工程](#逆变器预研工程)或[呼吸灯 R3](#呼吸灯-r3-工程与评审资料)。下面只列随仓库保存的工程文件。各项目的工序编号以当时记录为准，模拟签认和软件复核均不代表实物验收。
 
 | 文件 | 用途 |
 |---|---|
 | [`projects/.gitattributes`](../projects/.gitattributes) | 固定 R3 原生工程文件的字节，避免 Windows 检出时转换换行导致历史回执失效。 |
-| [`projects/README.md`](../projects/README.md) | 三个硬件项目的版本、评审状态与入口，区分 R1 原板和 AJ 自动布线候选。 |
+| [`projects/README.md`](../projects/README.md) | 四个 PCB 工程目录的评审状态、文件位置及本机资料存放规则。 |
 
 ## 四层 MP4 播放器与 FM 收音机
 
-从 [MP4-FM-R1](../projects/MP4-FM-R1/README.md) 进入，文件摘要见 [files.sha256](../projects/MP4-FM-R1/verification/files.sha256)。`board/` 保存 R1 四层布线板，`engineering/` 保存同步空板。[AJ 候选](versions/AJ-AUTOBOARD.md)使用同步空板另行计算，独立交付。
+从 [MP4-FM-R1](../projects/MP4-FM-R1/README.md) 进入，文件摘要见 [files.sha256](../projects/MP4-FM-R1/verification/files.sha256)。`board/` 保存 R1 四层布线板，`engineering/` 保存同步空板。[AJ 候选](#aj-独立候选)使用同步空板另行计算，独立交付。
 
 [工程与原理图](#r1-工程与原理图) · [查看与制造资料](#r1-查看与制造资料) · [软件与仿真](#r1-软件与仿真) · [复核与记录](#r1-复核与记录)
 
@@ -1313,18 +1304,15 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`projects/MP4-FM-R1/verification/host-10min.json`](../projects/MP4-FM-R1/verification/host-10min.json) | 主机计时播放十分钟的调度记录，外设输出为模拟。 |
 | [`projects/MP4-FM-R1/verification/bench-template.csv`](../projects/MP4-FM-R1/verification/bench-template.csv) | 留给首件的 28 项台架测量空表。 |
 
-## 逆变器示例与需求评审稿
+### AJ 独立候选
+
+[AJ 工程](../projects/MP4-FM-AJ/README.md)按版本保留约束和原生复核入口。审查包在本机工程内单独展开，保留原有清单。
 
 | 文件 | 用途 |
 |---|---|
-| [`examples/inverter48-cn/README.md`](../examples/inverter48-cn/README.md) | 48 W 单相离网逆变器需求评审稿，说明适用负载和待确认事项。 |
-| [`examples/inverter48-cn/acceptance.json`](../examples/inverter48-cn/acceptance.json) | 绑定需求摘要的 H-02 验收判据与待核实问题。 |
-| [`examples/inverter48-cn/design-basis.json`](../examples/inverter48-cn/design-basis.json) | 设计依据、用户目标、建议工况和验证状态。 |
-| [`examples/inverter48-cn/requirements.json`](../examples/inverter48-cn/requirements.json) | H-01 结构化需求、来源和待确认项。 |
-| [`examples/inverter48-cn/test-matrix.csv`](../examples/inverter48-cn/test-matrix.csv) | 分工况列出的测试项目和判定要求。 |
-| [`examples/inverter48-cn/workbench.txt`](../examples/inverter48-cn/workbench.txt) | 可直接粘贴到需求规划页的原始目标与建议参数。 |
-| [`examples/inverter48/demo.json`](../examples/inverter48/demo.json) | 逆变器分析使用的合成演示输入，工作台以 @demo 加载。 |
-| [`examples/inverter48/measurements.template.json`](../examples/inverter48/measurements.template.json) | 样品、仪表、测量边界和各负载点的记录模板。 |
+| [`projects/MP4-FM-AJ/README.md`](../projects/MP4-FM-AJ/README.md) | 321 段候选的原始输入、审查包、复核命令及与 R1 原板的区别。 |
+| [`projects/MP4-FM-AJ/.gitattributes`](../projects/MP4-FM-AJ/.gitattributes) | 固定约束文件为 LF 行尾，保持跨平台输入摘要一致。 |
+| [`projects/MP4-FM-AJ/board-constraints.json`](../projects/MP4-FM-AJ/board-constraints.json) | 声明 MP4/FM 同步板的板框、层叠、器件区域及网络布线要求。 |
 
 ## 逆变器预研工程
 
@@ -1355,6 +1343,19 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`projects/INV48-CN/refs/broad-comparison.json`](../projects/INV48-CN/refs/broad-comparison.json) | 扩展候选的比较、入围情况和未满足条件。 |
 | [`projects/INV48-CN/refs/tiduay6e.json`](../projects/INV48-CN/refs/tiduay6e.json) | 针对 TI TIDUAY6E 的检索结果与来源记录。 |
 | [`projects/INV48-CN/refs/tidub21d.json`](../projects/INV48-CN/refs/tidub21d.json) | 针对 TI TIDUB21D 的检索结果与来源记录。 |
+
+### 逆变器初版需求评审稿
+
+初版采用阻性负载。后续预研使用整流负载，复核时按相应轮次选择依据。
+
+| 文件 | 用途 |
+|---|---|
+| [`projects/INV48-CN/history/initial-spec/README.md`](../projects/INV48-CN/history/initial-spec/README.md) | 48 W 单相离网逆变器需求评审稿，说明适用负载和待确认事项。 |
+| [`projects/INV48-CN/history/initial-spec/acceptance.json`](../projects/INV48-CN/history/initial-spec/acceptance.json) | 绑定需求摘要的 H-02 验收判据与待核实问题。 |
+| [`projects/INV48-CN/history/initial-spec/design-basis.json`](../projects/INV48-CN/history/initial-spec/design-basis.json) | 设计依据、用户目标、建议工况和验证状态。 |
+| [`projects/INV48-CN/history/initial-spec/requirements.json`](../projects/INV48-CN/history/initial-spec/requirements.json) | H-01 结构化需求、来源和待确认项。 |
+| [`projects/INV48-CN/history/initial-spec/test-matrix.csv`](../projects/INV48-CN/history/initial-spec/test-matrix.csv) | 分工况列出的测试项目和判定要求。 |
+| [`projects/INV48-CN/history/initial-spec/workbench.txt`](../projects/INV48-CN/history/initial-spec/workbench.txt) | 可直接粘贴到需求规划页的原始目标与建议参数。 |
 
 ### 逆变器逻辑草案与派工
 
@@ -1549,11 +1550,12 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## 呼吸灯 R3 工程与评审资料
 
-下列文件对应 R3 评审样板。查阅时先打开 [R3 使用说明](../projects/BREATH-555-R3/README.md) 和现有记录。复核脚本会写入文件，运行前请备份工程。实物状态以首件测试为准。
+先看 [R3 使用说明](../projects/BREATH-555-R3/README.md)和[验收报告](../projects/BREATH-555-R3/docs/验收报告.md)。当前复核脚本在本工程的 `out/` 中生成评审包。另见[离线检查输入](#呼吸灯离线检查输入)和[早期实验](#呼吸灯早期实验)。
 
 | 文件 | 用途 |
 |---|---|
-| [`projects/BREATH-555-R3.zip`](../projects/BREATH-555-R3.zip) | 包含 19 份原件的 R3 首件评审归档。与目录中的 6 份文本仅有换行差异，快照回放使用目录原件。 |
+| [`projects/BREATH-555-R3/archive/BREATH-555-R3.zip`](../projects/BREATH-555-R3/archive/BREATH-555-R3.zip) | 含当时的说明、复核程序与设计文件，共 19 项。快照回放使用工程目录，差异见项目索引。 |
+| [`projects/BREATH-555-R3/docs/验收报告.md`](../projects/BREATH-555-R3/docs/验收报告.md) | BREATH-555 R3 的电路和网表结果、供电与铜环限制、实物待验项和制造附件来源。 |
 | [`projects/BREATH-555-R3/README.md`](../projects/BREATH-555-R3/README.md) | 接口限制、工作原理、首件验证顺序和重新生成注意事项。 |
 | [`projects/BREATH-555-R3/build.py`](../projects/BREATH-555-R3/build.py) | 在独立工作区借用旧板的器件库重建 R3，并核对生成结果。 |
 | [`projects/BREATH-555-R3/sch.js`](../projects/BREATH-555-R3/sch.js) | 在原生编辑器中放置符号、绘制接线并读取原理图结果。 |
@@ -1562,7 +1564,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`projects/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2`](../projects/BREATH-555-R3/BREATH-555-R3/pcb/PCB1.epcb2) | 保存器件位置、层、走线和铺铜的板文件。 |
 | [`projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2`](../projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/P5.esch2) | R3 原理图页，包含充电、定时和 LED 驱动电路。 |
 | [`projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg`](../projects/BREATH-555-R3/BREATH-555-R3/sch/Schematic1/Schematic1.ecfg) | Schematic1 原生图纸的文档标识、标题及所属电路板关联。 |
-| [`projects/BREATH-555-R3/review.py`](../projects/BREATH-555-R3/review.py) | 离线复核导出物、网络和理论电流，重新生成评审包，不重跑原生 DRC。 |
+| [`projects/BREATH-555-R3/review.py`](../projects/BREATH-555-R3/review.py) | 离线复核导出物、网络和理论电流，按清单将新包写入项目 out/，保留原始归档与回执。 |
 | [`projects/BREATH-555-R3/checks/actual.json`](../projects/BREATH-555-R3/checks/actual.json) | 原生工具导出的元件和网络记录。 |
 | [`projects/BREATH-555-R3/checks/intent.json`](../projects/BREATH-555-R3/checks/intent.json) | 按器件引脚列出的预期连接。 |
 | [`projects/BREATH-555-R3/checks/netlist.json`](../projects/BREATH-555-R3/checks/netlist.json) | 实际连接与预期连接的逐脚比对结果。 |
@@ -1574,25 +1576,41 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`projects/BREATH-555-R3/fab/R3-gerber.zip`](../projects/BREATH-555-R3/fab/R3-gerber.zip) | R3 双面光绘、阻焊、丝印、板框、钻孔及飞针测试资料的归档。 |
 | [`projects/BREATH-555-R3/fab/R3-pnp.xlsx`](../projects/BREATH-555-R3/fab/R3-pnp.xlsx) | R3 贴片坐标表，按位号记录封装、中心点、参考点、层和旋转角。 |
 
-## 参考资料
-
-### 呼吸灯早期实验
+### 呼吸灯离线检查输入
 
 | 文件 | 用途 |
 |---|---|
-| [`docs/refs/breath555/breath-555-bom.csv`](refs/breath555/breath-555-bom.csv) | 早期实验按位号记录的物料、立创编号、封装和数据手册来源。 |
-| [`docs/refs/breath555/breath-555-bom.md`](refs/breath555/breath-555-bom.md) | 旧版物料选型与库编号说明。 |
-| [`docs/refs/breath555/breath-555-pcb-freerouting.png`](refs/breath555/breath-555-pcb-freerouting.png) | Freerouting 外部布线结果，记录紧凑布局下的双层走线。 |
-| [`docs/refs/breath555/breath-555-pcb-hpwl.png`](refs/breath555/breath-555-pcb-hpwl.png) | 按半周长线长估算优化的紧凑布局，供对照器件间连线。 |
-| [`docs/refs/breath555/breath-555-pcb-modular.png`](refs/breath555/breath-555-pcb-modular.png) | 按功能分组后的器件布局，展示模块间的走线与连接器位置。 |
-| [`docs/refs/breath555/breath-555-pcb-routed.png`](refs/breath555/breath-555-pcb-routed.png) | 在 EDA 编辑器中查看初版走线和局部焊盘的截图。 |
-| [`docs/refs/breath555/breath-555-pcb-shrunk.png`](refs/breath555/breath-555-pcb-shrunk.png) | 缩小板框后的整体布线图，用于检查接口与板边的相对位置。 |
-| [`docs/refs/breath555/breath-555-pcb-v2.png`](refs/breath555/breath-555-pcb-v2.png) | 第二版电路板的双层走线和位号，便于对照中部器件布局。 |
-| [`docs/refs/breath555/breath-555-pcb-v3.png`](refs/breath555/breath-555-pcb-v3.png) | 第三版布线预览，供对照第二版的器件分布与板框空余区域。 |
-| [`docs/refs/breath555/breath-555-pcb-wide.png`](refs/breath555/breath-555-pcb-wide.png) | 加宽走线后的紧凑版布线图，供对照焊盘附近的走线。 |
-| [`docs/refs/breath555/breath-555-schematic-v2.png`](refs/breath555/breath-555-schematic-v2.png) | 修改后的呼吸灯原理图全页，供对照初版的器件与分组。 |
-| [`docs/refs/breath555/breath-555-schematic.png`](refs/breath555/breath-555-schematic.png) | 初版呼吸灯原理图全页，包含器件符号、网络和标题栏。 |
-| [`docs/refs/breath555/breath-555-window.png`](refs/breath555/breath-555-window.png) | 嘉立创 EDA 项目树中的 BREATH-555 原理图页与 PCB 入口。 |
+| [`projects/BREATH-555-R3/checks/offline/intent.json`](../projects/BREATH-555-R3/checks/offline/intent.json) | 按位号和引脚列出预期网络，用于独立核对 R3 的 104 个逻辑引脚。 |
+| [`projects/BREATH-555-R3/checks/offline/pcb-drc-fail.json`](../projects/BREATH-555-R3/checks/offline/pcb-drc-fail.json) | 旧版板框与开槽间距违规报告，用于验证检查器能检出一项问题并返回 1。 |
+| [`projects/BREATH-555-R3/checks/offline/pcb-drc-pass.json`](../projects/BREATH-555-R3/checks/offline/pcb-drc-pass.json) | R3 的零违规 DRC 报告，首页离线案例使用它验证退出码 0。 |
+| [`projects/BREATH-555-R3/checks/offline/pins.enet.json`](../projects/BREATH-555-R3/checks/offline/pins.enet.json) | 从样板导出网表提取的引脚记录。 |
+| [`projects/BREATH-555-R3/checks/offline/r3.topology.json`](../projects/BREATH-555-R3/checks/offline/r3.topology.json) | R3 拓扑分析使用的来源、供电电压与器件参数。 |
+
+### 呼吸灯早期实验
+
+早期选料、板图和布线实验只用于追溯。R3 首件评审资料见上方同版工程。
+
+| 文件 | 用途 |
+|---|---|
+| [`projects/BREATH-555-R3/history/early/backup-placement-check.json`](../projects/BREATH-555-R3/history/early/backup-placement-check.json) | 备份版逐件坐标差异与哈希。 |
+| [`projects/BREATH-555-R3/history/early/backup-placement-check.xlsx`](../projects/BREATH-555-R3/history/early/backup-placement-check.xlsx) | 与早期备份同版的官方贴片表。 |
+| [`projects/BREATH-555-R3/history/early/eda-cli-write-path.md`](../projects/BREATH-555-R3/history/early/eda-cli-write-path.md) | 原理图和 PCB 写入验证。 |
+| [`projects/BREATH-555-R3/history/early/netlist-and-bom-check.md`](../projects/BREATH-555-R3/history/early/netlist-and-bom-check.md) | 网表、物料与设计复核过程。 |
+| [`projects/BREATH-555-R3/history/early/breath-555-bom.csv`](../projects/BREATH-555-R3/history/early/breath-555-bom.csv) | 早期实验按位号记录的物料、立创编号、封装和数据手册来源。 |
+| [`projects/BREATH-555-R3/history/early/breath-555-bom.md`](../projects/BREATH-555-R3/history/early/breath-555-bom.md) | 旧版物料选型与库编号说明。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-freerouting.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-freerouting.png) | Freerouting 外部布线结果，记录紧凑布局下的双层走线。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-hpwl.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-hpwl.png) | 按半周长线长估算优化的紧凑布局，供对照器件间连线。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-modular.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-modular.png) | 按功能分组后的器件布局，展示模块间的走线与连接器位置。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-routed.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-routed.png) | 在 EDA 编辑器中查看初版走线和局部焊盘的截图。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-shrunk.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-shrunk.png) | 缩小板框后的整体布线图，用于检查接口与板边的相对位置。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-v2.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-v2.png) | 第二版电路板的双层走线和位号，便于对照中部器件布局。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-v3.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-v3.png) | 第三版布线预览，供对照第二版的器件分布与板框空余区域。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-pcb-wide.png`](../projects/BREATH-555-R3/history/early/images/breath-555-pcb-wide.png) | 加宽走线后的紧凑版布线图，供对照焊盘附近的走线。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-schematic-v2.png`](../projects/BREATH-555-R3/history/early/images/breath-555-schematic-v2.png) | 修改后的呼吸灯原理图全页，供对照初版的器件与分组。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-schematic.png`](../projects/BREATH-555-R3/history/early/images/breath-555-schematic.png) | 初版呼吸灯原理图全页，包含器件符号、网络和标题栏。 |
+| [`projects/BREATH-555-R3/history/early/images/breath-555-window.png`](../projects/BREATH-555-R3/history/early/images/breath-555-window.png) | 嘉立创 EDA 项目树中的 BREATH-555 原理图页与 PCB 入口。 |
+
+## 参考资料
 
 ### 布局与布线参考
 
@@ -1618,7 +1636,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 
 ## 核对文件索引
 
-在仓库根目录执行。新增、改名或移除文件时，先将路径变化加入 Git 索引。此命令只读工作树，不访问网络。
+在仓库根目录执行。默认按 Git 索引核对，整理文件时可加 `--worktree` 核对尚未暂存的移动和新文件。两种检查均只读，不访问网络。
 
 ```powershell
 python -B -X utf8 scripts/check_repository.py

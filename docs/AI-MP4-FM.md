@@ -69,10 +69,10 @@ J3 C5372850 2=GND 3=LINE_R 4=LINE_L
 
 **AI-25。** [样机首页](../projects/MP4-FM-R1/README.md#从源码副本离线复核)列出依赖和命令。只读验证器能在没有本机运行库的 Git 副本上复核 113 份文件、5 页图纸、217 个焊盘、309 段线、159 个过孔、46 个网络、21 对去耦、13 份制造附件、签认和模型统计。原始长片仅留在本机。不要在已冻结的工程里直接保存试验版。
 
-本机另备 `.venv/mp4-fm-r1` 供桌面预验，复用现有的 NumPy、Pillow、Shapely 和 pypdfium2，单独安装 PyAV 19.1.0。环境不进 Git，其他电脑按项目说明安装依赖。在本机仓库根目录可直接运行五秒短片，时钟、声卡和屏幕传输为模拟。
+本机的桌面预验环境位于 `projects/MP4-FM-R1/.venv`，复用系统 Python 的 NumPy、Pillow、Shapely 和 pypdfium2，单独安装 PyAV 19.1.0。环境不进 Git，其他电脑按[播放器说明](../projects/MP4-FM-R1/software/README.md#在电脑预验)安装播放依赖。在本机仓库根目录可直接运行五秒短片，时钟、声卡和屏幕传输为模拟。
 
 ```powershell
-& .\.venv\mp4-fm-r1\Scripts\python.exe -B projects/MP4-FM-R1/software/host_play.py projects/MP4-FM-R1/media/markers-5s.mp4 --mhz 32
+& .\projects\MP4-FM-R1\.venv\Scripts\python.exe -B projects/MP4-FM-R1/software/host_play.py projects/MP4-FM-R1/media/markers-5s.mp4 --mhz 32
 ```
 
 在仓库根目录可分别运行下列定向测试。

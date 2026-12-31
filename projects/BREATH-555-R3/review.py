@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -89,12 +90,34 @@ for v in (3,3.7,4.2):
 print('Nominal model',up+down,samples)
 result=dict(pin_count=len(intent),components=len(components),supply_pad_distance_mm=distances,
             period_s=round(up+down,4),estimated_red_LED=samples,measured=False)
-(proof/'review.json').write_text(json.dumps(result,indent=2),encoding='utf8')
-package=root.parent/'BREATH-555-R3.zip'
-with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as archive:
-    for path in sorted(root.rglob('*')):
-        if path.is_file() and '__pycache__' not in path.parts:
-            archive.write(path,path.relative_to(root.parent))
-with zipfile.ZipFile(package) as archive:
-    assert archive.testzip() is None
+# Keep the original archive immutable. Package only the R3 review files, never
+# earlier layouts, local experiments, the output ZIP itself or workbench state.
+package=root/'out/BREATH-555-R3.zip'
+if package.resolve() != package:
+    raise ValueError('Redirected R3 output directory or archive')
+package.parent.mkdir(exist_ok=True)
+members = [
+    'README.md', 'build.py', 'review.py', 'pcb.js', 'sch.js',
+    'BREATH-555-R3/BREATH-555-R3.eprj3', 'BREATH-555-R3/pcb/PCB1.epcb2',
+    'BREATH-555-R3/sch/Schematic1/P5.esch2', 'BREATH-555-R3/sch/Schematic1/Schematic1.ecfg',
+    'checks/actual.json', 'checks/intent.json', 'checks/netlist.json',
+    'checks/pcb.js.json', 'checks/sch.js.json', 'checks/review.json',
+    'fab/R3-board.png', 'fab/R3-bom.tsv', 'fab/R3-gerber.zip', 'fab/R3-pnp.xlsx',
+]
+for name in members:
+    path = root/name
+    if not path.is_file() or path.resolve() != path:
+        raise ValueError(f'Missing or redirected R3 file: {name}')
+with TemporaryDirectory(dir=package.parent) as scratch:
+    staged = Path(scratch)/package.name
+    with zipfile.ZipFile(staged,'x',zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(members):
+            target = 'BREATH-555-R3/' + name
+            if name == 'checks/review.json':
+                archive.writestr(target, json.dumps(result, indent=2))
+            else:
+                archive.write(root/name, target)
+    with zipfile.ZipFile(staged) as archive:
+        assert archive.testzip() is None
+    staged.replace(package)
 print(package,package.stat().st_size,hashlib.sha256(package.read_bytes()).hexdigest())

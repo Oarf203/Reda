@@ -112,7 +112,7 @@ def board(project, fixture):
         name = workspace.adopt(project,fixture)['manifest']
         model = read(project,name)
         if fixture==R3:
-            intent = load_json(ROOT/'examples/breath555/intent.json')
+            intent = load_json(R3.parent.parent/'checks/offline/intent.json')
             require(len(intent)==104,'Invalid R3 reference')
             before = dict(source=name,snapshot=model['snapshot'])
             issues = verify(project,name,model,'original',intent)

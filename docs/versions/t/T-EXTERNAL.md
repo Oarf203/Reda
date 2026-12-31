@@ -30,7 +30,7 @@
 
 ## T-10 / T-13 / T-14 / T-16：实板文件复验
 
-分别以 [R3 独立意图](../../../examples/breath555/intent.json) 和 INV48-CN 独立意图核对导出网表。DRC 绑定报告摘要、工程快照、PCB 文件摘要及文档 ID。重铺只在新建的 R3 副本执行，核实后关闭，再新开副本做只读联合检查。原始回执在新版本被拒绝；重铺前后器件位置、焊盘映射、网络、走线与过孔等比较一致。
+分别以 [R3 独立意图](../../../projects/BREATH-555-R3/checks/offline/intent.json) 和 INV48-CN 独立意图核对导出网表。DRC 绑定报告摘要、工程快照、PCB 文件摘要及文档 ID。重铺只在新建的 R3 副本执行，核实后关闭，再新开副本做只读联合检查。原始回执在新版本被拒绝；重铺前后器件位置、焊盘映射、网络、走线与过孔等比较一致。
 
 | 输入 | 逐脚差异 | 原生 ERC / PCB DRC | 本地 DFM（双层、1 oz 假设） | 铜几何 |
 |---|---:|---|---|---|
@@ -66,7 +66,7 @@ python -B -m scripts.acceptance.t_external junction
 python -B -m scripts.acceptance.t_external redraw
 python -B -m scripts.acceptance.t_external r3
 python -B -m scripts.acceptance.t_external route-06
-python -B -m reda.engine check topology --netlist projects/BREATH-555-R3/checks/actual.json --profile examples/breath555/r3.topology.json --strict
+python -B -m reda.engine check topology --netlist projects/BREATH-555-R3/checks/actual.json --profile projects/BREATH-555-R3/checks/offline/r3.topology.json --strict
 ```
 
 工作台使用本地编译的调试程序，模型服务为本地测试服务，只有画布切换至真实编辑器：

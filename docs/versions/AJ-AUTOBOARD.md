@@ -1,6 +1,6 @@
 # AJ · 从同步空板生成四层 PCB 候选
 
-2026-12-29 · 源码 v1.10.0 · [样例约束](../../examples/mp4-fm/board-constraints.json) · [验收脚本](../../scripts/acceptance/aj_acceptance.py) · [原工程](../../projects/MP4-FM-R1/README.md)
+2026-12-29 · 源码 v1.10.0 · [样例约束](../../projects/MP4-FM-AJ/board-constraints.json) · [验收脚本](../../scripts/acceptance/aj_acceptance.py) · [原工程](../../projects/MP4-FM-R1/README.md)
 
 本次用配置好的 `deepseek-flash` 模型从 P6 发起预览和候选生成。起点为 MP4-FM-R1 的原理图和同步 PCB，板上已有元件及网络，尚无板框、走线和铺铜。Reda 生成五套布局布线，三套通过矢量预检。全部五套中的第 3 套完成重铺、保存、重开、原生检查和独立光绘复核。原项目保留原样。
 
@@ -12,11 +12,11 @@
 
 1. 只看板图时下载审查包即可。在 PowerShell 运行 `Get-FileHash .\MP4-FM-AJ-review.zip -Algorithm SHA256` 并核对校验表。完整解压后打开 `MP4-FM-AJ/index.html`，切换铜层或选择网络。请保留同级 `images/` 目录。
 2. 从 `README.md` 查看文件清单，按 `engineering-log.md` 追溯方案与问题。`review/` 保存 321 段布线候选的检查证据。原始 R1 工程为 309 段，请使用[单独的 R1 工程包](../AI-MP4-FM.md#windows-单文件版与样例包)查看播放器与原工序记录。
-3. 要复核文件和计算结果，请在 **v1.10.0 源码根目录**运行以下命令，按实际解压位置调整路径。复核前请勿在编辑器里保存原件。
+3. 要复核文件和计算结果，请在当前源码根目录运行以下命令。将包内的 `MP4-FM-AJ/` 完整放到 `projects/MP4-FM-AJ/.local/review/`，或将参数改为实际解压位置。复核前请勿在编辑器里保存原件。
 
 ```powershell
 python -m pip install -r requirements-pcb.txt
-python -B -X utf8 scripts/acceptance/aj_acceptance.py --verify "dist/v1.10.0/MP4-FM-AJ"
+python -B -X utf8 scripts/acceptance/aj_acceptance.py --verify "projects/MP4-FM-AJ/.local/review"
 ```
 
 预期结果包含 `status=PASS`、`pins=217`、`nets=46`、`tracks=321`、`vias=119` 和 `production=blocked`。离线重算检查了保存的原生回执。若要重新执行原生检查，按下文在新目录生成副本。
@@ -24,7 +24,7 @@ python -B -X utf8 scripts/acceptance/aj_acceptance.py --verify "dist/v1.10.0/MP4
 ## 从哪一步开始
 
 1. 在仓库根目录用工作台所用的 Python 安装 `requirements-pcb.txt`。本次用 Python 3.14、NumPy、Shapely 2、嘉立创 EDA 专业版 4.1.128 的 `lceda-pro`。只有原生复验需要编辑器。离线查板图另外用 Pillow。
-2. 创建测试项目，将 [同步工程目录](../../projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9)完整导入，保留原理图、PCB、清单和 `actual.json`。把 [board-constraints.json](../../examples/mp4-fm/board-constraints.json) 放在测试项目根目录。不要将该文件放进工程文件夹。`engineering-intent.json` 是本例另存的独立接线表，验收脚本会与同步工程的 ENET 逐脚比较。
+2. 创建测试项目，将 [同步工程目录](../../projects/MP4-FM-R1/engineering/G-9ba5b73babb742d9)完整导入，保留原理图、PCB、清单和 `actual.json`。把 [board-constraints.json](../../projects/MP4-FM-AJ/board-constraints.json) 放在测试项目根目录。不要将该文件放进工程文件夹。`engineering-intent.json` 是本例另存的独立接线表，验收脚本会与同步工程的 ENET 逐脚比较。
 3. 在「工程视图 → 分析 → PCB 布局布线」中选择同步空板，展开四层约束。留空读取项目根约束，也可粘贴内联 JSON。点击「四层自动布局布线」。切层看放置、线段和过孔，选网查长度，展开失败详情和去耦记录。内层预览显示目标范围，尚未重铺。原来的普通 PCB 规划入口继续支持已有板框和铜线的工程。
 4. 选定后点「生成副本并做原生复验」。Reda 重新计算同一输入，核对方案 ID，备份工程，在独立目录生成四层板，重铺并保存。关闭所属会话，再重开同一份候选，检查原理图、网表、PCB 与导出文件。全部必要检查通过后，才会出现可打开的候选。
 5. 用模型时可向 P6 或 P7 说明「读取项目根目录的 board-constraints.json，对同步空板做四层预览，生成通过检查的独立候选，报告每轮未通与保留网络，不覆盖源板」。工序工具为 `pcb_quality` 和 `pcb_build`。P8、P9 只允许做该功能的预览。主代理通过 `hardware_pcb_plan`、`hardware_pcb_apply` 进入同一引擎。审批仍按当前策略执行。
@@ -36,11 +36,11 @@ python -B -X utf8 scripts/acceptance/aj_acceptance.py --verify "dist/v1.10.0/MP4
 ```powershell
 python -m pip install -r requirements-pcb.txt
 python -B scripts/acceptance/aj_acceptance.py
-python -B scripts/acceptance/aj_acceptance.py --native "dist/MP4-FM-AJ-new"
-python -B scripts/acceptance/aj_acceptance.py --verify "dist/MP4-FM-AJ-new"
+python -B scripts/acceptance/aj_acceptance.py --native "projects/MP4-FM-AJ/.local/review-new"
+python -B scripts/acceptance/aj_acceptance.py --verify "projects/MP4-FM-AJ/.local/review-new"
 python -B scripts/acceptance/aj_acceptance.py --native-fault
 python -m pip install Pillow
-python -B scripts/acceptance/aj_plots.py "dist/MP4-FM-AJ-new"
+python -B scripts/acceptance/aj_plots.py "projects/MP4-FM-AJ/.local/review-new"
 ```
 
 - 无参数只做离线预览，不调用模型或嘉立创。`--native` 自动从同步输入创建新候选。`--verify` 重新求解和物化 PCB、重建走线与铜箔连通性，再检查保存的原生回执。它不会重新启动编辑器。独立重跑原生检查请用新目录执行 `--native`。保存时间和光绘头中的时间会改变文件摘要。

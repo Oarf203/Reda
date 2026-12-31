@@ -6,7 +6,9 @@
 
 ## F-01 本地检索
 
-默认检索当前工程、源码目录的 `projects` 和内置厂商目录。外部工程可在工作台导入副本，或在启动前设置 `REDA_REFERENCE_ROOTS`，Windows 多个目录用分号分隔。只配置愿意纳入搜索的工程目录。索引按项目隔离在 `REDA_CONFIG_HOME` 或用户主目录的 `.reda` 下，使用 SQLite 和 SHA-256 内容缓存。
+默认检索当前工程、[内置样板](../../projects/README.md)和厂商目录。开发版的 `projects/` 同时保存用户工程，新建的其他项目不会自动加入参考检索。样板的 `.local/`、工序状态和输出目录都跳过。R3 离线测试数据不单独列为参考工程。
+
+需要复用其他工程时，可在工作台导入副本，或在启动前用 `REDA_REFERENCE_ROOTS` 指定愿意纳入检索的工程目录。Windows 多个目录用分号分隔。索引按项目隔离在 `REDA_CONFIG_HOME` 或用户主目录的 `.reda` 下，使用 SQLite 和 SHA-256 内容缓存。
 
 ## F-02 GitHub
 

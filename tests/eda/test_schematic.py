@@ -18,7 +18,7 @@ SAMPLE = ROOT / 'examples' / schematic_eval.SAMPLE
 
 class SchematicTests(unittest.TestCase):
     def test_read_only_suite(self):
-        files = [SAMPLE, ROOT/'examples/breath555/pins.enet.json', ROOT/'examples/breath555/intent.json']
+        files = [SAMPLE, ROOT/'projects/BREATH-555-R3/checks/offline/pins.enet.json', ROOT/'projects/BREATH-555-R3/checks/offline/intent.json']
         def snapshot():
             return [(p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).digest()) for p in files]
         before = snapshot()

@@ -3,7 +3,7 @@
 ## 当前交接 · v1.12.0 源码
 
 - 先查[版本索引](../versions/README.md)和[路径迁移表](../versions/AM-paths.csv)。按[测试目录](../../tests/README.md)复验，旧测试短名仍可传给隔离入口。
-- 调整文件后先把相关路径加入 Git 索引，再从根目录运行 `python -B -X utf8 scripts/check_repository.py`。已归档的工程与上游文件须按各自清单核对。
+- 未暂存的文件移动可在根目录用 `python -B -X utf8 scripts/check_repository.py --worktree` 核对。去掉 `--worktree` 则按 Git 索引检查。已归档的工程与上游文件须按各自清单核对。
 
 - [AL 工作台与硬件学堂](../versions/AL-LEARNING.md)涵盖 15 课、工序推荐、器件认网、候选交付入口和本机错题记录。用浏览器直接打开本地 [ui/learn.html](../../ui/learn.html) 即可检查课程。完整工程入口需启动开发版。
 - 执行 `node --test tests/ui/test-learning.mjs tests/ui/test-chat.mjs` 检查课程、公式、进度、焊盘筛选和交付入口。桌面回归见[架构说明](ARCHITECTURE.md#本地验证)。课程键与题目顺序关联已存进度，调整题序时需要同步考虑旧进度。
@@ -30,7 +30,7 @@
 ### 当时可复查的结果
 
 - `python -B -m unittest discover -s tests -v` 通过 16 项回归，包括项目隔离、换代理续聊、在途派单跨段投递、P6 提出修改 P0 和 Git 快照。
-- R3 已核对 104 个逻辑引脚和 35 个器件。详见[验收记录](../proofs/验收报告.md)。
+- R3 已核对 104 个逻辑引脚和 35 个器件。详见[验收记录](../../projects/BREATH-555-R3/docs/验收报告.md)。
 - 早期工程的副本写入测试单独保存在[实施记录](../archive/IMPLEMENTATION.md)。
 
 ### 当时待验证

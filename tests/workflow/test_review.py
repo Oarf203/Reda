@@ -50,7 +50,7 @@ class Review(unittest.TestCase):
         (self.project/'spec.md').write_bytes(render(req).encode())
         store(design/'reference.json',dict(title=req['reference_search']['query'],input_v=[4,6],license=license_id))
         if breath:
-            examples = Path(__file__).resolve().parents[2]/'examples/breath555'
+            examples = Path(__file__).resolve().parents[2]/'projects/BREATH-555-R3/checks/offline'
             for name,suffix in [('pins.enet.json','enet'),('r3.topology.json','topology')]:
                 (design/f'model.{suffix}.json').write_bytes((examples/name).read_bytes())
         else:

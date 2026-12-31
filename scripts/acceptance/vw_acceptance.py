@@ -15,7 +15,6 @@ from reda.core.digest import fingerprint, sha
 
 PROJECTS = Path(__file__).resolve().parents[2] / 'projects'
 PROOF = 'docs/proofs/T-external.json'
-PROFILE = 'examples/breath555/r3.topology.json'
 R3 = 'BREATH-555-R3'
 ROUTE = 'INV48-CN/R10/route-06'
 
@@ -48,7 +47,7 @@ def _r3(projects, board):
     folder = projects / R3
     bom = folder / 'fab/R3-bom.tsv'
     actual = folder / 'checks/actual.json'
-    profile = projects.parent / PROFILE
+    profile = folder / 'checks/offline/r3.topology.json'
     _check_archive(folder / R3, board)
     with bom.open(encoding='utf-16', newline='') as stream:
         models = [row['Manufacturer Part'] for row in csv.DictReader(stream, delimiter='\t')

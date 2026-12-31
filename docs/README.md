@@ -4,13 +4,15 @@
 
 ## 按用途选目录
 
+这里收录 Reda 的软件说明、通用方法和版本验证。查找某块板的需求、原理图、PCB、物料、光绘或评审记录时，从 [PCB 工程目录](../projects/README.md)按版次进入。
+
 | 目录 | 查什么 |
 |---|---|
 | [guides](guides/) | 工作台、代理、技能和工程视图的操作 |
 | [engineering](engineering/) · [methods](methods/) | 参考检索、手册、电路、PCB 和设计方法 |
 | [architecture](architecture/) · [decisions](decisions/) | 实现边界、依赖、交接和技术选型 |
 | [versions](versions/README.md) | 版本、专题、提交、回归与发布附件，也能按[旧文件名](versions/AM-paths.csv)查现位置 |
-| [proofs](proofs/) · [refs](refs/) | 验证证据和截图、背景资料与实验笔记 |
+| [proofs](proofs/) · [refs](refs/) | 跨工程回放证据、软件界面截图、通用背景资料与实验笔记 |
 | [archive](archive/) | 早期计划、提案、参赛资料。当前能力请查对应版本的验收范围 |
 
 [MP4 原始工程](AI-MP4-FM.md)、[逆变器](INVERTER.md)和 [Archify](ARCHIFY.md) 的入口保留在文档顶层，方便从工程快照与组件说明直接跳转。
@@ -31,8 +33,8 @@
 
 ## 复核样板
 
-- **MP4 播放器与 FM 收音机**。看工序、播放器和五页原理图时打开 [R1 原始工程](AI-MP4-FM.md)。检查自动布线和按网返工时打开 [AJ 候选](versions/AJ-AUTOBOARD.md)。两者使用不同的 PCB 和光绘文件。
-- **单节锂电呼吸灯**。[R3 工程](../projects/BREATH-555-R3/README.md)附网表、PCB 和检查记录。请同时查看[验收报告](proofs/验收报告.md)和[外部复查](versions/t/T-EXTERNAL.md)中的未解决问题。
+- **MP4 播放器与 FM 收音机**。看工序、播放器和五页原理图时打开 [R1 原始工程](../projects/MP4-FM-R1/README.md)。检查自动布线和按网返工时打开 [AJ 候选](../projects/MP4-FM-AJ/README.md)。两者使用不同的 PCB 和光绘文件。
+- **单节锂电呼吸灯**。[R3 工程](../projects/BREATH-555-R3/README.md)附网表、PCB 和检查记录。请同时查看[验收报告](../projects/BREATH-555-R3/docs/验收报告.md)和[外部复查](versions/t/T-EXTERNAL.md)中的未解决问题。
 - **48 W 离网逆变器**。[分析方法](INVERTER.md)介绍损耗预算与仿真。[R10 工程](../projects/INV48-CN/R10/README.md)保存预研快照。
 
 以上样板均不具有生产授权。离线检查不能确认首件性能、制造工艺或整机安全。

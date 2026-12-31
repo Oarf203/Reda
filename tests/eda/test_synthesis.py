@@ -178,7 +178,7 @@ class Synthesis(unittest.TestCase):
 
     def test_breath_connector_to_monitor(self):
         # Real connectivity sample. The interface limits below are synthetic.
-        original = Path(__file__).resolve().parents[2]/'examples/breath555/pins.enet.json'
+        original = Path(__file__).resolve().parents[2]/'projects/BREATH-555-R3/checks/offline/pins.enet.json'
         file = 'engineering/breath/pins.enet.json'
         (self.p/file).parent.mkdir()
         (self.p/file).write_bytes(original.read_bytes())

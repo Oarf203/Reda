@@ -1,4 +1,4 @@
-> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](验收报告.md)和[配套制造文件](../../projects/BREATH-555-R3/fab/)。
+> **历史资料**。以下记录保留早期实验条件。当前样板请查阅 [BREATH-555 R3 验收记录](../../docs/验收报告.md)和[配套制造文件](../../fab/)。
 
 # 网表核对 + 设计复核 + 器件库存（BREATH-555）
 
@@ -133,8 +133,8 @@ BOM：15 行 / 合计 20 颗，C1,C4 共 2 颗 10µF、C2,C3,C5 共 3 颗 100nF�
 Gerber：15 个成员（含 GKO 板框与 3 个钻孔文件）
 ```
 
-出图：[`docs/refs/breath555/breath-555-schematic-v2.png`](../refs/breath555/breath-555-schematic-v2.png)、
-[`docs/refs/breath555/breath-555-pcb-v2.png`](../refs/breath555/breath-555-pcb-v2.png)
+出图：[`images/breath-555-schematic-v2.png`](images/breath-555-schematic-v2.png)、
+[`images/breath-555-pcb-v2.png`](images/breath-555-pcb-v2.png)
 
 > 说明：R3=470 Ω 下蓝灯电流约 0.6 mA，比原来亮一倍但仍偏暗；
 > 若要"明显亮"，应换红/绿光 LED（Vf≈2 V）或加一级三极管驱动。这是产品取舍，不是 bug。

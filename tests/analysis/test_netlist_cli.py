@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SAMPLE = ROOT / 'examples/breath555'
+SAMPLE = ROOT / 'projects/BREATH-555-R3/checks/offline'
 
 
 class NetlistCliTests(unittest.TestCase):

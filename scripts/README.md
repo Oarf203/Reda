@@ -9,6 +9,7 @@
 | 目的 | 命令 | 执行范围 |
 |---|---|---|
 | 检查逐文件索引、相对链接、上游摘要和页面资源 | `python -B -X utf8 scripts/check_repository.py` | 只读，文件范围取自 Git 索引 |
+| 检查尚未暂存的文件移动 | `python -B -X utf8 scripts/check_repository.py --worktree` | 包含未被忽略的新文件，排除已删除的路径，不改动暂存区 |
 | 检查引擎、桌面、锁文件和首页版本 | `python -B scripts/release_version.py --check` | 只读 |
 | 检查模块依赖边界 | `python -B scripts/check_architecture.py` | Python 静态分析 |
 | 前端交互和 JavaScript 语法 | `python -B scripts/isolated_regression.py --ui` | 本地 Node.js，不启动桌面 |

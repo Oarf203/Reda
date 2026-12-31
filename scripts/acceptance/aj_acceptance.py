@@ -30,7 +30,7 @@ from reda.pcb.autoboard.verify import preflight
 from reda.pipeline.stages import init
 
 FIXTURE=ROOT/'projects/MP4-FM-R1'
-SPEC=ROOT/'examples/mp4-fm/board-constraints.json'
+SPEC=ROOT/'projects/MP4-FM-AJ/board-constraints.json'
 
 
 def prepare(project):

@@ -53,7 +53,7 @@ def preflight(key, request):
 
 def _rail(snapshot):
     raw = (PROJECTS/'BREATH-555-R3/checks/actual.json').read_bytes()
-    profile = json.loads((PROJECTS.parent/'examples/breath555/r3.topology.json').read_bytes())
+    profile = json.loads((PROJECTS/'BREATH-555-R3/checks/offline/r3.topology.json').read_bytes())
     board = dict(from_netlist(json.loads(raw), profile).describe(), file='actual.json', sha256=sha(raw))
     inputs, = design_inputs(dict(boards=[board]))
     result = _review(dict(mode='knowledge', snapshot=snapshot,
