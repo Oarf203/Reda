@@ -56,6 +56,8 @@ def _present(db,path,row,state,approval,project,thread):
                 route=state['route'],delegated=bool(state['dispatch']),task=state['payload']['question'][:140])
     if not approval:
         from .questions import visible, GROUP_SIZE
+        if state['frame']['context'].get('_assistance')=='autonomous':
+            item.update(assistance='autonomous')
         if len(state['questions'])>GROUP_SIZE:
             item.update(group=2 if state.get('group_answers') else 1,groups=2)
         return dict(item,kind='question',questions=visible(state))

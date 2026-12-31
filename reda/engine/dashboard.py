@@ -57,6 +57,8 @@ def dashboard(action, project='', stage='', artifact=''):
         if project and action=='security_view':
             from reda.model.inline_actions import annotate
             annotate(directory,result['approvals'])
+            from reda.model import assistance
+            result['assistance'] = assistance.current(directory)
         if action=='security_stop' and root.is_dir():
             from reda.model.jobs import stop_all
             for folder in root.iterdir():
@@ -80,6 +82,15 @@ def dashboard(action, project='', stage='', artifact=''):
             return result
     if not project or directory.parent!=root or directory.name!=project:raise ValueError('无效项目')
     actor=stage if stage and action!='add_stage' else 'project'
+    if action=='set_assistance':
+        from reda.core.jsonio import parse_json
+        from reda.model import assistance
+        if security.ACTIVE.get() or stage!='project':
+            raise security.AccessDenied('仅桌面用户可调整项目协作方式')
+        if recycle.hidden(directory) or not (directory/'.pipeline/P0.json').is_file():
+            raise ValueError('请选择有效的项目')
+        with security.guard(directory,stage,'note',action,artifact):
+            return assistance.save(directory,parse_json(artifact))
     if action in ('archify_preview','archify_export'):
         from reda.integrations.archify import desktop
         if (not (directory/'.pipeline/P0.json').is_file() or recycle.hidden(directory)
@@ -264,8 +275,11 @@ def _dashboard(action, project='', stage='', artifact=''):
             from reda.core.jsonio import parse_json
             from reda.model.project_security import validate_project_security, initialize_project_security
             data = parse_json(artifact)
-            if not isinstance(data,dict) or set(data)!={'scheme','security'} or security.ACTIVE.get():
+            from reda.model import assistance
+            if (not isinstance(data,dict) or set(data)-{'assistance'}!={'scheme','security'}
+                    or security.ACTIVE.get()):
                 raise ValueError('请核对新项目模型方案和安全选项')
+            style = assistance.validate(data.get('assistance','standard'))
             options = validate_project_security(data['security'])
             result = schemes.create(directory,data['scheme'])
             try:
@@ -273,6 +287,11 @@ def _dashboard(action, project='', stage='', artifact=''):
             except (OSError,ValueError) as exc:
                 # Never destroy an initialized project to undo an optional grant.
                 result['security_error']='项目已创建，安全选项未应用，请先在安全中心核对：'+str(exc)
+            if style!='standard':
+                try:
+                    result.update(assistance.save(directory,dict(style=style,previous='standard')))
+                except (OSError,ValueError):
+                    result['assistance_error']='项目已创建，协作方式未保存，请在安全中心核对。'
             return result
         return schemes.create(directory, artifact or 'default')
     if action == 'add_stage':

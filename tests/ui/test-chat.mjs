@@ -585,6 +585,18 @@ test('询问卡片分页、多选、暂缓与自填独立于输入草稿，双�
   assert.equal(view.messages.querySelector('.chat-actions').hidden,true);
 });
 
+test('自主拟案只发送本题的拟案请求，不替用户接受推荐项',async()=>{
+  const data=thread(1,[turn(1)]);
+  data.pending=[{id:'draft',kind:'question',agent:'P0',turn:1,route:'local',task:'需求',assistance:'autonomous',
+    questions:[{id:'q1',question:'接口',recommended:'USB',options:[{label:'USB'},{label:'串口'}]}]}];
+  const ui=fixture(data),view=await ui.open();
+  ui.handle=async action=>action==='chat_respond'?{}:thread();
+  const button=view.messages.button('请 Reda 拟案');
+  assert.match(button.title,/待定/);
+  await button.click();
+  assert.deepEqual(ui.calls[1].data,{id:'draft',answers:{q1:{propose:true}}});
+});
+
 test('分组提问只提交当前组，下一组使用新的待办编号',async()=>{
   const data=thread(1,[turn(1)]);
   const common={kind:'question',agent:'P0',turn:1,route:'local',task:'需求',groups:2};

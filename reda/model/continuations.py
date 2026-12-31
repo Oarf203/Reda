@@ -217,7 +217,9 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
         raw = load(db)
     state = json.loads(raw)
     if answers is not None:
-        state.update(answers=questions.answers(questions.visible(state),answers),answer_id=identifier,_raw=raw)
+        proposals = state['frame']['context'].get('_assistance')=='autonomous'
+        rows = questions.answers(questions.visible(state),answers,allow_proposal=proposals)
+        state.update(answers=rows,answer_id=identifier,_raw=raw)
     with ExitStack() as stack:
         for parent in state['ancestors']:
             stack.enter_context(security.session(project,parent,state['task']))

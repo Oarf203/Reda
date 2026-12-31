@@ -235,6 +235,8 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         instructions = '你是项目主代理，负责规划、协调工序并总结进度。' if master else f'你是 {stages.catalog.label(stage,project)} 工序代理，负责本工序的分析与交付建议。'
         from reda.model.library import instructions as skills_for
         instructions += '\n' + skills_for(project, stage)
+        from . import assistance
+        instructions += assistance.instructions(project,context,continuation)
         if payload.get('provider', route) != route:
             raise ValueError('代理模型配置已更改，请刷新后再发送')
         if 'once' in payload:

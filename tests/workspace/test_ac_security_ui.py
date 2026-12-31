@@ -50,6 +50,9 @@ async function check(){
   installCreateSecurity();
   const defaults={mode:'standard',drafts:false,cloud:null};
   assert.deepEqual(readCreateSecurity(),defaults);
+  const assistance=$('#create-assistance');
+  assert.equal(assistance.value,'guided');
+  assert.deepEqual(assistance.children.map(n=>n.value),['guided','autonomous','expert','standard']);
   const model=$('#create-cloud-model'), mode=$('#create-security-mode');
   const drafts=$('#create-drafts'),confirm=$('#create-cloud-confirm');
   assert.deepEqual(model.children.map(n=>n.value),['','one','two']);
@@ -60,6 +63,13 @@ async function check(){
     name:'one',model:'model-1',base_url:'https://one.invalid/v1',protocol:'chat',binding:'first',data_scope:'stage'}});
   const description=all(box).map(n=>n.textContent).join(' ');
   for(const label of ['主代理','工序','30 天','费用','one.invalid','工序上下文'])assert(description.includes(label));
+  assistance.value='autonomous';assistance.onchange();
+  assert.deepEqual(readCreateSecurity(),defaults);
+  assert.equal(model.value,'');
+  assert.equal(drafts.checked,false);
+  assert.equal(confirm.checked,false);
+  assert.ok(all(box).some(n=>n.textContent.includes('协作方式不增加权限')));
+  assert.ok(all(box).some(n=>n.textContent.includes('原生绘图需单独批准')));
   model.value='two';model.onchange();
   assert.equal(readCreateSecurity().cloud,null);
   confirm.checked=true;mode.value='read';mode.onchange();
@@ -72,6 +82,14 @@ async function check(){
   const rows=body.children.filter(n=>n.tag==='section');
   assert.deepEqual(resumed,[[rows[1],'fixture','2']]);
   assert.deepEqual(rows[0].querySelectorAll('button').map(b=>b.textContent),['仅一次','拒绝']);
+  await securityCenter('协作');
+  const select=$('#project-assistance')||all(body).find(n=>n.id==='project-assistance');
+  const saveStyle=all(body).find(n=>n.textContent==='保存协作方式');
+  assert.equal(select.value,'standard');
+  assert.ok(saveStyle.disabled);
+  select.value='expert';select.onchange();
+  assert.equal(saveStyle.disabled,false);
+  assert.ok(all(body).some(n=>n.textContent.includes('签认和生产放行')));
   await securityCenter('策略');
   await Promise.resolve();
   const save=all(body).find(n=>n.textContent==='保存策略');

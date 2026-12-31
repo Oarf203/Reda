@@ -106,7 +106,7 @@ def key(q):
     return fingerprint({k:v for k,v in q.items() if k!='id'})
 
 
-def answers(items,values):
+def answers(items,values,*,allow_proposal=False):
     if not isinstance(values,dict) or set(values)!={q['id'] for q in items}:
         raise ValueError('答复与待回答问题不匹配，请刷新')
     rows = []
@@ -128,6 +128,8 @@ def answers(items,values):
                 raise ValueError('选项无效，请重新核对')
             row['selected'] = [options[i]['label'] for i in picks]
             row['text'] = '、'.join(row['selected'])
+        elif allow_proposal and value.get('propose') is True:
+            row.update(status='unknown',text='请 Reda 拟案，列出假设，仍待确认')
         elif value.get('defer') is True:
             row['text'] = '待定'
         else:

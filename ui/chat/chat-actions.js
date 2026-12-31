@@ -212,6 +212,10 @@ function chatActions(messages,project,stage,session,active,run){
         };
       }else el('small','可多选',nav);
     }
+    if(item.assistance==='autonomous'){
+      const proposal=action(nav,'请 Reda 拟案',()=>{delete state.custom[id];return next({propose:true});},'link');
+      proposal.title='按假设继续，保留为待定，不作为用户确认或授权';
+    }
     action(nav,'此项待定',()=>{delete state.custom[id];return next({defer:true});},'link');
     action(nav,'取消询问',()=>{
       if(field)field.onkeydown=null;

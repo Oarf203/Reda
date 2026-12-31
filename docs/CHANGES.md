@@ -452,7 +452,7 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-13 | 工程选版 | 统一工程树和查板范围，排除内部临时副本，按工序证据识别当前板，冲突和过期时停下核对。 | Q-19、AM-10 | [选版规则](../reda/pipeline/board_selection.py) · [同版与冲突回归](../tests/workflow/test_am_board_selection.py) |
 | 2026-12-31 | AM-14 | 工作台续跑和版本提示 | 展示可继续的下一步、当前工程及备选入口。切换项目、输入变更或旧记录不得沿用执行目标。 | AM-11、AM-13 | [工作台](../ui/app.js) · [登记校验](../reda/schematic/registration.py) · [同版登记](../tests/eda/test_am_registration.py) · [交互回归](../tests/ui/test-chat.mjs) |
 | 2026-12-31 | AM-15 | 原生器件预检 | 正式绘图前发现真实引脚与封装不一致，区分输入就绪、试放和整图复核。不能以试放代替签认。 | Q-09、AM-11 | [试放校验](../reda/schematic/device_check.py) · [整图回归](../tests/eda/test_am_precheck.py) · [适配器回归](../tests/ui/test-schematic-adapter.mjs) |
-| 2026-12-31 | AM-16 | 设计任务与授权 | 让用户在新建时选择辅助程度，复用项目正式授权和撤销机制，明确预授权的范围及仍需确认的动作。 | Q-02、AH-07 | 开发中 |
+| 2026-12-31 | AM-16 | 设计任务与授权 | 让用户在新建时选择辅助程度，复用项目正式授权和撤销机制，明确预授权的范围及仍需确认的动作。 | Q-02、AH-07 | [协作偏好](../reda/model/assistance.py) · [授权回归](../tests/workspace/test_am_assistance.py) · [安全中心交互](../tests/workspace/test_ac_security_ui.py) |
 | 2026-12-31 | AM-17 | 自主设计回放与源码版 | 脱敏复跑复杂项目的中断、选版及预检场景，验证相邻反例、版本一致性和本机资料隔离。 | AM-11～AM-16 | 开发中 |
 
 v1.12.0 的 Windows 单文件版包含 AK 的工程追溯、AL 的硬件学堂和 AM 的样板目录调整。v1.11.0 保留为源码里程碑。

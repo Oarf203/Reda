@@ -303,6 +303,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/model/dialogue.py`](../reda/model/dialogue.py) | 本机待回答问题与答复复用，核对有效期、模型、权限和工程输入。 |
 | [`reda/model/inline_actions.py`](../reda/model/inline_actions.py) | 生成对话待办与操作预览，处理桌面答复、批准、拒绝和取消。 |
 | [`reda/model/project_security.py`](../reda/model/project_security.py) | AC-02 新建项目时的常规草稿预授权与指定云端模型授权，校验外发范围。 |
+| [`reda/model/assistance.py`](../reda/model/assistance.py) | 按项目记录协作偏好，只使用内置指导语，保持暂停任务原有设置，与执行授权分开。 |
 | [`reda/model/scheduler.py`](../reda/model/scheduler.py) | AC-11 工序只读分析 DAG：按依赖分层、并行分支、复用有效结果和失效传播。 |
 | [`reda/model/conversations.py`](../reda/model/conversations.py) | 组装完整模型历史与分页桌面视图，选择代理和记忆，保存对话、用量、接续步骤数和派工关联。 |
 | [`reda/model/health.py`](../reda/model/health.py) | 跨进程记录模型端点的失败冷却、试探请求、恢复状态和近期原生检测结果。 |
@@ -812,6 +813,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/workspace/__init__.py`](../tests/workspace/__init__.py) | 将桌面、项目与权限测试标记为可由 unittest 递归发现的包。 |
 | [`tests/workspace/test_ac_security.py`](../tests/workspace/test_ac_security.py) | AC-01/02：策略差量保存、创建时授权与外发范围校验。 |
 | [`tests/workspace/test_ac_security_ui.py`](../tests/workspace/test_ac_security_ui.py) | AC 安全中心界面脚本的离线 DOM 检查。 |
+| [`tests/workspace/test_am_assistance.py`](../tests/workspace/test_am_assistance.py) | 覆盖协作方式切换、拟案答复保持待定、授权独立撤销和模型数据范围。 |
 | [`tests/workspace/test_ad_grants.py`](../tests/workspace/test_ad_grants.py) | 创建项目时授权的范围、到期与撤销，核对续跑和历史拒绝的约束。 |
 | [`tests/workspace/test_ad_jobs.py`](../tests/workspace/test_ad_jobs.py) | 后台任务遇到审批时的暂停、显式续跑、并行恢复和单次交付。 |
 | [`tests/workspace/test_ae_jobs.py`](../tests/workspace/test_ae_jobs.py) | 任务领取、队列容量、暂停恢复和崩溃后防止重复执行与交付。 |

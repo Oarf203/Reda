@@ -289,6 +289,7 @@ async function load(project) {
   if(folder.fileRevision>ticket){
     data.files=folder.data.files;
     data.board_selection=folder.data.board_selection;
+    data.assistance=folder.data.assistance;
     data.deliverables=folder.data.deliverables;
     data.stages=folder.data.stages;
     data.stage_revision=folder.data.stage_revision;
@@ -636,6 +637,9 @@ function stageHead(center,project,stage,data,s){
     meter.setAttribute('aria-label','工序进度');
     el('span',`${passed} / ${data.stages.length} 道工序通过`,row).className='stage-progress';
     const tools=el('div','',row);tools.className='stage-nav';
+    const assistance=el('button','协作与授权',tools);
+    assistance.title=assistanceChoices[data.assistance||'standard'][0]+' · 查看协作方式和授权';
+    assistance.onclick=()=>{if(project===selectedProject)securityCenter('协作');};
     el('button','决策台账',tools).onclick=()=>showDecisions(data);
     el('button','检查报告',tools).onclick=showProof;
     menu(row,'⋯',[['删除项目',()=>confirmArchive(project,'',project),true]],'更多项目操作');
@@ -1107,12 +1111,13 @@ $('#create').onsubmit=async e=>{
   if(submit.disabled)return;
   submit.disabled=true;
   try{
-    const request={scheme:$('#create-scheme').value,security:readCreateSecurity()};
+    const request={scheme:$('#create-scheme').value,assistance:$('#create-assistance').value,security:readCreateSecurity()};
     const reply=await invoke('create',name,'',JSON.stringify(request));
     addFolder(name).node.open=true;input.value='';$('#create-box').open=false;
     installCreateSecurity();
-    if(reply.security_error){
-      const body=modal('请核对新项目安全设置');el('p',reply.security_error,body);
+    if(reply.security_error||reply.assistance_error){
+      const body=modal('请核对新项目设置');
+      for(const issue of [reply.security_error,reply.assistance_error])if(issue)el('p',issue,body);
     }
   }catch(e){error(e);}finally{submit.disabled=false;}
 };

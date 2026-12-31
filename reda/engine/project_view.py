@@ -77,10 +77,11 @@ def overview(directory, *, known_revision=''):
                 next((k for k in state.get('artifacts',{}) if k.endswith('/parts.csv')),'parts.csv'),'reviews/P5.json']
             state['rule'] = dict(state['rule'], files=files)
     revision = policy_digest(states)
+    from reda.model import assistance
     from reda.pipeline.board_selection import resolve
     files = [p.relative_to(directory) for p in engineering_files(directory)]
     boards = [p.as_posix() for p in files if p.suffix.lower()=='.epcb2']
-    result = dict(stage_revision=revision,deliverables=deliverable_index(directory,states=states),
+    result = dict(stage_revision=revision,assistance=assistance.current(directory),deliverables=deliverable_index(directory,states=states),
                   files=sorted(str(p) for p in files if p.suffix.lower()=='.eprj3'),
                   board_selection=resolve(directory,boards,states=states))
     if revision != known_revision:
