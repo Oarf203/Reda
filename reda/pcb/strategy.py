@@ -4,9 +4,10 @@ from dataclasses import replace
 from datetime import date
 import json
 
+from reda.core.contracts import assessment
 from reda.core import security
 from reda.core.digest import fingerprint, encode
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 
 # Optional Shapely imports stay inside the PCB execution path.
 _HARD=('escape','reference','outline','loops','thermal','isolation','assembly_fit')
@@ -30,17 +31,11 @@ def _date(value):
 
 def _process_width(board,r):
     """Smallest effective search stroke, including both legs of requested pairs."""
-    from .rules import net_width
+    from .rules import net_width, routing_groups
     if not r.get('net_widths'):
         return r['width']
-    from collections import Counter
-    pads=Counter(p.net for p in board.pads() if p.net)
-    wired={c.net for c in board.copper if c.kind!='pad'}
-    requested=set(r['route'] or [n for n,count in pads.items() if count>1 and n not in wired])
-    requested.update(r['reroute'])
-    for pair in r['pairs']:
-        if requested.intersection(pair):
-            requested.update(pair)
+    _,_,pairs,requested=routing_groups(board,r)
+    requested.update(n for pair in pairs for n in pair)
     return min((net_width(r,n) for n in requested),default=r['width'])
 
 
@@ -252,8 +247,7 @@ def recheck_local(before,after,r,full,*,previous_rules=None):
         electrical=inspect(after,r,metrics,errors)
         holes=sum(v['vias'] for v in metrics.values())
         groups={(g['kind'],tuple(g['nets'])):g for g in a['groups']+b['groups']}
-        check=dict(status='FAIL' if errors else 'UNVERIFIED' if notes else 'PASS',
-                   failures=sorted(errors),unknown=notes,nets=metrics,electrical=electrical,
+        check=assessment(sorted(errors), notes, nets=metrics, electrical=electrical,
                    length_mil=round(sum(v['length_mil'] for v in metrics.values()),4),
                    vias=holes,hpwl=hpwl(after,r['classes']),
                    score=max(0,100-12*len(errors)-3*len(notes)-min(10,holes*.25)),
@@ -280,12 +274,10 @@ def _gaps(r,check):
 
 
 def _protection(board,r,targets):
-    from .rules import FIXED_ROLES
+    from .rules import fixed_components
     from .geometry import rectangle
     cfg=r['strategy']
-    fixed=set(board.locked)|set(r['fixed'])|{ref for ref,v in cfg.get('roles',{}).items() if v in FIXED_ROLES}
-    routed={c.net for c in board.copper if c.kind!='pad'} | board.locked_nets
-    fixed.update(p.ref for p in board.pads() if p.net in routed or len(p.layers)>1)
+    fixed=fixed_components(board,r)
     blocked=[ref+' 已固定、通孔或已布线，禁止直接移动' for ref in sorted(fixed&(set(r['movable'])|set(targets)))]
     blocked.extend(n+' 锁定铜线禁止拆除' for n in sorted(board.locked_nets&set(r['reroute'])))
     from .mechanical import MM
@@ -375,9 +367,7 @@ def plan(board,r,targets,initial,blockers,*,adaptive=None):
     result=_plan(board,trial_rules,targets,initial,blockers,schedule)
     if schedule:
         result=schedule.finish(result)
-    if 'solver' in r:
-        return portfolio.finish(board,r,result,initial,_replay)
-    return result
+    return portfolio.finish(board,r,result,initial,_replay) if 'solver' in r else result
 
 
 def _plan(board,r,targets,initial,blockers,schedule):

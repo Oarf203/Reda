@@ -1,4 +1,5 @@
 """Bounded, read-only assembly screening in mm. No CAD or file access in evaluate()."""
+from reda.core.arguments import require as _require
 from hashlib import sha256
 from itertools import combinations, product
 import json
@@ -11,11 +12,6 @@ EPS = 1e-8
 MAX_BODIES = 96
 MAX_PAIRS = 5000
 MAX_SOLIDS = 64
-
-
-def _require(ok, message):
-    if not ok:
-        raise ValueError(message)
 
 
 def _json_id(params):

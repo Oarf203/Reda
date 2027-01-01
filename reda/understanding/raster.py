@@ -9,7 +9,7 @@ mode="pcb" 只返回 locations 和可选文字位置，不推导网络、板面�
 """
 from pathlib import Path
 
-from .raster_input import COLLECTIONS, _Invalid, _image, _result
+from .raster_input import COLLECTIONS, _Invalid, _image, _result, invalid_if
 
 
 def _mask(gray):
@@ -62,9 +62,7 @@ def _skew(mask):
             score += sum(i*i for i in projection.tobytes())
         scores[angle] = score
     best = max(scores, key=scores.get)
-    if scores[best] > 1.4*sorted(scores.values())[6]:
-        return best
-    return None
+    return best if scores[best] > 1.4*sorted(scores.values())[6] else None
 
 
 def _analyze(rgb, out, zoom, ocr):
@@ -126,8 +124,7 @@ def read(path: Path, *, mode='schematic', region=None, ocr=False) -> dict:
     try:
         if type(mode) is not str or mode not in ('schematic', 'pcb', 'pcb_photo', 'photo'):
             raise _Invalid('模式应为 schematic 或 pcb')
-        if type(ocr) is not bool:
-            raise _Invalid('ocr 仅接受布尔值')
+        invalid_if(type(ocr) is not bool, 'ocr 仅接受布尔值')
         out['mode'] = 'schematic' if mode == 'schematic' else 'pcb'
         rgb = _image(path, region, out)
         _analyze(rgb, out, region is not None, ocr)

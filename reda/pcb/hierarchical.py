@@ -11,10 +11,10 @@ import math
 from shapely import STRtree, box
 
 from reda.core import security
-from reda.hardware_ir.edit import require
+from reda.core.arguments import require
 from . import electrical
 from .geometry import point, rectangle
-from .rules import FIXED_ROLES, net_width, reference_planes
+from .rules import fixed_components, net_width, reference_planes
 
 
 # Window size, maximum Cartesian product per window, anchor radius in steps.
@@ -404,11 +404,7 @@ def placement(board, r, variant, targets):
     security.checkpoint()
     boxes = board.bounds()
     pads = board.pads()
-    routed = {c.net for c in board.copper if c.kind != 'pad'} | board.locked_nets
-    fixed = set(board.locked) | set(r['fixed'])
-    roles = (r.get('strategy') or {}).get('roles', {})
-    fixed.update(k for k, v in roles.items() if v in FIXED_ROLES)
-    fixed.update(p.ref for p in pads if p.net in routed or len(p.layers) > 1)
+    fixed = fixed_components(board,r,pads)
     for ref in selected:
         require(ref not in fixed and ref in boxes and ref in board.parts,
                 ref+' 已固定、缺少几何或已有走线，无法移动')

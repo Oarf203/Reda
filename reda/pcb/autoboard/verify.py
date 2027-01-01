@@ -5,8 +5,9 @@ import math
 from shapely import LineString, Point, STRtree, box
 from shapely.ops import unary_union
 
+from reda.core.graph import Groups
 from reda.core import security
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from .design import DRILL, VIA, WIDTH
 from .placement import pads_at, verify, _holes
 from .routing import fields
@@ -104,14 +105,7 @@ def preflight(d,layout,routing):
     require(len(stitching)==len(routing['stitching']) and
             stitching<={tuple(p) for p in routing['routes'][d.ground]['vias']},'地缝合孔与走线不一致')
     index=STRtree(shapes)
-    parent=list(range(len(shapes)))
-    def root(k):
-        while k!=parent[k]:
-            parent[k]=parent[parent[k]]
-            k=parent[k]
-        return k
-    def link(a,b):
-        parent[root(a)]=root(b)
+    connectivity=Groups(len(shapes))
 
     clearance=1.
     for i,g in enumerate(shapes):
@@ -129,7 +123,7 @@ def preflight(d,layout,routing):
             elif gap<=1e-8:
                 if i in centers and j in centers:
                     require(centers[i].intersection(centers[j]).length<1e-7,'同层走线重复或部分重叠 '+nets[i])
-                link(i,j)
+                connectivity.join(j,i)
     for i,pt in endpoints:
         require(any(i!=j and nets[i]==nets[j] and layers[i]&layers[j]
                     for j in index.query(pt,predicate='intersects')),'走线悬空 '+tags[i])
@@ -140,9 +134,9 @@ def preflight(d,layout,routing):
             targets[n].append(k)
     for n in fields_mm:
         require(targets[n],'内层缺少接入点 '+n)
-        for k in targets[n][1:]:link(targets[n][0],k)
+        for k in targets[n][1:]:connectivity.join(k,targets[n][0])
     groups=defaultdict(set)
-    for k,n in enumerate(nets):groups[n].add(root(k))
+    for k,n in enumerate(nets):groups[n].add(connectivity.root(k))
     opened=[n for n,roots in groups.items() if len(roots)!=1]
     require(not opened,'几何断网或孤立走线 '+str(opened))
     return dict(status='PASS',planes='UNVERIFIED',scope='外层矢量预检，内层连接待重铺及光绘复核',

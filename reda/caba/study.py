@@ -2,8 +2,9 @@
 from itertools import product
 from time import perf_counter_ns
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
-from reda.core.expression import calculate
+from reda.core.expression import Formula, calculate
 from reda.core.digest import fingerprint
 
 
@@ -14,8 +15,7 @@ def example():
 
 
 def scalar(v):
-    if type(v) not in (float,int) or not -1e20 < v < 1e20:
-        raise ValueError('请输入有限的模型数值')
+    reject_if(type(v) not in (float,int) or not -1e20 < v < 1e20, '请输入有限的模型数值')
     return float(v)
 
 
@@ -116,8 +116,7 @@ def evaluate(params, *, find_violation=False, adaptive=None):
     Each call receives a fresh steps allowance. An archive is parsed R10 JSON.
     """
     start = perf_counter_ns()
-    if not isinstance(params, dict):
-        raise ValueError('扫参输入应为 JSON 对象')
+    require(isinstance(params, dict), '扫参输入应为 JSON 对象')
     if adaptive is not None or 'archive' in params:
         from . import boundaries, study_schedule
         params = dict(params)
@@ -126,16 +125,13 @@ def evaluate(params, *, find_violation=False, adaptive=None):
             result = study_schedule.replay(params['archive'], {} if adaptive is None else adaptive, resume)
             result['cost']['wall_ns'] = perf_counter_ns()-start
             return result
-    if set(params)-{'x','y','formula','limit','adaptive','budget','tolerance'}:
-        raise ValueError('不支持的扫参字段')
+    reject_if(set(params)-{'x','y','formula','limit','adaptive','budget','tolerance'}, '不支持的扫参字段')
     axes = []
     for key in ('x','y'):
         values = params[key]
-        if not isinstance(values,list) or not 2<=len(values)<=32:
-            raise ValueError('每轴须有 2–32 个不同的值')
+        require(isinstance(values,list) and 2<=len(values)<=32, '每轴须有 2–32 个不同的值')
         axis = list(map(scalar,values))
-        if len(set(axis))!=len(axis):
-            raise ValueError('轴上工况不能重复')
+        reject_if(len(set(axis))!=len(axis), '轴上工况不能重复')
         axes.append(axis)
     formula = params['formula']
     if not isinstance(formula,str) or not 1<=len(formula)<=512 or any(c in formula for c in '\r\n;='):
@@ -144,12 +140,12 @@ def evaluate(params, *, find_violation=False, adaptive=None):
     budget = params.get('budget',count)
     enabled = params.get('adaptive',False)
     tolerance = scalar(params.get('tolerance',0))
-    if type(budget)!=int or not 1<=budget<=count or type(enabled)!=bool or tolerance<0:
-        raise ValueError('精算次数、近似开关或误差容限无效')
+    reject_if(type(budget)!=int or not 1<=budget<=count or type(enabled)!=bool or tolerance<0, '精算次数、近似开关或误差容限无效')
     limit = scalar(params['limit'])
     snapshot = fingerprint(params)
+    program = Formula(formula)
     def exact(x,y):
-        return calculate(f'x={x!r}\ny={y!r}\n{formula}')['value']
+        return calculate(program, variables={'x':x, 'y':y})['value']
     if adaptive is not None:
         plan = study_schedule.Schedule(adaptive, snapshot, count, resume, budget)
         screen = (boundaries.screen_grid(*axes, formula, limit) if plan.end > len(plan.previous) else

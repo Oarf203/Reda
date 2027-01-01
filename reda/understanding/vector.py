@@ -12,11 +12,11 @@ status=candidates 仅表示提取到候选，verified 始终为 false。不做�
 """
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import subprocess
 from xml.etree.ElementTree import ParseError
 
+from reda.core.paths import local_drive
 from . import vector_pdf, vector_svg
 from .fab_io import read_file
 from .vector_bind import bind
@@ -44,10 +44,8 @@ def _read(path):
     if suffix not in (".svg", ".pdf"):
         return _result("仅支持本地 SVG 或 PDF")
     path = path.absolute()
-    if os.name == "nt":
-        from ctypes import windll
-        if path.drive.startswith("\\\\") or windll.kernel32.GetDriveTypeW(path.anchor) not in (2, 3, 5, 6):
-            return _result("不读取远程驱动器")
+    if not local_drive(path):
+        return _result("不读取远程驱动器")
     parser = vector_pdf if suffix == ".pdf" else vector_svg
     data = read_file(path, limit=parser.MAX_BYTES)
     if not data or (suffix == ".pdf" and not data.startswith(b"%PDF-")):

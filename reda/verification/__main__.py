@@ -1,16 +1,15 @@
 """Recheck a saved H-05 receipt and optionally export a new proposal for H-05."""
 import argparse
-import json
 from pathlib import Path
 import sqlite3
 import sys
 
 from reda import skills
 from reda.core import security
-from reda.core.jsonio import load_json
+from reda.core.jsonio import load_json, new_files, pretty_json as encode
 from reda.references.catalog import fingerprint
 from reda.requirements.spec import _quote
-from reda.skills.registry import require
+from reda.core.arguments import require
 from . import verify, recheck
 
 
@@ -59,10 +58,6 @@ def render(report):
     return '\n'.join(lines)+'\n'
 
 
-def encode(value):
-    return json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False)+'\n'
-
-
 def export(project,args,report):
     out = security.safe_path(project,args.out)
     require(out==project/args.out and not args.out.anchor and out.parent==project and
@@ -77,12 +72,7 @@ def export(project,args,report):
                         changes=report['repair']['changes'],review=report['repair']['review'])
         files.update({'repair/'+k+'.json':encode(v) for k,v in proposal.items()})
     security.checkpoint()
-    out.mkdir()
-    for name,content in files.items():
-        path = out/name
-        path.parent.mkdir(exist_ok=True)
-        with path.open('x',encoding='utf8',newline='\n') as stream:
-            stream.write(content)
+    new_files(out,files)
 
 
 def main(argv=None):

@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import json
 import sqlite3
+from reda.core.arguments import reject_if, require
 from reda.core.database import session as db_session
 import time
 
@@ -68,8 +69,7 @@ def audit_log(limit=100):
 
 
 def user_only():
-    if security.ACTIVE.get():
-        raise security.AccessDenied('此操作仅供用户使用')
+    security.deny_if(security.ACTIVE.get(), '此操作仅供用户使用')
 
 
 def install(packs,source='local'):
@@ -86,46 +86,45 @@ def install(packs,source='local'):
 
 def unpack(row,body=False):
     pack = Pack(json.loads(row['meta']),json.loads(row['body']) if body else {})
-    if (pack.digest!=row['digest'] or pack.meta['name']!=row['name'] or
-            body and fingerprint(pack.text)!=pack.meta['content']):
-        raise ValueError('技能快照校验失败')
+    reject_if(pack.digest!=row['digest'] or pack.meta['name']!=row['name'] or
+              body and fingerprint(pack.text)!=pack.meta['content'], '技能快照校验失败')
     return pack
 
 
 def catalog(db=None):
-    pool = dict(builtin())
-    if db is None:
-        if not db_path().exists():
-            return pool
+    if db is None and db_path().exists():
         with database(False) as conn:
             return catalog(conn)
+    pool = dict(builtin())
+    if db is None:
+        return pool
     for row in db.execute('SELECT p.name,p.digest,p.meta FROM active a JOIN packs p ON a.digest=p.digest'):
         pack = unpack(row)
         pool[pack.meta['name']] = pack
     return pool
 
 
-def full(pack):
+def _stored(db, digest):
+    row = db.execute('SELECT * FROM packs WHERE digest=?',(digest,)).fetchone()
+    require(row, '未找到该版本')
+    return unpack(row,True)
+
+
+def full(pack, db=None):
     if pack.text:
         return pack
-    with database(False) as db:
-        row = db.execute('SELECT * FROM packs WHERE digest=?',(pack.digest,)).fetchone()
-        if not row:
-            raise ValueError('未找到该版本')
-        return unpack(row,True)
+    if db is not None:
+        return _stored(db,pack.digest)
+    with database(False) as conn:
+        return _stored(conn,pack.digest)
 
 
 def by_digest(digest):
     """Read any stored version, active or not, plus built-in packs."""
-    if not isinstance(digest,str) or len(digest)!=64:
-        raise ValueError('无效版本摘要')
+    reject_if(not isinstance(digest,str) or len(digest)!=64, '无效版本摘要')
     for pack in builtin().values():
         if pack.digest==digest:
             return full(pack)
-    if not db_path().exists():
-        raise ValueError('未找到该版本')
+    require(db_path().exists(), '未找到该版本')
     with database(False) as db:
-        row = db.execute('SELECT * FROM packs WHERE digest=?',(digest,)).fetchone()
-        if not row:
-            raise ValueError('未找到该版本')
-        return unpack(row,True)
+        return _stored(db,digest)

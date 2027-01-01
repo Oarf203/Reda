@@ -4,6 +4,8 @@ import json
 import sqlite3
 import time
 
+from functools import partial
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.database import session as db_session
 from reda.core.digest import policy_digest
@@ -15,6 +17,9 @@ from .thread_store import RETRYABLE, connection
 
 class ExpiredContinuation(ValueError):
     """An approved retry must not fall back to a fresh model call."""
+
+
+expired_if = partial(reject_if, error=ExpiredContinuation)
 
 
 def available(db, identifier):
@@ -118,7 +123,7 @@ def save(project, stage, paused, snapshot, route, payload, history, segment, las
         if asking:
             return dialogue.store(db,project,stage,active[2],body)
         if inference:
-            epoch, stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+            epoch, stopped = security.control(db)
             if stopped or epoch!=active[2]:
                 return False
             db.execute('INSERT OR REPLACE INTO inference_frames VALUES(?,?,?,?,?,?)',
@@ -155,9 +160,8 @@ def interrupted(project,stage,request):
     if not row or request.get('retry_turn',row['last'])!=row['last']:
         raise ExpiredContinuation('没有匹配的中断断点，可能已过期或已使用。请先核对执行回执。')
     state = json.loads(row['body'])
-    if ('drawing' in request or request.get('once',state['route'])!=state['route']
-            or _route_digest(state['route'])!=state['model_digest']):
-        raise ExpiredContinuation('模型或引用已变化，请先核对执行回执。')
+    expired_if('drawing' in request or request.get('once',state['route'])!=state['route']
+               or _route_digest(state['route'])!=state['model_digest'], '模型或引用已变化，请先核对执行回执。')
     state['_raw'] = row['body']
     return state
 
@@ -170,8 +174,7 @@ def claim_interrupted(project,stage,state,identity):
     security.checkpoint()
     with security.database() as db:
         row = _pending(db,project,stage)
-        if not row or row['body']!=state.pop('_raw'):
-            raise ExpiredContinuation('中断断点已变化或已使用。')
+        expired_if(not row or row['body']!=state.pop('_raw'), '中断断点已变化或已使用。')
         db.execute('DELETE FROM inference_frames WHERE project=? AND stage=?',(security.key(project),stage))
         security.log(db,security.key(project),stage,'resume_inference',str(state['last']),'claimed')
 
@@ -181,8 +184,7 @@ def _get(db, project, stage, identifier):
     row = db.execute("""SELECT body FROM continuations JOIN approvals USING(id)
                         WHERE id=? AND project=? AND agent=? AND state IN ('once','task','project')""",
                      (identifier,security.key(project),stage)).fetchone()
-    if not row:
-        raise ValueError('没有可继续的已批准任务，可能已过期、拒绝、撤销或续跑过')
+    require(row, '没有可继续的已批准任务，可能已过期、拒绝、撤销或续跑过')
     return row[0]
 
 
@@ -191,22 +193,34 @@ def pending_approval(db,project,stage,identifier,digest,*,choice='once'):
             JOIN control ON control.epoch=a.epoch WHERE a.id=? AND a.project=? AND a.agent=?
             AND a.state='pending' AND a.digest=? AND c.expires>? AND a.expires>? AND stopped=0""",
             (identifier,security.key(project),stage,digest,int(time.time()),int(time.time()))).fetchone()
-    if not row or json.loads(row[0])['job']:
-        raise ValueError('待审操作已变化或过期，请重新核对')
-    if choice=='task' and not cloud_tasks.matches(row,json.loads(row[0])):
-        raise ValueError('只有当前任务的云端模型请求可按任务批准')
+    state = json.loads(row[0]) if row else None
+    reject_if(not row or state['job'], '待审操作已变化或过期，请重新核对')
+    reject_if(choice=='task' and not cloud_tasks.matches(row,state), '只有当前任务的云端模型请求可按任务批准')
     return row[0]
 
 
+def restore_snapshot(snapshot, state, board_error):
+    """Check again under the conversation lease, preserving any earlier pins on the task."""
+    for path,digest in state['sources'].items():
+        snapshot.pin_input(path,digest)
+    for key,version in state.get('record_heads',{}).items():
+        snapshot.pin_record(key,version)
+    for target,(versions,pending) in state.get('dependencies',{}).items():
+        snapshot.dependencies.setdefault(target,(versions,pending))
+    for target,version in state.get('board_selections',{}).items():
+        snapshot.pin_selection(target,version)
+    if state['boards'] is not None:
+        reject_if(sorted(snapshot.board_files())!=state['boards'], board_error)
+        snapshot.all_boards = True
+    snapshot.validate()
+
+
 def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,choice='once',team=None):
-    if (choice not in ('once','task') or (choice=='task' and not decision)
-            or (team is not None and (stage!='project' or choice!='task' or answers is not None))):
-        raise ValueError('审批范围无效')
+    reject_if(choice not in ('once','task') or (choice=='task' and not decision)
+              or (team is not None and (stage!='project' or choice!='task' or answers is not None)), '审批范围无效')
     from reda.ops.workspace import EngineeringSnapshot
-    if security.ACTIVE.get() is not None and (answers is not None or decision):
-        raise security.AccessDenied('仅限桌面用户处理询问')
-    if not isinstance(identifier,str) or not identifier:
-        raise ValueError('需要待办编号')
+    security.deny_if(security.ACTIVE.get() is not None and (answers is not None or decision), '仅限桌面用户处理询问')
+    require(isinstance(identifier,str) and identifier, '需要待办编号')
     def load(db):
         if answers is not None:
             return dialogue.get(db,project,stage,identifier)
@@ -224,34 +238,18 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
         for parent in state['ancestors']:
             stack.enter_context(security.session(project,parent,state['task']))
         stack.enter_context(security.session(project,stage,state['task']))
-        if security.control()[1] or state['stage']!=stage:
-            raise security.AccessDenied('已停止或工序不匹配')
+        security.deny_if(security.control()[1] or state['stage']!=stage, '已停止或工序不匹配')
         with closing(connection(project)) as db:
             last = db.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
-            if (segments.current(db,stage)['number']!=state['segment'] or
-                    (answers is None and last!=state['last'])):
-                raise ValueError('对话已有新消息或换段，请先核对已执行步骤')
-            if not same_route(db,state):
-                raise ValueError('工序输入或模型已变化，不能沿用旧断点续跑')
-        if _inputs(project,stage)!=state['inputs']:
-            raise ValueError('工序输入或模型已变化，不能沿用旧断点续跑')
+            reject_if(segments.current(db,stage)['number']!=state['segment'] or
+                      (answers is None and last!=state['last']), '对话已有新消息或换段，请先核对已执行步骤')
+            require(same_route(db,state), '工序输入或模型已变化，不能沿用旧断点续跑')
+        reject_if(_inputs(project,stage)!=state['inputs'], '工序输入或模型已变化，不能沿用旧断点续跑')
         if not state['job'] and stage in ('project','P4','P5') and 'current_draft' in state['frame']['context']:
             from reda.schematic import draft
-            if state['frame']['context']['current_draft']!=draft.head(project):
-                raise ValueError('草图已变化，不能沿用旧审批续跑')
+            reject_if(state['frame']['context']['current_draft']!=draft.head(project), '草图已变化，不能沿用旧审批续跑')
         snapshot = EngineeringSnapshot(project)
-        snapshot.dependencies.update({s:(v,p) for s,(v,p) in state.get('dependencies',{}).items()})
-        for key,version in state.get('record_heads',{}).items():
-            snapshot.pin_record(key,version)
-        for file,digest in state['sources'].items():
-            snapshot.pin_input(file,digest)
-        for target,version in state.get('board_selections',{}).items():
-            snapshot.pin_selection(target,version)
-        if state['boards'] is not None:
-            if sorted(snapshot.board_files())!=state['boards']:
-                raise ValueError('板文件清单已变化，请重新核对')
-            snapshot.all_boards = True
-        snapshot.validate()
+        restore_snapshot(snapshot, state, '板文件清单已变化，请重新核对')
         if state['job']:
             security.authorize(project,'project','dispatch','retry_job',['',state['job']])
         security.checkpoint()
@@ -266,12 +264,10 @@ def resume(project,stage,identifier,*,retry,handle,answers=None,decision=None,ch
                         project/'.pipeline/conversations.sqlite3',readonly=True,timeout=1))
                     thread.row_factory = sqlite3.Row
                     last = thread.execute('SELECT MAX(id) FROM turns WHERE stage=?',(stage,)).fetchone()[0]
-                    if (last!=state['last'] or segments.current(thread,stage)['number']!=state['segment']
-                            or not same_route(thread,state)):
-                        raise ValueError('对话或模型已变化，请重新核对')
+                    reject_if(last!=state['last'] or segments.current(thread,stage)['number']!=state['segment']
+                              or not same_route(thread,state), '对话或模型已变化，请重新核对')
                 db = claim_stack.enter_context(security.database())
-                if raw!=load(db):
-                    raise ValueError('任务已变化')
+                reject_if(raw!=load(db), '任务已变化')
                 if decision:
                     if team is not None:
                         from .team_consent import issue
@@ -319,11 +315,9 @@ def background(project,identifier,stage,root_id):
                             FROM jobs j JOIN dispatches d USING(id) LEFT JOIN jobs parent ON parent.id=j.retry_of
                             LEFT JOIN job_pauses p ON p.id=parent.id
                             WHERE j.id=? AND j.state='running' AND d.target=?""",(identifier,stage)).fetchone()
-    if not job:
-        raise ValueError('重试任务已取消或不匹配')
+    require(job, '重试任务已取消或不匹配')
     if job['previous']!='resumed':
-        if job['previous'] not in RETRYABLE:
-            raise ExpiredContinuation('原任务不可重试')
+        expired_if(job['previous'] not in RETRYABLE, '原任务不可重试')
         return None
     with security.database() as db:
         _install(db)
@@ -331,10 +325,8 @@ def background(project,identifier,stage,root_id):
                            JOIN approvals a ON a.id=r.id WHERE r.original=? AND a.project=?
                            AND a.agent=? AND a.task=? AND r.id=?""",
                          (job['retry_of'],security.key(project),stage,root_id,job['approval'])).fetchone()
-        if not row:
-            raise ExpiredContinuation('续跑断点已失效，不能从头重复执行')
-        if row['state'] not in ('once','task','project') or row['expires']<=time.time():
-            raise ExpiredContinuation('续跑授权已失效')
+        expired_if(not row, '续跑断点已失效，不能从头重复执行')
+        expired_if(row['state'] not in ('once','task','project') or row['expires']<=time.time(), '续跑授权已失效')
         state = json.loads(row['body'])
         db.execute("DELETE FROM retry_frames WHERE original=?",(job['retry_of'],))
     security.ensure(row['epoch'])

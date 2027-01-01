@@ -26,6 +26,94 @@ class Boundaries(unittest.TestCase):
             self.assertEqual(config.settings_path(), Path(root)/'providers.json')
 
 
+    def test_graph_paths_and_components(self):
+        from reda.core.graph import Groups, Partition, reachable, predecessors, path_to
+
+        edges = {'a':[('b',1),('c',2)],'b':[('d',3)],'c':[('d',4)],'d':[('b',5)],'e':[]}
+        paths = predecessors(['a'],edges.__getitem__,target='d')
+        self.assertEqual(path_to(paths,'d'),[('b',1),('d',3)])
+        self.assertEqual(path_to(paths,'a'),[])
+        self.assertIsNone(path_to(paths,'e'))
+        self.assertEqual(path_to(predecessors(['c','b'],edges.__getitem__),'d'),[('d',4)])
+        links = {n:{v for v,_ in items} for n,items in edges.items()}
+        self.assertEqual(reachable(links,links['a']),{'b','c','d'})
+        self.assertEqual(reachable(links,links['d']),{'b','d'})
+        partition = Partition(reversed(list(links)))
+        for group in ([],['c'],['b','c'],['d','b']):
+            partition.join(group)
+        self.assertEqual(partition.groups(),[['a'],['b','c','d'],['e']])
+        units = Groups(5)
+        for i in range(4):
+            units.join(i+1,i)
+        self.assertEqual([units.root(i) for i in range(5)],[4]*5)
+
+    def test_finite_json_without_round_trip(self):
+        import math
+        from reda.core import jsonio
+        with patch.object(jsonio.json, 'dumps', side_effect=AssertionError):
+            row = jsonio.parse_json(b'{"a":[1,2.0,1.79e308,-0.0]}')
+        self.assertEqual([type(v) for v in row['a']],[int,float,float,float])
+        self.assertEqual(math.copysign(1,row['a'][-1]),-1)
+        for token in ('1e309','-1e309','Infinity','-Infinity','NaN'):
+            with self.assertRaisesRegex(ValueError,'Out of range'):
+                jsonio.parse_json('{"a":['+token+']}')
+            with self.assertRaisesRegex(ValueError,'duplicate JSON key: a'):
+                jsonio.parse_json('{"a":'+token+',"a":1}')
+
+    def test_formula_bindings_preserve_literal_limits_and_isolation(self):
+        from reda.core.expression import Formula, calculate
+        program = Formula('x+y')
+        values = {'x': 1.0, 'y': 2.0}
+        self.assertEqual(calculate(program, variables=values), dict(value=3.0))
+        with self.assertRaises(ValueError):
+            calculate(program, variables={'y': 4.0})
+        with self.assertRaises(ValueError):
+            calculate(program, variables={'x': True, 'y': 1.0})
+        for x in (0.0, -0.0, -3.5, 1.0e-12):
+            for code in ['+'.join(['x']*n) for n in range(78,86)] + ['x'+' '*n for n in range(2034,2044)]:
+                try:
+                    original = calculate(f'x={x!r}\ny=2.0\n{code}')
+                except ValueError as exc:
+                    with self.assertRaises(ValueError) as bound:
+                        calculate(Formula(code),variables=dict(x=x,y=2.0))
+                    self.assertEqual(str(bound.exception), str(exc))
+                else:
+                    self.assertEqual(calculate(Formula(code),variables=dict(x=x,y=2.0)),original)
+
+    def test_assessment_preserves_unknown_and_failure_precedence(self):
+        from reda.core.contracts import assessment, reasons_for
+        missed = reasons_for((True,'范围'), (False,'已核实'), (None,'无此项'), (1,'范围'))
+        self.assertEqual(missed, ['范围','范围'])
+        self.assertEqual(assessment([],[])['status'], 'PASS')
+        self.assertEqual(assessment([],missed)['status'], 'UNVERIFIED')
+        self.assertEqual(assessment(['电压'],missed,authorized=False),
+                         dict(status='FAIL',failures=['电压'],unknown=missed,authorized=False))
+
+    def test_tool_schema_is_per_call_and_follows_signature(self):
+        from reda.model import tool_registry as r
+        for name, spec in r.TOOLS.items():
+            schema = r.parameters(name)
+            fields = spec.fields.split()
+            self.assertEqual(schema['required'],[f for f in fields if not f.endswith('?')],name)
+            self.assertEqual(set(schema['properties']),{f.rstrip('?') for f in fields},name)
+            self.assertFalse(schema['additionalProperties'],name)
+        r.parameters('draw_native')['properties']['mode']['enum'].clear()
+        self.assertEqual(r.parameters('draw_native')['properties']['mode']['enum'],['source','canvas'])
+        for inputs in (['old'], ['new']):
+            self.assertEqual(r.parameters('read_input',inputs)['properties']['file']['enum'],inputs)
+        self.assertNotIn('enum',r.parameters('read_input')['properties']['file'])
+
+    def test_local_policy_precedence(self):
+        from reda.core import security
+        names = [name for group in security._LOCAL.values() for name in group]
+        self.assertEqual(len(names),len(set(names)))
+        for name in names:
+            self.assertIsNone(security.action_for(name), name)
+        self.assertEqual(security.classify('check_handoff'),'read')
+        self.assertEqual(security.classify('find_lessons'),'read')
+        self.assertEqual(security.classify('check_missing_example'),'check')
+        self.assertEqual(security.classify('missing_example'),'unknown')
+
     def test_tool_policy(self):
         from reda.core import security
         from reda.hardware_ir import service

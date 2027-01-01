@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import json
 import sqlite3
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.database import session
 from reda.core.digest import policy_digest
@@ -25,31 +26,26 @@ def history_id(project):
     def identity(p):
         info = p.stat()
         return info.st_dev, info.st_ino, getattr(info, 'st_birthtime_ns', None)
-    if linked(path.parent) or linked(path) or path.resolve() != path:
-        raise ValueError('会话库路径无效')
+    reject_if(linked(path.parent) or linked(path) or path.resolve() != path, '会话库路径无效')
     return policy_digest([security.key(project), identity(project), identity(path), security.control()[0]])
 
 
 @contextmanager
 def reader(project, stage, payload):
-    if stage not in ('project', *catalog.ids(project)) or not isinstance(payload, dict):
-        raise ValueError('无效的会话或工序')
+    reject_if(stage not in ('project', *catalog.ids(project)) or not isinstance(payload, dict), '无效的会话或工序')
     path = project / '.pipeline' / 'conversations.sqlite3'
     if not path.is_file():
-        if 'history_id' in payload:
-            raise ValueError('会话已变化，请重新打开')
+        reject_if('history_id' in payload, '会话已变化，请重新打开')
         yield None, None
         return
     identity = history_id(project)
-    if payload.get('history_id', identity) != identity:
-        raise ValueError('会话已变化，请重新打开')
+    reject_if(payload.get('history_id', identity) != identity, '会话已变化，请重新打开')
     with session(path, readonly=True) as db:
         db.row_factory = sqlite3.Row
         db.execute('BEGIN')
         yield db, identity
     # Release SQLite's transcript read lock before checking the policy epoch.
-    if history_id(project) != identity:
-        raise ValueError('会话已变化，请重新打开')
+    reject_if(history_id(project) != identity, '会话已变化，请重新打开')
 
 
 def tables(db):
@@ -109,8 +105,8 @@ def decode(raw, kind):
     return data if isinstance(data, kind) else None
 
 
-def load(db, schema, stage, first, last):
-    """Materialize at most the requested range, tolerating pre-outcomes databases."""
+def _rows(db, schema, stage, first, last):
+    """Only join metadata tables actually present in this view of the thread."""
     columns, joins = ['t.*'], []
     for field in ('usage', 'tools', 'outcomes'):
         if 'turn_' + field in schema:
@@ -119,11 +115,40 @@ def load(db, schema, stage, first, last):
     if {'team_turns', 'team_usage'} <= schema:
         columns.extend(['g.tokens AS team_tokens', 'g.gap AS team_gap'])
         joins.append('LEFT JOIN team_turns tt ON tt.turn=t.id LEFT JOIN team_usage g ON g.id=tt.team')
+    query = f"SELECT {','.join(columns)} FROM turns t {' '.join(joins)} WHERE t.stage=? AND t.id>=?"
+    args = (stage,first)
+    if last is not None:
+        query += ' AND t.id<=?'
+        args += (last,)
+    return (dict(row) for row in db.execute(query + ' ORDER BY t.id', args))
+
+
+def _team_usage(turn):
+    total, gap = turn.pop('team_tokens', None), turn.pop('team_gap', None)
+    if total is not None and 'usage' in turn:
+        turn['usage']['team_tokens'] = None if gap else total
+
+
+def transcript(db, stage, after, through=None):
+    """Read full turns from an initialized store. Archived usage is per turn."""
+    schema = {'turn_tools','turn_outcomes','turn_usage'}
+    fields = [('tools','steps'), ('usage','usage'), ('outcomes','outcome')]
+    if through is None:
+        schema.update(('team_turns', 'team_usage'))
+        fields[:2] = reversed(fields[:2])
+    turns = list(_rows(db, schema, stage, after+1, through))
+    for turn in turns:
+        for field,key in fields:
+            if raw := turn.pop(field+'_json'):
+                turn[key] = json.loads(raw)
+        _team_usage(turn)
+    return turns
+
+
+def load(db, schema, stage, first, last):
+    """Materialize at most the requested range, tolerating pre-outcomes databases."""
     result = []
-    query = f"""SELECT {','.join(columns)} FROM turns t {' '.join(joins)}
-                WHERE t.stage=? AND t.id BETWEEN ? AND ? ORDER BY t.id"""
-    for row in db.execute(query, (stage, first, last)):
-        turn = dict(row)
+    for turn in _rows(db, schema, stage, first, last):
         for field, key, kind in (('tools','steps',list), ('outcomes','outcome',dict), ('usage','usage',dict)):
             raw = turn.pop(field+'_json', None)
             if raw is None:
@@ -135,9 +160,7 @@ def load(db, schema, stage, first, last):
                     turn['inherited'] = None
             else:
                 turn[key] = value
-        total, gap = turn.pop('team_tokens', None), turn.pop('team_gap', None)
-        if total is not None and 'usage' in turn:
-            turn['usage']['team_tokens'] = None if gap else total
+        _team_usage(turn)
         if turn.get('steps'):
             if 'inherited' not in turn:
                 turn['inherited'] = turn_evidence.prior_count(db,turn,schema)
@@ -169,23 +192,20 @@ def bounds(db, schema, stage, number):
                            (stage, number)).fetchone()
         if after:
             upper = after[0]
-    if not positive(number) or number != segment['number']:
-        raise ValueError('未知会话段')
+    reject_if(not positive(number) or number != segment['number'], '未知会话段')
     return segment, upper
 
 
 def window(db, schema, stage, number, args, identity):
-    if not positive(number):
-        raise ValueError('未知会话段')
+    require(positive(number), '未知会话段')
     segment, upper = bounds(db, schema, stage, number)
     start = segment['start_id']
     if 'before' in args or 'through' in args:
         before, through = args.get('before'), args.get('through')
-        if (not positive(before) or not positive(through) or not start < before <= through <= upper
-                or 'turns' not in schema or not identity or identity != args.get('history_id')
-                or not all(db.execute('SELECT 1 FROM turns WHERE stage=? AND id=?', (stage, i)).fetchone()
-                           for i in {before, through})):
-            raise ValueError('对话分页位置已失效，请重新打开')
+        reject_if(not positive(before) or not positive(through) or not start < before <= through <= upper
+                  or 'turns' not in schema or not identity or identity != args.get('history_id')
+                  or not all(db.execute('SELECT 1 FROM turns WHERE stage=? AND id=?', (stage, i)).fetchone()
+                             for i in {before, through}), '对话分页位置已失效，请重新打开')
         upper = before - 1
     else:
         through = None
@@ -210,9 +230,8 @@ def window(db, schema, stage, number, args, identity):
 
 def receipts(db, schema, stage, number, allowed, cursor=None):
     """Page the two kinds of delivery separately, preserving their original order."""
-    if cursor is not None and not (isinstance(cursor, list) and len(cursor)==2
-            and type(cursor[0]) is int and cursor[0] in (0, 1) and positive(cursor[1])):
-        raise ValueError('回执分页位置无效')
+    reject_if(cursor is not None and not (isinstance(cursor, list) and len(cursor)==2
+              and type(cursor[0]) is int and cursor[0] in (0, 1) and positive(cursor[1])), '回执分页位置无效')
     if 'dispatches' not in schema:
         return dict(receipts=[], receipt_before=None)
     bucket, before = cursor or (1, MAX_ID)
@@ -242,8 +261,7 @@ def receipts(db, schema, stage, number, allowed, cursor=None):
 
 def search(db, schema, stage, args, identity):
     query, before = args['query'], args.get('before', MAX_ID)
-    if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100 or not positive(before):
-        raise ValueError('请输入 1–100 字的对话关键词')
+    require(isinstance(query, str) and 1 <= len(query.strip()) <= 100 and positive(before), '请输入 1–100 字的对话关键词')
     text = query.strip()
     ids = [r[0] for r in db.execute("""SELECT id FROM turns WHERE stage=? AND id<?
              AND (instr(lower(question),lower(?)) OR instr(lower(answer),lower(?)))
@@ -258,8 +276,7 @@ def search(db, schema, stage, args, identity):
 def page(project, stage, args):
     with reader(project, stage, args) as (db, identity):
         if args.get('directory') is True:
-            if set(args)-{'number','history_id','through','before','directory'}:
-                raise ValueError('无效的目录请求')
+            reject_if(set(args)-{'number','history_id','through','before','directory'}, '无效的目录请求')
             return window(db, tables(db), stage, args.get('number'), args, identity)
         allowed = readable_stages(project,stage)
         schema = tables(db)
@@ -268,8 +285,7 @@ def page(project, stage, args):
         else:
             number = args.get('number')
             if 'receipt_before' in args:
-                if not positive(number) or not identity or args.get('history_id') != identity:
-                    raise ValueError('回执分页位置无效')
+                reject_if(not positive(number) or not identity or args.get('history_id') != identity, '回执分页位置无效')
                 bounds(db, schema, stage, number)
                 view = dict(number=number, history_id=identity, turns=[])
             else:

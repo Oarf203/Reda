@@ -5,6 +5,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from reda.core.arguments import reject_if, require
 from . import metrics, packages, runtime
 
 
@@ -17,16 +18,9 @@ def summary(pack):
 def command(args):
     packages.user_only()
     if args.op in ('scan','import'):
-        report = packages.scan_report(args.root)
+        report = (packages.import_directory(args.root,args.names or None) if args.op=='import'
+                  else packages.scan_report(args.root))
         items = report['items']
-        if args.op=='import':
-            by_name = {item.meta['name']:item for item in items}
-            if args.names:
-                missing = set(args.names)-by_name.keys()
-                if missing:
-                    raise ValueError('目录没有这些技能 '+'、'.join(sorted(missing)))
-                items = [by_name[name] for name in args.names]
-            packages.install(items,args.root.resolve())
         return dict(count=len(items),manual=sum(item.meta['manual'] for item in items),
                     blocked=sum(len(item.meta['blocked']) for item in items),
                     items=[summary(item) for item in items],errors=report['errors'])
@@ -46,11 +40,7 @@ def command(args):
     if args.op=='diff':
         return packages.diff(args.name,args.old,args.new)
     if args.op=='test':
-        pack = packages.by_digest(args.digest) if args.digest else packages.catalog().get(args.name)
-        if not pack:
-            raise ValueError('未找到该技能')
-        pack = packages.full(pack)
-        return dict(name=pack.meta['name'],digest=pack.digest,**packages.self_test(pack))
+        return packages.test_version(args.name,args.digest)
     if args.op=='updates':
         return packages.updates(args.root)
     if args.op=='audit':
@@ -61,24 +51,19 @@ def command(args):
             order = [data.meta['name']]
         else:
             pool = packages.catalog()
-            if args.name not in pool:
-                raise ValueError('未找到该技能')
+            require(args.name in pool, '未找到该技能')
             order = packages.chain(pool,args.name)
             data = packages.full(pool[args.name])
-        if args.file not in data.text:
-            raise ValueError('未收录该文本')
+        require(args.file in data.text, '未收录该文本')
         return dict(summary(data),chain=order,files=sorted(data.text),text=data.text[args.file],
                     risk=packages.review(data))
     if args.op=='calc':
         pack = packages.catalog().get(args.name)
-        if (not pack or not args.file.startswith('scripts/') or not args.file.endswith('.calc')):
-            raise ValueError('离线计算仅支持已启用技能的数值脚本')
+        require(pack and args.file.startswith('scripts/') and args.file.endswith('.calc'), '离线计算仅支持已启用技能的数值脚本')
         pack = packages.full(pack)
-        if args.file not in pack.text:
-            raise ValueError('未收录该数值脚本')
+        require(args.file in pack.text, '未收录该数值脚本')
         params = sys.stdin.read(4097) if args.params=='-' else args.params
-        if len(params)>4096:
-            raise ValueError('参数过长')
+        reject_if(len(params)>4096, '参数过长')
         return dict(skill=args.name,digest=pack.digest,file=args.file,scope='仅公式计算',
                     **runtime.numeric(pack.text[args.file],params))
     if args.op=='feedback':
@@ -109,23 +94,17 @@ def main():
         sub.add_argument('root',type=Path)
         if op=='import':
             sub.add_argument('names',nargs='*')
-    subs.add_parser('activate',help='激活指定版本').add_argument('digest')
-    for op in ('deactivate','versions'):
-        sub = subs.add_parser(op)
-        sub.add_argument('name')
-    rollback = subs.add_parser('rollback',help='回退到上一激活版本或指定版本')
-    rollback.add_argument('name')
-    rollback.add_argument('--digest')
-    uninstall = subs.add_parser('uninstall',help='卸载未激活且未被依赖的版本')
-    uninstall.add_argument('name')
-    uninstall.add_argument('digest')
-    diff = subs.add_parser('diff',help='比较同一技能的两个版本')
-    diff.add_argument('name')
-    diff.add_argument('old')
-    diff.add_argument('new')
-    test = subs.add_parser('test',help='运行 tests/cases.json 自测')
-    test.add_argument('name')
-    test.add_argument('--digest')
+    for op,title,fields in (
+        ('activate','激活指定版本','digest'),
+        ('deactivate',None,'name'),
+        ('versions',None,'name'),
+        ('rollback','回退到上一激活版本或指定版本','name --digest'),
+        ('uninstall','卸载未激活且未被依赖的版本','name digest'),
+        ('diff','比较同一技能的两个版本','name old new'),
+        ('test','运行 tests/cases.json 自测','name --digest')):
+        sub = subs.add_parser(op,**({'help':title} if title else {}))
+        for field in fields.split():
+            sub.add_argument(field)
     subs.add_parser('updates',help='检查目录中的更新').add_argument('root',type=Path)
     audit = subs.add_parser('audit',help='查看全局管理变更记录')
     audit.add_argument('--limit',type=int,default=100)
@@ -145,14 +124,13 @@ def main():
             sub.add_argument('run')
             sub.add_argument('outcome',choices=('useful','needs_work','incorrect'))
             sub.add_argument('note')
-    summary_parser = subs.add_parser('summary',help='跨项目汇总调用与反馈')
-    summary_parser.add_argument('project',type=Path,nargs='?')
-    summary_parser.add_argument('--actor')
-    export = subs.add_parser('export',help='导出调用记录')
-    export.add_argument('project',type=Path,nargs='?')
-    export.add_argument('--actor')
-    export.add_argument('--csv',action='store_true')
-    export.add_argument('--out')
+    for op,title in [('summary','跨项目汇总调用与反馈'),('export','导出调用记录')]:
+        sub = subs.add_parser(op,help=title)
+        sub.add_argument('project',type=Path,nargs='?')
+        sub.add_argument('--actor')
+        if op=='export':
+            sub.add_argument('--csv',action='store_true')
+            sub.add_argument('--out')
     prune = subs.add_parser('prune',help='清理过旧或超量的调用记录')
     prune.add_argument('--days',type=int,default=90)
     prune.add_argument('--keep',type=int,default=5000)

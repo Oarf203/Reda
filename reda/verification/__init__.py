@@ -5,13 +5,13 @@ import re
 
 # Candidate previews import verification.candidate_contracts. Delay the H-05
 # executor, storage and project readers until an actual recheck needs them.
-from reda.core.digest import fingerprint, sha
+from reda.core.arguments import require
+from reda.core.digest import file_sha, fingerprint, sha
 
 
 def _record(project,operation):
     from reda.core import security
     from reda.ops.edit_journal import applied
-    from reda.skills.registry import require
     require(isinstance(operation,str) and re.fullmatch('[a-f0-9]{32}',operation),'需要 H5 操作编号')
     require((project/'.pipeline').resolve()==project/'.pipeline','项目状态目录不能是链接')
     actor,detail = applied(project,operation)
@@ -22,7 +22,6 @@ def _record(project,operation):
 def _bind(project,folder,result):
     from reda import skills
     from reda.references.catalog import Index
-    from reda.skills.registry import require
     require(result.get('schema')=='reda.skills.v1' and result.get('status')=='pending_verification'
             and result.get('authorized') is False,'仅接受已执行且待复验的 H5 回执')
     actor,detail = _record(project,result['operation_id'])
@@ -52,7 +51,6 @@ def _bind(project,folder,result):
 
 def _compare(project,params,receipt):
     from reda.hardware_ir import service
-    from reda.skills.registry import require
     actual = service.execute(project,'compare_design',dict(source=params['source'],candidate=receipt['source']))
     require(actual['before']==params['snapshot'] and actual['after']==receipt['snapshot'] and
             fingerprint(actual['delta'])==fingerprint(receipt['delta']),'工程或候选副本已变化，旧回执失效')
@@ -62,13 +60,13 @@ def _pins(project,model):
     from reda.checks import netlist
     from reda.core.jsonio import _unique_object
     from reda.hardware_ir import checked
-    from reda.skills.registry import require
     if not model['enet']:
         return dict(status='UNVERIFIED',reason='缺少独立导出网表')
     path = (project/model['source']).parent/model['enet']
     checked(project,path.relative_to(project).as_posix())
     data = path.read_bytes()
-    require(sha(data)==model['files'][model['enet']],'网表版本已变化')
+    digest = sha(data)
+    require(digest==model['files'][model['enet']],'网表版本已变化')
     intent = {ref+'.'+number:net for ref,c in model['components'].items() for number,net in c['pins'].items()}
     require(len(intent)==sum(len(c['pins']) for c in model['components'].values()),'引脚编号不唯一')
     document = json.loads(data,object_pairs_hook=_unique_object)
@@ -83,25 +81,23 @@ def _pins(project,model):
             if isinstance(value,str) and value.strip() and part.get(key) and value.strip()!=part[key]:
                 conflicts.append(dict(ref=ref,field=field,pcb=part[key],enet=value.strip()))
     return dict(status=comparison['status'].upper(),material_conflicts=conflicts,pcb_pins=comparison['expected_pins'],
-                enet_pins=comparison['actual_pins'],enet_sha256=sha(data),
+                enet_pins=comparison['actual_pins'],enet_sha256=digest,
                 differences=[dict(pin=d['pin'],pcb=d['expected'],enet=d['actual']) for d in comparison['differences']])
 
 
 def _drc(project,path,model):
     from reda.checks import drc
-    from reda.core.jsonio import load_json
+    from reda.core.jsonio import json_snapshot
     from reda.hardware_ir import checked
-    from reda.skills.registry import require
     if not path:
         return dict(status='UNVERIFIED',reason='无本版 PCB DRC 报告')
     file = checked(project,str(path))
     require(file.stat().st_size<=16*1024**2,'DRC 报告过大')
-    digest = sha(file.read_bytes())
-    data = load_json(file)
+    data, digest = json_snapshot(file)
     require(data['snapshot']==model['snapshot'] and data['pcb_sha256']==model['files'][model['pcb']],
             'DRC 报告与候选快照或 PCB 摘要不符')
-    result = drc.check(file)
-    require(sha(file.read_bytes())==digest,'复验期间 DRC 报告已变化')
+    result = drc.inspect_report(data)
+    require(file_sha(file)==digest,'复验期间 DRC 报告已变化')
     return dict(status=result['status'].upper(),count=result['totalCount'],sha256=digest,
                 violations=result['violations'],scope='仅核对所附报告，未执行 DRC 或核验来源')
 
@@ -109,7 +105,6 @@ def _drc(project,path,model):
 def _simulate(model,criterion,request):
     """Run the fixed 555 template with values from this candidate. A measured period is model evidence only."""
     from reda import acceptance, simulation
-    from reda.skills.registry import require
     keys = {'model','vcc','tolerance'}
     require(isinstance(request,dict) and {'model','vcc'}<=set(request)<=keys,'仿真请求只接受 model、vcc、tolerance')
     branches = [b for b in model['branches'] if b['kind']=='timer_rc' and 'period_s' in b.get('nominal',{})]
@@ -167,11 +162,9 @@ def verify(project,folder,result,*,drc_file=None,check_format=False,propose=Fals
     from reda import skills
     from reda.core import security
     from reda.hardware_ir import checked, read_scope, service
-    from reda.skills.registry import require
     project = Path(project).resolve(strict=True)
     active = security.ACTIVE.get()
-    if active and Path(active[0]).resolve()!=project:
-        raise security.AccessDenied('禁止跨项目复验')
+    security.deny_if(active and Path(active[0]).resolve()!=project, '禁止跨项目复验')
     actor = active[1] if active else 'project'
     with read_scope(),security.session(project,actor),security.guard(project,actor,'analysis','H6 候选复验'):
         preview,params = _bind(project,folder,result)
@@ -222,7 +215,7 @@ def verify(project,folder,result,*,drc_file=None,check_format=False,propose=Fals
                 fingerprint(skills.check_proposal(project,folder)[0])==preview['review_sha256'],'复验期间材料已变化')
         _record(project,result['operation_id'])
         if drc_file:
-            require(sha(checked(project,str(drc_file)).read_bytes())==checks['drc']['sha256'],'DRC 报告已变化')
+            require(file_sha(checked(project,str(drc_file)))==checks['drc']['sha256'],'DRC 报告已变化')
         security.checkpoint()
         return report
 
@@ -230,7 +223,6 @@ def verify(project,folder,result,*,drc_file=None,check_format=False,propose=Fals
 def recheck(project,folder,result,previous_folder,previous,*,drc_file=None,check_format=False,simulate=None):
     """Bind the two approved operations by regenerating the exact H4 repair review."""
     from .repair import outcome
-    from reda.skills.registry import require
     before = verify(project,previous_folder,previous,propose=True)
     after = verify(project,folder,result,drc_file=drc_file,check_format=check_format,simulate=simulate)
     receipt = result['receipt']

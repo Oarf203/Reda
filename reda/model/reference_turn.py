@@ -1,6 +1,8 @@
 """Guide research from the user's idea to a feasibility report and a joint review."""
 import re
 
+from reda.core import security
+from reda.pipeline import catalog
 from .turn_diagnostics import reuse_text
 
 
@@ -9,13 +11,11 @@ PATH = 'refs/refs.md'
 
 def research_input(project,snapshot):
     """Validate the same report and source permissions for excerpts and paged reads."""
-    from reda.core import security
     from reda.core.digest import sha
-    from reda.pipeline import catalog, shared, stages
+    from reda.pipeline import shared, stages
     from reda.pipeline.evidence import read_review_body
     key = catalog.RESEARCH
-    if security.denied_actions(project,key,{'read'},include_approval=True):
-        raise security.AccessDenied('调研工序未允许读取报告，请先核对其读取权限')
+    security.deny_if(security.denied_actions(project,key,{'read'},include_approval=True), '调研工序未允许读取报告，请先核对其读取权限')
     if key not in catalog.ids(project) or stages.is_skipped(project,key):
         raise ValueError('调研工序已停用，请先恢复调研')
     versions,pending = shared.current_inputs(project,key)
@@ -31,9 +31,7 @@ def research_input(project,snapshot):
 
 def handoff(project,stage,documents,snapshot):
     """Attach only the declared, readable input of a foreground requirements turn."""
-    from reda.core import security
     from reda.core.preferences import preferences
-    from reda.pipeline import catalog
     if stage!=catalog.REQUIREMENTS or not any(d['key']==stage and d.get('joint_file')==PATH for d in documents):
         return
     if ('read_input' in preferences(project,stage)['disabled'] or

@@ -105,8 +105,7 @@ preview_proposal = _preview
 def run(project,folder,*,request=None):
     project = Path(project).resolve(strict=True)
     active = security.ACTIVE.get()
-    if active and Path(active[0]).resolve()!=project:
-        raise security.AccessDenied('不能跨项目执行技能')
+    security.deny_if(active and Path(active[0]).resolve()!=project, '不能跨项目执行技能')
     actor = active[1] if active else 'project'
     with security.session(project,actor) as epoch, security.guard(project,actor,'analysis','H5 预检'):
         preview,params = _preview(project,folder,actor)
@@ -114,8 +113,7 @@ def run(project,folder,*,request=None):
             return preview
         require(request==preview['request'],'预览与当前版本不一致，需重新预览')
         require(actor=='project' or set(preview['stages'])=={actor},'禁止跨工序执行技能')
-        if security.denied_actions(project,actor,{'copy','project'}):
-            raise security.AccessDenied('策略禁止写入副本')
+        security.deny_if(security.denied_actions(project,actor,{'copy','project'}), '策略禁止写入副本')
         edit_journal.ensure_clear(project,params['source'])
         approval = _approve(project,actor,preview,epoch)
         require(fingerprint(_check(project,folder)[0])==preview['review_sha256'],'审批期间审查材料已变化')

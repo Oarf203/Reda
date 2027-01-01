@@ -11,8 +11,11 @@ A refutation is local to the supplied model, list or window. No model, source
 label, fixture map or asserted status constitutes production evidence.
 """
 
+from functools import partial
 from math import hypot, isclose
 import re
+
+from reda.core.arguments import bounded, identifier, interval, reject_if, require
 
 
 _MAX_ROWS = 64
@@ -29,39 +32,26 @@ _GROUPS = {
 }
 
 
-def _label(value):
-    if (type(value) is not str or not 1 <= len(value) <= 64
-            or not value.isprintable() or value != value.strip()):
-        raise ValueError('标识须为 1～64 字符的非空文本，不能含控制字符或首尾空格')
-    return value
+_label = partial(identifier, limit=64, message='标识须为 1～64 字符的非空文本，不能含控制字符或首尾空格')
+
+
+def _num(x, minimum=0):
+    return bounded(x, minimum, 1e6, message='需要范围内的有限数值')
 
 
 def _key(name):
     # Preserve ordinary references; encode other labels (including rail names)
     # losslessly in a separate namespace. Row order does not define identity.
-    if re.fullmatch(r'[A-Za-z0-9_]+', name):
-        return name
-    return 'x-' + name.encode('utf-8').hex()
-
-
-def _num(x, minimum=0):
-    if type(x) not in (int, float) or not minimum <= x <= 1e6:
-        raise ValueError('需要范围内的有限数值')
-    return x
-
-
-def _positive(x):
-    if _num(x) <= 0:
-        raise ValueError('尺寸或热阻必须大于零')
-    return x
+    return name if re.fullmatch(r'[A-Za-z0-9_]+', name) else 'x-' + name.encode('utf-8').hex()
 
 
 def _interval(value, check=_num):
-    if type(value) is not list:
-        return check(value), check(value)
-    if len(value) != 2 or check(value[0]) > check(value[1]):
-        raise ValueError('区间需用 [下限, 上限] 表示')
-    return value[0], value[1]
+    return interval(value, check, message='区间需用 [下限, 上限] 表示')
+
+
+def _positive(x):
+    reject_if(_num(x) <= 0, '尺寸或热阻必须大于零')
+    return x
 
 
 def _coords(value, size):
@@ -71,25 +61,21 @@ def _coords(value, size):
 
 
 def _side(value):
-    if value not in _SIDES:
-        raise ValueError('板面需指定 top 或 bottom')
+    require(value in _SIDES, '板面需指定 top 或 bottom')
     return value
 
 
 def _rows(items, field='ref'):
     if type(items) is not list or not 1 <= len(items) <= _MAX_ROWS:
         raise ValueError(f'须提供 1～{_MAX_ROWS} 项')
-    names = set()
-    rows = []
+    rows = {}
     for item in items:
-        if type(item) is not dict:
-            raise ValueError('条目须为对象')
+        require(type(item) is dict, '条目须为对象')
         name = _label(item.get(field))
-        if name in names:
+        if name in rows:
             raise ValueError(f'{field} 重复：{name}')
-        names.add(name)
-        rows.append((name, item))
-    return rows
+        rows[name] = item
+    return rows.items()
 
 
 def _finding(group, subjects, title, status, reason, followup, *, risk='medium',
@@ -149,14 +135,12 @@ def _window(feature, item):
     lo, hi = _interval(item.get('value_mm'))
     limit = _num(item.get('limit_mm'))
     direction = item.get('direction', 'min')
-    if direction not in ('min', 'max'):
-        raise ValueError('窗口方向只能是 min 或 max')
+    require(direction in ('min', 'max'), '窗口方向只能是 min 或 max')
     floor = direction == 'min'
     preferred = item.get('preferred_mm')
     if preferred is not None:
         _num(preferred)
-        if (preferred < limit if floor else preferred > limit):
-            raise ValueError('推荐量产窗口不可宽于加工极限')
+        reject_if(preferred < limit if floor else preferred > limit, '推荐量产窗口不可宽于加工极限')
     extra = {}
     if 'source' in item:
         extra['source'] = _label(item['source'])
@@ -198,8 +182,7 @@ def _assembly(items, findings, *, heights=True):
     boxes = {}
     for ref, item in _rows(items):
         x1, y1, x2, y2 = _coords(item.get('rect_mm'), 4)
-        if x1 >= x2 or y1 >= y2:
-            raise ValueError('装配矩形需满足 xmin < xmax 且 ymin < ymax')
+        reject_if(x1 >= x2 or y1 >= y2, '装配矩形需满足 xmin < xmax 且 ymin < ymax')
         side = _side(item.get('side'))
         if heights:
             try:
@@ -225,16 +208,13 @@ def _assembly(items, findings, *, heights=True):
 
 
 def _probe_model(probe):
-    if type(probe) is not dict:
-        raise ValueError('缺探针规格')
+    require(type(probe) is dict, '缺探针规格')
     sides = probe.get('sides')
-    if type(sides) is not list or not 1 <= len(sides) <= 2:
-        raise ValueError('缺夹具可探测板面')
+    reject_if(type(sides) is not list or not 1 <= len(sides) <= 2, '缺夹具可探测板面')
     faces = {_side(side) for side in sides}
     tip, shaft = _positive(probe.get('tip_mm')), _positive(probe.get('shaft_mm'))
     offset = _num(probe.get('offset_mm'))
-    if shaft < tip:
-        raise ValueError('探针扫掠外径不可小于针尖直径')
+    reject_if(shaft < tip, '探针扫掠外径不可小于针尖直径')
     return faces, tip + 2 * offset, shaft / 2 + offset
 
 
@@ -278,35 +258,39 @@ def _candidates(data):
     return nets
 
 
-def _probe_findings(nets, probe, boxes, findings):
-    for net, candidates in nets.items():
-        if not candidates:
-            findings.append(_finding('probe', [net], '必测网络缺点', 'refuted',
-                                     f'给定测试点表没有映射到 {net} 的点。',
-                                     '核对同版网表，为该网络增加可接触测试点或补齐映射。',
-                                     risk='high', level='verification'))
-            continue
+def _net_probe(net, candidates, probe, boxes):
+    if not candidates:
+        return _finding('probe', [net], '必测网络缺点', 'refuted',
+                        f'给定测试点表没有映射到 {net} 的点。',
+                        '核对同版网表，为该网络增加可接触测试点或补齐映射。',
+                        risk='high', level='verification')
+    try:
+        model = _probe_model(probe)
+    except ValueError as exc:
+        # A bad fixture applies to every candidate. Keep the same tie-break.
+        ref = min(ref for ref, _ in candidates)
+        status, detail, bounds, rejected = 'unknown', f'{ref}：{exc}', {}, 0
+    else:
         attempts = []
         for ref, point in candidates:
             try:
-                result = _contact(ref, point, _probe_model(probe), boxes)
+                result = _contact(ref, point, model, boxes)
             except ValueError as exc:
                 result = ('unknown', f'{ref}：{exc}', {})
             attempts.append((*result, ref))
-        # Accessibility is existential per required net; one blocked alternative
-        # must not reject an accessible one. Missing data outranks a local failure.
+        # A usable point outranks missing data, which outranks a local failure.
         priority = {'conditional': 0, 'unknown': 1, 'refuted': 2}
         status, detail, bounds, ref = min(attempts, key=lambda row: (priority[row[0]], row[3]))
-        step = {
-            'conditional': '复核夹具针距、共用通道和实际压接，不能据此认定整板可测。',
-            'unknown': '补全探针尺寸与偏差、可接近板面、点位及同版装配包络。',
-            'refuted': '移动测试点、调整夹具方向或增加裸露面积，再复核探针通道。',
-        }[status]
         rejected = sum(row[0] == 'refuted' for row in attempts)
-        findings.append(_finding('probe', [net, ref], '必测网络探针可达性', status,
-                                 f'{net} 的 {len(attempts)} 个点中，按夹具模型排除 {rejected} 个；{detail}。',
-                                 step, risk='medium' if status == 'conditional' else 'high',
-                                 bounds=bounds, level='verification'))
+    step = {
+        'conditional': '复核夹具针距、共用通道和实际压接，不能据此认定整板可测。',
+        'unknown': '补全探针尺寸与偏差、可接近板面、点位及同版装配包络。',
+        'refuted': '移动测试点、调整夹具方向或增加裸露面积，再复核探针通道。',
+    }[status]
+    return _finding('probe', [net, ref], '必测网络探针可达性', status,
+                    f'{net} 的 {len(candidates)} 个点中，按夹具模型排除 {rejected} 个；{detail}。',
+                    step, risk='medium' if status == 'conditional' else 'high',
+                    bounds=bounds, level='verification')
 
 
 def evaluate(data, *, complete=False):
@@ -378,12 +362,11 @@ def _assembly_and_probe(data, tasks, findings):
         boxes = None
         findings.append(_missing('height', f'装配包络：{exc}', '补齐位号、板面、矩形包络和安装高度。'))
     try:
-        nets = _candidates(data)
         probe = data.get('probe')
-        if tasks is None:
-            _probe_findings(nets, probe, boxes, findings)
-        else:
-            for net, candidates in nets.items():
+        for net, candidates in _candidates(data).items():
+            if tasks is None:
+                findings.append(_net_probe(net, candidates, probe, boxes))
+            else:
                 deps = [net, [point for _, point in candidates], list(_GROUPS['probe'])]
                 if candidates:
                     deps.extend([probe, boxes])
@@ -398,12 +381,6 @@ def _envelopes(items):
     findings = []
     boxes = _assembly(items, findings, heights=False)
     return [boxes, findings]
-
-
-def _net_probe(net, candidates, probe, boxes):
-    findings = []
-    _probe_findings({net: candidates}, probe, boxes, findings)
-    return findings[0]
 
 
 def _item_task(tasks, group, name, item):
@@ -435,16 +412,14 @@ def _incremental(data, tasks, *, complete=False):
         'bodies': {'ref', 'side', 'rect_mm', 'height_mm', 'height_limit_mm'},
         'test_points': {'ref', 'net', 'side', 'xy_mm', 'exposed_mm'},
     }
-    if not data or data.keys() - fields.keys() - {'probe', 'required_nets'}:
-        raise ValueError('仅缓存已知的生产字段')
+    reject_if(not data or data.keys() - fields.keys() - {'probe', 'required_nets'}, '仅缓存已知的生产字段')
     unchanged = tasks.match_fields(data, _incremental)
     for field, allowed in fields.items():
         if field in unchanged:
             continue
         items = data.get(field, [])
-        if (type(items) is not list or len(items) > _MAX_ROWS
-                or any(type(item) is not dict or item.keys() - allowed for item in items)):
-            raise ValueError('生产条目缺失或未识别')
+        reject_if(type(items) is not list or len(items) > _MAX_ROWS
+                  or any(type(item) is not dict or item.keys() - allowed for item in items), '生产条目缺失或未识别')
     if 'probe' not in unchanged and ('probe' in data or data.get('test_points')):
         probe = data.get('probe')
         if type(probe) is not dict or probe.keys() - {'sides', 'tip_mm', 'shaft_mm', 'offset_mm'}:

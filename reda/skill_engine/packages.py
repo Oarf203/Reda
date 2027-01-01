@@ -1,9 +1,11 @@
 """Activation, rollback, review and lifecycle helpers for skill packages."""
 import difflib
 import json
+from pathlib import Path
 import re
 import time
 
+from reda.core.arguments import reject_if, require
 from .dependencies import chain
 from .manifest import Pack, header, scalar
 from .scanner import (BUILTINS, SLUG, MAX_FILE, regular, walk, load_pack, scan, scan_report,
@@ -21,12 +23,34 @@ SUSPICIOUS = re.compile(
     r'|powershell\s+-|bash\s+-c)')
 
 
+def import_directory(root, names=None):
+    """An explicit empty selection installs nothing. Omitted names select every valid package."""
+    user_only()
+    report = scan_report(root)
+    if names is not None:
+        require(isinstance(names,list) and all(isinstance(n,str) for n in names), '无效的技能名称列表')
+        found = {item.meta['name']:item for item in report['items']}
+        missing = set(names)-found.keys()
+        if missing:
+            raise ValueError('目录没有这些技能 '+'、'.join(sorted(missing)))
+        report['items'] = [found[name] for name in names]
+    install(report['items'],Path(root).resolve())
+    return report
+
+
+def test_version(name, digest=None):
+    user_only()
+    pack = by_digest(digest) if digest else catalog().get(name)
+    require(pack, '未找到该技能')
+    pack = full(pack)
+    return dict(name=pack.meta['name'],digest=pack.digest,**self_test(pack))
+
+
 def activate(digest):
     user_only()
     with database() as db:
         row = db.execute('SELECT name FROM packs WHERE digest=?',(digest,)).fetchone()
-        if not row:
-            raise ValueError('未导入该版本')
+        require(row, '未导入该版本')
         result = _switch(db,row['name'],digest,via='activate')
         if result.get('changed'):
             audit(db,'activate',row['name'],digest,{'previous':result.get('previous')})
@@ -34,21 +58,17 @@ def activate(digest):
 
 
 def _switch(db,name,digest,via='activate'):
-    if name in builtin():
-        raise ValueError('内置硬件技能随程序发布')
+    reject_if(name in builtin(), '内置硬件技能随程序发布')
     pool = catalog(db)
     before = pool[name].digest if name in pool else None
     if digest:
         row = db.execute('SELECT * FROM packs WHERE name=? AND digest=?',(name,digest)).fetchone()
-        if not row:
-            raise ValueError('未导入该版本')
+        require(row, '未导入该版本')
         pool[name] = unpack(row,True)
     else:
-        if name not in pool:
-            raise ValueError('技能未激活')
+        require(name in pool, '技能未激活')
         del pool[name]
-    if len(pool)>128+len(builtin()):
-        raise ValueError('最多同时激活 128 个外部技能')
+    reject_if(len(pool)>128+len(builtin()), '最多同时激活 128 个外部技能')
     for key in pool:
         chain(pool,key)
     if before==digest:
@@ -76,21 +96,18 @@ def rollback(name, digest=None):
     user_only()
     with database() as db:
         if digest is not None:
-            if not isinstance(digest,str) or not re.fullmatch('[a-f0-9]{64}',digest):
-                raise ValueError('无效版本摘要')
+            require(isinstance(digest,str) and re.fullmatch('[a-f0-9]{64}',digest), '无效版本摘要')
             result = _switch(db,name,digest,via='rollback')
             audit(db,'rollback',name,digest,{'target':digest})
             return result
         row = db.execute('SELECT digest FROM active WHERE name=?',(name,)).fetchone()
         current = row['digest'] if row else None
-        if current is None:
-            raise ValueError('技能未激活，无法回退')
+        reject_if(current is None, '技能未激活，无法回退')
         step = db.execute(
             "SELECT previous FROM history WHERE name=? AND digest=? "
             "AND COALESCE(via,'activate')!='rollback' ORDER BY rowid DESC LIMIT 1",
             (name,current)).fetchone()
-        if not step:
-            raise ValueError('没有可回退的版本')
+        require(step, '没有可回退的版本')
         target = step['previous']
         result = _switch(db,name,target,via='rollback')
         audit(db,'rollback',name,target or '',{'from':current,'to':target})
@@ -102,11 +119,9 @@ def uninstall(name, digest):
     user_only()
     with database() as db:
         row = db.execute('SELECT * FROM packs WHERE name=? AND digest=?',(name,digest)).fetchone()
-        if not row:
-            raise ValueError('未找到该版本')
+        require(row, '未找到该版本')
         active = db.execute('SELECT digest FROM active WHERE name=?',(name,)).fetchone()
-        if active and active['digest']==digest:
-            raise ValueError('请先停用当前版本')
+        reject_if(active and active['digest']==digest, '请先停用当前版本')
         db.execute('DELETE FROM packs WHERE digest=?',(digest,))
         pool = catalog(db)
         for key in list(pool):
@@ -138,8 +153,7 @@ def diff(name, old_digest, new_digest):
     """Compare two stored versions of the same skill."""
     user_only()
     old, new = by_digest(old_digest), by_digest(new_digest)
-    if old.meta['name']!=new.meta['name'] or old.meta['name']!=name:
-        raise ValueError('只能比较同一技能的版本')
+    reject_if(old.meta['name']!=new.meta['name'] or old.meta['name']!=name, '只能比较同一技能的版本')
     meta = {}
     for key in META_KEYS:
         before, after = old.meta.get(key), new.meta.get(key)

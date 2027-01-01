@@ -5,9 +5,10 @@ import {test} from 'node:test';
 import {Script} from 'node:vm';
 import {setImmediate as flush} from 'node:timers/promises';
 
+const controls=readFileSync(new URL('../../ui/controls.js',import.meta.url),'utf8');
 const source=['state','chat/tool-progress','chat/chat-actions','chat/turn-deliveries','chat/turn-inspector','chat/chat-history','chat/chat','workspace/workbench'].map(name=>
   readFileSync(new URL('../../ui/'+name+'.js',import.meta.url),'utf8')).join('\n');
-const script=new Script(source+`
+const script=new Script(controls+'\n'+source+`
 workbench.tabs=workbench.poll=()=>{};
 ({workbench,folders,drafts,pendingThreads,readableChatText,designEvents,config,
   mount(root,project,stage){
@@ -474,7 +475,7 @@ test('历史环显示影响和证据，核对后才能按原版本解除',async(
   const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
   const source=app.slice(app.indexOf('function renderReferenceCycles('),app.indexOf('function render()'));
   const calls=[],row=new Element('root');
-  const render=new Script(source+'\nrenderReferenceCycles').runInNewContext({
+  const render=new Script(controls+'\n'+source+'\nrenderReferenceCycles').runInNewContext({
     el(tag,text,parent){const node=new Element(tag);node.textContent=text;parent.append(node);return node;},
     displayStage:(_,target)=>target,error:assert.fail,
     invoke:async(action,project,stage,data)=>calls.push([action,project,stage,JSON.parse(data)])
@@ -1091,4 +1092,36 @@ test('本段目录仅在选中时读取原文，按固定边界翻页并从原�
   assert.match(panel.textContent,/答复20/);
   await panel.button('返回').click();
   assert.match(panel.textContent,/早期/);
+});
+
+test('刷新对话不能解除正在保存的记忆锁、回退版本或覆盖之后的编辑',async()=>{
+  const ui=fixture(),view=await ui.open();
+  const save=view.options.button('保存记忆');
+  const notes=view.options.querySelectorAll('textarea').find(n=>n.attrs['aria-label']==='工序记忆');
+  const pending=Promise.withResolvers(),stale=Promise.withResolvers();
+  ui.handle=action=>action==='memory'?pending.promise:thread();
+  notes.input('新记忆');
+  const first=save.click();
+  await view.reload.onclick();
+  assert.equal(save.disabled,true);
+  await save.onclick();
+  assert.equal(ui.calls.filter(c=>c.action==='memory').length,1);
+  ui.handle=()=>stale.promise;
+  const refresh=view.reload.onclick();
+  pending.resolve({version:1});
+  await first;
+  stale.resolve(thread());
+  await refresh;
+  assert.equal(notes.value,'新记忆');
+  const second=Promise.withResolvers();
+  ui.handle=()=>second.promise;
+  notes.input('第二版');
+  const saving=save.click();
+  assert.deepEqual(ui.calls.at(-1).data,{text:'第二版',version:1});
+  notes.input('第三版');
+  second.resolve({version:2});
+  await saving;
+  assert.equal(notes.value,'第三版');
+  assert.match(view.messages.textContent,/后续修改尚未保存/);
+  assert.equal(save.disabled,false);
 });

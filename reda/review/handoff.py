@@ -1,4 +1,5 @@
 """Read the published F-06 bundle without opening the reference database or running source files."""
+from reda.core.arguments import require as _require
 import json
 from pathlib import Path
 import re
@@ -7,11 +8,6 @@ from reda.core.jsonio import _unique_object
 from reda.references.catalog import Candidate, fingerprint, sha
 from reda.references.handoff import differences
 from reda.requirements.spec import render
-
-
-def _require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 def read(folder, requirements):

@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 
 from reda import planning, review
+from reda.core.contracts import reasons_for
+from reda.core.arguments import reject_if
 from reda.core import security
-from reda.core.jsonio import load_json
+from reda.core.jsonio import load_json, new_files, pretty_json
 from reda.core.locks import writer
 from reda.requirements.spec import render
 from . import handoff
@@ -20,13 +22,11 @@ def _items(ref, criteria):
     tests = ('input_v','output_v','period_s','breathing','blink','color','charge_ma','runtime_h',
              'battery_v','capacity_mah','low_power','board_mm')
     procurement = ('cost_cny','color','usb_c','cells','lithium','capacity_mah')
-    topology = []
-    if 'timer_rc' in branches:
-        topology.append('period_s')
-    if 'ramp_led' in branches:
-        topology.append('breathing')
-    if 'charge_program' in branches:
-        topology.append('charge_ma')
+    topology = reasons_for(
+        ('timer_rc' in branches, 'period_s'),
+        ('ramp_led' in branches, 'breathing'),
+        ('charge_program' in branches, 'charge_ma'),
+    )
     descriptions = {
         handoff.SAMPLE_RECORD: ('首件测试计划','未附具名实测记录','按 H2 逐项复验，记录适用的电压、波形和板框尺寸',
                                 '撤销本轮测试计划草案，保留原始测量数据',tests),
@@ -63,12 +63,10 @@ def prepare(project, requirements, criteria, plan=None, *, execution=None):
     else:
         planning.validate(plan,requirements,criteria,project=project)
     refs = security.safe_path(project,'refs')
-    if refs != project/'refs':
-        raise ValueError('参考交接目录不能是链接')
+    reject_if(refs != project/'refs', '参考交接目录不能是链接')
     ref = review.handoff.read(refs,requirements)
     spec_hash = sha(render(requirements).encode())
-    if handoff.specification(project)['sha256'] != spec_hash:
-        raise ValueError('项目 spec.md 已变化，请重新对比并拟选参考')
+    reject_if(handoff.specification(project)['sha256'] != spec_hash, '项目 spec.md 已变化，请重新对比并拟选参考')
     search = requirements['reference_search']
     if not search or search['query']!=ref['query'] or parse_voltage(search.get('voltage'))!=ref['voltage']:
         raise ValueError('拟选参考未使用当前 H1 检索条件')
@@ -80,8 +78,7 @@ def prepare(project, requirements, criteria, plan=None, *, execution=None):
     if execution is not None:
         changes.update(schema='reda.changes.v2',execution=execution)
     report = review.build(requirements,criteria,plan,project=project,refs=refs,changes=changes)
-    if report['binding']!=binding or handoff.specification(project)['sha256']!=spec_hash:
-        raise ValueError('交接证据发生变化，需重新生成清单')
+    reject_if(report['binding']!=binding or handoff.specification(project)['sha256']!=spec_hash, '交接证据发生变化，需重新生成清单')
     return plan,changes,report
 
 
@@ -104,20 +101,16 @@ def main(argv=None):
             inputs = [p for p in (args.requirements,args.acceptance,args.plan,args.execution) if p]
             records = [load_json(p) for p in inputs]
             execution = records[-1] if args.execution else None
-            if args.execution and not isinstance(execution,dict):
-                raise ValueError('执行清单必须为 JSON 对象')
+            reject_if(args.execution and not isinstance(execution,dict), '执行清单必须为 JSON 对象')
             plan,changes,report = prepare(project,*records[:2],records[2] if args.plan else None,
                                           execution=execution)
             if any(fingerprint(load_json(p))!=fingerprint(r) for p,r in zip(inputs,records)):
                 raise ValueError('生成期间输入文件已变化，请重试')
-            payload = {name:json.dumps(obj,ensure_ascii=False,allow_nan=False,indent=2)+'\n'
+            payload = {name:pretty_json(obj)
                        for name,obj in [('requirements.json',records[0]),('acceptance.json',records[1]),
                                         ('execution_plan.json',plan),('changes.json',changes),('review.json',report)]}
             security.checkpoint()
-            out.mkdir(parents=True,exist_ok=False)
-            for name,text in payload.items():
-                with (out/name).open('x',encoding='utf-8',newline='\n') as f:
-                    f.write(text)
+            new_files(out,payload,parents=True)
         print(json.dumps(dict(status=report['status'],authorized=report['authorized'],out=str(out),
                               items=len(changes['items']),findings=[r['code'] for r in report['findings']])))
         return int(report['status']=='blocked')

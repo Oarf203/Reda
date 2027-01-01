@@ -1,11 +1,11 @@
 """Project contracts, pinned references and rework requests. All mutations are serialized."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 import json
 import re
 import sqlite3
 from uuid import uuid4
 
-from reda.core.arguments import InvalidArguments, RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT
+from reda.core.arguments import InvalidArguments, RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT, require
 from reda.core.database import session as db_session
 from reda.pipeline import shared_drafts, shared_graph
 from reda.pipeline.catalog import ids
@@ -58,9 +58,17 @@ def text(args, key):
 
 
 def inputs(project, stage):
+    """Stage checks wait for any in-flight publication. Inference uses current_inputs instead."""
     if not shared_drafts.database_path(project).exists():
         return {}, []
-    return input_versions(operate(project, stage),stage)
+    with _write_session(project, stage) as db:
+        heads, refs, changes = _basis(db, True)
+        _decisions(db)  # Preserve validation of decision records before sign-off.
+        if stage != 'project':
+            for change in changes:
+                if change['key'] not in heads:
+                    raise KeyError(change['key'])
+        return _versions(stage, heads, refs, changes)
 
 
 def input_versions(view, stage):
@@ -85,7 +93,7 @@ def _changes(db, *, summary=False):
     review_fields = 'change_id,stage,key,NULL AS evidence' if summary else '*'
     for row in db.execute(f'SELECT {review_fields} FROM reviews'):
         reviews.setdefault(row['change_id'],{})[row['stage'],row['key']] = row['evidence']
-    fields = 'id,base,status,affected' if summary else '*'
+    fields = 'id,key,base,status,affected' if summary else '*'
     changes = []
     for row in db.execute(f'SELECT {fields} FROM changes ORDER BY rowid'):
         c = dict(row)
@@ -117,13 +125,17 @@ def _check_basis(dependencies, opened, heads, refs, changes):
             raise InputChanged(f'{stage} 的共享引用或待复核项已变化，请重新查询并核对变更。',stage=stage)
 
 
+def _basis(db, dependencies):
+    heads = dict(db.execute('SELECT key,max(version) FROM records GROUP BY key'))
+    refs = db.execute('SELECT stage,key,version FROM refs').fetchall() if dependencies else []
+    return heads, refs, _changes(db,summary=True) if dependencies else []
+
+
 def _read_basis(path, dependencies):
     with db_session(path, readonly=True) as db:
         db.row_factory = sqlite3.Row
         db.execute('BEGIN')
-        heads = dict(db.execute('SELECT key,max(version) FROM records GROUP BY key'))
-        refs = db.execute('SELECT stage,key,version FROM refs').fetchall() if dependencies else []
-        return heads, refs, _changes(db,summary=True) if dependencies else []
+        return _basis(db, dependencies)
 
 
 def current_inputs(project, stage):
@@ -167,13 +179,18 @@ def status_revision(project):
     return [serial, *ids(project)]
 
 
-def operate(project, stage, action='shared_status', args=None, *, turn_id=None, basis=None):
-    path = shared_drafts.database_path(project)
-    if stage not in (*ids(project), 'project'):
-        raise ValueError('未知工序')
-    args = args or {}
-    export_owner = None
-    with ExitStack() as exports, db_session(path, timeout=10) as db:
+def _decisions(db):
+    decisions = {}
+    for event in db.execute("SELECT body FROM events WHERE action='decide_change' ORDER BY id"):
+        decision = json.loads(event['body'])['args']
+        decisions[decision['id']] = decision['reason']
+    return decisions
+
+
+@contextmanager
+def _write_session(project, stage):
+    require(stage in (*ids(project), 'project'), '未知工序')
+    with db_session(shared_drafts.database_path(project), timeout=10) as db:
         db.row_factory = sqlite3.Row
         db.executescript('''CREATE TABLE IF NOT EXISTS records(key TEXT,version INTEGER,owner TEXT,value TEXT,evidence TEXT,PRIMARY KEY(key,version));
         CREATE TABLE IF NOT EXISTS refs(stage TEXT,key TEXT,version INTEGER,evidence TEXT,PRIMARY KEY(stage,key));
@@ -181,6 +198,13 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
         CREATE TABLE IF NOT EXISTS reviews(change_id TEXT,stage TEXT,key TEXT,evidence TEXT,PRIMARY KEY(change_id,stage,key));
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,stage TEXT,action TEXT,body TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP);''')
         db.execute('BEGIN IMMEDIATE')
+        yield db
+
+
+def operate(project, stage, action='shared_status', args=None, *, turn_id=None, basis=None):
+    args = args or {}
+    export_owner = None
+    with ExitStack() as exports, _write_session(project, stage) as db:
         heads = {r['key']:dict(r) for r in db.execute('SELECT * FROM records ORDER BY version')}
         refs = [dict(r) for r in db.execute('SELECT * FROM refs')]
         changes = _changes(db)
@@ -194,10 +218,7 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
                     if ref['stage']==stage:
                         _require_version(ref['key'],ref['version'],versions)
         if action == 'shared_status':
-            decisions = {}
-            for event in db.execute("SELECT body FROM events WHERE action='decide_change' ORDER BY id"):
-                decision = json.loads(event['body'])['args']
-                decisions[decision['id']] = decision['reason']
+            decisions = _decisions(db)
             visible = {r['key'] for r in refs if r['stage']==stage}
             result = []
             for c in changes:
@@ -265,8 +286,7 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
                 result={'id':cid,'status':'proposed'}
         elif action == 'resolve_cycle':
             from reda.core import security
-            if stage!='project' or security.ACTIVE.get() is not None:
-                raise security.AccessDenied('仅限用户在项目共享需求中确认解除历史循环引用')
+            security.deny_if(stage!='project' or security.ACTIVE.get() is not None, '仅限用户在项目共享需求中确认解除历史循环引用')
             result = shared_graph.resolve(db,heads,refs,changes,args,text(args,'reason'))
         elif action == 'decide_change':
             c=next((c for c in changes if c['id']==args.get('id')),None)

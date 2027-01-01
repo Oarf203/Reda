@@ -1,6 +1,7 @@
 """Opt-in local placement. Previous drawings supply coordinates only, never a verdict."""
 import re
 
+from reda.core.arguments import reject_if, require
 from reda.components import number
 from reda.core import security
 from reda.core.jsonio import load_json
@@ -12,26 +13,22 @@ def _baseline(pointer, pages):
     root = pointer.parent
     marker = load_json(checked(root, pointer.name))
     name = marker['name']
-    if not re.fullmatch(r'G-[0-9a-f]{16}', name):
-        raise ValueError('旧版编号无效')
+    require(re.fullmatch(r'G-[0-9a-f]{16}', name), '旧版编号无效')
     prefix = 'engineering/' + name + '/'
     report_path = checked(root, prefix + 'report.json')
     old_path = checked(root, prefix + 'physical-ir.json')
-    if inventory(root/'engineering'/name) != marker['files']:
-        raise ValueError('旧版文件已变化')
+    reject_if(inventory(root/'engineering'/name) != marker['files'], '旧版文件已变化')
     report, old = load_json(report_path), load_json(old_path)
     rows = report['drawing']['readback']
-    if ([set(row) for row in report['pages']] != list(map(set, pages)) or
-            [set(row['positions']) for row in rows] != list(map(set, pages))):
-        raise ValueError('图页边界变化')
+    reject_if([set(row) for row in report['pages']] != list(map(set, pages)) or
+              [set(row['positions']) for row in rows] != list(map(set, pages)), '图页边界变化')
     return old, {r:xy for row in rows for r,xy in row['positions'].items()}
 
 
 def _changed(old, ir, pages):
     parts = ir['components']
-    if old['components'].keys() != parts.keys() or any(
-            c['group'] != old['components'][r]['group'] for r,c in parts.items()):
-        raise ValueError('功能块边界变化')
+    reject_if(old['components'].keys() != parts.keys() or any(
+              c['group'] != old['components'][r]['group'] for r,c in parts.items()), '功能块边界变化')
     changed = {r for r,c in parts.items() if c != old['components'][r]}
     # A support part can switch owners without changing a single net.
     old_anchors, new_anchors = topology(old)[1], topology(ir)[1]
@@ -44,8 +41,7 @@ def _changed(old, ir, pages):
         if before.get(net) != after.get(net):
             for model in (old, ir):
                 changed.update(pin.split('.')[0] for pin in model['nets'].get(net, []))
-    if changed - parts.keys():
-        raise ValueError('旧版引脚归属不完整')
+    reject_if(changed - parts.keys(), '旧版引脚归属不完整')
     return changed
 
 

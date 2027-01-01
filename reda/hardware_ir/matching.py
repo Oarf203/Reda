@@ -3,6 +3,7 @@ from collections import deque
 from itertools import product
 import re
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from . import modules, read
 
@@ -10,12 +11,10 @@ ORDER = ('PASS','UNVERIFIED','FAIL','BLOCKED')
 
 
 def choices(project, slots):
-    if not isinstance(slots,dict) or not 2<=len(slots)<=12:
-        raise ValueError('需要 2 至 12 个功能位置')
+    require(isinstance(slots,dict) and 2<=len(slots)<=12, '需要 2 至 12 个功能位置')
     result = {}
     for alias, spec in sorted(slots.items()):
-        if not re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,31}',alias):
-            raise ValueError('模块别名无效')
+        require(re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,31}',alias), '模块别名无效')
         if isinstance(spec,str) and spec.strip():
             spec = [row['id'] for row in modules.search(project,spec)[:12]]
         if not isinstance(spec,list) or len(spec)>12 or not all(
@@ -27,13 +26,11 @@ def choices(project, slots):
 
 def wiring(selected, fixed):
     ports = {a+'.'+n:p for a,m in selected.items() for n,p in m['ports'].items()}
-    if len(ports)>128:
-        raise ValueError('自动匹配最多支持 128 个端口')
+    reject_if(len(ports)>128, '自动匹配最多支持 128 个端口')
     inputs = {k:p for k,p in ports.items() if p['direction']=='in'}
     outputs = {k:p for k,p in ports.items() if p['direction']=='out'}
-    if not isinstance(fixed,dict) or not fixed.keys()<=inputs.keys() or not all(
-            isinstance(k,str) and k in outputs for k in fixed.values()):
-        raise ValueError('固定接线需从输入端口映射到输出端口')
+    reject_if(not isinstance(fixed,dict) or not fixed.keys()<=inputs.keys() or not all(
+              isinstance(k,str) and k in outputs for k in fixed.values()), '固定接线需从输入端口映射到输出端口')
     options = []
     for dst,p in sorted(inputs.items()):
         sources = [src for src,q in sorted(outputs.items()) if q['type']==p['type']
@@ -106,8 +103,7 @@ def enumerate_matches(project, options, fixed, models):
 
 
 def match(project,slots,fixed=None,budget=24):
-    if type(budget)!=int or not 1<=budget<=100:
-        raise ValueError('组合预算需为 1 至 100 的整数')
+    reject_if(type(budget)!=int or not 1<=budget<=100, '组合预算需为 1 至 100 的整数')
     options = choices(project,slots)
     attempts = []
     for row,_,_ in enumerate_matches(project,options,{} if fixed is None else fixed,{}):

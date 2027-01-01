@@ -5,7 +5,7 @@ from shapely.errors import GEOSException
 
 from reda import hardware_ir
 from reda.core.digest import fingerprint
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from . import copper
 from .copper_graph import _cases, _report
 

@@ -4,8 +4,10 @@ import math
 from shapely import STRtree,LineString,Point
 from shapely.ops import unary_union
 
+from reda.core.contracts import check_status
+from reda.core.graph import Groups
 from reda.core import security
-from reda.hardware_ir.edit import require
+from reda.core.arguments import require
 from .router import hpwl,single_path
 from .rules import fabrication_issues, hints, reference_planes, width_issue
 from . import electrical
@@ -15,12 +17,7 @@ from .spacing import resolve
 def audit(board,r):
     copper=board.copper
     tree=STRtree([c.shape for c in copper])
-    parents=list(range(len(copper)))
-    def root(i):
-        while i!=parents[i]:
-            parents[i]=parents[parents[i]]
-            i=parents[i]
-        return i
+    connectivity=Groups(len(copper))
     faults=set(fabrication_issues(r))
     notes=set(board.unknown)
     widths=r.get('net_widths',{})
@@ -74,7 +71,7 @@ def audit(board,r):
             dist=c.shape.distance(d.shape)
             same=c.net and c.net==d.net
             if same:
-                if dist<1e-7:parents[root(j)]=root(i)
+                if dist<1e-7:connectivity.join(i,j)
                 if c.kind!='via' or d.kind!='via':continue
             default=r.get('trace_gap',r['clearance']) if c.kind==d.kind=='trace' else r['clearance']
             kinds=[copper_type(c),copper_type(d)]
@@ -104,7 +101,7 @@ def audit(board,r):
     for n,kind in r['classes'].items():
         lines=traces[n]
         length=sum(math.dist(*line.path) for line in lines)
-        islands=len({root(i) for i in pads[n]})
+        islands=len({connectivity.root(i) for i in pads[n]})
         if islands>1:
             opens.append(n)
             if board.pours or board.unknown:notes.add(n+' 解析铜箔未连通，需原生核对')
@@ -178,7 +175,7 @@ def audit(board,r):
     holes=sum(len(v) for v in vias.values())
     constraints=electrical.inspect(board,r,metrics,faults)
     score=max(0,100-12*len(faults)-3*len(notes)-min(10,holes*.25))
-    return dict(status='FAIL' if faults else 'UNVERIFIED' if notes else 'PASS',
+    return dict(status=check_status(faults, notes),
                 scope='解析铜箔的连通与几何规则、已声明的电气近似检查',
                 failures=sorted(faults),unknown=sorted(notes),open=opens,nets=metrics,groups=groups,
                 spacing=dict(findings=details,count=total,truncated=total>len(details)),

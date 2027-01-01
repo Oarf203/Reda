@@ -3,6 +3,7 @@ import hashlib
 import json
 import math
 
+from reda.core.arguments import reject_if, require
 from reda.requirements import LABELS, parse
 
 
@@ -55,13 +56,11 @@ def _canonical(value):
 
 
 def build(draft):
-    if not isinstance(draft,dict) or not isinstance(draft.get('source'),dict):
-        raise ValueError('需要 H1 生成的 requirements.json')
+    require(isinstance(draft,dict) and isinstance(draft.get('source'),dict), '需要 H1 生成的 requirements.json')
     # Re-derive the complete draft so edited fields, dropped conflicts and stale offsets cannot pass silently.
     original = parse(draft['source'].get('text'))
     data = _canonical(original)
-    if data!=_canonical(draft):
-        raise ValueError('需求与原文或当前解析规则不一致，请用 H1 重新生成')
+    reject_if(data!=_canonical(draft), '需求与原文或当前解析规则不一致，请用 H1 重新生成')
     questions = {p['field']:p['question'] for p in original['pending']}
     criteria = []
     for key,item in original['fields'].items():
@@ -91,8 +90,7 @@ def build(draft):
                              priority='preference' if item['operator']=='prefer' else 'required',
                              check=check,method=method,evidence_required=record,blocked_by=blocked,
                              status='blocked' if blocked else 'unverified'))
-    if not criteria and not questions:
-        raise ValueError('未找到可复核的需求')
+    reject_if(not criteria and not questions, '未找到可复核的需求')
     return dict(schema='reda.acceptance.v1',requirements_sha256=hashlib.sha256(data).hexdigest(),
                 source=original['source'],status='blocked' if questions or not criteria else 'unverified',
                 criteria=criteria,questions=[dict(field=k,question=q) for k,q in questions.items()],

@@ -4,7 +4,7 @@ import re
 
 from reda.core import security
 from reda.core.locks import exclusive
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, invalid_if
 
 # Only defer specialist families. A turn can request them without changing saved
 # preferences. Small menus, diagnostics and clients without a question stay whole.
@@ -41,8 +41,7 @@ def activate(project,stage,args,context):
     group = args['group']
     with security.guard(project,stage,'analysis','activate_tools',args):
         names = context.get('_deferred',{}).get(group)
-        if not names:
-            raise InvalidArguments('没有该待加载工具组，请核对本轮可用目录')
+        invalid_if(not names, '没有该待加载工具组，请核对本轮可用目录')
         return dict(group=group,tools=names,scope='仅本轮；执行时另核对权限')
 
 

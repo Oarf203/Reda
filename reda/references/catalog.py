@@ -1,6 +1,8 @@
 """F-01 / F-04. Per-project index and immutable evidence outside imported projects."""
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
+from reda.core.config import config_home
+from reda.core.arguments import reject_if, require
 from reda.core.digest import encode, fingerprint, sha
 import json
 import os
@@ -60,7 +62,7 @@ class Candidate:
 class Index:
     @staticmethod
     def location(project):
-        home = Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda')
+        home = config_home()
         return home/'references'/sha(security.key(project).encode())
 
     @classmethod
@@ -100,8 +102,7 @@ class Index:
         """One SQLite snapshot for one bounded candidate list. Missing entries stay missing."""
         if not keys or not categories:
             return {}
-        if len(keys)>500 or len(categories)>8:
-            raise ValueError('索引读取范围过大')
+        reject_if(len(keys)>500 or len(categories)>8, '索引读取范围过大')
         kinds = ','.join('?' for _ in categories)
         ids = ','.join('?' for _ in keys)
         with self.database() as db:
@@ -124,11 +125,9 @@ class Index:
         return digest
 
     def read(self, digest):
-        if not re.fullmatch('[0-9a-f]{64}', digest):
-            raise ValueError('无效的证据摘要')
+        require(re.fullmatch('[0-9a-f]{64}', digest), '无效的证据摘要')
         data = (self.root/digest).read_bytes()
-        if sha(data) != digest:
-            raise ValueError('参考证据哈希不一致')
+        reject_if(sha(data) != digest, '参考证据哈希不一致')
         return data
 
 
@@ -144,16 +143,13 @@ def local_bytes(project, origin, name):
     key, folder = origin.split('/', 1)
     root = dict(roots(project))[key]
     relative = Path(folder)/name
-    if key == 'projects' and (not relative.parts or relative.parts[0] not in BUILTIN_PROJECTS
-                              or any(part.startswith('.') for part in relative.parts)):
-        raise ValueError('此文件不属于内置参考工程')
+    reject_if(key == 'projects' and (not relative.parts or relative.parts[0] not in BUILTIN_PROJECTS
+              or any(part.startswith('.') for part in relative.parts)), '此文件不属于内置参考工程')
     path = security.safe_path(root, relative)
-    if path != root/folder/name or not path.is_file() or path.stat().st_size > LIMIT:
-        raise ValueError('本地文件无效、含链接或超过 16 MiB')
+    reject_if(path != root/folder/name or not path.is_file() or path.stat().st_size > LIMIT, '本地文件无效、含链接或超过 16 MiB')
     with path.open('rb') as stream:
         data = stream.read(LIMIT+1)
-    if len(data) > LIMIT:
-        raise ValueError('文件超限')
+    reject_if(len(data) > LIMIT, '文件超限')
     return data
 
 
@@ -172,8 +168,7 @@ def discover(root):
         dirs[:] = sorted(d for d in dirs if not d.startswith('.') and d.casefold() not in skip
                          and base/d != PROJECTS/R3_INPUTS
                          and (base/d).resolve() == base/d and len(base.relative_to(root).parts) < 7)
-        if len(groups) >= 200 or count > 5000:
-            raise ValueError('参考库过大，请缩小目录范围')
+        reject_if(len(groups) >= 200 or count > 5000, '参考库过大，请缩小目录范围')
         count += len(files)
         group = base
         for parent in (base,*base.parents):
@@ -212,13 +207,11 @@ def local(project, index, errors):
                     name = p.relative_to(folder).as_posix()
                     data = local_bytes(project, origin, name)
                     total += len(data)
-                    if total > 64*MIB or len(files) >= 100:
-                        raise ValueError('单个工程超出 64 MiB 或 100 个文件')
+                    reject_if(total > 64*MIB or len(files) >= 100, '单个工程超出 64 MiB 或 100 个文件')
                     files.append(dict(path=name, kind=kind(name), sha256=sha(data), size=len(data)))
                     if name=='reference.json':
                         meta = json.loads(data, object_pairs_hook=_unique_object)
-                        if not isinstance(meta,dict):
-                            raise ValueError('reference.json 应为对象')
+                        require(isinstance(meta,dict), 'reference.json 应为对象')
                 title = str(meta.get('title') or folder.name)[:120]
                 tags = str(meta.get('keywords',''))[:500]
                 license_id = str(meta.get('license') or 'unknown')[:80]

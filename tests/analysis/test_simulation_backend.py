@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import tempfile
@@ -122,6 +123,23 @@ class SimulationBackendTests(unittest.TestCase):
         self.assertIn('sim.json', planned['inputs'])
         with self.assertRaises(ValueError):
             report.plan(self.project, 'project', {'file': '../outside.json'})
+
+    def test_request_digest_matches_the_parsed_bytes_even_if_replaced(self):
+        path = self.project/'sim.json'
+        raw = ('\ufeff'+json.dumps(CIRCUIT)+'\r\n').encode('utf8')
+        path.write_bytes(raw)
+        decode = json.loads
+
+        def replace_after_read(*args, **kwargs):
+            data = decode(*args, **kwargs)
+            path.write_bytes(b'{}')
+            return data
+
+        with patch('reda.core.jsonio.json.loads', side_effect=replace_after_read):
+            request, inputs = report._load_request(self.project, 'sim.json')
+        self.assertEqual(request, CIRCUIT)
+        self.assertEqual(inputs, {'sim.json': hashlib.sha256(raw).hexdigest()})
+        self.assertEqual(path.read_bytes(), b'{}')
 
     # S-07: model library and project override
     def test_model_library_import_resolve_and_tamper(self):

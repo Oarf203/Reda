@@ -18,8 +18,7 @@ from reda.skills.registry import require, text
 def scope(project, action, resource, payload=None):
     project = Path(project).resolve(strict=True)
     active = security.ACTIVE.get()
-    if active and Path(active[0]).resolve()!=project:
-        raise security.AccessDenied('不能跨项目操作')
+    security.deny_if(active and Path(active[0]).resolve()!=project, '不能跨项目操作')
     actor = active[1] if active else 'project'
     require((project/'.pipeline').resolve()==project/'.pipeline' and (project/'.pipeline/P0.json').is_file(),
             '请选择已初始化项目')

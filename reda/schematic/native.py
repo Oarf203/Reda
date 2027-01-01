@@ -6,6 +6,7 @@ import re
 from subprocess import TimeoutExpired
 import tempfile
 from time import monotonic
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.jsonio import store, load_json, parse_json
 from reda.integrations import lceda
@@ -88,8 +89,7 @@ def editor(path, visible=False, *, deadline=None):
             uid=next(k for k,v in profile['sheets'].items() if v['title']==('P5' if not page else f'P5_{page+1}'))
             args=dict(action=action,page=uid,pcb=next(iter(profile['pcbs'])),live=visible,**params)
             raw=json.dumps(args,separators=(',',':'))
-            if len(raw)>14500:
-                raise ValueError('单批操作过大，请缩小图页规模')
+            reject_if(len(raw)>14500, '单批操作过大，请缩小图页规模')
             timeout = _remaining(deadline, timeout_s)
             # Leave the CLI time to return a structured timeout before the process limit.
             millis = min(90000, int(timeout * 900))
@@ -130,11 +130,9 @@ def lookup(query):
 
 def _queries(queries):
     if isinstance(queries, str):
-        if len(queries)>4096:
-            raise ValueError('器件检索输入过长')
+        reject_if(len(queries)>4096, '器件检索输入过长')
         queries = parse_json(queries)
-    if not isinstance(queries,list) or not 1<=len(queries)<=32:
-        raise ValueError('请提供 1–32 个公开器件检索词的数组')
+    require(isinstance(queries,list) and 1<=len(queries)<=32, '请提供 1–32 个公开器件检索词的数组')
     unique = {}
     for index, query in enumerate(queries, 1):
         try:
@@ -151,13 +149,11 @@ def _devices(reply, query):
     devices = reply.get('devices') if isinstance(reply,dict) else None
     if isinstance(reply,dict) and reply.get('board') is False:
         raise _SessionMismatch('隔离会话未返回预期板卡')
-    if not isinstance(devices,dict) or len(devices)>8:
-        raise ValueError('器件库回执不完整')
+    reject_if(not isinstance(devices,dict) or len(devices)>8, '器件库回执不完整')
     for code, device in devices.items():
-        if (not isinstance(code,str) or not re.fullmatch(r'C[0-9]{1,16}',code)
-                or not isinstance(device,dict) or device.get('code')!=code
-                or (re.fullmatch(r'C[0-9]+',query) and query!=code)):
-            raise ValueError('器件库料号与查询不符')
+        reject_if(not isinstance(code,str) or not re.fullmatch(r'C[0-9]{1,16}',code)
+                  or not isinstance(device,dict) or device.get('code')!=code
+                  or (re.fullmatch(r'C[0-9]+',query) and query!=code), '器件库料号与查询不符')
     return devices
 
 
@@ -189,9 +185,8 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
     A killed CLI leaves the editor state unknown, so never submit more work to it.
     """
     count, terms = _queries(queries)
-    if (type(timeout_s) not in (int,float) or not 1<=timeout_s<=180 or
-            type(per_query_s) not in (int,float) or not 1<=per_query_s<=60):
-        raise ValueError('批次限时 1–180 秒，单项限时 1–60 秒')
+    reject_if(type(timeout_s) not in (int,float) or not 1<=timeout_s<=180 or
+              type(per_query_s) not in (int,float) or not 1<=per_query_s<=60, '批次限时 1–180 秒，单项限时 1–60 秒')
     security.checkpoint()
     deadline = monotonic()+timeout_s
     results, devices, conflicts = [], {}, set()

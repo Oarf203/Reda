@@ -43,31 +43,36 @@ def invocation(question):
         MANUAL.reset(token)
 
 
-def entries(stage, tags=()):
-    pool = p.catalog()
+def applies(group, stage, allowed):
+    return stage=='project' or all(not pack.meta['stages'] or allowed.intersection(pack.meta['stages'])
+                                   for pack in group.values())
+
+
+def entries(stage, tags=(), *, pool=None):
+    if pool is None:
+        pool = p.catalog()
     allowed = {stage, *tags}
     for name,pack in pool.items():
-        order = p.chain(pool,name)
-        members = [pool[n] for n in order]
-        if stage!='project' and any(s.meta['stages'] and not (allowed & set(s.meta['stages'])) for s in members):
-            continue
-        digest = fingerprint([s.digest for s in members])
-        manual = any(s.meta['manual'] for s in members)
-        yield f'pack:{name}:{digest}',pack.meta,manual,{n:pool[n] for n in order}
+        group = {n:pool[n] for n in p.chain(pool,name)}
+        if applies(group,stage,allowed):
+            digest = fingerprint([s.digest for s in group.values()])
+            manual = any(s.meta['manual'] for s in group.values())
+            yield f'pack:{name}:{digest}',pack.meta,manual,group
+
+
+def menu_item(m, manual, group):
+    info = [m['description'],m['name'],m['version'],m['license']]
+    if m['deps']:
+        info.append('依赖 '+' → '.join(list(group)[:-1]))
+    if manual:
+        info.append('仅手动 /'+m['name'])
+    if m['blocked']:
+        info.append(f"已隔离 {len(m['blocked'])} 个附件")
+    return m['title'],' · '.join(info)
 
 
 def menu(stage, tags=()):
-    result = {}
-    for key,m,manual,group in entries(stage, tags):
-        info = [m['description'],m['name'],m['version'],m['license']]
-        if m['deps']:
-            info.append('依赖 '+' → '.join(list(group)[:-1]))
-        if manual:
-            info.append('仅手动 /'+m['name'])
-        if m['blocked']:
-            info.append(f"已隔离 {len(m['blocked'])} 个附件")
-        result[key] = (m['title'],' · '.join(info))
-    return result
+    return {key:menu_item(m,manual,group) for key,m,manual,group in entries(stage,tags)}
 
 
 @lru_cache(maxsize=256)
@@ -171,15 +176,13 @@ def record(project,actor,skill,digest,action,status):
 
 
 def execute(project,actor,tool,args):
-    if tool in preferences(project,actor)['disabled']:
-        raise security.AccessDenied('此代理已停用该插件')
+    security.deny_if(tool in preferences(project,actor)['disabled'], '此代理已停用该插件')
     if tool=='skill_discover':
         return discover(project,actor,**args)
     skill = args['skill']
     group = dict(enabled(project,actor)).get(skill)
     member = args.get('member',skill)
-    if not group or member not in group:
-        raise security.AccessDenied('未启用该版本、依赖不符或需要用户手动调用')
+    security.deny_if(not group or member not in group, '未启用该版本、依赖不符或需要用户手动调用')
     pack = group[member]
     digest = fingerprint([s.digest for s in group.values()])
     file = args.get('file','SKILL.md')

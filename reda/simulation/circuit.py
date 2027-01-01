@@ -1,32 +1,21 @@
 """Build controlled SPICE input from structured circuit descriptions or project design data."""
-import hashlib
-import json
-import math
 import re
 from pathlib import Path
 
-from reda.core.jsonio import load_json
-from reda.integrations.ngspice import SimulationError
+from reda.core.jsonio import json_snapshot
+from reda.integrations.ngspice import SimulationError, number as _finite, require, reject_if
 from . import models, whitelist as netlist
 
 NAME = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
 NODE = re.compile(r'^[A-Za-z0-9_+.]+$')
 TWO_TERMINAL = {'R', 'C', 'L', 'V', 'I'}
+MODELED = {'D':(2,'二极管'), 'Q':(3,'三极管'), 'M':(4,'MOSFET ')}
 WAVEFORMS = ('sine', 'pulse', 'pwl')
 
 
 def _node(value):
-    if not isinstance(value, str) or not NODE.fullmatch(value) or value.startswith('.'):
-        raise SimulationError('节点名称无效')
+    reject_if(not isinstance(value, str) or not NODE.fullmatch(value) or value.startswith('.'), '节点名称无效')
     return value
-
-
-def _finite(value, name, *, positive=False):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise SimulationError(f'{name} 必须是有限数')
-    if positive and value <= 0:
-        raise SimulationError(f'{name} 必须大于 0')
-    return float(value)
 
 
 def _waveform(value, name):
@@ -41,21 +30,17 @@ def _waveform(value, name):
     if kind == 'pulse':
         nums = [_finite(value.get(k, 0 if k == 'delay' else value.get('v2', 0)), k)
                 for k in ('v1', 'v2', 'delay', 'rise', 'fall', 'width', 'period')]
-        if nums[3] <= 0 or nums[4] <= 0:
-            raise SimulationError('pulse 的上升和下降时间必须大于 0')
+        reject_if(nums[3] <= 0 or nums[4] <= 0, 'pulse 的上升和下降时间必须大于 0')
         return 'PULSE(' + ' '.join(f'{n:.12g}' for n in nums) + ')'
     points = value.get('points')
-    if not isinstance(points, list) or not 2 <= len(points) <= 1000:
-        raise SimulationError('pwl 需要 2–1000 个点')
+    reject_if(not isinstance(points, list) or not 2 <= len(points) <= 1000, 'pwl 需要 2–1000 个点')
     flat = []
     last = None
     for point in points:
-        if not isinstance(point, list) or len(point) != 2:
-            raise SimulationError('pwl 点格式无效')
+        reject_if(not isinstance(point, list) or len(point) != 2, 'pwl 点格式无效')
         t = _finite(point[0], 'pwl time')
         v = _finite(point[1], 'pwl value')
-        if last is not None and t <= last:
-            raise SimulationError('pwl 时间必须递增')
+        reject_if(last is not None and t <= last, 'pwl 时间必须递增')
         last = t
         flat.extend((t, v))
     return 'PWL(' + ' '.join(f'{n:.12g}' for n in flat) + ')'
@@ -80,70 +65,47 @@ def _element(item, index):
     if model is not None and (not isinstance(model, str) or not NAME.fullmatch(model)):
         raise SimulationError(f'{name} 模型名称无效')
     if kind in TWO_TERMINAL:
-        if len(nodes) != 2:
-            raise SimulationError(f'{name} 需要 2 个节点')
+        require(len(nodes)==2, f'{name} 需要 2 个节点')
         value = item.get('value')
-        if isinstance(value, dict):
-            if kind not in 'VI':
-                raise SimulationError(f'{name} 仅电压源和电流源支持波形')
-            text = _waveform(value, name)
-        elif kind in 'RCL':
-            text = f'{_finite(value, name, positive=True):.12g}'
+        if isinstance(value,dict):
+            require(kind in 'VI', f'{name} 仅电压源和电流源支持波形')
+            text = _waveform(value,name)
         else:
-            text = f'{_finite(value, name):.12g}'
-        return f'{name} {nodes[0]} {nodes[1]} {text}'
-    if kind == 'D':
-        if len(nodes) != 2 or not model:
-            raise SimulationError(f'{name} 二极管需要 2 个节点和模型')
-        return f'{name} {nodes[0]} {nodes[1]} {model}'
-    if kind == 'Q':
-        if len(nodes) != 3 or not model:
-            raise SimulationError(f'{name} 三极管需要 3 个节点和模型')
-        return f'{name} {nodes[0]} {nodes[1]} {nodes[2]} {model}'
-    if kind == 'M':
-        if len(nodes) != 4 or not model:
-            raise SimulationError(f'{name} MOSFET 需要 4 个节点和模型')
-        return f'{name} {nodes[0]} {nodes[1]} {nodes[2]} {nodes[3]} {model}'
-    if kind == 'X':
-        if len(nodes) < 2 or not model:
-            raise SimulationError(f'{name} 子电路需要至少 2 个节点和模型')
-        return f'{name} ' + ' '.join(nodes) + f' {model}'
-    if kind in 'EG':
-        if len(nodes) != 4:
-            raise SimulationError(f'{name} 受控源需要 4 个节点')
-        gain = _finite(item.get('value'), name)
-        return f'{name} ' + ' '.join(nodes) + f' {gain:.12g}'
-    if kind in 'FH':
-        if len(nodes) != 2:
-            raise SimulationError(f'{name} 受控源需要 2 个节点')
-        control = item.get('control')
-        if not isinstance(control, str) or not re.match(r'^[VI][A-Za-z0-9_]*$', control):
-            raise SimulationError(f'{name} 控制源名称无效')
-        gain = _finite(item.get('value'), name)
-        return f'{name} {nodes[0]} {nodes[1]} {control} {gain:.12g}'
-    raise SimulationError(f'{name} 元件类型无效')
+            text = f'{_finite(value,name,positive=kind in "RCL"):.12g}'
+    elif kind in MODELED:
+        count, label = MODELED[kind]
+        require(len(nodes)==count and model, f'{name} {label}需要 {count} 个节点和模型')
+        text = model
+    elif kind=='X':
+        require(len(nodes)>=2 and model, f'{name} 子电路需要至少 2 个节点和模型')
+        text = model
+    else:
+        count = 4 if kind in 'EG' else 2
+        require(len(nodes)==count, f'{name} 受控源需要 {count} 个节点')
+        if kind in 'FH':
+            control = item.get('control')
+            require(isinstance(control,str) and re.match(r'^[VI][A-Za-z0-9_]*$',control), f'{name} 控制源名称无效')
+            nodes.append(control)
+        text = f"{_finite(item.get('value'), name):.12g}"
+    return ' '.join([name,*nodes,text])
 
 
 def generate(circuit):
-    if not isinstance(circuit, dict):
-        raise SimulationError('电路描述必须是对象')
+    require(isinstance(circuit, dict), '电路描述必须是对象')
     elements = circuit.get('elements')
     if not isinstance(elements, list) or not 1 <= len(elements) <= netlist.MAX_ELEMENTS:
         raise SimulationError('电路需要 1 到 ' + str(netlist.MAX_ELEMENTS) + ' 个元件')
     title = str(circuit.get('title') or 'Reda simulation').replace('\r', ' ').replace('\n', ' ')[:120]
-    lines = [title or 'Reda simulation']
-    for index, item in enumerate(elements, 1):
-        lines.append(_element(item, index))
-    return '\n'.join(lines) + '\n'
+    lines = [_element(item,index) for index,item in enumerate(elements,1)]
+    return '\n'.join([title,*lines,''])
 
 
 def _resolve_models(project, request):
-    result, texts, inputs, warnings = [], {}, {}, []
+    result, texts, inputs = [], {}, {}
     refs = request.get('models', [])
     if refs is None:
         refs = []
-    if not isinstance(refs, list):
-        raise SimulationError('models 必须是引用列表')
+    require(isinstance(refs, list), 'models 必须是引用列表')
     for ref in refs:
         resolved = models.resolve(project, ref)
         if resolved['name'] in texts:
@@ -153,17 +115,15 @@ def _resolve_models(project, request):
                            pins=resolved.get('pins', [])))
         if resolved['source'] not in ('inline',) and not resolved['source'].startswith('sim-models/'):
             inputs[resolved['source']] = resolved['sha256']
-    return texts, result, inputs, warnings
+    return texts, result, inputs
 
 
 def _from_design(project, request):
     path = project/'design.json'
-    if not path.is_file():
-        raise SimulationError('项目缺少 design.json')
-    design = load_json(path)
+    require(path.is_file(), '项目缺少 design.json')
+    design, digest = json_snapshot(path)
     parts = design.get('parts') if isinstance(design, dict) else None
-    if not isinstance(parts, dict) or not parts:
-        raise SimulationError('design.json 没有可仿真的器件')
+    reject_if(not isinstance(parts, dict) or not parts, 'design.json 没有可仿真的器件')
     elements, missing = [], []
     for ref, part in sorted(parts.items()):
         if not isinstance(part, dict):
@@ -183,35 +143,30 @@ def _from_design(project, request):
         elements.append(dict(name='X' + ref.replace('-', '_'), type='X', nodes=nodes, model=model))
     if missing:
         raise SimulationError('设计器件缺少 SPICE 模型映射：' + '、'.join(missing[:20]))
-    data = path.read_bytes()
-    inputs = {'design.json': hashlib.sha256(data).hexdigest()}
+    inputs = {'design.json':digest}
     return dict(title=request.get('title') or 'Reda design simulation', elements=elements), inputs
 
 
 def build(project, request):
     """Return validated netlist body, resolved models and input fingerprints."""
     project = Path(project)
-    if not isinstance(request, dict):
-        raise SimulationError('仿真请求必须是对象')
+    require(isinstance(request, dict), '仿真请求必须是对象')
     inputs = {}
     if 'netlist' in request:
         body = request['netlist']
-        if not isinstance(body, str):
-            raise SimulationError('netlist 必须是文本')
-        if not body.lstrip().splitlines() or not body.lstrip().startswith('*'):
+        require(isinstance(body, str), 'netlist 必须是文本')
+        if not body.lstrip().startswith('*'):
             body = '* Reda simulation\n' + body
         netlist.validate(body)
-        circuit = None
-    elif 'design' in request or request.get('source') == 'design.json':
-        circuit, design_inputs = _from_design(project, request)
-        inputs.update(design_inputs)
-        body = generate(circuit)
     else:
-        circuit = request.get('circuit', request)
+        if 'design' in request or request.get('source') == 'design.json':
+            circuit, inputs = _from_design(project,request)
+        else:
+            circuit = request.get('circuit',request)
         body = generate(circuit)
-    texts, model_list, model_inputs, warnings = _resolve_models(project, request)
+    texts, model_list, model_inputs = _resolve_models(project,request)
     inputs.update(model_inputs)
     if texts:
         body = body.rstrip() + '\n' + '\n'.join(text.rstrip() + '\n' for text in texts.values())
     netlist.validate(body)
-    return dict(netlist=body, models=model_list, model_texts=texts, inputs=inputs, warnings=warnings)
+    return dict(netlist=body, models=model_list, model_texts=texts, inputs=inputs, warnings=[])

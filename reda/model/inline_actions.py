@@ -46,9 +46,7 @@ def _policy(db,path,agent,action,resource):
         return f'项目为自主模式，全局{names[global_mode]}策略仍要求审批。'
     if action=='cloud':
         return '将向所列服务发送数据，可能产生费用。'
-    if action=='project':
-        return '当前策略要求先批准项目变更。'
-    return '此操作需要单独授权。'
+    return '当前策略要求先批准项目变更。' if action=='project' else '此操作需要单独授权。'
 
 
 def _present(db,path,row,state,approval,project,thread):
@@ -158,8 +156,7 @@ def pending(project,stage,thread):
 
 def respond(project,stage,artifact,*,retry,handle):
     from .continuations import resume, pending_approval
-    if security.ACTIVE.get():
-        raise security.AccessDenied('仅允许桌面用户处理对话待办')
+    security.deny_if(security.ACTIVE.get(), '仅允许桌面用户处理对话待办')
     data = parse_json(artifact)
     if not isinstance(data,dict) or not isinstance(data.get('id'),str) or not data['id']:
         raise ValueError('请选择有效待办')

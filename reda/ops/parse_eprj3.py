@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import load_json
 
 
@@ -53,8 +54,7 @@ def read_pcb(path, *, collect=None):
                     boards += int(pcb)
                 elif pcb and kind == 'COMPONENT':
                     key = header['id']
-                    if key in placements:
-                        raise ValueError('duplicate component ID')
+                    reject_if(key in placements, 'duplicate component ID')
                     placement = {axis: body[axis] for axis in ('x', 'y', 'angle', 'layerId')}
                     if not all(type(v) in (int, float) and math.isfinite(v) for v in placement.values()):
                         raise ValueError('invalid component coordinate or layer')
@@ -66,8 +66,7 @@ def read_pcb(path, *, collect=None):
                     refs[key] = body['value']
                 elif pcb and kind == 'PAD_NET':
                     tag, parent, pin, pad = json.loads(header['id'])
-                    if tag != kind or not isinstance(body['padNet'], str):
-                        raise ValueError('invalid pad assignment')
+                    reject_if(tag != kind or not isinstance(body['padNet'], str), 'invalid pad assignment')
                     pads.append((parent, pin, pad, body['padNet']))
             except (TypeError, KeyError, ValueError) as error:
                 raise ValueError(f'{path.name}:{number}: {error}') from error
@@ -89,6 +88,5 @@ def inspect_project(project):
     if not isinstance(manifest, dict) or manifest.get('format') != 'folder':
         raise ValueError('expected folder-format .eprj3 manifest')
     files = sorted((path.parent / 'pcb').glob('*.epcb2'))
-    if not files:
-        raise ValueError('no pcb/*.epcb2 board documents')
+    require(files, 'no pcb/*.epcb2 board documents')
     return {'project': manifest.get('name'), 'boards': [read_pcb(file) for file in files]}

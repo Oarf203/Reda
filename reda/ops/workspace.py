@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.jsonio import load_json, store
 from reda.core.locks import writer
@@ -16,14 +17,12 @@ from reda.ops import driver, parse_eprj3
 def _root(project):
     project = Path(project).resolve()
     state = project / '.pipeline'
-    if state.resolve() != state or not (state / 'P0.json').is_file():
-        raise ValueError('请选择已初始化的项目')
+    reject_if(state.resolve() != state or not (state / 'P0.json').is_file(), '请选择已初始化的项目')
     return project
 
 
 def _checked(root, path):
-    if security.safe_path(root, path) != path:
-        raise ValueError('工程路径不允许链接')
+    reject_if(security.safe_path(root, path) != path, '工程路径不允许链接')
     return path
 
 
@@ -45,10 +44,8 @@ def _copy_documents(src, folder):
             if file.name.endswith('.topology.json'):
                 from reda.checks.datasheet import manual_file
                 config = load_json(target)
-                if not isinstance(config, dict) or not isinstance(config.get('manuals',[]),list):
-                    raise ValueError('无效的手册配置')
-                if len(config.get('manuals',[]))>64:
-                    raise ValueError('手册配置超过 64 条')
+                require(isinstance(config, dict) and isinstance(config.get('manuals',[]),list), '无效的手册配置')
+                reject_if(len(config.get('manuals',[]))>64, '手册配置超过 64 条')
                 for review in config.get('manuals',[]):
                     pdf = _checked(src.parent,manual_file(file.parent,review))
                     local = target.parent/pdf.name
@@ -62,13 +59,11 @@ def _copy_documents(src, folder):
 def adopt(project, source):
     project = _root(project)
     src = Path(source).resolve(strict=True)
-    if src.suffix.lower() != '.eprj3' or not src.is_file() or src.stem in ('.', '..'):
-        raise ValueError('请选择 .eprj3 文件')
+    reject_if(src.suffix.lower() != '.eprj3' or not src.is_file() or src.stem in ('.', '..'), '请选择 .eprj3 文件')
     dest = _checked(project, project / 'engineering' / src.stem)
     _checked(project, dest / src.name)
     with writer(project), security.session(project, 'project'), TemporaryDirectory(dir=project / '.pipeline') as tmp:
-        if dest.exists():
-            raise ValueError('工程目录已存在，请使用不同的工程名')
+        reject_if(dest.exists(), '工程目录已存在，请使用不同的工程名')
         folder = Path(tmp) / src.stem
         _copy_documents(src, folder)
         security.checkpoint()
@@ -90,8 +85,7 @@ def _read_index(cache, file, digest):
     from reda.ops import evidence
     version = 'v6' if file.suffix.lower()=='.epcb2' else 'v5'
     cached = cache / f'{version}-{digest}{file.suffix.lower()}.json'
-    if cached.resolve() != cached:
-        raise ValueError('索引路径无效')
+    reject_if(cached.resolve() != cached, '索引路径无效')
     if cached.is_file():
         try:
             return load_json(cached), True
@@ -205,8 +199,7 @@ class EngineeringSnapshot:
         from reda.ops.evidence import correlate
         project = self.project
         cache = project / '.pipeline/boards'
-        if cache.resolve() != cache:
-            raise ValueError('索引目录无效')
+        reject_if(cache.resolve() != cache, '索引目录无效')
         cache.mkdir(exist_ok=True)
         file = _checked(project,self.files[key])
         digest = driver.sha(file)
@@ -271,8 +264,7 @@ class EngineeringSnapshot:
         return self.boards[key]
 
     def query(self, query='', board_file='', *, full=False, stage=None):
-        if not isinstance(query,str) or not isinstance(board_file,str):
-            raise ValueError('请输入有效的查询文本与板文件')
+        require(isinstance(query,str) and isinstance(board_file,str), '请输入有效的查询文本与板文件')
         if self.files is None:
             self.files = _board_files(_root(self.project))
         if board_file and board_file not in self.files:
@@ -385,8 +377,7 @@ def move(project, args, *, snapshot=None):
             or '..' in relative.parts or relative.suffix.lower() != '.eprj3' or relative.parent.name != relative.stem):
         raise ValueError('仅可编辑已导入工程的副本')
     src = _checked(project, project / relative)
-    if not src.is_file():
-        raise ValueError('未找到导入的工程清单')
+    require(src.is_file(), '未找到导入的工程清单')
     for file in src.parent.rglob('*'):
         _checked(src.parent, file)
     parse_eprj3.inspect_project(src)
@@ -397,8 +388,7 @@ def move(project, args, *, snapshot=None):
             folder = Path(tmp) / src.stem
             _copy_documents(Path(result['project']), folder)
             changed, = (folder / 'pcb').glob('*.epcb2')
-            if driver.sha(changed) != result['after_sha256']:
-                raise ValueError('候选副本与读回结果不一致')
+            reject_if(driver.sha(changed) != result['after_sha256'], '候选副本与读回结果不一致')
             security.checkpoint()
             if snapshot is not None:
                 snapshot.validate()

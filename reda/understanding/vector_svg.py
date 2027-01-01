@@ -9,6 +9,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 
+from reda.core.arguments import reject_if, require
 from . import vector_geometry as geo
 
 
@@ -35,10 +36,8 @@ _STYLE = ("fill", "stroke", "stroke-width", "stroke-dasharray", "visibility", "d
 def _scalar(s):
     """输入精度与拓扑协议一致。拒绝把超精度的小间隙舍入成连接点。"""
     if isinstance(s, str):
-        if len(s) > 48 or not re.fullmatch(_NUM, s):
-            raise ValueError("数值无效")
-        if Decimal(s) != Decimal(str(geo.number(s))):
-            raise ValueError("精度超限")
+        reject_if(len(s) > 48 or not re.fullmatch(_NUM, s), "数值无效")
+        reject_if(Decimal(s) != Decimal(str(geo.number(s))), "精度超限")
     return geo.number(s)
 
 
@@ -51,12 +50,10 @@ def _tokens(s):
     for i, m in enumerate(_TOKEN.finditer(s)):
         if i >= geo.MAX_POINTS or m.start() - pos > 256:
             raise geo.LimitError("命令过多")
-        if s[pos:m.start()].strip(" \n\r\t,") or len(m[0]) > 48:
-            raise ValueError("非法路径")
+        reject_if(s[pos:m.start()].strip(" \n\r\t,") or len(m[0]) > 48, "非法路径")
         pos = m.end()
         yield m[0]
-    if s[pos:].strip(" \n\r\t,"):
-        raise ValueError("非法路径")
+    reject_if(s[pos:].strip(" \n\r\t,"), "非法路径")
 
 
 def _numbers(s):
@@ -78,8 +75,7 @@ def _transform(s, matrix):
         raise geo.LimitError("变换过长")
     while s.strip():
         m = re.match(r"[\s,]*([a-zA-Z]+)\s*\(([^()]*)\)", s)
-        if not m:
-            raise ValueError("变换无效")
+        require(m, "变换无效")
         name, args = m[1], _numbers(m[2])
         s = s[m.end():]
         if name == "matrix" and len(args) == 6:
@@ -100,8 +96,7 @@ def _transform(s, matrix):
         else:
             raise ValueError("未知变换")
         matrix = _mul(matrix, t)
-    if abs(matrix[0]*matrix[3] - matrix[1]*matrix[2]) < 1e-10:
-        raise ValueError("退化变换")
+    reject_if(abs(matrix[0]*matrix[3] - matrix[1]*matrix[2]) < 1e-10, "退化变换")
     return matrix
 
 
@@ -127,8 +122,7 @@ def _path(page, s, xy, style):
             pts, commands, cmd = [], [], ""
             continue
         n = {"M": 2, "L": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "T": 2, "A": 7}.get(op)
-        if not n or i+n > len(tokens) or (op != "M" and not pts):
-            raise ValueError("路径不完整")
+        reject_if(not n or i+n > len(tokens) or (op != "M" and not pts), "路径不完整")
         args = [_scalar(v) for v in tokens[i:i+n]]
         i += n
         dx, dy = (x, y) if cmd.islower() else (0, 0)
@@ -199,24 +193,20 @@ class _Builder(ET.TreeBuilder):
 
 def parse(data: bytes) -> list[dict]:
     raw = data.decode("utf-8-sig")
-    if "\x00" in raw or re.search(r"<!\s*(?:DOCTYPE|ENTITY)|<\?xml-stylesheet", raw, re.I):
-        raise ValueError("不接受外部声明或实体")
+    reject_if("\x00" in raw or re.search(r"<!\s*(?:DOCTYPE|ENTITY)|<\?xml-stylesheet", raw, re.I), "不接受外部声明或实体")
     if raw.count("<") > 65000:
         raise geo.LimitError("元素过多")
     root = ET.fromstring(raw, parser=ET.XMLParser(target=_Builder()))
-    if root.tag not in ("svg", "{http://www.w3.org/2000/svg}svg"):
-        raise ValueError("根元素无效")
+    require(root.tag in ("svg", "{http://www.w3.org/2000/svg}svg"), "根元素无效")
     ids = {}
     for i, e in enumerate(root.iter()):
         if i >= geo.MAX_ITEMS:
             raise geo.LimitError("元素或属性过多")
         if "id" in e.attrib:
-            if e.get("id") in ids:
-                raise ValueError("重复 id")
+            reject_if(e.get("id") in ids, "重复 id")
             ids[e.get("id")] = e
     box = _numbers(root.get("viewBox", ""))
-    if box and (len(box) != 4 or min(box[2:]) <= 0):
-        raise ValueError("viewBox 无效")
+    reject_if(box and (len(box) != 4 or min(box[2:]) <= 0), "viewBox 无效")
     if not box:
         try:
             box = [0, 0, _length(root.get("width", 0)), _length(root.get("height", 0))]
@@ -320,8 +310,7 @@ def parse(data: bytes) -> list[dict]:
             geo.add(page, "line", a=xy(val("x1"), val("y1")), b=xy(val("x2"), val("y2")), **style)
         elif tag in ("polyline", "polygon"):
             nums = _numbers(e.get("points", ""))
-            if len(nums) % 2 or len(nums) < 4:
-                raise ValueError("顶点无效")
+            reject_if(len(nums) % 2 or len(nums) < 4, "顶点无效")
             pts = [xy(x, y) for x, y in zip(nums[::2], nums[1::2])]
             geo.path_shape(page, pts, style, closed=tag == "polygon")
         elif tag == "path":

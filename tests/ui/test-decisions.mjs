@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 
-const source=readFileSync(new URL('../../ui/workspace/decisions.js',import.meta.url),'utf8');
+const source=['controls.js','workspace/decisions.js'].map(file=>
+  readFileSync(new URL('../../ui/'+file,import.meta.url),'utf8')).join('\n');
 
 // Only the DOM operations used by the decision panel. Detached controls stay detached.
 class Element {
@@ -38,6 +39,27 @@ class Element {
   }
   querySelector(selector){return this.querySelectorAll(selector)[0];}
 }
+
+test('面板请求按实例失效，切换项目和移除节点后忽略回执',()=>{
+  const root=new Element('root',''), first=new Element('section','',root);
+  const {panelRequests}=runInNewContext(source+'\n;({panelRequests})',{});
+  let project='P',ready=true;
+  const a=panelRequests(first,()=>project==='P'), b=panelRequests(root);
+  const old=a.begin(), other=b.begin();
+  const current=a.begin(), action=a.capture(()=>ready);
+  assert.equal(old(),false);
+  assert.ok(other()&&current()&&action());
+  ready=false;
+  assert.ok(current()&&!action());
+  project='Q';
+  assert.ok(!current()&&other());
+  project='P';
+  a.invalidate();
+  assert.equal(current(),false);
+  const last=a.begin();
+  first.remove();
+  assert.ok(!last()&&other());
+});
 
 const request={decision:{snapshot:'s1',claims:[{id:'layout',target:'R1',criterion:'位置约束',condition:'本版'}]},
   goals:[{kind:'run_study',claim_ids:['layout'],params:{}}],inputs:{study:{}},limits:{parallel:2,k:3,top:3,timeout_ms:500}};
@@ -315,7 +337,8 @@ test('structured PCB changes use the existing diff renderer and truncated receip
 });
 
 test('PCB comparisons show both drill diameters and qualify incomplete evidence',()=>{
-  const boardSource=readFileSync(new URL('../../ui/engineering/boardview.js',import.meta.url),'utf8');
+  const boardSource=['controls','engineering/boardview'].map(file=>
+    readFileSync(new URL('../../ui/'+file+'.js',import.meta.url),'utf8')).join('\n');
   const el=(tag,text,parent)=>{
     const node=new Element(tag,text,parent);
     node.style={setProperty(){}};

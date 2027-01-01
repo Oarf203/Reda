@@ -1,9 +1,8 @@
 """Run with python -B -m reda.requirements '需求原文' [--out NEW_DIRECTORY]."""
 import argparse
-import json
 from pathlib import Path
-import sys
 
+from reda.core.jsonio import emit_report, pretty_json
 from . import parse
 from .spec import render
 
@@ -15,16 +14,9 @@ def main(argv=None):
     args = cli.parse_args(argv)
     try:
         draft = parse(args.text)
-        output = json.dumps(draft,ensure_ascii=False,indent=2)+'\n'
-        spec = render(draft)
-        if args.out:
-            args.out.mkdir()
-            for name,content in [('requirements.json',output),('spec.md',spec)]:
-                with (args.out/name).open('x',encoding='utf-8',newline='\n') as stream:
-                    stream.write(content)
-            print(f"{draft['status']} · {len(draft['fields'])} 项需求，{len(draft['conflicts'])} 项冲突，{len(draft['pending'])} 项待确认 · {args.out}")
-        else:
-            sys.stdout.buffer.write(output.encode('utf-8'))
+        emit_report(args.out,'requirements',pretty_json(draft,allow_nan=True),render(draft),
+                    f"{draft['status']} · {len(draft['fields'])} 项需求，{len(draft['conflicts'])} 项冲突，"
+                   f"{len(draft['pending'])} 项待确认",document='spec.md')
     except (ValueError,OSError) as exc:
         cli.error(str(exc))
     return 1 if draft['conflicts'] else 0

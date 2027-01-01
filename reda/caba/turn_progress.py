@@ -29,9 +29,7 @@ def _stable(value):
         return {k: _stable(v) for k, v in value.items() if k not in _VOLATILE}
     if isinstance(value, (list, tuple)):
         return [_stable(v) for v in value]
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
-    return value
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _scope(tool, step, data):

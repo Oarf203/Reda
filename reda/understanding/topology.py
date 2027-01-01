@@ -19,6 +19,7 @@ bounds.lower/upper 均为非零标量线段的连通分区。前者为确定关�
 from collections import Counter, defaultdict
 import re
 
+from reda.core.arguments import reject_if, require
 from .topo_geometry import MAX_CONTACTS, Partition, connect, display, point, scan
 from .topo_netlist import MAX_ROWS, Diagnostics, bus_token, compare, field, identity, placeholder
 
@@ -39,15 +40,13 @@ def _bus(text):
         return []  # 疑似总线，不退化为可直接连接的标量
     base, a, b, c, d = match.groups()
     first, last = int(a or c), int(b or d)
-    if abs(first-last) >= 256:
-        raise ValueError('LIMIT 单条总线超过 256 位')
+    reject_if(abs(first-last) >= 256, 'LIMIT 单条总线超过 256 位')
     step = 1 if first <= last else -1
     return [f'{base}[{i}]' for i in range(first, last+step, step)]
 
 
 def _rows(data):
-    if type(data) is not dict:
-        raise ValueError('需要原理图对象')
+    require(type(data) is dict, '需要原理图对象')
     total = 0
     rows = {}
     for key in ('segments', 'labels', 'junctions', 'pins'):
@@ -77,8 +76,7 @@ def _geometry(rows, diag):
     for i, row in enumerate(rows['segments']):
         page = row['page']
         a, b = point(row.get('a')), point(row.get('b'))
-        if type(row.get('bus', False)) is not bool:
-            raise ValueError('bus 必须为布尔值')
+        require(type(row.get('bus', False)) is bool, 'bus 必须为布尔值')
         for key in ('net', 'group'):
             if key in row and row[key] != '':
                 field(row[key], key)
@@ -102,9 +100,8 @@ def _geometry(rows, diag):
             diag.flag(f'UNCONFIRMED_JUNCTION junctions[{i}] 候选圆点未证实')
     hits, pairs = scan(wires, sorted(anchors), dots)
     # 同一点被许多标签/引脚引用时也计入预算，避免重复遍历高扇出节点。
-    if sum(len(hits[_place(row)]) for k in ('labels', 'pins', 'junctions')
-           for row in rows[k]) > MAX_CONTACTS:
-        raise ValueError('LIMIT 重复点线查询超限')
+    reject_if(sum(len(hits[_place(row)]) for k in ('labels', 'pins', 'junctions')
+              for row in rows[k]) > MAX_CONTACTS, 'LIMIT 重复点线查询超限')
     for i, row in enumerate(rows['junctions']):
         if len(hits[_place(row)]) < 2:
             diag.flag(f'ORPHAN_JUNCTION junctions[{i}] 未命中至少两条非零线段')
@@ -144,8 +141,7 @@ def _declarations(rows, wires, hits, diag):
                 declarations.append((source, i, name, scope, row['page'], target, ids))
                 continue
             bits += len(members)
-            if bits > 4096:
-                raise ValueError('LIMIT 总线展开合计超过 4096 位')
+            reject_if(bits > 4096, 'LIMIT 总线展开合计超过 4096 位')
             # 在 T 接或交叉上无法选定哪根是总线时，隔离所有命中线段。
             # 已有明确主干的情况保留支线，交给 connect 判断接触关系。
             if not explicit.intersection(ids):
@@ -263,8 +259,7 @@ def _pins(rows, hits, lower, lookup, diag):
         ids = hits[_place(row)]
         roots = {lower.root(j) for j in ids if j in lower.parent}
         nc = row.get('nc', False)
-        if type(nc) is not bool:
-            raise ValueError('nc 必须为布尔值')
+        require(type(nc) is bool, 'nc 必须为布尔值')
         item = dict(ref=ref, pin=pin, net=None)
         if row.get('name'):
             item['name'] = field(row['name'], 'name')

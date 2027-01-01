@@ -1,4 +1,5 @@
 """Lossless LCEDA record edits, independent of project publication."""
+from reda.core.arguments import require
 from copy import deepcopy
 import io
 import json
@@ -7,11 +8,6 @@ from uuid import uuid4
 
 from reda.core.jsonio import unique_object as _unique_object
 from reda.ops.parse_eprj3 import _deleted
-
-
-def require(value,message):
-    if not value:
-        raise ValueError(message)
 
 
 def number(value):

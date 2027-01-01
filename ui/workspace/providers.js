@@ -3,11 +3,12 @@ const modelDialog = $('#model-dialog');
 const modelError = $('#model-error');
 const providerForm = $('#model-form');
 const schemeForm = $('#scheme-form');
-const providerName = providerForm.elements.namedItem('name');
-const providerBase = providerForm.elements.namedItem('base_url');
-const keySource = providerForm.elements.namedItem('key_source');
-const keyEnv = providerForm.elements.namedItem('key_env');
-const apiKey = providerForm.elements.namedItem('api_key');
+const providerField = name => providerForm.elements.namedItem(name);
+const providerName = providerField('name');
+const providerBase = providerField('base_url');
+const keySource = providerField('key_source');
+const keyEnv = providerField('key_env');
+const apiKey = providerField('api_key');
 let editingProfile = '';
 let modelBusy = false;
 
@@ -103,41 +104,35 @@ function editProvider(name = '') {
   modelError.textContent = '';
   providerName.value = name;
   providerName.setCustomValidity('');
-  if(!providerForm.elements.namedItem('data_scope')){
-    const api=el('select','',el('label','接口协议',providerForm));api.name='protocol';
-    for(const [value,label] of Object.entries({chat:'Chat Completions',responses:'OpenAI Responses',messages:'Anthropic Messages'}))el('option',label,api).value=value;
-    const backup=el('select','',el('label','备用配置',providerForm));backup.name='fallback';
-    const routing=el('select','',el('label','备用配置使用方式',providerForm));routing.name='route_policy';
-    for(const [key,title] of [['fallback','仅在主模型不可用时回退'],['background','后台只读任务优先使用'],['review','器件、电气、制造及首件审查优先使用']]){
-      el('option',title,routing).value=key;
-    }
-    const label=document.createElement('label');label.textContent='允许发送的数据';
-    const scope=el('select','',label);scope.name='data_scope';
-    for(const [k,v] of Object.entries({question:'仅当前问题',stage:'问题与工序上下文',full:'问题、工序上下文、历史与记忆'})){
-      el('option',v,scope).value=k;
-    }
-    const hint = $('#model-endpoint');
-    providerForm.insertBefore(label,hint);
-    const limits=el('details','',providerForm);
-    el('summary','工具调用与执行预算',limits);
-    const protocol=el('select','',el('label','工具协议',limits));
-    protocol.name='tool_mode';
-    el('option','文本 JSON',protocol).value='text';
-    const native=el('option','原生 Function Calling',protocol);native.value='native';
-    const adaptive=el('option','自动 · 参考最近一次模型检测',protocol);adaptive.value='auto';
+  if(!providerField('data_scope')){
+    const select=(parent,title,name,choices)=>formField(el('label',title,parent),title,{name,choices});
+    const scope=select(providerForm,'允许发送的数据','data_scope',{
+      question:'仅当前问题',stage:'问题与工序上下文',full:'问题、工序上下文、历史与记忆'
+    });
+    const hint=$('#model-endpoint');
+    providerForm.insertBefore(scope.parentNode,hint);
+    const api=select(providerForm,'接口协议','protocol',{
+      chat:'Chat Completions',responses:'OpenAI Responses',messages:'Anthropic Messages'
+    });
+    select(providerForm,'响应方式','stream',{true:'流式优先（SSE）',false:'非流式（JSON）'});
+    const backup=select(providerForm,'备用配置','fallback',{});
+    const routing=select(providerForm,'备用配置使用方式','route_policy',{
+      fallback:'仅在主模型不可用时回退',background:'后台只读任务优先使用',review:'器件、电气、制造及首件审查优先使用'
+    });
+    const limits=detailBox(providerForm,'工具调用与执行预算');
+    const protocol=select(limits,'工具协议','tool_mode',{
+      text:'文本 JSON',native:'原生 Function Calling',auto:'自动 · 参考最近一次模型检测'
+    });
     el('small','DeepSeek 官方 Flash 和 V4 Pro 在自动模式下优先使用原生函数，工具轮关闭思考，避免回传内部推理。旧版 DeepSeek Responses 的默认文本配置会按原生模式打开，可重新选文本 JSON 保存。其他自动配置沿用最近 24 小时的原生检测结果，未检测时先用文本 JSON。临时故障至多重试两次，断流时可改用非流式，重试可能计费。',limits);
-    const batch=el('select','',el('label','原生工具调用方式',limits));
-    batch.name='batch_reads';
-    el('option','每次一个（兼容模式）',batch).value='false';
-    el('option','批量只读（每次最多 4 个）',batch).value='true';
+    const batch=select(limits,'原生工具调用方式','batch_reads',{
+      false:'每次一个（兼容模式）',true:'批量只读（每次最多 4 个）'
+    });
     el('small','独立文件读取最多两项并发，按请求顺序返回并逐项计入预算。共用工程索引的查询按顺序执行。写入、检查和派工须单独调用。',limits);
-    const stream=el('select','',el('label','响应方式',providerForm));stream.name='stream';
-    el('option','流式优先（SSE）',stream).value='true';
-    el('option','非流式（JSON）',stream).value='false';
     const base=providerBase;
     api.onchange=scope.onchange=protocol.onchange=base.oninput=()=>{
-      native.disabled=adaptive.disabled=scope.value==='question';
-      if(native.disabled)protocol.value='text';
+      const restricted=scope.value==='question';
+      for(const option of protocol.options)if(option.value!=='text')option.disabled=restricted;
+      if(restricted)protocol.value='text';
       batch.disabled=protocol.value!=='native';
       const suffix={chat:'/chat/completions',responses:'/responses',messages:'/messages'}[api.value];
       const url=base.value.trim().replace(/\/+$/,'');
@@ -145,40 +140,35 @@ function editProvider(name = '') {
       base.setCustomValidity(wrong?'地址末尾与所选协议不符，请更正协议或使用 API 基址。':'');
       hint.textContent=wrong?base.validationMessage:`请求地址：${url||'API 基址'}${url.endsWith(suffix)?'':suffix}`;
     };
-    providerForm.append(api.parentNode,hint,stream.parentNode,backup.parentNode,routing.parentNode,limits,$('#provider-actions'));
+    providerForm.insertBefore(api.parentNode,hint);
+    providerForm.append($('#provider-actions'));
     el('small','按任务路由还需匹配窗口、批量读取设置和执行预算。连接测试仅使用所选配置。',routing.parentNode);
     el('small','仅当前问题时不调用工具。备用模型须使用相同数据范围、工具模式和单价。按任务优先使用时还须匹配协议、窗口、批量读取和预算。临时不可用时最多切换一次。',backup.parentNode);
-    for(const [key,title,min,max] of [['max_tools','工具调用上限',1,64],['max_seconds','执行时限（秒）',1,3600],['max_tokens_total','累计 Token 上限（主代理含派工，可选）',0,10000000]]){
-      const input=el('input','',el('label',title,limits));
-      Object.assign(input,{name:key,type:'number',min,max,step:1});
-    }
-    for(const [key,title] of [['max_cost','单轮费用上限'],['input_price','每百万输入 Token 单价'],['output_price','每百万输出 Token 单价']]){
-      const input=el('input','',el('label',title,limits));
-      Object.assign(input,{name:key,type:'number',min:0,step:'any',placeholder:'可选，同一币种'});
-    }
+    const price={min:0,step:'any',placeholder:'可选，同一币种'};
+    for(const [key,title,props] of [
+      ['max_tools','工具调用上限',{min:1,max:64,step:1}],
+      ['max_seconds','执行时限（秒）',{min:1,max:3600,step:1}],
+      ['max_tokens_total','累计 Token 上限（主代理含派工，可选）',{min:0,max:10000000,step:1}],
+      ['max_cost','单轮费用上限',price],['input_price','每百万输入 Token 单价',price],
+      ['output_price','每百万输出 Token 单价',price]
+    ]) formField(el('label',title,limits),title,{name:key,type:'number',...props});
   }
-  providerForm.elements.namedItem('data_scope').value=profile.data_scope||'full';
-  for(const field of ['max_cost','input_price','output_price'])providerForm.elements.namedItem(field).value=profile[field]??'';
-  providerForm.elements.namedItem('protocol').value=profile.protocol||'chat';
-  const backup=providerForm.elements.namedItem('fallback');backup.replaceChildren();
+  const defaults={data_scope:'full',protocol:'chat',route_policy:'fallback',max_tools:12,max_seconds:300,
+    max_tokens_total:'',base_url:'',model:'',window:''};
+  for(const [key,initial] of Object.entries(defaults))providerField(key).value=profile[key]||initial;
+  for(const key of ['max_cost','input_price','output_price'])providerField(key).value=profile[key]??'';
+  const backup=providerField('fallback');backup.replaceChildren();
   el('option','不回退',backup).value='';
   for(const key of Object.keys(config.profiles))if(key!==name)el('option',key,backup).value=key;
   backup.value=profile.fallback||'';
-  providerForm.elements.namedItem('route_policy').value=profile.route_policy||'fallback';
-  providerForm.elements.namedItem('stream').value=String(profile.stream!==false);
-  providerForm.elements.namedItem('batch_reads').value=String(profile.batch_reads===true);
-  providerForm.elements.namedItem('tool_mode').value = name ? profile.tool_mode || 'text' : 'auto';
-  for(const [key,initial] of Object.entries({max_tools:12,max_seconds:300,max_tokens_total:''})){
-    providerForm.elements.namedItem(key).value=profile[key]||initial;
-  }
-  for (const key of ['base_url','model','window']) {
-    providerForm.elements.namedItem(key).value = profile[key] || '';
-  }
+  providerField('stream').value=String(profile.stream!==false);
+  providerField('batch_reads').value=String(profile.batch_reads===true);
+  providerField('tool_mode').value=name ? profile.tool_mode||'text' : 'auto';
   keySource.value = profile.key_source === 'local' ? 'local' : 'env';
   keyEnv.value = keySource.value === 'env' ? profile.key_env || '' : '';
   resetProviderKey();
   validateKeyEnv();
-  providerForm.elements.namedItem('protocol').onchange();
+  providerField('protocol').onchange();
   providerName.focus();
 }
 function syncScheme(scheme) {
@@ -231,8 +221,7 @@ function showProviders() {
   if (!Object.keys(config.profiles).length) el('p','尚未配置模型。添加自己的供应商后，点击「设为默认」。',cards);
   const health = invoke('model_health').catch(()=>({}));
   for (const [name, profile] of Object.entries(config.profiles)) {
-    const card = el('article','',cards);
-    card.className = 'provider-card';
+    const card=container(cards,'provider-card','article');
     const active = name === config.active;
     const title = el('div','',card);
     el('strong',name,title);
@@ -247,7 +236,7 @@ function showProviders() {
       state.textContent=info.error||(info.retry_in?`冷却中，约 ${info.retry_in} 秒后可重试`:info.failures?`临时失败 ${info.failures} 次`:'');
     }
     health.then(updateHealth);
-    const output=el('p','',card);output.className='probe-result';output.setAttribute('role','status');
+    const output=container(card,'probe-result','p');output.setAttribute('role','status');
     const actions = el('footer','',card);
     el('button','编辑',actions).onclick = () => editProvider(name);
     const test=el('button','检测模型',actions);

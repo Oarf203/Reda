@@ -9,19 +9,18 @@ BUILTIN = {
     'handoff': ('改版交接','按改动原因、影响工序、待复核证据、下一步整理回复。')}
 
 
-def skills():
+def skills(*, local=None):
     path = settings_path().with_name('skills.json')
-    return {**BUILTIN, **(load_json(path) if path.exists() else {}),**extensions()}
+    return {**BUILTIN, **(load_json(path) if path.exists() else {}), **(extensions() if local is None else local)}
 
 
-def extensions():
-    """Only user-installed, data-only manifests. Pin enablement to the exact content."""
+def extension_files():
+    """Read only local manifests. Reuse the same checks before removing a selected extension."""
     from reda.core.paths import linked
     from reda.core.digest import fingerprint
     root = settings_path().parent/'skills'
-    found = {}
     if not root.is_dir() or linked(root):
-        return found
+        return
     for path in sorted(root.glob('*.json'))[:64]:
         try:
             if linked(path) or not path.is_file() or path.stat().st_size>8192:
@@ -30,7 +29,10 @@ def extensions():
             if (isinstance(data,dict) and set(data)=={'name','body'} and
                     all(isinstance(data[k],str) and 0<len(data[k].strip())<=len(data[k])<=n
                         for k,n in [('name',60),('body',1500)])):
-                found['local-'+fingerprint(data)] = (data['name'],data['body'])
+                yield 'local-'+fingerprint(data), path, (data['name'],data['body'])
         except (ValueError,OSError,RecursionError):
             continue
-    return found
+
+
+def extensions():
+    return {key:entry for key,_,entry in extension_files()}

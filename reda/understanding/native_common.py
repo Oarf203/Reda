@@ -1,7 +1,10 @@
 """原生只读提取的共同边界。所有限额都按一次 read 调用累计。"""
+from functools import partial
 import json
 import math
 import re
+
+from reda.core.jsonio import unique_object
 
 
 class Invalid(ValueError):
@@ -13,12 +16,7 @@ def require(condition, message):
         raise Invalid(message)
 
 
-def _unique(pairs):
-    obj = {}
-    for key, value in pairs:
-        require(key not in obj, 'JSON 键重复')
-        obj[key] = value
-    return obj
+_unique = partial(unique_object, error=Invalid, message='JSON 键重复')
 
 
 def _float(raw):

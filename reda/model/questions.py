@@ -1,6 +1,6 @@
 """Bounded user choices. No question or answer is an executable grant."""
 import json
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, reject_if, invalid_if
 from reda.core.digest import fingerprint
 
 NAME = 'ask_user_question'
@@ -31,33 +31,26 @@ def _text(value,limit):
 
 def validate(args, *, omit_invalid_recommendation=False):
     # Never accept an answer, approval, identity or free-form command from a model.
-    if not isinstance(args,dict) or set(args)!={'questions'}:
-        raise InvalidArguments('ask_user_question 仅接受 questions 数组')
+    invalid_if(not isinstance(args,dict) or set(args)!={'questions'}, 'ask_user_question 仅接受 questions 数组')
     questions = args['questions']
-    if not isinstance(questions,list) or not 1<=len(questions)<=4:
-        raise InvalidArguments('请一次提问 1–4 项')
+    invalid_if(not isinstance(questions,list) or not 1<=len(questions)<=4, '请一次提问 1–4 项')
     result = []
     for q in questions:
-        if (not isinstance(q,dict) or set(q)-{'question','impact','options','recommended','reason','multi'}
-                or type(q.get('multi',False)) is not bool):
-            raise InvalidArguments('请检查问题字段和多选标记')
+        invalid_if(not isinstance(q,dict) or set(q)-{'question','impact','options','recommended','reason','multi'}
+                   or type(q.get('multi',False)) is not bool, '请检查问题字段和多选标记')
         item = dict(question=_text(q.get('question'),240))
-        if any(old['question']==item['question'] for old in result):
-            raise InvalidArguments('同一问题只能提交一次')
+        invalid_if(any(old['question']==item['question'] for old in result), '同一问题只能提交一次')
         for field in ('impact','reason'):
             if field in q:
                 item[field] = _text(q[field],180)
         if 'options' in q:
-            if not isinstance(q['options'],list) or not 2<=len(q['options'])<=4:
-                raise InvalidArguments('请给出 2–4 个备选项，纯填空请省略 options')
+            invalid_if(not isinstance(q['options'],list) or not 2<=len(q['options'])<=4, '请给出 2–4 个备选项，纯填空请省略 options')
             options, labels = [],set()
             for raw in q['options']:
                 opt = dict(label=raw) if isinstance(raw,str) else raw
-                if not isinstance(opt,dict) or set(opt)-{'label','description'}:
-                    raise InvalidArguments('选项仅含 label 和可选 description')
+                invalid_if(not isinstance(opt,dict) or set(opt)-{'label','description'}, '选项仅含 label 和可选 description')
                 label = _text(opt.get('label'),64)
-                if label in labels:
-                    raise InvalidArguments('选项不能重名')
+                invalid_if(label in labels, '选项不能重名')
                 labels.add(label)
                 options.append(dict(label=label))
                 if 'description' in opt:
@@ -88,8 +81,7 @@ def for_dialogue(args):
     for start in (0,GROUP_SIZE):
         group = validate(dict(questions=items[start:start+GROUP_SIZE]),omit_invalid_recommendation=True)
         result.extend(group['questions'])
-    if len({q['question'] for q in result})!=len(result):
-        raise InvalidArguments('同一问题只能提交一次')
+    invalid_if(len({q['question'] for q in result})!=len(result), '同一问题只能提交一次')
     return dict(questions=result)
 
 
@@ -107,25 +99,22 @@ def key(q):
 
 
 def answers(items,values,*,allow_proposal=False):
-    if not isinstance(values,dict) or set(values)!={q['id'] for q in items}:
-        raise ValueError('答复与待回答问题不匹配，请刷新')
+    reject_if(not isinstance(values,dict) or set(values)!={q['id'] for q in items}, '答复与待回答问题不匹配，请刷新')
     rows = []
     for q in items:
         value = values[q['id']]
         row = dict(question=q['question'],status='user_draft')
         if 'field' in q:
             row['field'] = q['field']
-        if not isinstance(value,dict) or len(value)!=1:
-            raise ValueError('每题请提交一种答复')
+        reject_if(not isinstance(value,dict) or len(value)!=1, '每题请提交一种答复')
         if 'text' in value:
             row['text'] = _text(value['text'],500)
         elif 'selected' in value:
             picks = value['selected']
             options = q.get('options',[])
-            if (not isinstance(picks,list) or not 1<=len(picks)<=(len(options) if q.get('multi') else 1)
-                    or any(type(i) is not int or not 0<=i<len(options) for i in picks)
-                    or len(set(picks))!=len(picks)):
-                raise ValueError('选项无效，请重新核对')
+            reject_if(not isinstance(picks,list) or not 1<=len(picks)<=(len(options) if q.get('multi') else 1)
+                      or any(type(i) is not int or not 0<=i<len(options) for i in picks)
+                      or len(set(picks))!=len(picks), '选项无效，请重新核对')
             row['selected'] = [options[i]['label'] for i in picks]
             row['text'] = '、'.join(row['selected'])
         elif allow_proposal and value.get('propose') is True:

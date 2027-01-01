@@ -7,7 +7,7 @@ import {Script} from 'node:vm';
 import {setImmediate as flush} from 'node:timers/promises';
 
 const read=file=>readFileSync(new URL('../../ui/'+file,import.meta.url),'utf8');
-const source=['state','chat/tool-progress','chat/archify','chat/chat-actions','chat/turn-deliveries','chat/turn-inspector','chat/chat-history','chat/chat','workspace/workbench']
+const source=['state','controls','chat/tool-progress','chat/archify','chat/chat-actions','chat/turn-deliveries','chat/turn-inspector','chat/chat-history','chat/chat','workspace/workbench']
   .map(name=>read(name+'.js')).join('\n');
 const script=new Script(source+`
 workbench.tabs=workbench.poll=()=>{};

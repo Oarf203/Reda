@@ -55,7 +55,7 @@ def _plan_observation(project,stage,key,result,*,save=False):
             db.execute("""CREATE TABLE IF NOT EXISTS plan_observations(
                 project TEXT,stage TEXT,epoch INTEGER,expires INTEGER,digest TEXT,
                 PRIMARY KEY(project,stage))""")
-            epoch, stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+            epoch, stopped = security.control(db)
             if stopped:
                 return False
             now = int(time.time())
@@ -158,9 +158,7 @@ class TurnControl:
             return digest([name,args['key'],args.get('version',head),head,args.get('offset',0)])
         if name in ('workflow_plan','shared_status'):
             revision = self.revisions.get(name)
-            if revision is None:
-                return None
-            return digest([name,args,revision])
+            return None if revision is None else digest([name,args,revision])
         if name in ('read_input','board_query','python_calc') and 'cursor' not in args:
             return digest([name,args])
 
@@ -206,11 +204,9 @@ class TurnControl:
         resource = name
         if self.stage!='project':
             catalog = stage_tools.catalog(self.stage,self.project)
-            if name not in catalog['tools']:
-                raise security.AccessDenied('此工序未启用工具')
+            security.deny_if(name not in catalog['tools'], '此工序未启用工具')
             if name=='read_input':
-                if args['file'] not in catalog['inputs']:
-                    raise security.AccessDenied('文件不属于本工序的输入')
+                security.deny_if(args['file'] not in catalog['inputs'], '文件不属于本工序的输入')
                 resource = security.safe_path(self.project,args['file']).relative_to(self.project.resolve()).as_posix()
         if name=='workflow_plan' and self.stage=='project':
             resource = 'workflow.plan'

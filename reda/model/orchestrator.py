@@ -181,13 +181,16 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
     def current():
         return validate_snapshot(snapshot, receipts, updates, result, project, stage)
 
+    def stop(reason, answer):
+        result.update(status='unverified',reason=reason,answer=answer)
+
     while True:
         security.checkpoint()
         if receipts and not current():
             break
         reason = budget.stop_reason()
         if reason:
-            result.update(status='unverified',reason='budget_limit',answer=reason)
+            stop('budget_limit', reason)
             break
         remaining = budget.remaining
         disabled = preferences(project,stage)['disabled']
@@ -269,11 +272,11 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 if not receipts or pause is None:
                     raise
                 error = request_errors.diagnostic(exc)
-                if getattr(exc,'uncertain_usage',False):
+                uncertain = getattr(exc,'uncertain_usage',False)
+                if uncertain:
                     context['_usage_gap'] = True
                 if (not readonly and not isinstance(exc,security.AccessDenied) and not budget.stop_reason()
-                        and current() and not (getattr(exc,'uncertain_usage',False) and
-                                                (budget.ceiling or budget.token_limit))):
+                        and current() and not (uncertain and (budget.ceiling or budget.token_limit))):
                     suspend()
                 if snapshot.stale:
                     break
@@ -283,9 +286,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 break
             budget.account(result)
         security.checkpoint()
-        if not current():
-            break
-        if scope=='question' or result.get('data_scope')=='question':
+        if not current() or scope=='question' or result.get('data_scope')=='question':
             break
         repeated_list = result.pop('_repeated_list',False)
         hint = result.pop('_draft_hint', '')
@@ -303,17 +304,16 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             if retry:
                 context['_reference_retry'] = True
                 continue
-            result.update(status='unverified',reason='no_progress',answer=reference_turn.stalled(receipts,listed=True))
+            stop('no_progress', reference_turn.stalled(receipts,listed=True))
             break
         if not calls and not issue:
             break
         if plain:
-            result.update(status='unverified',reason='protocol_mismatch',
-                          answer='本轮已禁用工具。模型返回了调用指令，未执行。')
+            stop('protocol_mismatch', '本轮已禁用工具。模型返回了调用指令，未执行。')
             break
         reason = budget.stop_reason(proposal.count)
         if reason:
-            result.update(status='unverified',reason='budget_limit',answer=reason)
+            stop('budget_limit', reason)
             break
         if issue:
             record(project,stage,'tool_diagnostic',
@@ -332,7 +332,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 record(project,stage,'protocol_recovery',dict(recovery,mode='native' if native else 'text',
                        status='requested',max_calls=1,correction=corrections))
                 continue  # fresh inference via the normal approval, usage and snapshot gates
-            result.update(status='unverified',reason='protocol_mismatch',answer=_PROTOCOL_ERRORS[issue]+hint)
+            stop('protocol_mismatch', _PROTOCOL_ERRORS[issue]+hint)
             if receipts and not readonly and issue!='mixed':
                 suspend()
             break
@@ -343,7 +343,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                       for name,args in calls)
         rejection = control.reject(calls)
         if rejection:
-            result.update(status='unverified',reason='duplicate_call',answer=rejection)
+            stop('duplicate_call', rejection)
             break
         if native:
             call_ids.update(ids)
@@ -361,7 +361,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         for i,outcome,parallel in _dispatch(calls,attempt,project,stage,spec.get('inputs',()),budget.deadline,updates,base):
             security.checkpoint()
             if outcome is None:
-                result.update(status='unverified',reason='budget_limit',answer='已达到运行时间上限。')
+                stop('budget_limit', '已达到运行时间上限。')
                 break
             name,args = calls[i]
 
@@ -396,29 +396,29 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             if step.get('code')=='invalid_arguments':
                 record(project,stage,'tool_diagnostic',
                        turn_guidance.diagnostic(native,'invalid_arguments',base+i+1,call=calls[i]))
+                # Preserve the protocol ID pair without replaying rejected input.
                 if native and 'function' in assistant['tool_calls'][i]:
-                    # Preserve the protocol ID pair without replaying rejected input.
                     assistant['tool_calls'][i]['function']['arguments'] = '{}'
             else:
-                if native and args is not proposal.calls[i][1] and status!='error' and 'function' in assistant['tool_calls'][i]:
-                    assistant['tool_calls'][i]['function']['arguments'] = json.dumps(args,ensure_ascii=False)
-                if native and name=='engineering_decide' and status!='error':
-                    assistant['tool_calls'][i]['function']['arguments'] = decide_args.model_arguments(args)
-                if native and name=='engineering_search' and status!='error':
-                    assistant['tool_calls'][i]['function']['arguments'] = contracts.validate(name,args)['params']
-                if native and name=='ask_user_question' and status!='error':
-                    # Replay only the choices actually offered to the user.
-                    from .questions import for_dialogue
-                    assistant['tool_calls'][i]['function']['arguments'] = json.dumps(for_dialogue(args),ensure_ascii=False)
+                if native and status!='error':
+                    block = assistant['tool_calls'][i]
+                    if name=='engineering_decide':
+                        block['function']['arguments'] = decide_args.model_arguments(args)
+                    elif name=='engineering_search':
+                        block['function']['arguments'] = contracts.validate(name,args)['params']
+                    elif name=='ask_user_question':
+                        # Replay only the choices actually offered to the user.
+                        from .questions import for_dialogue
+                        block['function']['arguments'] = json.dumps(for_dialogue(args),ensure_ascii=False)
+                    elif args is not proposal.calls[i][1] and 'function' in block:
+                        block['function']['arguments'] = json.dumps(args,ensure_ascii=False)
                 if master and turn_guidance.matches_plan(question,calls[i],step):
                     step['matches_question'] = True
             if name=='draw_native' and status=='BLOCKED' and isinstance(receipt.get('native_timeout'),dict):
-                result.update(status='unverified',reason='native_timeout',
-                              answer=receipt['reason']+'本次尝试未发布，本轮已停止，未自动重画。')
+                stop('native_timeout', receipt['reason']+'本次尝试未发布，本轮已停止，未自动重画。')
                 break
             if isinstance(receipt, tool_errors.Failure) and receipt['code'] in tool_errors.STOP:
-                result.update(status='unverified',reason=receipt['code'],
-                              answer=receipt['error']+'。'+receipt['hint'])
+                stop(receipt['code'], receipt['error']+'。'+receipt['hint'])
                 if receipt['code']=='snapshot_changed':
                     snapshot.stale = True
                     current()
@@ -429,9 +429,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 suspend()
                 if pause:
                     pause.update(questions=items,previous_answers=previous_answers)
-                result.update(reason='input_required',status='unverified',
-                              answer='请确认以下选择，答复仅用于当前设计草稿。' if pause else
-                              '\n'.join(item['question'] for item in items))
+                stop('input_required', '请确认以下选择，答复仅用于当前设计草稿。' if pause else
+                     '\n'.join(item['question'] for item in items))
                 break
         else:
             if (native and mode=='auto' and not auto_native and not replay and not readonly
@@ -442,8 +441,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 auto_native = True
             if turn_guidance.repeated_error(receipts,base):
                 if current():
-                    result.update(status='unverified',reason='invalid_arguments',
-                                  answer='更正后工具参数仍不符合要求，本轮已停止。请核对下方回执，勿重复提交。')
+                    stop('invalid_arguments', '更正后工具参数仍不符合要求，本轮已停止。请核对下方回执，勿重复提交。')
                 break
             progress = assess(receipts)
             answer = completion(question,receipts) or (completed_progress(question,receipts) if master else None)
@@ -472,9 +470,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                     control.audit('complete',reason,calls[-1],len(receipts))
                 else:
                     control.audit(call=calls[-1],number=len(receipts),**progress)
-                    result.update(status='unverified',reason='no_progress',
-                                  answer=reference_turn.stalled(receipts) if references else
-                                  '重复操作未获得新证据，已停止本轮。已执行的操作见下方回执；请补充缺失输入或更换查证目标。')
+                    stop('no_progress', reference_turn.stalled(receipts) if references else
+                         '重复操作未获得新证据，已停止本轮。已执行的操作见下方回执；请补充缺失输入或更换查证目标。')
                 break
             needs_hint = progress['action']=='redirect' or any(s.get('reused') for s in receipts[base:])
             if needs_hint and not redirect:
@@ -496,8 +493,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         if review_status.mentions_status(result['answer']):
             docs = review_status.visible_documents(project,stage,scope=='full')
             if doc := review_status.conflict(result['answer'],docs,stage):
-                result.update(status='unverified',reason='review_conflict',
-                              answer=review_status.describe(doc)+'\n签认记录不列在交付文件中，无需委派代理补写。')
+                stop('review_conflict', review_status.describe(doc)+'\n签认记录不列在交付文件中，无需委派代理补写。')
     if receipts:
         turn_guidance.fallback(result,receipts,project=project,stage=stage,inherited=inherited)
         result['steps'] = receipts

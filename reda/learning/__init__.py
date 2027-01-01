@@ -1,19 +1,18 @@
 """Project-local observations. Recompute cards from their evidence before reuse."""
 from contextlib import contextmanager
-import os
-from pathlib import Path
+from reda.core.config import config_home
 from reda.core.database import session as db_session
 from zipfile import BadZipFile
 
 from reda import delivery
 from reda.core import security
 from reda.references.catalog import fingerprint
-from reda.skills.registry import require
+from reda.core.arguments import require
 
 
 @contextmanager
 def _db(write):
-    path = Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda')/'observations.sqlite3'
+    path = config_home()/'observations.sqlite3'
     if not write and not path.exists():
         yield None
         return

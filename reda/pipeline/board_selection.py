@@ -2,6 +2,7 @@
 from hashlib import sha256
 from sqlite3 import DatabaseError
 
+from reda.core.arguments import reject_if
 from reda.core.digest import policy_digest
 from reda.core.jsonio import parse_json
 from reda.core.paths import linked
@@ -14,11 +15,9 @@ _ROLES = {'P4':('schematic',),'P5':('schematic',),'P6':('layout','schematic'),
 
 def _text(project,row,name):
     path = project/name
-    if path.resolve()!=project.resolve()/name or linked(path) or path.stat().st_nlink!=1:
-        raise ValueError('工序附件路径无效')
+    reject_if(path.resolve()!=project.resolve()/name or linked(path) or path.stat().st_nlink!=1, '工序附件路径无效')
     raw = path.read_bytes()
-    if sha256(raw).hexdigest()!=row['artifacts'][name]:
-        raise ValueError('工序附件已变化')
+    reject_if(sha256(raw).hexdigest()!=row['artifacts'][name], '工序附件已变化')
     return raw.decode('utf-8-sig')
 
 
@@ -28,32 +27,27 @@ def _binding(project,row):
     artifacts = row.get('artifacts') or {}
     if key=='P4' and row.get('native_revision'):
         manifest = proof.get('manifest')
-        if (proof.get('level')!='L3' or proof.get('scope')!='engineering_schematic'
-                or not manifest or manifest not in artifacts
-                or artifacts.get('native-schematic.json')!=row['native_revision']):
-            raise ValueError('原生记录不完整')
+        reject_if(proof.get('level')!='L3' or proof.get('scope')!='engineering_schematic'
+                  or not manifest or manifest not in artifacts
+                  or artifacts.get('native-schematic.json')!=row['native_revision'], '原生记录不完整')
         marker = parse_json(_text(project,row,'native-schematic.json'))
         prefix = 'engineering/'+marker['name']+'/'
-        if manifest!=prefix+marker['name']+'.eprj3':
-            raise ValueError('原生工程与记录不一致')
+        reject_if(manifest!=prefix+marker['name']+'.eprj3', '原生工程与记录不一致')
         boards = [k for k in artifacts if k.startswith(prefix+'pcb/') and k.lower().endswith('.epcb2')]
-        if len(boards)!=1:
-            raise ValueError('原生记录没有唯一的同步板')
+        reject_if(len(boards)!=1, '原生记录没有唯一的同步板')
         return 'schematic',boards[0],artifacts[boards[0]]
     if key=='P6' and 'placement.json' in artifacts and proof.get('status')=='pass':
         data = board_evidence._source(_text(project,row,'placement.json'),key,False)
         # Older layouts signed the report itself, without an extra PCB attachment.
         if data:
-            if 'board_file' in proof and (any(proof[k]!=data[k] for k in ('board_file','pcb_sha256'))
-                    or artifacts.get(data['board_file'])!=data['pcb_sha256']):
-                raise ValueError('布局与附件不一致')
+            reject_if('board_file' in proof and (any(proof[k]!=data[k] for k in ('board_file','pcb_sha256'))
+                      or artifacts.get(data['board_file'])!=data['pcb_sha256']), '布局与附件不一致')
             return 'layout',data['board_file'],data['pcb_sha256']
     if key in _REPORTS and ('board_file' in proof or 'pcb_sha256' in proof):
         raw = _text(project,row,_REPORTS[key])
         source = board_evidence._source(raw,key,True)
-        if (not source or any(source.get(k)!=proof[k] for k in ('board_file','pcb_sha256'))
-                or artifacts.get(proof['board_file'])!=proof['pcb_sha256']):
-            raise ValueError('工序与板文件版本不一致')
+        reject_if(not source or any(source.get(k)!=proof[k] for k in ('board_file','pcb_sha256'))
+                  or artifacts.get(proof['board_file'])!=proof['pcb_sha256'], '工序与板文件版本不一致')
         return 'routed',proof['board_file'],proof['pcb_sha256']
 
 
@@ -85,17 +79,15 @@ def resolve(project,files,*,states=None,stage='project'):
             if bound is None:
                 continue
             role,file,digest = bound
-            if (row['status']!='passed' or row['engineering']['verification']!='PASS'
-                    or file not in files or not digest or evidence._digest(project,file)!=digest):
-                raise ValueError('工序或板文件已变化')
+            reject_if(row['status']!='passed' or row['engineering']['verification']!='PASS'
+                      or file not in files or not digest or evidence._digest(project,file)!=digest, '工序或板文件已变化')
             if role in versions and versions[role]['file']!=file:
                 return blocked('conflict','多道工序指向不同的 PCB，请核对板文件与签认版本。')
             version = versions.setdefault(role,dict(role=role,file=file,sha256=digest,stages=[]))
             version['stages'].append(key)
             if manifest := _manifest(project,file):
                 version['manifest'] = manifest
-            if role=='schematic' and version.get('manifest')!=row['evidence']['manifest']:
-                raise ValueError('原生工程清单不匹配')
+            reject_if(role=='schematic' and version.get('manifest')!=row['evidence']['manifest'], '原生工程清单不匹配')
             revisions.append([key,row['engineering']['revision'],row.get('upstream_revision')])
     except (OSError,ValueError,KeyError,TypeError,AttributeError,DatabaseError,RecursionError):
         return blocked('stale','当前板的工序记录或文件已变化，请重新核对版本。')

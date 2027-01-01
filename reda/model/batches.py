@@ -1,35 +1,40 @@
 """Project-local, replayable read-only dispatches. Queue rows and claims commit together."""
 import re
-from contextlib import closing
 from uuid import uuid4
 
 from reda.core import security
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, reject_if, invalid_if
 from reda.core.digest import policy_digest, sha
-from reda.model.thread_store import connection
+from reda.model.thread_store import writer
+from reda.core.paths import linked
 from reda.pipeline import stages
 
 
-def signature(project, key, files=None):
-    from reda.model.stage_tools import catalog
-    from reda.core.paths import linked
-    inputs = {}
+def read_inputs(project, stage, files=None, *, copying=False):
+    """One 32 MiB budget for the declared inputs. Preserve absent files in signatures."""
+    from .stage_tools import catalog
     remaining = 32 * 1024 ** 2
-    for name in catalog(key,project)['inputs']:
-        path = files.get(name) if files is not None else security.safe_path(project, name)
+    unsafe = '工序输入不可隔离或超过 32 MiB' if copying else '工序输入不可隔离'
+    for key in catalog(stage,project)['inputs']:
+        path = files.get(key) if files is not None else security.safe_path(project,key)
         if path is None or not path.exists():
-            inputs[name] = None
+            yield key, None
             continue
-        if ((files is None and path != project.resolve()/name) or linked(path)
-                or not path.is_file() or path.stat().st_nlink != 1):
-            raise ValueError('工序输入不可隔离')
+        reject_if((files is None and path!=project.resolve()/key) or linked(path) or not path.is_file(), unsafe)
+        info = path.stat()
+        reject_if(info.st_nlink!=1 or (copying and info.st_size>remaining), unsafe)
         with path.open('rb') as stream:
             data = stream.read(remaining+1)
         remaining -= len(data)
-        if remaining < 0:
-            raise ValueError('工序输入超过 32 MiB')
-        inputs[name] = sha(data)
-    return policy_digest([stages.catalog.directory(project),stages.card_for(project,key),inputs])
+        reject_if(remaining<0, '工序输入超过上限' if copying else '工序输入超过 32 MiB')
+        yield key, data
+
+
+def signature(project, key, files=None):
+    inputs = {name:sha(data) if data is not None else None
+              for name,data in read_inputs(project,key,files)}
+    cards = stages.StageCards(project)
+    return policy_digest([stages.catalog.directory(project,cards=cards),cards[key],inputs])
 
 
 def install(db):
@@ -43,8 +48,7 @@ def install(db):
 def batch_name(batch):
     if batch is None:
         return uuid4().hex
-    if not isinstance(batch,str) or not re.fullmatch('[A-Za-z0-9_-]{1,64}',batch):
-        raise InvalidArguments('批次名限 1–64 位字母、数字、下划线和短横线')
+    invalid_if(not isinstance(batch,str) or not re.fullmatch('[A-Za-z0-9_-]{1,64}',batch), '批次名限 1–64 位字母、数字、下划线和短横线')
     return batch
 
 
@@ -57,18 +61,15 @@ def reserve(db, batch, digest):
 def check_inputs(db, job_id, project, target, files):
     install(db)
     row = db.execute('SELECT inputs FROM batch_members WHERE id=?',(job_id,)).fetchone()
-    if row and row[0] != signature(project,target,files):
-        raise ValueError('派工目录或输入已变化，需重新评估后使用新批次')
+    reject_if(row and row[0] != signature(project,target,files), '派工目录或输入已变化，需重新评估后使用新批次')
 
 
 def submit(project, tasks, directory, enqueue, batch=None):
     from reda.core.preferences import preferences
-    if 'delegate_background' in preferences(project,'project')['disabled']:
-        raise security.AccessDenied('后台派工已停用')
-    if (not isinstance(tasks,dict) or not 2<=len(tasks)<=4 or stages.catalog.directory(project)!=directory
-            or any(k not in directory or not isinstance(t,str) or not 0<len(t.strip())<=8000
-                   for k,t in tasks.items())):
-        raise InvalidArguments('需要 2 到 4 个不同工序编号和任务')
+    security.deny_if('delegate_background' in preferences(project,'project')['disabled'], '后台派工已停用')
+    invalid_if(not isinstance(tasks,dict) or not 2<=len(tasks)<=4 or stages.catalog.directory(project)!=directory
+               or any(k not in directory or not isinstance(t,str) or not 0<len(t.strip())<=8000
+                      for k,t in tasks.items()), '需要 2 到 4 个不同工序编号和任务')
     from .review_status import validate_assignment
     for task in tasks.values():
         validate_assignment(task,directory)
@@ -80,9 +81,7 @@ def submit(project, tasks, directory, enqueue, batch=None):
         items.append(dict(number=number,target=key,status='not_attempted'))
     versions = {row['target']:signature(project,row['target']) for row in items}
     digest = policy_digest([directory,tasks,versions])
-    with closing(connection(project)) as db, db:
-        install(db)
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project, install) as db:
         reserve(db,batch,digest)
     jobs = []
     for item in items:

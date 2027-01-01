@@ -5,7 +5,7 @@ current file, not proof that the assembled board matches.
 """
 import re
 from .coordinates import MM, pose
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 
 
 def physical(board):

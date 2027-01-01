@@ -2,7 +2,7 @@
 import re
 
 from reda.core import security
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, invalid_if
 from reda.core.digest import policy_digest
 from reda.core.preferences import preferences
 from reda.pipeline import progress, stages
@@ -178,12 +178,11 @@ def validate_assignment(task, directory):
     if not _PATH.search(task.replace('\\','/')):
         return
     docs = [dict(stage=number,name=title,signoff=f'reviews/{key}.json',
-                 file=stages.card_for(None,key)['rule']['files'][0])
+                 file=rule['files'][0])
             for number,(key,title) in directory.items() if key in stages.IDS and
-            stages.card_for(None,key)['rule']['kind'] in ('handoff','review')]
+            (rule:=stages.card_for(None,key)['rule'])['kind'] in ('handoff','review')]
     if doc := signoff_assignment(task,docs):
-        if doc['file']=='refs/refs.md':
-            raise InvalidArguments('调研报告直接交给需求确认，无需单独签认。只能派工准备 refs/refs.md')
+        invalid_if(doc['file']=='refs/refs.md', '调研报告直接交给需求确认，无需单独签认。只能派工准备 refs/refs.md')
         raise InvalidArguments(f"{doc['stage']} {doc['name']} 的签认记录由人工评审生成。"
                                f"只能派工准备正文 {doc['file']}，请勿派工补写签认文件")
 

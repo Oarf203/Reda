@@ -179,6 +179,19 @@ class Verification(unittest.TestCase):
         self.assertEqual(report['failures'],['drc'])
         self.assertEqual(report['repair']['status'],'manual')
 
+    def test_replaced_drc_is_rejected_after_reading_the_report(self):
+        from reda.checks import drc
+        self.execute()
+        self.drc()
+        inspect = drc.inspect_report
+
+        def drift(data):
+            self.drc(snapshot='changed')
+            return inspect(data)
+
+        with patch.object(drc,'inspect_report',side_effect=drift),self.assertRaisesRegex(ValueError,'DRC 报告已变化'):
+            verification._drc(self.project, 'drc.json', self.ir)
+
     def test_format_is_not_erc_or_drc(self):
         self.execute()
         with patch.object(service.driver,'call',return_value=dict(ok=True)) as call:

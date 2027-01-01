@@ -1,6 +1,7 @@
 """Pure, one-goal/one-action generators. Selection and quotas belong to the host."""
 import re
 
+from reda.core.arguments import reject_if, require
 from .plans import BUILDERS
 
 
@@ -16,15 +17,12 @@ def _identifier(value):
 
 def _parameters(kind, params):
     # Keep direct calls as restrictive as the host without importing its catalog.
-    if type(params) is not dict:
-        raise ValueError('invalid_params')
+    require(type(params) is dict, 'invalid_params')
     if kind == 'place_near':
-        if params.keys() != _PLACEMENT:
-            raise ValueError('invalid_placement')
+        reject_if(params.keys() != _PLACEMENT, 'invalid_placement')
     elif not params.keys() <= _OPTIONAL:
         raise ValueError('invalid_params')
-    if not all(_identifier(value) for value in params.values()):
-        raise ValueError('invalid_identifier')
+    require(all(_identifier(value) for value in params.values()), 'invalid_identifier')
     return params.copy()
 
 
@@ -48,15 +46,13 @@ class _Scope:
 
 
 def _proposal(kind, req, goal, available):
-    if (type(goal) is not dict or not {'params', 'claim_ids'} <= goal.keys()
-            or goal.get('kind', kind) != kind or type(goal.get('via_llm', False)) is not bool
-            or goal.keys() - {'kind', 'params', 'claim_ids', 'via_llm'}):
-        raise ValueError('invalid_goal')
+    reject_if(type(goal) is not dict or not {'params', 'claim_ids'} <= goal.keys()
+              or goal.get('kind', kind) != kind or type(goal.get('via_llm', False)) is not bool
+              or goal.keys() - {'kind', 'params', 'claim_ids', 'via_llm'}, 'invalid_goal')
     params = _parameters(kind, goal['params'])
     ids = goal['claim_ids']
-    if (type(ids) is not list or not ids or any(type(key) is not str for key in ids)
-            or len(set(ids)) != len(ids) or not set(ids) <= req['cards'].keys()):
-        raise ValueError('invalid_claim_ids')
+    reject_if(type(ids) is not list or not ids or any(type(key) is not str for key in ids)
+              or len(set(ids)) != len(ids) or not set(ids) <= req['cards'].keys(), 'invalid_claim_ids')
     scope = _Scope(params, [req['cards'][key] for key in ids], available)
     plan = BUILDERS[kind](scope)
     assumptions = [plan.premise]
@@ -98,7 +94,6 @@ def _proposal(kind, req, goal, available):
 
 def generate(kind, req, goals):
     """Describe each selected goal, preserving order, duplicates and parameters."""
-    if kind not in BUILDERS:
-        raise ValueError('unknown_kind')
+    require(kind in BUILDERS, 'unknown_kind')
     available = frozenset(req.get('available', ()))
     return [_proposal(kind, req, goal, available) for goal in goals]

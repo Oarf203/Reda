@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 
 from reda import hardware_ir
 from reda.core import security
-from reda.core.digest import fingerprint, sha
+from reda.core.digest import file_sha, fingerprint, sha
 from reda.core.jsonio import parse_json
 from reda.hardware_ir.document import Document, require
 from .design import Design, LAYERS, rect
@@ -33,7 +33,7 @@ def unchanged(d,inputs):
     security.checkpoint()
     require(hardware_ir.inventory((d.project/d.model['source']).parent)==d.model['files'],'生成期间输入工程变化')
     for k,digest in inputs.items():
-        require(sha(hardware_ir.checked(d.project,k).read_bytes())==digest,'生成期间约束文件变化')
+        require(file_sha(hardware_ir.checked(d.project,k))==digest,'生成期间约束文件变化')
 
 
 def geometry(d,layout,routing):

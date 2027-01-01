@@ -3,6 +3,7 @@ import json
 import re
 
 from reda.core.contracts import ToolResult
+from reda.core.pagination import json_size, json_rows
 
 
 _RECEIPT_LIMIT = 2200
@@ -80,7 +81,7 @@ def _followup_summary(value, limit):
     result = dict(abridged=True) if limit==_BRIEF_LIMIT else dict(truncated=True)
 
     def put(key, item):
-        if len(json.dumps({**result,key:item},ensure_ascii=False))<=limit:
+        if json_size({**result,key:item})<=limit:
             result[key] = item
             return True
         return False
@@ -88,7 +89,7 @@ def _followup_summary(value, limit):
     def scalars(keys):
         for key in keys:
             item = value.get(key)
-            if isinstance(item,(str,bool,int)) and len(json.dumps(item,ensure_ascii=False))<=105:
+            if isinstance(item,(str,bool,int)) and json_size(item)<=105:
                 put(key,item)
 
     def add_question(key, item):
@@ -152,8 +153,9 @@ def summarize(name,result) -> ToolResult:
                     selected=result['selected'],selected_engine=result['selected_engine'],
                     engines=result['engines'],blockers=result['blockers'][:5],authorized=False,
                     native_drc=result['native_drc'],failures=result['result']['failures'][:5])
-    if name=='hardware_module_plan':
-        return {k:v for k,v in result.items() if k not in ('inputs','parameters')}
+    if name in ('hardware_module_plan','engineering_sweep','engineering_compare'):
+        hidden = ('inputs','parameters') if name=='hardware_module_plan' else ('inputs',)
+        return {k:v for k,v in result.items() if k not in hidden}
     if name=='hardware_screen_parts' and 'candidates' in result:
         return dict(status=result['status'],snapshot=result['snapshot'],ref=result['ref'],
                     eligible=result['eligible'],authorized=False,
@@ -166,8 +168,6 @@ def summarize(name,result) -> ToolResult:
                     failures=current['failures'][:6],unknown=current['unknown'][:6],
                     power_domains=current['power_domains'],recheck=impact.get('recheck',[]),
                     unchanged=impact.get('unchanged',[]),authorized=False)
-    if name in ('engineering_sweep','engineering_compare'):
-        return {k:v for k,v in result.items() if k!='inputs'}
     if name=='engineering_decide':
         if result.get('mode')=='knowledge' and 'findings' in result:
             brief={key:result[key] for key in ('mode','status','scope','authorized','production',
@@ -214,6 +214,13 @@ def summarize(name,result) -> ToolResult:
     return {**{k:result[k] for k in keys if k in result},**result}
 
 
+def _heads(summary, field, rows, keys):
+    """Add whole records up to the wire budget. Never truncate a locator."""
+    summary[field] = []
+    heads = ({k:row[k] for k in keys if k in row} for row in rows)
+    summary[field].extend(json_rows(heads,_RECEIPT_LIMIT-json_size(summary)))
+
+
 def _shared_summary(value):
     """Only summarize the visible rows returned by this shared_status call."""
     changes = value['changes']
@@ -226,18 +233,10 @@ def _shared_summary(value):
                    record_count=len(records),changes=changes,records=[],
                    lookup='lookup_record',visible_records_complete=False)
 
-    def heads(field,rows,keys):
-        summary[field] = []
-        for row in rows:
-            summary[field].append({k:row[k] for k in keys if k in row})
-            if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
-                summary[field].pop()
-                break
-
-    if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
+    if json_size(summary)>_RECEIPT_LIMIT:
         # Newest open proposals first. Never split an id from its base and status.
-        heads('changes',sorted(reversed(changes),key=active,reverse=True),('id','key','base','status','origin'))
-    heads('records',reversed(records),('key','version','owner'))
+        _heads(summary,'changes',sorted(reversed(changes),key=active,reverse=True),('id','key','base','status','origin'))
+    _heads(summary,'records',reversed(records),('key','version','owner'))
     summary['visible_records_complete'] = len(summary['records'])==len(records)
     return summary
 
@@ -246,7 +245,8 @@ def _fabrication_summary(value):
     """Keep the last pin and placement checks ahead of bulky layer statistics."""
     summary = {k:value[k] for k in ('check','source','status','sha256') if k in value}
     summary.update(truncated=True,details=[],authorized=False)
-    issues, drills = [], []
+    drills = []
+    first_issue = None
     for row in value['details']:
         item = {k:row[k] for k in ('kind','status','sha256','intent_sha256','rows','checks') if k in row}
         if 'probe' in row:
@@ -255,24 +255,31 @@ def _fabrication_summary(value):
         if row.get('drills'):
             drills = row['drills']
         item['issue_count'] = len(row.get('issues',[]))
-        if row.get('issues'):
-            issues.append(row['issues'][0])
+        if first_issue is None and row.get('issues'):
+            first_issue = str(row['issues'][0])[:135]
         summary['details'].append(item)
-    if issues:
-        summary['first_issue'] = str(issues[0])[:135]
+    if first_issue is not None:
+        summary['first_issue'] = first_issue
     if drills:
-        summary.update(drill_files=len(drills),drills=[])
-        for d in drills:
-            summary['drills'].append({k:d[k] for k in ('file','holes','slots','via') if k in d})
-            if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
-                summary['drills'].pop()
-                break
+        summary['drill_files'] = len(drills)
+        _heads(summary,'drills',drills,('file','holes','slots','via'))
     for row,item in zip(value['details'],summary['details']):
         if 'name' in row:
             item['name'] = row['name']
-            if len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
+            if json_size(summary)>_RECEIPT_LIMIT:
                 del item['name']
     return summary
+
+
+def _fit_text(summary, key, text, fraction):
+    # The serialized header is invariant. Preserve each adapter's original truncation steps.
+    room = _RECEIPT_LIMIT - json_size(dict(summary, **{key:''})) + 2
+    keep, total = fraction
+    while json_size(text)>room:
+        if not text:
+            return None
+        text = text[:len(text)*keep//total]
+    return dict(summary, **{key:text})
 
 
 def _compact(value, name=None):
@@ -288,14 +295,14 @@ def _compact(value, name=None):
         return value
     if name=='verify_fabrication' and isinstance(value,dict) and isinstance(value.get('details'),list):
         short = _fabrication_summary(value)
-        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+        if json_size(short)<=_RECEIPT_LIMIT:
             return short
     if (name=='draw_native' and isinstance(value,dict) and value.get('status')=='BLOCKED'
             and any(isinstance(value.get(k),dict) for k in ('device_check','native_timeout'))):
         short = {k:value[k] for k in ('scope','status','level','next','authorized','release','hardware',
                                       'reason','device_check','native_timeout','previous','error') if k in value}
         short['truncated'] = True
-        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+        if json_size(short)<=_RECEIPT_LIMIT:
             return short
     if name=='draw_native' and isinstance(value,dict) and value.get('level')=='L3':
         # Keep the verifiable identity even if the part-rule findings exceed the chat allowance.
@@ -306,7 +313,7 @@ def _compact(value, name=None):
             short['pending_count'] = len(value['pending'])
             short['pending'] = [s[:100] for s in value['pending'][:3] if isinstance(s,str)]
         short['truncated'] = True
-        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+        if json_size(short)<=_RECEIPT_LIMIT:
             return short
     if name=='prepare_design' and isinstance(value,dict) and 'error' not in value:
         # A long choices table must not hide the versioned drawing command.
@@ -315,7 +322,7 @@ def _compact(value, name=None):
         if isinstance(value.get('pages'),list):
             short['page_count'] = len(value['pages'])
         short.update(truncated=True,details='按 file 读取完整设计，绘图只采用 actions 中的参数')
-        if len(json.dumps(short,ensure_ascii=False))<=_RECEIPT_LIMIT:
+        if json_size(short)<=_RECEIPT_LIMIT:
             return short
     if name is None and isinstance(value,dict):
         if 'changes' in value and 'records' in value:
@@ -327,10 +334,9 @@ def _compact(value, name=None):
         # collapse the whole handoff into an opaque JSON prefix.
         handoff = dict(value,truncated=True)
         answer = handoff.pop('answer','')
-        while answer and len(json.dumps(dict(handoff,answer=answer),ensure_ascii=False))>_RECEIPT_LIMIT:
-            answer = answer[:len(answer)*3//4]
-        if len(json.dumps(dict(handoff,answer=answer),ensure_ascii=False))<=_RECEIPT_LIMIT:
-            return dict(handoff,answer=answer)
+        short = _fit_text(handoff,'answer',answer,(3,4))
+        if short is not None:
+            return short
     if (name=='shared_status' and isinstance(value,dict) and isinstance(value.get('changes'),list)
             and isinstance(value.get('records',[]),list)):
         return _shared_summary(value)
@@ -340,20 +346,17 @@ def _compact(value, name=None):
     if name=='lookup_record' and isinstance(value,dict) and 'error' not in value:
         # lookup_record may put a long value/evidence before its version fields.
         summary.update({k:value[k] for k in ('key','version','current_version','historical','owner')
-                        if k in value and len(json.dumps(value[k],ensure_ascii=False))<=105})
+                        if k in value and json_size(value[k])<=105})
     for key in ('query_id','evidence_id','status','authorized','snapshot','revision','sha256','scope','request','plan_id','id','state','next_offset','batch','partial','timed_out','reason','level','file','untrusted','next_check','production','release','next'):
-        if not isinstance(value,dict) or key not in value or len(json.dumps(value[key],ensure_ascii=False))>105:
+        if not isinstance(value,dict) or key not in value or json_size(value[key])>105:
             continue
-        if len(json.dumps({**summary,key:value[key]},ensure_ascii=False))<=1700:
+        if json_size({**summary,key:value[key]})<=1700:
             summary[key] = value[key]
     if isinstance(value,dict):
         counts = {k:len(value[k]) for k in ('failures','issues','missing','changed','blockers','candidates','results') if isinstance(value.get(k),list)}
         if counts:
             summary['counts'] = counts
-    summary['excerpt'] = raw[:1850]
-    while len(json.dumps(summary,ensure_ascii=False))>_RECEIPT_LIMIT:
-        summary['excerpt'] = summary['excerpt'][:len(summary['excerpt'])*9//10]
-    return summary
+    return _fit_text(summary,'excerpt',raw[:1850],(9,10))
 
 
 def _identifier(value):
@@ -414,7 +417,12 @@ def _brief(step):
     value = model_result(step)
     if _has_followups(value,step['tool']):
         return _followup_summary(value,_BRIEF_LIMIT)
-    if isinstance(value,dict) and value.get('query_id') and len(json.dumps(value,ensure_ascii=False))>_BRIEF_LIMIT:
+    indexed = isinstance(value,dict) and (value.get('query_id') or value.get('evidence_id'))
+    reading = step['tool'] in ('read_input','board_query') and step.get('status')=='completed'
+    if not indexed and not reading:
+        return value
+    size = json_size(value)
+    if indexed and value.get('query_id') and size>_BRIEF_LIMIT:
         if step['tool']=='find_devices' and 'results' in value:
             from .part_queries import preview
             return preview(value,value['query_id'],_BRIEF_LIMIT)
@@ -422,12 +430,11 @@ def _brief(step):
                     'snapshot','revision','sha256','next_offset','authorized','unique','timed_out','external_status',
                     'external_attempted','external_source','attempts','skipped','counts','release','production',
                     'unresolved','detail_limited') if k in value})
-    if isinstance(value,dict) and value.get('evidence_id') and len(json.dumps(value,ensure_ascii=False))>_BRIEF_LIMIT:
+    if indexed and size>_BRIEF_LIMIT:
         keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',
                 'batch','next_check','trial_review','production','sample','counts','release','reason','untrusted')
         return dict(abridged=True,**{k:value[k] for k in keys if k in value})
-    if (step['tool'] not in ('read_input','board_query') or step['status']!='completed'
-            or 'fragment' in value or len(json.dumps(value,ensure_ascii=False))<800):
+    if not reading or 'fragment' in value or size<800:
         return value
     summary = {k:value[k] for k in ('file','sha256','start_byte','end_byte','total_bytes','page','totals','next') if k in value}
     summary['abridged'] = True
@@ -445,9 +452,7 @@ def _brief(step):
         if row.get('warnings'):
             board['warnings'] = row['warnings']
         summary['boards'] = [board]
-    if len(json.dumps(summary,ensure_ascii=False))>=len(json.dumps(value,ensure_ascii=False)):
-        return value
-    return summary
+    return summary if json_size(summary)<size else value
 
 
 def _intact_reads(steps, budget=12000):
@@ -480,7 +485,7 @@ def _intact_reads(steps, budget=12000):
         while pos in pages:
             pos,i = pages[pos]
             ids.append(i)
-            cost += len(json.dumps(steps[i]['result'],ensure_ascii=False))
+            cost += json_size(steps[i]['result'])
         if pos==total and cost<=budget:
             keep.update(ids)
             budget -= cost

@@ -7,6 +7,7 @@ from shapely.errors import GEOSException
 from shapely.ops import nearest_points, unary_union
 
 from reda import hardware_ir
+from reda.core.contracts import check_status
 from reda.core import security
 from reda.hardware_ir.document import number, require
 from . import dfm
@@ -656,7 +657,7 @@ class Review:
                 self.note('step_budget', scope, '几何复核预算不足，未完成的检查仍待验', missing=True)
                 break
         data = self.d
-        return dict(status='FAIL' if self.fail else 'UNVERIFIED' if self.missing else 'PASS',
+        return dict(status=check_status(self.fail, self.missing),
                     authorized=False, units='mil', findings=self.findings, unknown=self.unknown,
                     counts=dict(fail=self.fail, unknown=self.missing, pads=len(self.pad_ids),
                                 holes=len(self.holes), nodes=len(self.items), planes=len(self.planes)),

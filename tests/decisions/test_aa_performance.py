@@ -58,6 +58,21 @@ class PreviewReuse(unittest.TestCase):
 
         self.assertEqual(sum(occurrences(c.args[0]) for c in digest.call_args_list), 1)
 
+    def test_one_fixture_check_per_populated_net(self):
+        data = production.example()
+        point = data['test_points'][0]
+        data['test_points'] = [dict(point, ref=f'TP{i}') for i in range(64, 0, -1)]
+        for fixture in (data['probe'], None):
+            data['probe'] = fixture
+            with patch.object(production, '_probe_model', wraps=production._probe_model) as probe:
+                rows = production.evaluate(data)
+            probe.assert_called_once_with(fixture)
+            nets = {r['subjects'][0]: r for r in rows if r['id'].startswith('production.probe.')}
+            self.assertEqual(nets['BOOT']['status'], 'refuted')
+            self.assertEqual(nets['GND']['subjects'], ['GND', 'TP1'])
+            self.assertEqual(nets['GND']['status'], 'refuted' if fixture else 'unknown')
+            self.assertEqual(rows, relations.incremental('production', data, self.id())[0])
+
     def test_probe_removal_cannot_reuse_previous_contacts(self):
         data = production.example()
         relations.incremental('production', data, self.id())

@@ -1,12 +1,11 @@
 """python -B -m reda.skills --help"""
 import argparse
-import json
 from pathlib import Path
 import sqlite3
 import sys
 
 from reda.core import security
-from reda.core.jsonio import load_json
+from reda.core.jsonio import load_json, pretty_json
 from reda.ops.edit_journal import PendingEdit
 from . import catalog, gate, run
 
@@ -38,7 +37,7 @@ def main(argv=None):
         result,code = dict(status='reconcile_pending',operation_id=exc.operation_id,message=str(exc),authorized=False),1
     except (ValueError,OSError,KeyError,TypeError,AttributeError,IndexError,RecursionError,sqlite3.Error) as exc:
         result,code = dict(status='blocked',message=str(exc),authorized=False),2
-    sys.stdout.buffer.write((json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2)+'\n').encode())
+    sys.stdout.buffer.write(pretty_json(result).encode())
     return code
 
 

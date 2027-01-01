@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from reda.pipeline import shared
 from .action_claims import history_text
+from .turn_history import transcript
 
 
 def install(db):
@@ -111,19 +112,7 @@ def operation(db, project, stage, action, args):
         number=args.get('number')
         if type(number) is not int or not 1<=number<seg['number']:raise ValueError('未知归档段')
         boundaries=db.execute('SELECT start_id FROM segments WHERE stage=? AND number IN (?,?) ORDER BY number',(stage,number,number+1)).fetchall()
-        rows=db.execute('''SELECT t.*,s.data AS steps_json,u.data AS usage_json,o.data AS outcome_json FROM turns t
-                         LEFT JOIN turn_tools s ON t.id=s.turn_id LEFT JOIN turn_usage u ON t.id=u.turn_id
-                         LEFT JOIN turn_outcomes o ON t.id=o.turn_id
-                         WHERE t.stage=? AND t.id>? AND t.id<=? ORDER BY t.id''',
-                        (stage,boundaries[0][0],boundaries[1][0]))
-        turns = [dict(r) for r in rows]
-        for turn in turns:
-            data = turn.pop('steps_json')
-            if data: turn['steps'] = json.loads(data)
-            usage = turn.pop('usage_json')
-            if usage: turn['usage'] = json.loads(usage)
-            outcome = turn.pop('outcome_json')
-            if outcome: turn['outcome'] = json.loads(outcome)
+        turns = transcript(db,stage,boundaries[0][0],boundaries[1][0])
         archived = db.execute('SELECT * FROM segments WHERE stage=? AND number=?',(stage,number)).fetchone()
         return dict(number=number,turns=turns,segment=dict(archived),receipts=receipts(db,stage,number))
     rows=[dict(r) for r in db.execute('SELECT * FROM turns WHERE stage=? AND id>? ORDER BY id',(stage,seg['start_id']))]

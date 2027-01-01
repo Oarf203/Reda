@@ -1,10 +1,11 @@
 """Simulation runs, result files, version binding and stale checks."""
-import hashlib
 import json
 import time
 from pathlib import Path
 
-from reda.core.jsonio import load_json, store
+from reda.core.digest import file_sha, sha as _sha
+from reda.core.jsonio import json_snapshot, load_json, store
+from reda.core.arguments import InvalidArguments, reject_if, require, invalid_if
 from reda.core import security
 from reda.integrations.ngspice import SimulationError
 from reda.pipeline import catalog
@@ -13,15 +14,21 @@ from . import analyses, circuit, runner, whitelist
 MAX_RESULT_FILES = 64
 
 
-def _sha(data):
-    return hashlib.sha256(data).hexdigest()
+def dispatch(project, stage, action, params):
+    """Only the four run operations are shared. The caller owns the permission check."""
+    if action in ('sim_plan', 'sim_run'):
+        handler = plan if action == 'sim_plan' else execute
+        return handler(project, stage, params)
+    run_id = params.get('run_id')
+    if action == 'sim_status':
+        return check(project, stage, run_id) if run_id else list_runs(project, stage)
+    invalid_if(action != 'sim_read', '未注册的仿真操作')
+    invalid_if(not run_id, '缺少仿真记录编号')
+    return read(project, stage, run_id, params.get('file', 'result.json'))
 
 
 def _stage(project, stage):
-    if stage == 'project':
-        return 'project'
-    if stage not in catalog.ids(project):
-        raise ValueError('工序不存在')
+    reject_if(stage != 'project' and stage not in catalog.ids(project), '工序不存在')
     return stage
 
 
@@ -29,34 +36,26 @@ def _load_request(project, request):
     inputs = {}
     if isinstance(request, str):
         request = dict(file=request)
-    if not isinstance(request, dict):
-        raise ValueError('需要仿真请求对象')
+    require(isinstance(request, dict), '需要仿真请求对象')
     if 'file' in request:
         relative = request['file']
-        if not isinstance(relative, str) or not relative:
-            raise ValueError('需要仿真配置文件路径')
+        require(isinstance(relative, str) and relative, '需要仿真配置文件路径')
         path = security.safe_path(project, relative)
-        if path.suffix.lower() != '.json' or not path.is_file():
-            raise ValueError('仿真配置文件必须是项目内 JSON 文件')
-        data = load_json(path)
-        if not isinstance(data, dict):
-            raise ValueError('仿真配置文件格式无效')
-        merged = dict(data)
-        for key, value in request.items():
-            if key != 'file':
-                merged[key] = value
-        inputs[path.relative_to(project.resolve()).as_posix()] = _sha(path.read_bytes())
-        request = merged
+        reject_if(path.suffix.lower() != '.json' or not path.is_file(), '仿真配置文件必须是项目内 JSON 文件')
+        data, digest = json_snapshot(path)
+        require(isinstance(data, dict), '仿真配置文件格式无效')
+        request = data | {k: v for k, v in request.items() if k != 'file'}
+        inputs[path.relative_to(project.resolve()).as_posix()] = digest
     return request, inputs
 
 
-def _plan(project, stage, request, extra_inputs):
+def _plan(project, request):
+    request, inputs = _load_request(project, request)
     built = circuit.build(project, request)
     body = built['netlist']
     summary = whitelist.validate(body)
     spec = analyses.normalize(request.get('analysis') or {'kind': 'op'})
     deck = analyses.apply(body, spec)
-    inputs = dict(extra_inputs)
     inputs.update(built['inputs'])
     return dict(request=request, body=body, deck=deck, analysis=spec, models=built['models'],
                 model_texts=built.get('model_texts', {}), inputs=inputs, summary=summary)
@@ -65,8 +64,7 @@ def _plan(project, stage, request, extra_inputs):
 def plan(project, stage, request):
     project = Path(project).resolve()
     scope = _stage(project, stage)
-    request, extra = _load_request(project, request)
-    data = _plan(project, scope, request, extra)
+    data = _plan(project, request)
     return dict(status='PLANNED', stage=scope, analysis=data['analysis'],
                 netlist_sha256=_sha(data['deck'].encode('utf-8')),
                 models=data['models'], inputs=data['inputs'], summary=data['summary'],
@@ -76,8 +74,7 @@ def plan(project, stage, request):
 def execute(project, stage, request, *, ngspice=None, timeout=None):
     project = Path(project).resolve()
     scope = _stage(project, stage)
-    request, extra = _load_request(project, request)
-    data = _plan(project, scope, request, extra)
+    data = _plan(project, request)
     spec = data['analysis']
     limit = timeout if timeout is not None else spec.get('timeout', 120)
     deck_sha = _sha(data['deck'].encode('utf-8'))
@@ -90,13 +87,13 @@ def execute(project, stage, request, *, ngspice=None, timeout=None):
         folder = base/f'{run_id}-{suffix}'
     folder.mkdir(parents=True)
     (folder/'models').mkdir()
-    store(folder/'request.json', request)
+    store(folder/'request.json', data['request'])
     (folder/'netlist.cir').write_text(data['deck'], encoding='utf-8', newline='\n')
     for name, text in data['model_texts'].items():
         (folder/'models'/(name + '.lib')).write_text(text, encoding='utf-8', newline='\n')
     engine = runner.version(ngspice)
     try:
-        run = runner.run_in_dir(ngspice or _default_exe(), folder, deck='netlist.cir', timeout=limit)
+        run = runner.run_in_dir(ngspice or None, folder, deck='netlist.cir', timeout=limit)
     except SimulationError as exc:
         run = dict(status='UNVERIFIED', reason=str(exc), log='', returncode=None, elapsed_ms=0,
                    output_files=[], warnings=[])
@@ -126,10 +123,6 @@ def execute(project, stage, request, *, ngspice=None, timeout=None):
     return result
 
 
-def _default_exe():
-    return None
-
-
 def _read_result(folder):
     path = folder/'result.json'
     if not path.is_file():
@@ -141,26 +134,28 @@ def _read_result(folder):
     return data if isinstance(data, dict) else None
 
 
+def _run_folder(project, stage, run_id):
+    scope = _stage(project, stage)
+    reject_if(not isinstance(run_id, str) or '/' in run_id or '\\' in run_id or '..' in run_id, '仿真记录编号无效')
+    return project/'simulation'/scope/run_id
+
+
 def check(project, stage, run_id):
     project = Path(project).resolve()
-    scope = _stage(project, stage)
-    if not isinstance(run_id, str) or '/' in run_id or '\\' in run_id or '..' in run_id:
-        raise ValueError('仿真记录编号无效')
-    folder = project/'simulation'/scope/run_id
+    folder = _run_folder(project, stage, run_id)
     result = _read_result(folder)
-    if result is None:
-        raise ValueError('未找到仿真记录')
+    reject_if(result is None, '未找到仿真记录')
     stale = []
     for relative, digest in (result.get('inputs') or {}).items():
         try:
             path = security.safe_path(project, relative)
-            current = _sha(path.read_bytes())
+            current = file_sha(path)
         except (OSError, ValueError):
             current = None
         if current != digest:
             stale.append(relative)
     deck_path = folder/'netlist.cir'
-    if not deck_path.is_file() or _sha(deck_path.read_bytes()) != result.get('netlist_sha256'):
+    if not deck_path.is_file() or file_sha(deck_path) != result.get('netlist_sha256'):
         stale.append('netlist.cir')
     return dict(result, stale=bool(stale), stale_files=stale)
 
@@ -194,20 +189,15 @@ def list_runs(project, stage='project'):
 
 def read(project, stage, run_id, file='result.json'):
     project = Path(project).resolve()
-    scope = _stage(project, stage)
-    if not isinstance(run_id, str) or '/' in run_id or '\\' in run_id or '..' in run_id:
-        raise ValueError('仿真记录编号无效')
-    folder = project/'simulation'/scope/run_id
-    if not folder.is_dir():
-        raise ValueError('未找到仿真记录')
+    folder = _run_folder(project, stage, run_id)
+    require(folder.is_dir(), '未找到仿真记录')
     if file not in ('result.json', 'request.json', 'netlist.cir', 'run.log', 'wave.txt', 'models'):
         raise ValueError('仅可读取仿真结果、请求、网表、日志和波形')
     if file == 'models':
         model_dir = folder/'models'
         return dict(files=sorted(p.name for p in model_dir.iterdir()) if model_dir.is_dir() else [])
     path = folder/file
-    if not path.is_file():
-        raise ValueError('仿真文件不存在')
+    require(path.is_file(), '仿真文件不存在')
     data = path.read_bytes()
     limit = 200_000 if file in ('result.json', 'request.json', 'netlist.cir') else 32_000
     text = data[:limit].decode('utf-8', 'replace')
@@ -216,9 +206,8 @@ def read(project, stage, run_id, file='result.json'):
             value = json.loads(text)
         except ValueError:
             value = text
-        return dict(file=file, result=value, checked=check(project, scope, run_id))
+        return dict(file=file, result=value, checked=check(project, stage, run_id))
     return dict(file=file, text=text, truncated=len(data) > limit, bytes=len(data))
 
 
-def evidence(project, stage, run_id):
-    return check(project, stage, run_id)
+evidence = check

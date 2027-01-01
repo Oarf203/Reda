@@ -3,6 +3,8 @@ import math
 from decimal import Decimal
 from math import sin, cos, pi, sqrt
 
+from reda.core.contracts import check_status, reasons_for
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from .loss import number
 
@@ -17,25 +19,20 @@ def parameters(s):
     for key in ('ticks','cycles'):
         if type(s.get(key))!=int:
             raise ValueError(key+' 必须为整数')
-    if not 32<=s['ticks']<=65534 or not 4<=s['cycles']<=100:
-        raise ValueError('定时器周期或仿真周期超限')
+    require(32<=s['ticks']<=65534 and 4<=s['cycles']<=100, '定时器周期或仿真周期超限')
     n = s['switch_hz']/s['output_hz']
-    if n!=int(n) or not 32<=n<=4096:
-        raise ValueError('载波与基波之比须为 32 至 4096 的整数')
+    reject_if(n!=int(n) or not 32<=n<=4096, '载波与基波之比须为 32 至 4096 的整数')
     for key,maximum in [('bus_v',1e4),('loads',1)]:
         data = s.get(key)
         if not isinstance(data,list) or not 1<=len(data)<=8 or any(
                 type(v) not in (int,float) or not 0<v<=maximum for v in data) or sorted(set(data))!=data:
             raise ValueError(key+' 必须为升序的正数测试点')
-    if len(s['loads'])<2 or s['loads'][-1]!=1:
-        raise ValueError('需包含额定及较轻负载')
+    reject_if(len(s['loads'])<2 or s['loads'][-1]!=1, '需包含额定及较轻负载')
     if (len(s['loads'])*len(s['bus_v'])+(8 if 'lc_tolerance_pct' in s else 0))*n*s['cycles']>400000:
         raise ValueError('仿真总载波周期超过 400000')
     dead = math.ceil(Decimal(str(s['dead_ns']))*Decimal(str(s['switch_hz']))*s['ticks']/10**9)
-    if dead*2+2>=(1-s['limit'])*s['ticks']/2:
-        raise ValueError('调制度上限未给死区和最小脉宽留足余量')
-    if s['limit']*min(s['bus_v'])<sqrt(2)*s['output_v']:
-        raise ValueError('最低母线电压与调制度无法提供目标峰值，需复核前级')
+    reject_if(dead*2+2>=(1-s['limit'])*s['ticks']/2, '调制度上限未给死区和最小脉宽留足余量')
+    reject_if(s['limit']*min(s['bus_v'])<sqrt(2)*s['output_v'], '最低母线电压与调制度无法提供目标峰值，需复核前级')
     return int(n),dead
 
 
@@ -46,8 +43,7 @@ def intervals(ticks,dead,ref):
     for width in (a,ticks-a):
         left = (ticks-width)//2
         right = left+width
-        if not (0<left<left+dead<right<right+dead<ticks):
-            raise ValueError('栅极脉冲不足或跨越载波边界')
+        require(0<left<left+dead<right<right+dead<ticks, '栅极脉冲不足或跨越载波边界')
         edges.append((left+dead,right,right+dead,left))
     return edges
 
@@ -55,16 +51,14 @@ def intervals(ticks,dead,ref):
 def segments(edges,ticks,adc=None):
     times = {0,ticks,*(t for group in edges for t in group)}
     if adc is not None:
-        if type(adc)!=int or not 0<adc<ticks:
-            raise ValueError('ADC 触发点超出载波周期')
+        reject_if(type(adc)!=int or not 0<adc<ticks, 'ADC 触发点超出载波周期')
         times.add(adc)
     times = sorted(times)
     for start,end in zip(times,times[1:]):
         states = []
         for on,off,lon,loff in edges:
             high,low = on<=start<off, start>=lon or start<loff
-            if high and low:
-                raise ValueError('同臂互锁失败')
+            reject_if(high and low, '同臂互锁失败')
             states.append(1 if high else -1 if low else 0)
         yield start,end,states
 
@@ -95,13 +89,11 @@ def tuning(s):
                      poles=[p,q],scope='最大母线下单周期静态增益近似，需阶跃复核')
     # Simplified one-cycle plant, next RMS = G*m. Jury test of the incremental PI.
     stable = gain*(2*s['kp']+s['ki']/s['output_hz'])<2
-    failures = []
-    if not stable:
-        failures.append('周期增量 PI 简化模型不满足离散稳定判据')
-    if not s['output_hz']<resonance<fs/2:
-        failures.append('LC 谐振频率未处于基波和半载波频率之间')
-    if resonance>fs/3:
-        failures.append('滤波器谐振过高，当前积分步长不适用')
+    failures = reasons_for(
+        (not stable, '周期增量 PI 简化模型不满足离散稳定判据'),
+        (not s['output_hz']<resonance<fs/2, 'LC 谐振频率未处于基波和半载波频率之间'),
+        (resonance>fs/3, '滤波器谐振过高，当前积分步长不适用'),
+    )
     peak = intervals(s['ticks'],dead,s['limit'])
     return dict(status='FAIL' if failures else 'PASS',failures=failures,carrier_count=n,dead_ticks=dead,
                 actual_dead_ns=dead*1e9/(s['ticks']*fs),peak_edges=peak,lc_hz=resonance,
@@ -130,8 +122,7 @@ def spectrum(samples,harmonics=15):
         x = sum(v*cos(w*j) for j,v in enumerate(samples))
         y = sum(v*sin(w*j) for j,v in enumerate(samples))
         amps.append(math.hypot(x,y)*sqrt(2)/n)
-    if not math.isfinite(rms) or amps[0]<1e-10:
-        raise ValueError('仿真无有效基波')
+    reject_if(not math.isfinite(rms) or amps[0]<1e-10, '仿真无有效基波')
     return dict(rms_v=rms,fundamental_v=amps[0],thd_2_15_pct=100*math.hypot(*amps[1:])/amps[0])
 
 
@@ -232,5 +223,5 @@ def sweep(s):
                 else:
                     corner.update(status='PASS')
     return dict(points=points,summary=summary,lc_corners=corners,failures=failures,unknown=unknown,
-                status='FAIL' if failures else 'UNVERIFIED' if unknown else 'PASS',
+                status=check_status(failures, unknown),
                 scope='理想开关、串联等效电阻、LC 与阻性负载，分段积分有效值，载波均值低次频谱，调整率分母为额定有效值')

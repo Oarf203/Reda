@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unicodedata
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import mapping, load_json
 
 
@@ -111,8 +112,7 @@ def _ocr(page, engine):
         return ''
     tool = shutil.which('tesseract')
     if engine=='tesseract' or (engine=='auto' and tool):
-        if not tool:
-            raise ValueError('未找到 Tesseract')
+        require(tool, '未找到 Tesseract')
         args = [tool,'stdin','stdout','--psm','6']
     elif shutil.which('powershell.exe'):
         args = ['powershell.exe','-NoProfile','-NonInteractive','-File',
@@ -182,11 +182,9 @@ def extract(path, engine='auto', pages=None):
     except ImportError as exc:
         raise ValueError('请安装 requirements-datasheet.txt 中的依赖') from exc
     path = Path(path)
-    if path.stat().st_size > 100*1024**2:
-        raise ValueError('PDF 超过 100 MiB，请拆分后检查')
+    reject_if(path.stat().st_size > 100*1024**2, 'PDF 超过 100 MiB，请拆分后检查')
     data = path.read_bytes()
-    if not data.startswith(b'%PDF-'):
-        raise ValueError('文件没有 PDF 标识')
+    require(data.startswith(b'%PDF-'), '文件没有 PDF 标识')
     result = dict(file=path.name,sha256=hashlib.sha256(data).hexdigest(),pages=[],records=[],warnings=[])
     try:
         pdf = pdfplumber.open(io.BytesIO(data))
@@ -197,8 +195,7 @@ def extract(path, engine='auto', pages=None):
             count = len(pdf.pages)
         except Exception as exc:
             raise ValueError('无法读取 PDF 页目录') from exc
-        if not 0<count<=2000 or (pages and any(p<1 or p>count for p in pages)):
-            raise ValueError('PDF 页码无效或超过 2000 页')
+        reject_if(not 0<count<=2000 or (pages and any(p<1 or p>count for p in pages)), 'PDF 页码无效或超过 2000 页')
         result['page_count'] = count
         for page in pdf.pages:
             if pages and page.page_number not in pages:
@@ -222,33 +219,27 @@ def extract(path, engine='auto', pages=None):
 def approve(report, review):
     """Verify the user's explicit selection against a fresh PDF extraction."""
     review = mapping(review,'review')
-    if review.get('sha256') != report['sha256'] or review.get('confirmed') is not True:
-        raise ValueError('缺少人工确认或 PDF 已变更')
+    reject_if(review.get('sha256') != report['sha256'] or review.get('confirmed') is not True, '缺少人工确认或 PDF 已变更')
     model, reviewer = review.get('model'),review.get('reviewer')
-    if not isinstance(model,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9./+_-]{1,79}',model):
-        raise ValueError('请填写完整器件型号')
-    if not isinstance(reviewer,str) or not reviewer.strip():
-        raise ValueError('缺少复核人')
+    require(isinstance(model,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9./+_-]{1,79}',model), '请填写完整器件型号')
+    require(isinstance(reviewer,str) and reviewer.strip(), '缺少复核人')
     by_id = {r['id']:r for r in report['records'] if r['grade']=='B' and r['method']=='pdf'}
     try:
         voltage, pos, neg = (by_id[review[k]] for k in ('range','positive','negative'))
     except (KeyError,TypeError) as exc:
         raise ValueError('请选择有明确表格证据的电压行及供电脚') from exc
     v = voltage.get('values',{})
-    if (voltage['kind']!='recommended' or v.get('unit')!='V' or 'min' not in v or 'max' not in v
-            or not 0<v['min']<v['max'] or not SIGNAL.search(voltage.get('name',''))
-            or re.search(r'input (?:high|low)|output voltage|ripple|threshold|logic level|纹波|阈值',
-                         voltage['name'],re.I)):
-        raise ValueError('仅允许推荐工作条件中的明确供电范围')
-    if (pos['kind']!='pin' or neg['kind']!='pin' or pos['pin']==neg['pin']
-            or pos['id'].split('r')[0]!=neg['id'].split('r')[0]
-            or pos['name'].upper() not in ('VDD','VCC','V+','VIN','VS+','AVDD','VBAT')
-            or neg['name'].upper() not in ('GND','VSS','V-','VS-','AGND','PGND')):
-        raise ValueError('供电脚极性或封装表不一致')
+    reject_if(voltage['kind']!='recommended' or v.get('unit')!='V' or 'min' not in v or 'max' not in v
+              or not 0<v['min']<v['max'] or not SIGNAL.search(voltage.get('name',''))
+              or re.search(r'input (?:high|low)|output voltage|ripple|threshold|logic level|纹波|阈值',
+                           voltage['name'],re.I), '仅允许推荐工作条件中的明确供电范围')
+    reject_if(pos['kind']!='pin' or neg['kind']!='pin' or pos['pin']==neg['pin']
+              or pos['id'].split('r')[0]!=neg['id'].split('r')[0]
+              or pos['name'].upper() not in ('VDD','VCC','V+','VIN','VS+','AVDD','VBAT')
+              or neg['name'].upper() not in ('GND','VSS','V-','VS-','AGND','PGND'), '供电脚极性或封装表不一致')
     for field in (voltage['name'],pos['title']):
         variants = re.findall(r'\b[A-Z]{2,}\d{3,}[A-Z0-9]*\b', field.upper())
-        if variants and not any(model.upper().startswith(key) for key in variants):
-            raise ValueError('选取的表格与复核料号不匹配')
+        reject_if(variants and not any(model.upper().startswith(key) for key in variants), '选取的表格与复核料号不匹配')
     ids = ','.join(r['id'] for r in (voltage,pos,neg))
     source = f"{report['file']} {report['sha256']} {ids} 复核 {reviewer}"
     return {model.upper():dict(positive=pos['pin'],negative=neg['pin'],supply_v=[v['min'],v['max']],source=source)}
@@ -256,13 +247,10 @@ def approve(report, review):
 
 def manual_file(folder, review):
     filename = mapping(review,'manual').get('file')
-    if not isinstance(filename,str) or not re.fullmatch(r'[^/\\:\x00]+\.pdf',filename,re.I):
-        raise ValueError('手册必须是同目录 PDF 文件名')
+    require(isinstance(filename,str) and re.fullmatch(r'[^/\\:\x00]+\.pdf',filename,re.I), '手册必须是同目录 PDF 文件名')
     path = folder/filename
-    if path.resolve()!=path.absolute() or not path.is_file():
-        raise ValueError('手册不存在或路径含链接')
-    if path.stat().st_size>100*1024**2:
-        raise ValueError('PDF 超过 100 MiB，请拆分后检查')
+    reject_if(path.resolve()!=path.absolute() or not path.is_file(), '手册不存在或路径含链接')
+    reject_if(path.stat().st_size>100*1024**2, 'PDF 超过 100 MiB，请拆分后检查')
     return path
 
 
@@ -270,14 +258,12 @@ def resolve_profile(profile, folder, register=None):
     """Resolve only explicit sibling manuals. The project index pins their hashes."""
     profile = dict(mapping(profile,'profile'))
     manuals = profile.pop('manuals',[])
-    if not isinstance(manuals,list) or len(manuals)>64:
-        raise ValueError('manuals 必须为不超过 64 条的列表')
+    reject_if(not isinstance(manuals,list) or len(manuals)>64, 'manuals 必须为不超过 64 条的列表')
     if not manuals:
         return profile
     from reda.checks.electrical import _builtin
     specs = profile.setdefault('datasheets',{})
-    if not isinstance(specs,dict):
-        raise ValueError('datasheets 必须为对象')
+    require(isinstance(specs,dict), 'datasheets 必须为对象')
     specs = profile['datasheets'] = dict(specs)
     for review in manuals:
         path = manual_file(folder, review)

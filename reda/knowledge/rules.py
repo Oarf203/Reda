@@ -1,6 +1,7 @@
 """Review topics are not 66 unconditional DRC checks. Numbers follow the source checklist."""
 from math import isfinite
 
+from reda.core.arguments import reject_if, require
 from reda.caba.boundaries import propagate
 
 # A topic is a review instruction, never a design threshold. Hard limits need a
@@ -84,31 +85,26 @@ def text(value, limit=160):
 
 
 def topic(number):
-    if type(number) is not int or number not in TOPICS:
-        raise ValueError('规则编号应为 1–66')
+    reject_if(type(number) is not int or number not in TOPICS, '规则编号应为 1–66')
     return TOPICS[number]
 
 
 def number(value):
-    if type(value) not in (int, float) or not isfinite(value) or abs(value)>1e15:
-        raise ValueError('需要有限工程数值')
+    reject_if(type(value) not in (int, float) or not isfinite(value) or abs(value)>1e15, '需要有限工程数值')
     return value
 
 
 def _pair(pair, *, limits=False):
-    if not isinstance(pair, list) or len(pair)!=2 or pair == [None, None]:
-        raise ValueError('范围需要两个端点')
+    reject_if(not isinstance(pair, list) or len(pair)!=2 or pair == [None, None], '范围需要两个端点')
     for end in pair:
         if not (limits and end is None):
             number(end)
-    if None not in pair and pair[0]>pair[1]:
-        raise ValueError('上下界顺序有误')
+    reject_if(None not in pair and pair[0]>pair[1], '上下界顺序有误')
     return pair
 
 
 def manual(requested):
-    if not isinstance(requested, list) or len(requested)>66:
-        raise ValueError('review 应为要人工复核的规则编号列表')
+    reject_if(not isinstance(requested, list) or len(requested)>66, 'review 应为要人工复核的规则编号列表')
     for key in sorted(set(topic(n)['rule'] for n in requested)):
         spec = topic(key)
         soft = spec['level'] in ('objective','experience')
@@ -125,31 +121,25 @@ def compare(checks, facts, snapshot):
         raise ValueError('checks 和 facts 各限 64 项')
     for key, value in facts.items():
         text(key)
-        if value is not None and type(value) is not bool:
-            raise ValueError('条件仅接受 true、false 或 null')
+        reject_if(value is not None and type(value) is not bool, '条件仅接受 true、false 或 null')
     rows, skipped, seen = [], [], set()
     for check in checks:
-        if not isinstance(check,dict) or check.keys()-{
-                'id','subject','rule','when','unit','allowed','source','measurement','kind'}:
-            raise ValueError('项目判据字段不正确')
+        reject_if(not isinstance(check,dict) or check.keys()-{
+                  'id','subject','rule','when','unit','allowed','source','measurement','kind'}, '项目判据字段不正确')
         ref = text(check['id'],64)
-        if ref in seen:
-            raise ValueError('项目判据编号重复')
+        reject_if(ref in seen, '项目判据编号重复')
         seen.add(ref)
         spec = topic(check['rule'])
         subject = text(check['subject'])
         unit = text(check['unit'],24)
         allowed = _pair(check['allowed'], limits=True)
         kind = check.get('kind','enclosure')
-        if kind not in ('enclosure','operating_range'):
-            raise ValueError('请选择保守包络或必须覆盖的工作范围')
+        require(kind in ('enclosure','operating_range'), '请选择保守包络或必须覆盖的工作范围')
         when = check.get('when',{})
-        if not isinstance(when,dict) or len(when)>16:
-            raise ValueError('适用条件应为布尔值映射')
+        reject_if(not isinstance(when,dict) or len(when)>16, '适用条件应为布尔值映射')
         for key, required in when.items():
             text(key)
-            if type(required) is not bool:
-                raise ValueError('条件目标应为布尔值')
+            require(type(required) is bool, '条件目标应为布尔值')
         if any(facts.get(k) is not None and facts[k]!=v for k,v in when.items()):
             skipped.append(dict(id=ref, rule=spec['rule'], reason='condition_false'))
             continue

@@ -1,6 +1,7 @@
 """Local P4 input checks. No draft, editor, approvals or stage transitions here."""
 import re
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import fingerprint, sha
 from reda.core.jsonio import mapping, parse_json
@@ -24,16 +25,14 @@ def _intent_file(root):
 
 def _read(root, name, hashes):
     path = checked(root, name)
-    if path.stat().st_nlink != 1 or path.stat().st_size > 2**20:
-        raise ValueError('输入不是独立文件或超过 1 MiB')
+    reject_if(path.stat().st_nlink != 1 or path.stat().st_size > 2**20, '输入不是独立文件或超过 1 MiB')
     raw = path.read_bytes()
     hashes[name] = sha(raw)
     data = mapping(parse_json(raw.decode('utf-8-sig')), name)
     if name == DESIGN:
         return compile_design(data, root)
-    if not all(len(pin.split('.')) == 2 and all(pin.split('.')) and isinstance(net, str)
-               for pin, net in data.items()):
-        raise ValueError('需要逐脚意图，空字符串表示明确 NC')
+    require(all(len(pin.split('.')) == 2 and all(pin.split('.')) and isinstance(net, str)
+            for pin, net in data.items()), '需要逐脚意图，空字符串表示明确 NC')
     return data
 
 
@@ -60,8 +59,7 @@ def assess(root, *, cards=None):
     ir = intent = None
     for name in (DESIGN, intent_file):
         try:
-            if not (root/name).is_file():
-                raise ValueError('文件缺失')
+            require((root/name).is_file(), '文件缺失')
             value = _read(root, name, hashes)
             if name == DESIGN:
                 pages = layout.groups(value)
@@ -91,8 +89,7 @@ def assess(root, *, cards=None):
             need('P4', 'prepare_design', '核对 design.json 的物理引脚、网络及 NC，按核实结果纠错', file=DESIGN)
     previous = ''
     try:
-        if stages.read_stage(root, 'P4',cards=cards)['status'] == 'skipped':
-            raise ValueError('原理图工序已跳过')
+        reject_if(stages.read_stage(root, 'P4',cards=cards)['status'] == 'skipped', '原理图工序已跳过')
         parents = upstream(root,cards=cards)
     except (security.AccessDenied, security.ApprovalRequired):
         raise

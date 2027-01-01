@@ -1,8 +1,8 @@
 import argparse
-import json
 import sqlite3
 import sys
 from zipfile import BadZipFile
+from reda.core.jsonio import pretty_json
 from . import build,check,export
 
 
@@ -28,7 +28,7 @@ def main(argv=None):
         code = int(result['status']=='FAIL')
     except (ValueError,OSError,KeyError,TypeError,IndexError,AttributeError,RecursionError,OverflowError,sqlite3.Error,BadZipFile) as exc:
         result,code = dict(status='BLOCKED',authorized=False,message=str(exc)),2
-    sys.stdout.buffer.write((json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)+'\n').encode())
+    sys.stdout.buffer.write(pretty_json(result).encode())
     return code
 
 

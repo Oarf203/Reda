@@ -1,4 +1,7 @@
 """Local application policy. Approval records live outside imported project data."""
+from functools import partial
+from reda.core.config import config_home
+from reda.core.arguments import reject_if
 from reda.core.contracts.operations import action_for
 from reda.core.digest import policy_digest
 import json
@@ -24,43 +27,39 @@ READ = {'files','view','stage_list','decision_page','deliverables','evidence','a
 WRITE = {'agent':'note','memory':'note','compress':'note','handoff':'note','library_save':'note','stage_dir':'project','add_stage':'project','edit_stage':'project','purge_stage':'archive','sim_plan':'analysis','sim_run':'project','sim_import_model':'project','sim_remove_model':'archive','create':'project','archive_item':'archive','restore_item':'restore','decide_change':'archive','version_mode':'snapshot','version_save':'snapshot','version_restore':'restore','run':'check','retry_job':'dispatch','delegate':'dispatch','delegate_background':'dispatch','publish_record':'project','cite_record':'project','request_change':'note','review_output':'check','resume_change':'check','find_lessons':'share','save_lesson':'share','ask':'analysis'}
 
 
+# Exact local names take precedence over prefix families, notably check_handoff.
+_LOCAL = {
+    'archive': ('resolve_cycle',),
+    'dispatch': ('send_message', 'followup_task'),
+    'check': ('review_submit', 'resume_checks'),
+    'read': ('review_preview','check_handoff','module_list','reference_inspect','doctor','timeline',
+             'turn_page','turn_trace','turn_delivery','find_lessons'),
+    'project': ('archify_export','engineering_session','draw_draft','prepare_design','record_intent',
+                'module_register','reference_select'),
+    'copy': ('engineering_apply_candidate','find_devices','engineering_native','schematic_apply',
+             'generate_schematic','draw_native','find_device','synthesis_publish','canvas_connect','reuse_save',
+             'pcb_apply','pcb_export','pcb_drc','pcb_build','reference_fetch','import_board','move_candidate','ack_edit'),
+    'analysis': ('ask_user_question','archify_preview','engineering_search','verify_part_evidence',
+                 'audit_native','canvas_progress','engineering_check','schematic_plan','parts_review',
+                 'synthesis_plan','module_preview','pcb_plan','pcb_compare','pcb_quality','pcb_ibom','pcb_dfm',
+                 'canvas_view','canvas_sync','canvas_locate','canvas_disconnect','canvas_3d','canvas_sessions',
+                 'design_model','reuse_plan','workbench_status','workflow','workflow_plan','workflow_find',
+                 'reference_search','reference_analyze','reference_compare','board_query','project_index',
+                 'evaluate','model_probe'),
+}
+_LOCAL_ACTIONS = {name:action for action,names in _LOCAL.items() for name in names}
+
+
 def classify(name):
-    if name=='resolve_cycle':return 'archive'
-    if name in ('send_message','followup_task'):return 'dispatch'
-    if name=='ask_user_question':return 'analysis'
-    if name in ('review_preview','check_handoff'):return 'read'
-    if name=='review_submit':return 'check'
-    if name=='archify_preview':return 'analysis'
-    if name=='archify_export':return 'project'
-    if name in ('engineering_session','draw_draft'):return 'project'
-    if name in ('engineering_apply_candidate','find_devices'):return 'copy'
-    if name in ('engineering_search','verify_part_evidence'):return 'analysis'
-    action = action_for(name)
+    action = _LOCAL_ACTIONS.get(name) or action_for(name)
     if action is not None:
         return action
-    if name in ('engineering_native','schematic_apply','generate_schematic','draw_native','find_device'):return 'copy'
-    if name in ('prepare_design','record_intent'):return 'project'
-    if name in ('audit_native','canvas_progress'):return 'analysis'
-    if name=='module_register':return 'project'
-    if name=='module_list':return 'read'
-    if name=='synthesis_publish':return 'copy'
-    if name in ('engineering_check','schematic_plan','parts_review','synthesis_plan','module_preview'):return 'analysis'
-    if name in ('canvas_connect','reuse_save','pcb_apply','pcb_export','pcb_drc','pcb_build'):return 'copy'
-    if name in ('pcb_plan','pcb_compare','pcb_quality','pcb_ibom','pcb_dfm'):return 'analysis'
-    if name in ('canvas_view','canvas_sync','canvas_locate','canvas_disconnect','canvas_3d',
-                'canvas_sessions','design_model','reuse_plan','workbench_status'):return 'analysis'
-    if name in ('workflow','workflow_plan','workflow_find'):return 'analysis'
-    if name=='reference_inspect':return 'read'
-    if name in ('reference_search','reference_analyze','reference_compare'):return 'analysis'
-    if name=='reference_fetch':return 'copy'
-    if name=='reference_select':return 'project'
-    if name=='resume_checks':return 'check'
-    if name in ('doctor','timeline','turn_page','turn_trace','turn_delivery'):return 'read'
-    if name in ('board_query','project_index','evaluate','model_probe'):return 'analysis'
-    if name in ('import_board','move_candidate','ack_edit'):return 'copy'
-    if name in READ or name=='find_lessons':return 'read'
-    if name.startswith('verify_'):return 'analysis'
-    if name.startswith('check_'):return 'check'
+    if name in READ:
+        return 'read'
+    if name.startswith('verify_'):
+        return 'analysis'
+    if name.startswith('check_'):
+        return 'check'
     return WRITE.get(name,'unknown')
 
 
@@ -87,7 +86,7 @@ def key(project):
 
 @contextmanager
 def database():
-    root=Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda')
+    root=config_home()
     root.mkdir(parents=True,exist_ok=True)
     with db_session(root/'security.sqlite3',timeout=5) as db:
         db.row_factory=sqlite3.Row
@@ -128,9 +127,11 @@ def retire_project(project):
         db.execute('DELETE FROM policy WHERE project=?', (path,))
 
 
-def control():
-    with database() as db:
+def control(db=None):
+    if db is not None:
         return tuple(db.execute('SELECT epoch,stopped FROM control').fetchone())
+    with database() as db:
+        return control(db)
 
 
 def _current(db, epoch, current, project=None, agent=None):
@@ -158,9 +159,8 @@ def _current(db, epoch, current, project=None, agent=None):
 
 def ensure(epoch):
     with database() as db:
-        current,stopped=db.execute('SELECT epoch,stopped FROM control').fetchone()
-        if stopped or not _current(db,epoch,current):
-            raise ValueError('已停止或权限已变更，请重新发起任务')
+        current,stopped=control(db)
+        reject_if(stopped or not _current(db,epoch,current), '已停止或权限已变更，请重新发起任务')
 
 
 @contextmanager
@@ -181,6 +181,10 @@ def _policies(db,project,agent):
         (project,agent))}
 
 
+def _strictest(effects):
+    return 'deny' if 'deny' in effects else 'ask' if 'ask' in effects else 'allow'
+
+
 def _effect(policies,action,active,resource=''):
     if action not in LEVELS or action in ('unknown','publish'): return 'deny'
     effects=['ask' if action in ('cloud','share') else 'allow']
@@ -197,11 +201,23 @@ def _effect(policies,action,active,resource=''):
         if mode=='plan' and action in ('copy','restore','archive','check','snapshot','share'):return 'deny'
         if mode=='custom':effects.append(rules.get(action,'ask'))
         if mode in ('standard','plan') and action=='project' and active:effects.append('ask')
-    return 'deny' if 'deny' in effects else 'ask' if 'ask' in effects else 'allow'
+    return _strictest(effects)
 
 
 def verdict(db,project,agent,action,resource=''):
     return _effect(_policies(db,project,agent),action,ACTIVE.get() is not None,resource)
+
+
+def _inherited(db, project, agent):
+    """Use one transaction's policies for the actor and every caller in its chain."""
+    active = ACTIVE.get()
+    agents = dict.fromkeys([agent,*active[4],active[1]] if active else [agent])
+    policies = [_policies(db,project,who) for who in agents]
+
+    def check(action,resource=''):
+        effects = {_effect(rules,action,active is not None,resource) for rules in policies}
+        return _strictest(effects)
+    return check
 
 
 def _once_only(action,resource):
@@ -213,16 +229,14 @@ def denied_actions(project,agent,actions,*,include_approval=False):
     if not actions:
         return set()
     active = ACTIVE.get()
-    agents = {agent}
-    if active:
-        agents.update((*active[4],active[1]))
     path = key(project)
     with database() as db:
-        epoch,stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+        epoch,stopped = control(db)
         if stopped or (active and not _current(db,active[2],epoch,path,agent)):
             return set(actions)
         blocked = ('deny','ask') if include_approval else ('deny',)
-        return {action for action in actions if any(verdict(db,path,a,action) in blocked for a in agents)}
+        check = _inherited(db,path,agent)
+        return {action for action in actions if check(action) in blocked}
 
 
 class ApprovalRequired(ValueError):
@@ -235,20 +249,18 @@ class AccessDenied(ValueError):
     pass
 
 
+deny_if = partial(reject_if, error=AccessDenied)
+
+
 def approve_copy_once(project, actor, resource: str, digest: str, epoch: int) -> str:
     """A general policy grant cannot replace review of a specific revision."""
     path = key(project)
     with database() as db:
         now = int(time.time())
-        current, stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
-        if stopped or not _current(db,epoch,current,path,actor):
-            raise AccessDenied('权限已变化或停止')
-        active = ACTIVE.get()
-        agents = {actor}
-        if active:
-            agents.update((*active[4],active[1]))
-        if any(verdict(db,path,who,a)=='deny' for who in agents for a in ('copy','project')):
-            raise AccessDenied('策略禁止写入副本')
+        current, stopped = control(db)
+        deny_if(stopped or not _current(db,epoch,current,path,actor), '权限已变化或停止')
+        check = _inherited(db,path,actor)
+        deny_if(any(check(a)=='deny' for a in ('copy','project')), '策略禁止写入副本')
         epoch = current
         row = db.execute('''SELECT id,state FROM approvals WHERE project=? AND agent=? AND action='copy'
             AND resource=? AND digest=? AND epoch=? AND expires>? AND state IN ('pending','once','rejected')
@@ -304,17 +316,12 @@ def _authorize(project,agent,checks,task='',epoch=None,delegation=None):
     consume=[]
     with database() as db:
         now=int(time.time())
-        current, stopped=db.execute('SELECT epoch,stopped FROM control').fetchone()
+        current, stopped=control(db)
+        check = _inherited(db,project,agent)
+        stopped = stopped or (epoch is not None and not _current(db,epoch,current,project,agent))
         for action,resource,payload in checks:
-            digest=policy_digest(payload)
-            effect=verdict(db,project,agent,action,resource)
-            if (stopped or (epoch is not None and not _current(db,epoch,current,project,agent))) and action!='read':effect='deny'
-            if active:
-                for ancestor in (*active[4],active[1]):
-                    if ancestor==agent:continue
-                    inherited=verdict(db,project,ancestor,action,resource)
-                    if inherited=='deny': effect='deny'
-                    if inherited=='ask' and effect=='allow': effect='ask'
+            digest = policy_digest(payload)
+            effect = 'deny' if stopped and action!='read' else check(action,resource)
             if effect=='ask':
                 row=db.execute('''SELECT id,state FROM approvals WHERE project=? AND action=? AND resource=?
                     AND epoch=? AND expires>? AND ((agent=? AND agent!='*') OR
@@ -351,21 +358,17 @@ def _authorize(project,agent,checks,task='',epoch=None,delegation=None):
 @contextmanager
 def pcb_candidate_guard(project,agent,resource,args,params):
     """A model's PCB candidate requires both the copy and project decisions."""
-    scope='hardware.pcb_apply'
-    checks=[('copy',resource,args),('project',scope,params)]
-    epoch=_authorize(project,agent,checks)
-    outcome='error'
-    try:
-        ensure(epoch)
-        yield epoch
-        outcome='completed'
-    finally:
-        with database() as db:log(db,key(project),agent,'copy',resource,outcome)
+    checks = [('copy',resource,args),('project','hardware.pcb_apply',params)]
+    yield from _audited(project,agent,'copy',resource,_authorize(project,agent,checks))
 
 
 @contextmanager
 def guard(project,agent,action,resource='',payload=None,*,task='',delegation=None):
-    epoch=authorize(project,agent,action,resource,payload,task=task,delegation=delegation)
+    epoch = authorize(project,agent,action,resource,payload,task=task,delegation=delegation)
+    yield from _audited(project,agent,action,resource,epoch)
+
+
+def _audited(project,agent,action,resource,epoch):
     outcome='error'
     try:
         if action!='read':ensure(epoch)
@@ -465,7 +468,7 @@ def manage(project,agent,command,args):
     path=key(project)
     with database() as db:
         now=int(time.time())
-        epoch,stopped=db.execute('SELECT epoch,stopped FROM control').fetchone()
+        epoch,stopped=control(db)
         if command=='security_view':
             def rows(sql,params):return [dict(r) for r in db.execute(sql,params)]
             approvals=rows("""SELECT a.*,l.grant_id AS covered_by FROM approvals a

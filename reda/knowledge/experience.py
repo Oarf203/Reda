@@ -8,6 +8,8 @@ Reviews, measurements and waivers are *declarations*, not verifier receipts.
 from datetime import date
 from fractions import Fraction
 import re
+from reda.core.contracts import reasons_for
+from reda.core.arguments import identifier, reject_if, require
 
 
 # Trigger by block role, not by a diagnosis. These are prompts, not design limits.
@@ -46,15 +48,11 @@ def _fields(obj, required='', optional=''):
 
 
 def _text(value, limit=128):
-    if (type(value) is not str or not 0 < len(value) <= limit
-            or value.strip() != value or not value.isprintable()):
-        raise ValueError('经验记录需要有界、非空且无控制字符的文本')
-    return value
+    return identifier(value, limit, message='经验记录需要有界、非空且无控制字符的文本')
 
 
 def _key(value):
-    if not _KEY.fullmatch(_text(value, 48)):
-        raise ValueError('编号和上下文键须为小写英文标识符')
+    require(_KEY.fullmatch(_text(value, 48)), '编号和上下文键须为小写英文标识符')
     return value
 
 
@@ -64,8 +62,7 @@ def _rows(data, name, cap):
         raise ValueError(f'{name} 须为列表且不超过 {cap} 条')
     result = {}
     for row in rows:
-        if type(row) is not dict:
-            raise ValueError('经验记录须为对象')
+        require(type(row) is dict, '经验记录须为对象')
         key = _key(row.get('id'))
         if key in result:
             raise ValueError(f'{name} 编号重复')
@@ -74,25 +71,21 @@ def _rows(data, name, cap):
 
 
 def _tags(obj):
-    if type(obj) is not dict or len(obj) > 12:
-        raise ValueError('上下文最多 12 个标签')
+    reject_if(type(obj) is not dict or len(obj) > 12, '上下文最多 12 个标签')
     return {_key(k): _text(v, 64) for k, v in obj.items()}
 
 
 def _subjects(items):
-    if type(items) is not list or not 1 <= len(items) <= 12:
-        raise ValueError('范围须含 1～12 个节点')
+    reject_if(type(items) is not list or not 1 <= len(items) <= 12, '范围须含 1～12 个节点')
     nodes = [_text(i, 64) for i in items]
-    if len(set(nodes)) != len(nodes):
-        raise ValueError('节点重复')
+    reject_if(len(set(nodes)) != len(nodes), '节点重复')
     return sorted(nodes)
 
 
 def _date(value):
     value = _text(value, 10)
     result = date.fromisoformat(value)
-    if result.isoformat() != value:
-        raise ValueError('请使用 YYYY-MM-DD 日期')
+    reject_if(result.isoformat() != value, '请使用 YYYY-MM-DD 日期')
     return result
 
 
@@ -103,11 +96,9 @@ def _review(row, today, *, earliest=None):
     review = row['review']
     _fields(review, 'reviewer decision on expires')
     reviewer = _text(review['reviewer'], 64)
-    if review['decision'] not in ('approved', 'rejected'):
-        raise ValueError('未知复核意见')
+    require(review['decision'] in ('approved', 'rejected'), '未知复核意见')
     on, expires = _date(review['on']), _date(review['expires'])
-    if expires < on:
-        raise ValueError('复核到期日不得早于复核日')
+    reject_if(expires < on, '复核到期日不得早于复核日')
     if review['decision'] == 'rejected':
         return '记录为人工驳回'
     if reviewer.casefold() == row.get('requester', '').casefold():
@@ -116,9 +107,7 @@ def _review(row, today, *, earliest=None):
         return '缺复核基准日'
     if on > today or (earliest and on < earliest):
         return '复核时间与记录不符'
-    if today > expires:
-        return '复核已过期'
-    return ''
+    return '复核已过期' if today > expires else ''
 
 
 def _card(key, title, rules, subjects, reason, todo, *, status='unknown',
@@ -133,11 +122,9 @@ def _cases(rows, blocks, context, today, complete=False):
     for key, row in rows.items():
         _fields(row, 'id block kind context snapshot source symptom cause change remaining', 'review')
         role = _text(row['block'])
-        if role not in _MODES or row['kind'] not in ('case', 'counterexample'):
-            raise ValueError('未知案例角色或类型')
+        reject_if(role not in _MODES or row['kind'] not in ('case', 'counterexample'), '未知案例角色或类型')
         tags = _tags(row['context'])
-        if not tags:
-            raise ValueError('案例须限定适用上下文')
+        require(tags, '案例须限定适用上下文')
         for field in ('snapshot', 'source', 'symptom', 'cause', 'change', 'remaining'):
             _text(row[field])
         review = _review(row, today)
@@ -175,8 +162,7 @@ def _reading(row):
     _fields(row, 'snapshot target metric unit condition kind source on value', 'uncertainty')
     for field in ('snapshot', 'target', 'metric', 'unit', 'condition', 'source'):
         _text(row[field])
-    if row['kind'] not in ('measured', 'simulated', 'estimated'):
-        raise ValueError('未知测量来源')
+    require(row['kind'] in ('measured', 'simulated', 'estimated'), '未知测量来源')
     for field in ('value', 'uncertainty'):
         if field in row:
             n = row[field]
@@ -188,32 +174,25 @@ def _reading(row):
 def _feedback(row, cases, matches, blocks, snapshot, today):
     _fields(row, 'id case change rollback direction before after', 'review')
     case = cases.get(_key(row['case']))
-    if case is None or row['direction'] not in ('lower', 'higher'):
-        raise ValueError('改版反馈须指向已知案例并声明目标方向')
+    reject_if(case is None or row['direction'] not in ('lower', 'higher'), '改版反馈须指向已知案例并声明目标方向')
     change, rollback = _text(row['change']), _text(row['rollback'])
     a, b = row['before'], row['after']
     start, end = _reading(a), _reading(b)
     review = _review(row, today, earliest=end)
-    reasons = []
-    if matches[row['case']]:
-        reasons.append(matches[row['case']])
-    if change != case['change']:
-        reasons.append('改动与所引案例不一致')
-    if not snapshot or a['snapshot'] != case['snapshot'] or b['snapshot'] != snapshot or snapshot == a['snapshot']:
-        reasons.append('前后快照未与案例和本版分别绑定')
-    if (a['target'] not in blocks.get(case['block'], [])
-            or any(a[k] != b[k] for k in ('target', 'metric', 'unit', 'condition'))):
-        reasons.append('节点、指标、单位或工况不可比')
-    if not today or start > end or end > today:
-        reasons.append('缺基准日或采样时序不符')
-    if a['source'] == b['source']:
-        reasons.append('前后记录定位重复')
-    if a['kind'] != 'measured' or b['kind'] != 'measured':
-        reasons.append('仿真或估算不能代替实测')
-    if 'uncertainty' not in a or 'uncertainty' not in b:
-        reasons.append('缺测量不确定度')
-    if review:
-        reasons.append(review)
+    match = matches[row['case']]
+    reasons = reasons_for(
+        (match, match),
+        (change != case['change'], '改动与所引案例不一致'),
+        (not snapshot or a['snapshot'] != case['snapshot'] or b['snapshot'] != snapshot
+         or snapshot == a['snapshot'], '前后快照未与案例和本版分别绑定'),
+        (a['target'] not in blocks.get(case['block'], [])
+            or any(a[k] != b[k] for k in ('target', 'metric', 'unit', 'condition')), '节点、指标、单位或工况不可比'),
+        (not today or start > end or end > today, '缺基准日或采样时序不符'),
+        (a['source'] == b['source'], '前后记录定位重复'),
+        (a['kind'] != 'measured' or b['kind'] != 'measured', '仿真或估算不能代替实测'),
+        ('uncertainty' not in a or 'uncertainty' not in b, '缺测量不确定度'),
+        (review, review),
+    )
     status, risk = 'unknown', 'high'
     todo = '核对原始记录，在同工况复测并由人工复核改动和回滚点。'
     if reasons:
@@ -244,10 +223,9 @@ def _feedback(row, cases, matches, blocks, snapshot, today):
 
 def _binding(row):
     rules = row['rules']
-    if (type(rules) is not list or not 1 <= len(rules) <= 12
-            or any(type(r) is not int or not 1 <= r <= 66 for r in rules)
-            or len(set(rules)) != len(rules)):
-        raise ValueError('豁免须限定不重复的规则编号 1～66')
+    reject_if(type(rules) is not list or not 1 <= len(rules) <= 12
+              or any(type(r) is not int or not 1 <= r <= 66 for r in rules)
+              or len(set(rules)) != len(rules), '豁免须限定不重复的规则编号 1～66')
     snapshot, basis, scope = (_text(row[k]) for k in ('snapshot', 'basis', 'scope'))
     subjects = _subjects(row['subjects'])
     if any('*' in item or item in ('?', '全部') for item in (snapshot, basis, scope, *subjects)):
@@ -299,8 +277,7 @@ def evaluate(data, *, complete=False):
     snapshot = _text(data['snapshot']) if 'snapshot' in data else None
     context = _tags(data.get('context', {}))
     raw = data.get('blocks', {})
-    if type(raw) is not dict or len(raw) > len(_MODES) or not raw.keys() <= _MODES.keys():
-        raise ValueError('功能块类型无效')
+    reject_if(type(raw) is not dict or len(raw) > len(_MODES) or not raw.keys() <= _MODES.keys(), '功能块类型无效')
     blocks = {k: _subjects(v) for k, v in raw.items()}
     cards = []
     if not blocks:
@@ -321,8 +298,7 @@ def evaluate(data, *, complete=False):
         after = row['after']
         pair = (row['before']['source'], after['source'], after['target'],
                 after['metric'], after['condition'])
-        if pair in seen:
-            raise ValueError('同一对原始记录的同项读数不可重复计入反馈')
+        reject_if(pair in seen, '同一对原始记录的同项读数不可重复计入反馈')
         seen.add(pair)
     cards.extend(_waivers(_rows(data, 'findings', 32), _rows(data, 'waivers', 8), snapshot, today))
     return cards

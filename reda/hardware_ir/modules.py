@@ -4,6 +4,8 @@ import math
 import re
 from collections import defaultdict
 
+from reda.core.graph import reachable
+from reda.core.arguments import reject_if, require
 from reda.checks.electrical import _interval
 from reda.core.jsonio import _unique_object
 from reda.references.catalog import Index, fingerprint, sha
@@ -25,25 +27,20 @@ def extract(ir, refs, name, ports=None, license='unknown', records=None, rules=N
             if len(local)<len(pins):
                 external.append(net)
     ports = {} if ports is None else ports
-    if not isinstance(ports,dict) or ports.keys()-nets.keys():
-        raise ValueError('端口须对应模块网络')
+    reject_if(not isinstance(ports,dict) or ports.keys()-nets.keys(), '端口须对应模块网络')
     for port in ports.values():
-        if (not isinstance(port,dict) or set(port)!={'direction','type','voltage','ma'} or
-                port['direction'] not in ('in','out') or not isinstance(port['type'],str)
-                or not port['type'].strip() or type(port['ma']) not in (int,float)
-                or not math.isfinite(port['ma']) or port['ma']<0):
-            raise ValueError('端口需提供方向、接口类型、电压范围和非负电流 mA')
+        reject_if(not isinstance(port,dict) or set(port)!={'direction','type','voltage','ma'} or
+                  port['direction'] not in ('in','out') or not isinstance(port['type'],str)
+                  or not port['type'].strip() or type(port['ma']) not in (int,float)
+                  or not math.isfinite(port['ma']) or port['ma']<0, '端口需提供方向、接口类型、电压范围和非负电流 mA')
         _interval(port['voltage'])
-    if (not isinstance(license,str) or (rules is not None and not isinstance(rules,dict))
-            or (records is not None and not isinstance(records,list))):
-        raise ValueError('许可、验证记录或使用条件格式无效')
+    reject_if(not isinstance(license,str) or (rules is not None and not isinstance(rules,dict))
+              or (records is not None and not isinstance(records,list)), '许可、验证记录或使用条件格式无效')
     resources = (rules or {}).get('exclusive',[])
-    if not isinstance(resources,list) or not all(isinstance(r,str) and r.strip() for r in resources):
-        raise ValueError('独占资源必须是非空名称列表')
-    if any(not isinstance(r,dict) or r.get('status') not in ('PASS','FAIL','UNVERIFIED')
-           or not isinstance(r.get('evidence'),str) or not r['evidence'].strip()
-           or r.get('snapshot')!=ir['snapshot'] for r in records or []):
-        raise ValueError('验证记录必须关联工程版本及证据')
+    require(isinstance(resources,list) and all(isinstance(r,str) and r.strip() for r in resources), '独占资源必须是非空名称列表')
+    reject_if(any(not isinstance(r,dict) or r.get('status') not in ('PASS','FAIL','UNVERIFIED')
+              or not isinstance(r.get('evidence'),str) or not r['evidence'].strip()
+              or r.get('snapshot')!=ir['snapshot'] for r in records or []), '验证记录必须关联工程版本及证据')
     result = dict(schema='reda.module.v1',name=name,source=ir['source'],snapshot=ir['snapshot'],
                   license=license,records=records or [],rules=rules or {},ports=ports,nets=nets,
                   failures=ir['baseline']['failures'],
@@ -75,8 +72,7 @@ def search(project,query=''):
 
 def load(project,key):
     item = Index(project).get('module',key)
-    if item['id']!=key or fingerprint({k:v for k,v in item.items() if k!='id'})!=key:
-        raise ValueError('模块快照已损坏')
+    reject_if(item['id']!=key or fingerprint({k:v for k,v in item.items() if k!='id'})!=key, '模块快照已损坏')
     return item
 
 
@@ -114,8 +110,7 @@ def evaluate(instances,connections,resolve):
     ports,components,bom,nets,resources = {},{},{},{},{}
     errors,unknown,blocked = [],[],[]
     for alias,key in instances.items():
-        if not re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,31}',alias):
-            raise ValueError('模块实例名无效')
+        require(re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,31}',alias), '模块实例名无效')
         project,m = resolve(key)
         if m['license'] not in REUSABLE:
             blocked.append(alias+' 许可范围未确认')
@@ -166,15 +161,9 @@ def evaluate(instances,connections,resolve):
             errors.append(name+' 总负载超过输出能力')
     if not targets:
         unknown.append('无模块间有效连接')
-    reachable = set()
-    pending = [next(iter(instances))]
-    while pending:
-        name = pending.pop()
-        if name not in reachable:
-            reachable.add(name)
-            pending.extend(neighbors[name]-reachable)
-    if len(reachable)!=len(instances):
-        unknown.append('存在未接入组合的模块 · '+', '.join(sorted(instances.keys()-reachable)))
+    missing = instances.keys()-reachable(neighbors,[next(iter(instances))])
+    if missing:
+        unknown.append('存在未接入组合的模块 · '+', '.join(sorted(missing)))
     status = 'FAIL' if errors else 'BLOCKED' if blocked else 'UNVERIFIED' if unknown else 'PASS'
     result = dict(status=status,scope='声明的模块接口与负载预算',failures=errors,blocked=blocked,
                   unknown=unknown,loads_ma=dict(loads),authorized=False)

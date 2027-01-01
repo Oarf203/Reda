@@ -1,38 +1,35 @@
 """Read-only engineering checks, indexed by permanent stage key."""
-import hashlib
 import json
 import math
 import sqlite3
 import zipfile
 from pathlib import Path
 
-from reda.core.jsonio import load_json
+from reda.core.arguments import reject_if, require
+from reda.core.digest import file_sha, sha
+from reda.core.jsonio import json_snapshot, mapping, parse_json
 from reda.pipeline import shared
 
 
 def number(value):
-    if type(value) not in (float, int) or not math.isfinite(value):
-        raise ValueError('expected finite number')
+    reject_if(type(value) not in (float, int) or not math.isfinite(value), 'expected finite number')
     return value
 
 
 def rows(value):
-    if not isinstance(value, list) or not value:
-        raise ValueError('expected nonempty list')
+    require(isinstance(value, list) and value, 'expected nonempty list')
     return value
 
 
 def name(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError('expected nonempty label')
+    require(isinstance(value, str) and value.strip(), 'expected nonempty label')
     return value.strip()
 
 
 def voltage(project, data):
     def interval(pair):
         low, high = map(number, rows(pair))
-        if low > high:
-            raise ValueError('inverted voltage range')
+        reject_if(low > high, 'inverted voltage range')
         return low, high
     low, high = interval(data['supply_v'])
     for item in rows(data['parts']):
@@ -45,8 +42,7 @@ def power(project, data):
     for rail in rows(data['rails']):
         volts, capacity = number(rail['volts']), number(rail['capacity_ma'])
         loads = list(map(number, rows(rail['loads_ma'])))
-        if min(volts,capacity) <= 0 or min(loads) < 0:
-            raise ValueError('invalid power budget')
+        reject_if(min(volts,capacity) <= 0 or min(loads) < 0, 'invalid power budget')
         total = number(math.fsum(loads))
         yield dict(rail=name(rail['name']), total_ma=total, watts=number(total*volts/1000),
                    limit_ma=capacity*0.8, ok=total<=capacity*0.8)
@@ -85,15 +81,12 @@ def fabrication(project, data):
     files = {}
     for kind in ('gerber', 'bom', 'pnp'):
         relative = Path(name(data[kind]))
-        if relative.anchor or '..' in relative.parts or ':' in str(relative):
-            raise ValueError('制造资料必须在项目内')
+        reject_if(relative.anchor or '..' in relative.parts or ':' in str(relative), '制造资料必须在项目内')
         files[kind] = Path(project) / relative
-    if len(set(files.values())) != 3:
-        raise ValueError('需要三个不同的制造文件')
+    reject_if(len(set(files.values())) != 3, '需要三个不同的制造文件')
     if not {'board_file','pcb_sha256','intent_sha256'}.intersection(data):
         yield from package_details(files)
         return
-    from reda.core.jsonio import parse_json, mapping
     from reda.understanding.fab_io import read_file
     from reda.understanding.native import read
 
@@ -106,7 +99,7 @@ def fabrication(project, data):
 
     def verify(path, expected):
         raw = read_file(path)
-        if hashlib.sha256(raw).hexdigest()!=expected:
+        if sha(raw)!=expected:
             raise ValueError('送检文件版本不匹配 '+path.name)
         return raw
 
@@ -143,8 +136,7 @@ def inputs_current(project, stage, cached):
 
 def verify_part_limits(project, stage, versions, details):
     limits = {item['ref'].casefold(): item['operating_v'] for item in details}
-    if len(limits) != len(details):
-        raise ValueError('供电检查存在重复位号')
+    reject_if(len(limits) != len(details), '供电检查存在重复位号')
     for record in shared.operate(project, stage)['records']:
         key = record['key']
         if key not in versions:
@@ -171,24 +163,19 @@ def check(project, stage, *, snapshot=None):
     try:
         versions = input_versions(project, stage)
         if fn is fabrication:
-            from reda.core.jsonio import parse_json
             from reda.understanding.fab_io import read_file
             path = project / relative
             raw = read_file(path, 65536)
-            digest = hashlib.sha256(raw).hexdigest()
-            config = parse_json(raw)
-            details = list(fn(project,config))
+            config, digest = parse_json(raw), sha(raw)
         else:
             path = local(project,relative)
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            details = list(fn(project,load_json(path)))
+            config, digest = json_snapshot(path)
+        details = list(fn(project,config))
         if fn is voltage and versions:
             verify_part_limits(project, stage, versions, details)
-        current = read_file(path, 65536) if fn is fabrication else path.read_bytes()
-        if digest != hashlib.sha256(current).hexdigest():
-            raise ValueError('input changed during check')
-        if versions != input_versions(project, stage):
-            raise ValueError('检查期间共享输入已变化，请重新检查')
+        current = sha(read_file(path, 65536)) if fn is fabrication else file_sha(path)
+        reject_if(digest != current, 'input changed during check')
+        reject_if(versions != input_versions(project, stage), '检查期间共享输入已变化，请重新检查')
         status = 'pass' if all(d['ok'] for d in details) else 'fail'
         if fn is fabrication and status == 'fail' and not any(d['status']=='fail' for d in details):
             status = 'unverified'

@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from reda.core.arguments import reject_if
 from reda.core import security
 from reda.core.locks import writer
-from .catalog import fingerprint, sha
+from reda.core.digest import file_sha, fingerprint, sha
 
 
 EXCLUDE_SOURCE = '从复用范围排除源文件、原理图和布局，仅研究设计方法'
@@ -21,8 +22,7 @@ def specification(project):
     path = security.safe_path(project,'spec.md')
     if not path.is_file():
         return dict(sha256=None,items=[])
-    if path.stat().st_size>256*1024:
-        raise ValueError('spec.md 超过 256 KiB')
+    reject_if(path.stat().st_size>256*1024, 'spec.md 超过 256 KiB')
     data = path.read_bytes()
     items = []
     generated = continuation = False
@@ -133,16 +133,14 @@ def render(snapshot, selected, reason, plans, practices, sources):
 def publish(project,index,snapshot,key,reason):
     rows = snapshot['rows']
     selected = next((row for row in rows if row['id']==key),None)
-    if not selected or not selected['analyzed'] or selected['conflicts']:
-        raise ValueError('仅能拟选已分析且没有已知硬冲突的本轮候选')
+    reject_if(not selected or not selected['analyzed'] or selected['conflicts'], '仅能拟选已分析且没有已知硬冲突的本轮候选')
     plans, practices, sources, documents = {}, [], {}, {}
     for row in rows:
         cid = row['id']
         candidate = index.get('candidate',cid)
         report = index.get('analysis',cid,{})
         files = index.get('files',cid,[])
-        if snapshot['evidence'][cid]!=fingerprint(report):
-            raise ValueError('分析证据已更新，请重新对比')
+        reject_if(snapshot['evidence'][cid]!=fingerprint(report), '分析证据已更新，请重新对比')
         for file in files:
             index.read(file['sha256'])
         sources[cid] = dict(candidate, files=files or candidate['files'], fetched=bool(files))
@@ -160,8 +158,7 @@ def publish(project,index,snapshot,key,reason):
     report += '\n## 附件摘要\n\n'+''.join(f'- `{n}` · `{sha(d)}`\n' for n,d in payload.items())
     payload['refs.md'] = report.encode()
     with writer(project):
-        if specification(project)!=snapshot['spec']:
-            raise ValueError('规格已变化，请重新对比')
+        reject_if(specification(project)!=snapshot['spec'], '规格已变化，请重新对比')
         root = project/'refs'
         previous = index.get('published','refs',{})
         if 'refs.md' not in previous and (root/'refs.md').is_file():
@@ -173,9 +170,8 @@ def publish(project,index,snapshot,key,reason):
                 payload['evidence/shared-'+sha(draft)+'.md'] = draft
         for name in payload:
             path = root/name
-            if security.safe_path(project,path) != path:
-                raise ValueError('交接文件路径含链接')
-            if path.exists() and (not path.is_file() or sha(path.read_bytes())!=previous.get(name)):
+            reject_if(security.safe_path(project,path) != path, '交接文件路径含链接')
+            if path.exists() and (not path.is_file() or file_sha(path)!=previous.get(name)):
                 raise ValueError(f'已有人工内容，已保留 refs/{name}')
         security.checkpoint()
         root.mkdir(exist_ok=True)
@@ -192,7 +188,7 @@ def publish(project,index,snapshot,key,reason):
                     path = root/name
                     backup = temp/(sha(name.encode())+'.old')
                     if path.exists():
-                        if sha(path.read_bytes())!=previous.get(name):
+                        if file_sha(path)!=previous.get(name):
                             raise ValueError(f'交接期间文件已变化，已保留 refs/{name}')
                         os.replace(path,backup)
                     replaced.append((path,backup))

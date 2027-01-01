@@ -4,15 +4,14 @@ from pathlib import Path
 from reda import acceptance, delivery, learning, planning, requirements, skills, verification
 from reda.core import security
 from . import capabilities
-from reda.core.arguments import REFERENCE_FIELDS
+from reda.core.arguments import REFERENCE_FIELDS, reject_if, require
 from reda.core.jsonio import load_json
 from reda.hardware_ir import checked, service as hardware
 from reda.references import changes, service as references
 
 
 def plan(project, text: str) -> dict:
-    if not isinstance(text,str) or not 0<len(text.strip())<=8000:
-        raise ValueError('需要 1 到 8000 字的需求')
+    require(isinstance(text,str) and 0<len(text.strip())<=8000, '需要 1 到 8000 字的需求')
     req = requirements.parse(text)
     from reda.caba.wish import preview
     criteria = acceptance.build(req)
@@ -43,30 +42,25 @@ def _preview(project,folder):
 
 
 def _apply(project,folder,request):
-    if not isinstance(request,str) or len(request)!=64:
-        raise ValueError('需要预览编号')
+    reject_if(not isinstance(request,str) or len(request)!=64, '需要预览编号')
     return skills.run(project,folder,request=request)
 
 
 def _receipt(project,receipt):
     if isinstance(receipt,str):
         path = checked(project,receipt)
-        if path.suffix.lower()!='.json' or path.stat().st_size>16*1024**2:
-            raise ValueError('需要项目内的 JSON 回执')
+        reject_if(path.suffix.lower()!='.json' or path.stat().st_size>16*1024**2, '需要项目内的 JSON 回执')
         receipt = load_json(path)
-    if not isinstance(receipt,dict):
-        raise ValueError('回执必须是 JSON 对象')
+    require(isinstance(receipt,dict), '回执必须是 JSON 对象')
     return receipt
 
 
 def _verify(project,folder,receipt,*,drc_file=None,check_format=False,propose=False,
             previous_folder=None,previous=None):
     receipt = _receipt(project,receipt)
-    if type(propose)!=bool or type(check_format)!=bool:
-        raise ValueError('复验参数无效')
+    reject_if(type(propose)!=bool or type(check_format)!=bool, '复验参数无效')
     if previous is not None or previous_folder is not None:
-        if propose or not isinstance(previous_folder,str) or not previous_folder:
-            raise ValueError('修复复验需原回执和审查目录，不得再次提案')
+        reject_if(propose or not isinstance(previous_folder,str) or not previous_folder, '修复复验需原回执和审查目录，不得再次提案')
         return verification.recheck(project,folder,receipt,previous_folder,_receipt(project,previous),
                                     drc_file=drc_file,check_format=check_format)
     return verification.verify(project,folder,receipt,drc_file=drc_file,check_format=check_format,propose=propose)
@@ -101,8 +95,7 @@ def run(project, name: str, params: dict, *, actor='project'):
     project = Path(project).resolve(strict=True)
     active = security.ACTIVE.get()
     if active:
-        if security.key(active[0])!=security.key(project):
-            raise security.AccessDenied('不能跨项目操作')
+        security.deny_if(security.key(active[0])!=security.key(project), '不能跨项目操作')
         actor = active[1]
     state = project/'.pipeline'
     if state.resolve()!=state or not (state/'P0.json').is_file() or not isinstance(params,dict):
@@ -115,10 +108,8 @@ def run(project, name: str, params: dict, *, actor='project'):
         if op not in hardware.TOOLS or hardware.TOOLS[op][0] not in ('analysis','read'):
             raise security.AccessDenied('工作流的副本写入须经技能预览和审批')
         return hardware.execute(project,op,params,actor=actor)
-    if name not in OPERATIONS:
-        raise ValueError('未知工作流操作')
-    if actor!='project' and name not in ('plan','find','capabilities'):
-        raise security.AccessDenied('该操作需要项目主代理')
+    require(name in OPERATIONS, '未知工作流操作')
+    security.deny_if(actor!='project' and name not in ('plan','find','capabilities'), '该操作需要项目主代理')
     try:
         if name in ANALYSIS:
             with security.guard(project,actor,'analysis','workflow.'+name,params),security.session(project,actor):

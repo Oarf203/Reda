@@ -1,6 +1,7 @@
 """T-03/04. Reusable question keys and bounded, offline reference discovery."""
 import re
 from reda import requirements
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import fingerprint
 
@@ -64,8 +65,7 @@ def _questions(raw, answers):
         answer = answers.get(key, '')
         if isinstance(answer, dict):
             answer = answer.get('text','') if answer.get('token') == token else ''
-        if not isinstance(answer, str) or len(answer)>500:
-            raise ValueError('每项答复限 500 字')
+        reject_if(not isinstance(answer, str) or len(answer)>500, '每项答复限 500 字')
         answer = answer.strip()
         if answer:
             deferred = answer in DEFER
@@ -108,11 +108,9 @@ def _queries(raw, parts):
             return
         result.append(dict(kind=kind, query=zh, english=en, voltage=v))
     add('system',' '.join(x[1] for x in terms),' '.join(x[2] for x in terms),voltage)
-    if not isinstance(parts,list) or len(parts)>8:
-        raise ValueError('最多指定 8 个完整料号')
+    reject_if(not isinstance(parts,list) or len(parts)>8, '最多指定 8 个完整料号')
     for part in parts:
-        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/+~-]{1,63}',part):
-            raise ValueError('请输入完整订货料号')
+        require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._/+~-]{1,63}',part), '请输入完整订货料号')
         add('part',part,part)
     for kind in ('module','topology'):
         for k, zh, en in terms:
@@ -181,10 +179,8 @@ def _lookup(index, lookup, query, raw):
 
 def explore(project, actor, queries, raw, limit):
     from reda.references.catalog import Index
-    if project is None or not (project/'.pipeline/P0.json').is_file():
-        raise ValueError('本地检索需要已初始化项目')
-    if type(limit) is not int or not 1 <= limit <= 8:
-        raise ValueError('检索轮数须为 1–8')
+    reject_if(project is None or not (project/'.pipeline/P0.json').is_file(), '本地检索需要已初始化项目')
+    reject_if(type(limit) is not int or not 1 <= limit <= 8, '检索轮数须为 1–8')
     from reda.references.service import local_search
     index = Index(project)
     lookup = None
@@ -222,12 +218,10 @@ def preview(raw):
 
 
 def evaluate(params, *, project=None, actor='project'):
-    if set(params)-{'text','answers','parts','local','limit'}:
-        raise ValueError('仅允许本地检索，不接受链接或外发参数')
+    reject_if(set(params)-{'text','answers','parts','local','limit'}, '仅允许本地检索，不接受链接或外发参数')
     raw = requirements.parse(params['text'])
     answers = params.get('answers',{})
-    if not isinstance(answers,dict):
-        raise ValueError('answers 需要问题编号到答复的映射')
+    require(isinstance(answers,dict), 'answers 需要问题编号到答复的映射')
     questions, replies, unknown = _questions(raw,answers)
     draft = _draft_fields(raw,replies)
     search_context = dict(raw,fields={**raw['fields'],**draft},draft=bool(replies or params.get('parts')))

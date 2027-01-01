@@ -10,6 +10,7 @@ import math
 from shapely import affinity
 from shapely.errors import GEOSException
 
+from reda.core.contracts import check_status
 from reda.core import security
 from reda.hardware_ir.document import number, require
 from . import audit, mechanical
@@ -25,10 +26,6 @@ _FIELDS = {
     'route_pcb': {'op', 'net', 'points', 'width', 'layer'},
     'add_via': {'op', 'net', 'x', 'y', 'diameter', 'drill'},
 }
-
-
-def _status(failures, unknown):
-    return 'FAIL' if failures else 'UNVERIFIED' if unknown else 'PASS'
 
 
 def _same_point(a, b):
@@ -386,6 +383,6 @@ def verify(before, after, rules, steps) -> dict:
             evidence[key] = sorted(set(evidence[key]))
         failures.update(evidence['failures'])
         unknown.update(evidence['unknown'])
-        evidence['status'] = _status(evidence['failures'], evidence['unknown'])
-    report.update(status=_status(failures, unknown), failures=sorted(failures), unknown=sorted(unknown))
+        evidence['status'] = check_status(evidence['failures'], evidence['unknown'])
+    report.update(status=check_status(failures, unknown), failures=sorted(failures), unknown=sorted(unknown))
     return report

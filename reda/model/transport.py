@@ -7,6 +7,7 @@ import ssl
 from http.client import HTTPException
 from urllib import error, parse, request
 
+from reda.core.arguments import reject_if
 from reda.core.http import NoRedirect
 from .request_errors import RequestFailure
 
@@ -30,8 +31,7 @@ def _ask(name, profile, question, context, history, memory, instructions, *, del
     from reda.model import adapters
     from .profiles import credential
     from reda.model.recall import encode_context
-    if not isinstance(question, str) or not question.strip() or len(question) > 8000:
-        raise ValueError('问题长度应为 1–8000 字符')
+    reject_if(not isinstance(question, str) or not question.strip() or len(question) > 8000, '问题长度应为 1–8000 字符')
     key = credential(name, profile)
     if not key:
         raise ValueError('请设置环境变量 ' + profile['key_env'] + ' 后重新打开 Reda')
@@ -96,8 +96,7 @@ def _ask(name, profile, question, context, history, memory, instructions, *, del
     from . import cloud_tasks
     task = ''
     if not local and not context.get('_probe') and cloud_tasks.CURRENT.get():
-        if any(' · ' in field or not field.isprintable() for field in fields):
-            raise ValueError('无法唯一标识云端模型，请检查配置名称和模型 ID')
+        reject_if(any(' · ' in field or not field.isprintable() for field in fields), '无法唯一标识云端模型，请检查配置名称和模型 ID')
         task = cloud_tasks.CURRENT.get()
     from reda.model import health
     if not context.get('_probe') and not health.allow(profile):

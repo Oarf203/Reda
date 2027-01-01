@@ -4,6 +4,7 @@ import time
 import shutil
 from pathlib import Path
 from uuid import uuid4
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import fingerprint,sha
 from reda.core.jsonio import parse_json,load_json,store
@@ -19,8 +20,7 @@ from . import native,layout,audit,reflow,draft,device_check
 
 def progress(root,phase,**data):
     path=root/'.pipeline/drawing.json'
-    if path.resolve()!=path:
-        raise ValueError('绘图状态路径无效')
+    reject_if(path.resolve()!=path, '绘图状态路径无效')
     store(path,dict(phase=phase,updated=int(time.time()),**data))
 
 
@@ -107,25 +107,21 @@ def render(root,folder,ir,intent,live,retry):
     progress(root,'reopen')
     with native.editor(manifest) as go:
         result=go('export')
-        if not isinstance(result.get('enet'),str) or not result['enet'].strip():
-            raise ValueError('重开后缺少导出网表 ENET')
+        require(isinstance(result.get('enet'),str) and result['enet'].strip(), '重开后缺少导出网表 ENET')
         raw=result['enet'].encode('utf8')
         (folder/'actual.json').write_bytes(raw)
-        if not isinstance(result.get('drc'),list):
-            raise ValueError('重开后缺少原理图 DRC 结果')
+        require(isinstance(result.get('drc'),list), '重开后缺少原理图 DRC 结果')
         report.update(drc=result['drc'],reopen=dict(enet_sha256=sha(raw),
                       intent_sha256=frozen['intent_sha256']))
         store(folder/'report.json',report)
         enet=parse_json(result['enet'])
         actual=audit.verify_net(ir,enet,intent,result['drc'],devices,folder=folder)
         progress(root,'pcb',count=len(actual))
-        if sorted(go('sync')['refs'])!=sorted(actual):
-            raise ValueError('PCB 导入位号不全')
+        reject_if(sorted(go('sync')['refs'])!=sorted(actual), 'PCB 导入位号不全')
     for path in (folder/'sch').rglob('*.esch2'):
         driver.validate(path)
     report['drawing']=review.review(folder,ir,intent,report)
-    if report['drawing']['frozen']!=frozen:
-        raise ValueError('独立引脚意图发生变化')
+    reject_if(report['drawing']['frozen']!=frozen, '独立引脚意图发生变化')
     store(folder/'report.json',report)
     (folder/'parts.csv').write_bytes(audit.manifest_csv(actual))
     check=audit.audit(folder,ir,intent)
@@ -141,8 +137,7 @@ def inspect(root,*,allow_candidate=False):
         start=driver.sha(marker)
         data=load_json(marker)
         name=data['name']
-        if not re.fullmatch(r'G-[0-9a-f]{16}',name):
-            raise ValueError('工程编号无效')
+        require(re.fullmatch(r'G-[0-9a-f]{16}',name), '工程编号无效')
         rel='engineering/'+name+'/'
         folder=checked(root,rel+name+'.eprj3').parent
         files=inventory(folder)
@@ -160,9 +155,8 @@ def inspect(root,*,allow_candidate=False):
             reason=str(exc)[:320]
             check=dict(parts,status='BLOCKED',checks=['devices'],reason=reason,
                        missing=[reason,'重新生成并检查后才能登记工序'],**draft.GUARDS)
-        if (files!=inventory(folder) or start!=driver.sha(marker) or inputs!=load_inputs(root)[2]
-                or data['upstream']!=upstream(root)):
-            raise ValueError('检查期间工程变化')
+        reject_if(files!=inventory(folder) or start!=driver.sha(marker) or inputs!=load_inputs(root)[2]
+                  or data['upstream']!=upstream(root), '检查期间工程变化')
         artifacts={rel+k:v for k,v in files.items()}
         artifacts.update(inputs)
         artifacts[POINTER]=start
@@ -181,19 +175,15 @@ def preflight(root):
 
 def candidate(root,name,ir):
     """Only a quarantined, still readable native drawing can support L2."""
-    if not re.fullmatch(r'G-[0-9a-f]{16}',name):
-        raise ValueError('候选编号无效')
+    require(re.fullmatch(r'G-[0-9a-f]{16}',name), '候选编号无效')
     folder=root/'.pipeline/native-attempts'/name
     if not folder.exists():
         folder=root/'native-attempts'/name
-    if folder.resolve()!=folder or not folder.is_dir():
-        raise ValueError('候选目录无效')
+    reject_if(folder.resolve()!=folder or not folder.is_dir(), '候选目录无效')
     files=inventory(folder)
-    if load_json(folder/'physical-ir.json')!=ir:
-        raise ValueError('候选与当前设计不符')
+    reject_if(load_json(folder/'physical-ir.json')!=ir, '候选与当前设计不符')
     result=audit.native_parts(folder,ir,load_json(folder/'report.json'))
-    if files!=inventory(folder):
-        raise ValueError('检查期间候选变化')
+    reject_if(files!=inventory(folder), '检查期间候选变化')
     return dict(result,candidate=name,candidate_sha256=fingerprint(files),checks=['devices'])
 
 
@@ -202,9 +192,7 @@ def next_action(reason):
         return 'record_intent'
     if 'prepare_design' in reason or '器件库' in reason:
         return 'prepare_design'
-    if '上游' in reason:
-        return 'engineering_progress'
-    return 'draw_native'
+    return 'engineering_progress' if '上游' in reason else 'draw_native'
 
 
 def blocked(root,attempts,previous,gaps,native_copy=None,*,plan=None,**binding):
@@ -228,22 +216,18 @@ def blocked(root,attempts,previous,gaps,native_copy=None,*,plan=None,**binding):
 
 def build(root,mode='source',previous=''):
     root=Path(root).resolve()
-    if mode not in ('source','canvas'):
-        raise ValueError('需要 source 或 canvas')
-    if (root/'.pipeline/locks/write.lock').resolve()!=root/'.pipeline/locks/write.lock':
-        raise ValueError('绘图状态目录无效')
+    require(mode in ('source','canvas'), '需要 source 或 canvas')
+    reject_if((root/'.pipeline/locks/write.lock').resolve()!=root/'.pipeline/locks/write.lock', '绘图状态目录无效')
     with writer(root):
         base=root/'engineering'
         pointer=root/POINTER
         sandbox=root/'native-attempts'
-        if any(p.resolve()!=p for p in (pointer,base,sandbox)):
-            raise ValueError('不允许链接路径')
+        reject_if(any(p.resolve()!=p for p in (pointer,base,sandbox)), '不允许链接路径')
         def current():
             return driver.sha(pointer) if pointer.exists() else ''
         revision=current()
         if revision!=previous:
-            if not revision:
-                raise ValueError('尚无 native-schematic.json，请核对是否首次绘图，确认后省略 previous。不能填 design.json 的摘要')
+            require(revision, '尚无 native-schematic.json，请核对是否首次绘图，确认后省略 previous。不能填 design.json 的摘要')
             raise ValueError('当前版本已变化，先检查 native-schematic.json 并传入 previous 哈希 '+revision)
         ready,plan=assess(root)
         if not ready:
@@ -263,24 +247,19 @@ def build(root,mode='source',previous=''):
             try:
                 check=render(root,folder,ir,intent,mode=='canvas',bool(i))
                 security.checkpoint()
-                if check.get('status')!='pass':
-                    raise ValueError('原生复核未通过')
-                if ready!=assess(root)[0] or previous!=current():
-                    raise ValueError('绘图期间输入变化')
+                reject_if(check.get('status')!='pass', '原生复核未通过')
+                reject_if(ready!=assess(root)[0] or previous!=current(), '绘图期间输入变化')
                 files=inventory(folder)
-                if base.resolve()!=base:
-                    raise ValueError('工程目录已变更')
+                reject_if(base.resolve()!=base, '工程目录已变更')
                 base.mkdir(exist_ok=True)
                 destination=base/name
-                if destination.exists() or destination.resolve()!=destination:
-                    raise ValueError('候选目录冲突')
+                reject_if(destination.exists() or destination.resolve()!=destination, '候选目录冲突')
                 try:
                     folder.rename(destination)
                 except PermissionError:
                     # Windows can retain a handle briefly after the editor confirms closure.
                     shutil.copytree(folder,destination,symlinks=True)
-                if inventory(destination)!=files:
-                    raise ValueError('发布副本与已验收工程不一致')
+                reject_if(inventory(destination)!=files, '发布副本与已验收工程不一致')
                 store(pointer,dict(name=name,files=files,inputs=inputs,upstream=parents,previous=previous))
                 progress(root,'verified',board='engineering/'+name+'/pcb/PCB1.epcb2',**check)
                 return dict(check,manifest='engineering/'+name+'/'+name+'.eprj3',

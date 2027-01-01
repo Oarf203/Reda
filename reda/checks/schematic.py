@@ -9,6 +9,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import _unique_object, mapping
 
 
@@ -21,8 +22,7 @@ _MAX_CHECKS = 300_000
 def _is_tolerant(mode, strict):
     if mode not in ('strict', 'tolerant') or (strict is not None and type(strict) is not bool):
         raise ValueError('检查模式应为 strict 或 tolerant')
-    if strict is True and mode == 'tolerant':
-        raise ValueError('检查模式冲突')
+    reject_if(strict is True and mode == 'tolerant', '检查模式冲突')
     return mode == 'tolerant' or strict is False
 
 
@@ -34,27 +34,23 @@ def _diagnose(issues, code, key, line):
 
 
 def _short(value):
-    if not isinstance(value, str) or len(value) > 512 or not value.isprintable():
-        raise ValueError('无效或过长的标识')
+    reject_if(not isinstance(value, str) or len(value) > 512 or not value.isprintable(), '无效或过长的标识')
     return label(value)
 
 
 def _bounded_point(body, x, y):
     for value in point(body, x, y):
-        if abs(value) > 10**9 or 0 < abs(value) < 10**-9:
-            raise ValueError('坐标越界')
+        reject_if(abs(value) > 10**9 or 0 < abs(value) < 10**-9, '坐标越界')
 
 
 def label(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError('缺少对象标识或名称')
+    require(isinstance(value, str) and value.strip(), '缺少对象标识或名称')
     return value.strip()
 
 
 def point(body, x, y):
     pair = body[x], body[y]
-    if not all(type(v) in (int, float) and math.isfinite(v) for v in pair):
-        raise ValueError('坐标无效')
+    require(all(type(v) in (int, float) and math.isfinite(v) for v in pair), '坐标无效')
     return pair
 
 
@@ -71,8 +67,7 @@ def read_pages(raw, *, collect=None, _diagnostics=None):
     current = None
     tolerant = _diagnostics is not None
     if tolerant:
-        if len(raw) > _MAX_BYTES or raw.count(b'\n') >= _MAX_LINES:
-            raise ValueError('原理图大小或行数超限')
+        reject_if(len(raw) > _MAX_BYTES or raw.count(b'\n') >= _MAX_LINES, '原理图大小或行数超限')
         lines = raw.split(b'\n')
     else:
         lines = raw.decode('utf-8-sig').split('\n')
@@ -80,8 +75,7 @@ def read_pages(raw, *, collect=None, _diagnostics=None):
         key = None
         try:
             if tolerant:
-                if len(line) > 65536:
-                    raise ValueError('记录过长')
+                reject_if(len(line) > 65536, '记录过长')
                 line = line.decode('utf-8-sig' if number == 1 else 'utf-8')
             if not line.strip():
                 continue
@@ -95,18 +89,15 @@ def read_pages(raw, *, collect=None, _diagnostics=None):
                     collect(header, doc, number)
                 if doc['docType'] == 'SCH_PAGE':
                     uuid = (_short if tolerant else label)(doc['uuid'])
-                    if uuid in pages:
-                        raise ValueError('原理图页 UUID 重复')
+                    reject_if(uuid in pages, '原理图页 UUID 重复')
                     current = pages[uuid] = {}
             elif collect is not None and kind == 'META':
                 collect(header, mapping(json.loads(payload, object_pairs_hook=_unique_object), 'meta'), number)
             elif current is not None and kind in ('COMPONENT','ATTR','WIRE','LINE'):
                 key = (_short if tolerant else label)(header['id'])
-                if key in current:
-                    raise ValueError('图元 ID 重复')
+                reject_if(key in current, '图元 ID 重复')
                 body = json.loads(payload, object_pairs_hook=_unique_object)
-                if not isinstance(body, dict):
-                    raise ValueError('图元内容无效')
+                require(isinstance(body, dict), '图元内容无效')
                 current[key] = (kind, body, number)
         except (KeyError, ValueError, TypeError, RecursionError) as exc:
             if tolerant:
@@ -121,11 +112,9 @@ def read_pages(raw, *, collect=None, _diagnostics=None):
 def read_page(raw, expected, *, _diagnostics=None):
     pages = read_pages(raw, _diagnostics=_diagnostics)
     if expected is None:
-        if len(pages) != 1:
-            raise ValueError('需要唯一原理图页，请指定 --page UUID')
+        reject_if(len(pages) != 1, '需要唯一原理图页，请指定 --page UUID')
         expected = next(iter(pages))
-    if expected not in pages:
-        raise ValueError('找不到指定原理图页 UUID')
+    require(expected in pages, '找不到指定原理图页 UUID')
     return expected, pages[expected]
 
 
@@ -144,8 +133,7 @@ def _usable(records, issues):
     """容错只隔离无法检查的记录，保留其他图元，限制重复位号和标签的乘积开销。"""
     out = {}
     lengths, labels, refs = defaultdict(int), defaultdict(int), defaultdict(int)
-    if type(records) is not dict or len(records) > _MAX_LINES:
-        raise ValueError('记录数超限或输入无效')
+    reject_if(type(records) is not dict or len(records) > _MAX_LINES, '记录数超限或输入无效')
     for key, record in records.items():
         code, number, ident = 'INVALID_RECORD', None, None
         try:
@@ -172,8 +160,7 @@ def _usable(records, issues):
                         code = 'EMPTY_NET' if value is None or (
                             isinstance(value, str) and not value.strip()) else 'INVALID_NET'
                         _short(value)
-                        if type(body.get('valueVisible', True)) is not bool:
-                            raise ValueError('可见性无效')
+                        require(type(body.get('valueVisible', True)) is bool, '可见性无效')
                         if body.get('valueVisible') is not False:
                             code = 'INVALID_POINT'
                             _bounded_point(body, 'x', 'y')
@@ -188,15 +175,12 @@ def _usable(records, issues):
         except (KeyError, ValueError, TypeError, ArithmeticError):
             _diagnose(issues, code, ident, number)
     work = sum(n * lengths[k] for k, n in labels.items()) + sum(n*n for n in refs.values())
-    if work > _MAX_CHECKS:
-        raise ValueError('位号分组或标签查线计算量超限')
+    reject_if(work > _MAX_CHECKS, '位号分组或标签查线计算量超限')
     return out
 
 
 def inspect(records, *, mode='strict', strict=None):
-    if _is_tolerant(mode, strict):
-        return _tolerant_report(records, [])
-    return _inspect(records)
+    return _tolerant_report(records, []) if _is_tolerant(mode, strict) else _inspect(records)
 
 
 def _inspect(records, *, tolerant=False):
@@ -304,8 +288,7 @@ def audit(raw, page=None, *, mode='strict', strict=None):
 
 def check(source, page=None, *, mode='strict', strict=None):
     path = Path(source)
-    if path.suffix.lower() != '.esch2':
-        raise ValueError('请选择 .esch2 原理图文件')
+    reject_if(path.suffix.lower() != '.esch2', '请选择 .esch2 原理图文件')
     tolerant = _is_tolerant(mode, strict)
 
     def read():
@@ -315,6 +298,5 @@ def check(source, page=None, *, mode='strict', strict=None):
             return stream.read(_MAX_BYTES + 1)
 
     report = audit(read(), page, mode=mode, strict=strict)
-    if 'sha256' in report and hashlib.sha256(read()).hexdigest() != report['sha256']:
-        raise ValueError('检查期间原理图变化，结果已失效')
+    reject_if('sha256' in report and hashlib.sha256(read()).hexdigest() != report['sha256'], '检查期间原理图变化，结果已失效')
     return report

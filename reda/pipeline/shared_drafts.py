@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import sha
 from reda.core.locks import writer
@@ -22,20 +23,15 @@ def checked_path(project, name, *, internal=False):
     path = root
     parts = Path(name).parts
     for index, part in enumerate(parts):
-        if part in ('.', '..') or ':' in part or Path(part).anchor:
-            raise ValueError('需要项目相对路径')
+        reject_if(part in ('.', '..') or ':' in part or Path(part).anchor, '需要项目相对路径')
         path /= part
         try:
-            if linked(path):
-                raise ValueError('路径含链接')
-            if index < len(parts) - 1 and not path.is_dir():
-                raise ValueError('父路径不是目录')
-            if path.is_file() and path.stat().st_nlink != 1:
-                raise ValueError('需要独立项目文件')
+            reject_if(linked(path), '路径含链接')
+            reject_if(index < len(parts) - 1 and not path.is_dir(), '父路径不是目录')
+            reject_if(path.is_file() and path.stat().st_nlink != 1, '需要独立项目文件')
         except FileNotFoundError:
             continue
-    if not internal and security.safe_path(root, name) != path:
-        raise ValueError('项目路径无效')
+    reject_if(not internal and security.safe_path(root, name) != path, '项目路径无效')
     return path
 
 
@@ -69,8 +65,7 @@ def managed_bytes(project, owner, relative):
 
 def targets(owner):
     # Never take a destination from a record, imported rule or database path.
-    if not isinstance(owner, str) or not re.fullmatch(r'P[0-9]+|project', owner):
-        raise ValueError('无效的草稿工序')
+    require(isinstance(owner, str) and re.fullmatch(r'P[0-9]+|project', owner), '无效的草稿工序')
     template = templates.builtin_for(owner)
     primary = template['rule']['files'][0] if template else ''
     if not primary.endswith(('.md', '.csv')):
@@ -191,8 +186,7 @@ def publish(project, db, owner, before):
                     os.link(temp, path)
                     temp.unlink()
             else:
-                if path.read_bytes() != old:
-                    raise ValueError('草稿已被编辑，请刷新')
+                reject_if(path.read_bytes() != old, '草稿已被编辑，请刷新')
                 os.replace(temp, path)
             try:
                 yield dict(stage=owner, path=name, sha256=digest, status='draft',

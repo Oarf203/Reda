@@ -5,6 +5,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 
+from reda.core.arguments import reject_if, require
 from .fab_io import MAX_COLS, MAX_ROWS, MB, archive, decode, read_file
 
 
@@ -28,11 +29,9 @@ def ref_name(value):
 
 def number(value):
     if isinstance(value, str):
-        if len(value) > 40 or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value):
-            raise ValueError('数值格式无效')
+        reject_if(len(value) > 40 or not re.fullmatch(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)', value), '数值格式无效')
         value = float(value)
-    if type(value) not in (int, float) or abs(value) > 1e8 or not math.isfinite(value):
-        raise ValueError('数值非有限或越界')
+    reject_if(type(value) not in (int, float) or abs(value) > 1e8 or not math.isfinite(value), '数值非有限或越界')
     return float(value)
 
 
@@ -41,8 +40,7 @@ def side(value, pin=False):
              'b': 'bottom', 'bottom': 'bottom', 'bottomlayer': 'bottom', 'b.cu': 'bottom',
              '底层': 'bottom', 'both': 'both', 'multi': 'both', '双面': 'both'}
     layer = sides.get(label(value, '层面').casefold().replace(' ', ''))
-    if layer is None or (not pin and layer == 'both'):
-        raise ValueError('层面未知')
+    reject_if(layer is None or (not pin and layer == 'both'), '层面未知')
     return layer
 
 
@@ -53,20 +51,16 @@ UNITS = '|'.join(SCALE)
 def coordinate(value, unit=''):
     if isinstance(value, str):
         match = re.fullmatch(r'([+\-0-9.]+)\s*(' + UNITS + r')?', value.casefold())
-        if not match:
-            raise ValueError('坐标格式无效')
+        require(match, '坐标格式无效')
         value, suffix = match.groups()
-        if suffix and unit and SCALE.get(unit) != SCALE[suffix]:
-            raise ValueError('坐标单位冲突')
+        reject_if(suffix and unit and SCALE.get(unit) != SCALE[suffix], '坐标单位冲突')
         unit = suffix or unit
-    if not isinstance(unit, str) or unit not in SCALE:
-        raise ValueError('坐标缺少明确单位或单位未知')
+    reject_if(not isinstance(unit, str) or unit not in SCALE, '坐标缺少明确单位或单位未知')
     return number(value) * SCALE[unit]
 
 
 def _xml(data):
-    if len(data) > 5 * MB or data.count(b'<') > 200000 or b'\0' in data or b'<!' in data:
-        raise ValueError('不支持的 XML 声明或节点超限')
+    reject_if(len(data) > 5 * MB or data.count(b'<') > 200000 or b'\0' in data or b'<!' in data, '不支持的 XML 声明或节点超限')
     try:
         return ET.fromstring(data.decode('utf-8-sig'))
     except ET.ParseError as exc:
@@ -76,16 +70,14 @@ def _xml(data):
 def _sheet(data):
     files = dict(archive(data, 12 * MB))
     sheets = [v for k, v in files.items() if k.startswith('xl/worksheets/') and k.endswith('.xml')]
-    if len(sheets) != 1:
-        raise ValueError('XLSX 需要唯一工作表')
+    reject_if(len(sheets) != 1, 'XLSX 需要唯一工作表')
     shared = []
     if 'xl/sharedStrings.xml' in files:
         shared = [''.join(s.itertext()) for s in _xml(files['xl/sharedStrings.xml']).findall('{*}si')]
     previous = 0
     for row in _xml(sheets[0]).iterfind('.//{*}sheetData/{*}row'):
         line = int(row.get('r', str(previous + 1)))
-        if line <= previous or line > MAX_ROWS + 1:
-            raise ValueError('XLSX 行号无效或超限')
+        reject_if(line <= previous or line > MAX_ROWS + 1, 'XLSX 行号无效或超限')
         previous = line
         values = []
         for cell in row.findall('{*}c'):
@@ -100,8 +92,7 @@ def _sheet(data):
             typ = cell.get('t', 'n')
             value = cell.findtext('{*}v') or ''
             if typ == 's':
-                if not re.fullmatch('[0-9]{1,6}', value) or int(value) >= len(shared):
-                    raise ValueError('XLSX 共享字符串索引错误')
+                reject_if(not re.fullmatch('[0-9]{1,6}', value) or int(value) >= len(shared), 'XLSX 共享字符串索引错误')
                 value = shared[int(value)]
             elif typ == 'inlineStr':
                 value = ''.join(cell.itertext())
@@ -142,8 +133,7 @@ _NAMES = {name: key for key, aliases in _ALIASES.items() for name in aliases}
 
 
 def _header(row):
-    if len(row) > MAX_COLS:
-        raise ValueError('表格列数超限')
+    reject_if(len(row) > MAX_COLS, '表格列数超限')
     keys, units = [], {}
     for raw in row:
         name = re.sub(r'[\s_.#-]', '', label(raw, '表头').casefold())
@@ -156,8 +146,7 @@ def _header(row):
         if match and key in ('x', 'y'):
             units[key] = match[2] or match[3]
         keys.append(key)
-    if 'ref' not in keys:
-        raise ValueError('缺少位号列 Designator/Ref')
+    require('ref' in keys, '缺少位号列 Designator/Ref')
     return keys, units
 
 
@@ -167,8 +156,7 @@ def _rows(data, xlsx):
         header = next(rows, (0, []))[1]
         return rows, *_header(header), 'xlsx', ''
     encoding, text = decode(data)
-    if '\0' in text or len(text.partition('\n')[0]) > 8192:
-        raise ValueError('表头过长或文本含 NUL')
+    reject_if('\0' in text or len(text.partition('\n')[0]) > 8192, '表头过长或文本含 NUL')
     candidates = []
     error = '没有有效表头或分隔符'
     for sep in ('\t', ',', ';', '|'):
@@ -213,29 +201,23 @@ def table(data, *, xlsx=False, expected=None):
                     ('footprint', 'value', 'mpn', 'supplier_part', 'comment', 'device')}
             cost = 240 + sum(len(s.encode('utf-8')) for s in meta.values())
             qty = row.get('qty', '')
-            if 'qty' in row and (not re.fullmatch('[0-9]{1,6}', qty) or int(qty) < 1):
-                raise ValueError('数量无效')
+            reject_if('qty' in row and (not re.fullmatch('[0-9]{1,6}', qty) or int(qty) < 1), '数量无效')
             if kind == 'bom' and not row['ref'] and (meta['mpn'] or meta['supplier_part']) and not meta['footprint']:
                 budget -= cost
-                if budget < 0:
-                    raise ValueError('外购物料展开超限')
+                reject_if(budget < 0, '外购物料展开超限')
                 purchases.append(dict(meta, line=line, quantity=int(qty) if qty else None))
                 continue
             refs = re.split(r'\s*[,，、;；]\s*|\s+', row['ref'])
             if kind == 'pnp':
-                if len(refs) != 1:
-                    raise ValueError('贴片行应只有一个位号')
+                reject_if(len(refs) != 1, '贴片行应只有一个位号')
                 unit = row.get('unit', '').casefold()
                 for axis in ('x', 'y'):
-                    if unit and axis in units and SCALE.get(unit) != SCALE[units[axis]]:
-                        raise ValueError('表头与行单位冲突')
+                    reject_if(unit and axis in units and SCALE.get(unit) != SCALE[units[axis]], '表头与行单位冲突')
                     meta[axis] = coordinate(row[axis], units.get(axis, unit))
                 meta.update(layer=side(row['layer']), rotation=number(row['rotation'].removesuffix('°')) % 360)
-            if qty and int(qty) != len(refs):
-                raise ValueError('Quantity 数量与位号数不一致')
+            reject_if(qty and int(qty) != len(refs), 'Quantity 数量与位号数不一致')
             budget -= cost * len(refs)
-            if budget < 0 or len(items) + len(refs) > MAX_ROWS:
-                raise ValueError('位号展开数超限')
+            reject_if(budget < 0 or len(items) + len(refs) > MAX_ROWS, '位号展开数超限')
             for value in refs:
                 ref = ref_name(value)
                 if ref.casefold() in seen:

@@ -6,7 +6,8 @@ from typing import NamedTuple
 
 from PIL import Image
 
-from .raster_input import _Invalid
+from reda.core.graph import Groups
+from .raster_input import _Invalid, invalid_if
 
 
 MAX_LINES = 1600
@@ -22,8 +23,7 @@ def _runs(mask):
         row = data[y*width:(y+1)*width]
         for match in INK.finditer(row):
             count += 1
-            if count > 200_000:
-                raise _Invalid('图像笔画过密，请缩小复查区域')
+            invalid_if(count > 200_000, '图像笔画过密，请缩小复查区域')
             yield y, match.start(), match.end()-1
 
 
@@ -31,14 +31,8 @@ def blobs(mask):
     """按相邻行重叠的像素段构造八连通外接框，不为每个前景像素分配对象。"""
     previous, current = [], []
     last = -1
-    parents, boxes = [], []
-
-    def root(i):
-        while parents[i] != i:
-            parents[i] = parents[parents[i]]
-            i = parents[i]
-        return i
-
+    components, boxes = Groups(0), []
+    parents = components.parent
     for y, a, b in _runs(mask):
         if y != last:
             previous = current if y == last+1 else []
@@ -47,7 +41,7 @@ def blobs(mask):
             cursor += 1
         k, owner = cursor, None
         while k < len(previous) and previous[k][0] <= b+1:
-            idx = root(previous[k][2])
+            idx = components.root(previous[k][2])
             if owner is None:
                 owner = idx
             elif idx != owner:
@@ -58,8 +52,7 @@ def blobs(mask):
             k += 1
         if owner is None:
             owner = len(parents)
-            if owner >= 20000:
-                raise _Invalid('连通区域过多，请缩小复查区域')
+            invalid_if(owner >= 20000, '连通区域过多，请缩小复查区域')
             parents.append(owner)
             boxes.append([a, y, b+1, y+1, 0])
         dst = boxes[owner]
@@ -102,8 +95,7 @@ def _lines(mask, vertical, scale, offset):
         if match:
             match[1] = y
         else:
-            if len(groups) >= 8000:
-                raise _Invalid('直线笔画过多，请缩小复查区域')
+            invalid_if(len(groups) >= 8000, '直线笔画过多，请缩小复查区域')
             match = [y, y, start, end]
             groups.append(match)
         active[match[2]] = match
@@ -121,8 +113,7 @@ def _lines(mask, vertical, scale, offset):
             continue
         result.append(_Line(vertical, (low+high)//(2*scale)+offset[not vertical],
                             a//scale+offset[vertical], b//scale+offset[vertical], width))
-    if len(result) > MAX_LINES:
-        raise _Invalid('线段数量超限，请缩小复查区域')
+    invalid_if(len(result) > MAX_LINES, '线段数量超限，请缩小复查区域')
     return result
 
 
@@ -145,8 +136,7 @@ def _bodies(horiz, vert, out):
                 or abs(upper.end-lower.end) > 2):
             continue
         checks += len(vert)+1
-        if checks > 500_000:
-            raise _Invalid('矩形匹配预算用尽，请缩小复查区域')
+        invalid_if(checks > 500_000, '矩形匹配预算用尽，请缩小复查区域')
         sides = [v for v in vert if abs(v.start-upper.at) <= max(2, upper.thickness//2)
                  and abs(v.end-lower.at) <= max(2, lower.thickness//2)
                  and min(abs(v.at-upper.start), abs(v.at-upper.end)) <= max(2, v.thickness//2)]
@@ -157,8 +147,7 @@ def _bodies(horiz, vert, out):
             edges = (upper, lower, left, right)
             borders.update(edges)
             bodies.append(('rectangle', edges, [left.at, upper.at, right.at+1, lower.at+1]))
-            if len(bodies) > 256:
-                raise _Invalid('闭合图形过多，请缩小复查区域')
+            invalid_if(len(bodies) > 256, '闭合图形过多，请缩小复查区域')
 
     leads = defaultdict(list)
     for parallel, other in ((vert, horiz), (horiz, vert)):
@@ -169,8 +158,7 @@ def _bodies(horiz, vert, out):
                 point = _lead(line, edge)
                 if point:
                     leads[edge].append((line, point))
-                    if len(leads[edge]) > 128:
-                        raise _Invalid('单边引脚候选过多')
+                    invalid_if(len(leads[edge]) > 128, '单边引脚候选过多')
     for parallel in (vert, horiz):
         plates = [e for e in parallel if e not in borders and len(leads[e]) == 1]
         for a, b in combinations(plates, 2):
@@ -185,8 +173,7 @@ def _bodies(horiz, vert, out):
             x, y = a.point(a.start)
             right, bottom = b.point(b.end)
             bodies.append(('parallel_plates', (a, b), [x, y, right+1, bottom+1]))
-    if len(bodies) > 256:
-        raise _Invalid('符号数量超限')
+    invalid_if(len(bodies) > 256, '符号数量超限')
     terminals = {}
     for i, (kind, edges, box) in enumerate(bodies):
         x, y, right, bottom = box
@@ -203,8 +190,7 @@ def _bodies(horiz, vert, out):
                     continue
                 if (line.start+line.end)/2 > pos and pos != box[2+line.vertical]-1:
                     continue
-                if (line, side) in terminals:
-                    raise _Invalid('同一端点匹配多个符号，请局部复核')
+                invalid_if((line, side) in terminals, '同一端点匹配多个符号，请局部复核')
                 terminals[line, side] = pos
                 pins.append(dict(ref='', pin='', point=point, page='1', symbol_id=symbol_id))
         out['symbols'].append(dict(id=symbol_id, kind=kind, bbox=box, page='1', pin_count=len(pins)))
@@ -251,16 +237,14 @@ def _trim(line, perpendicular, terminals):
             a = other.at
         if other.covers(b) and (line, True) not in terminals:
             b = other.at
-    if a >= b:
-        raise _Invalid('端点退化，请局部复核')
+    invalid_if(a >= b, '端点退化，请局部复核')
     return line._replace(start=a, end=b)
 
 
 def trace(mask, out):
     offset = out['region'][:2]
     horiz, vert = (_lines(mask, vertical, out['scale'], offset) for vertical in (False, True))
-    if len(horiz)+len(vert) > MAX_LINES or len(horiz)*len(vert) > 300_000:
-        raise _Invalid('线段组合超限，请缩小复查区域')
+    invalid_if(len(horiz)+len(vert) > MAX_LINES or len(horiz)*len(vert) > 300_000, '线段组合超限，请缩小复查区域')
     # 裁剪边恰好沿着一条导线时，无法判定垂直笔画是否穿过它。
     # 省略沿裁剪边的线，避免给下游制造共端点或 T 接。
     x0, y0, x1, y1 = out['region']
@@ -293,8 +277,7 @@ def trace(mask, out):
             x, y = v.at, h.at
             if not (h.start <= x <= h.end and v.start <= y <= v.end):
                 continue
-            if len(out['crossings']) >= MAX_EVENTS:
-                raise _Invalid('交叉点过多，请缩小复查区域')
+            invalid_if(len(out['crossings']) >= MAX_EVENTS, '交叉点过多，请缩小复查区域')
             h_end, v_end = x in (h.start, h.end), y in (v.start, v.end)
             if h_end and v_end:
                 continue
@@ -331,8 +314,7 @@ def locate(rgb, out):
     dx, dy = out['region'][:2]
 
     def record(kind, x, y, right, bottom):
-        if len(out['locations']) >= 512:
-            raise _Invalid('PCB 定位候选过多，请缩小选区')
+        invalid_if(len(out['locations']) >= 512, 'PCB 定位候选过多，请缩小选区')
         out['locations'].append(dict(kind=kind, page='1', bbox=[dx+x, dy+y, dx+right, dy+bottom],
                                      point=[dx+(x+right-1)//2, dy+(y+bottom-1)//2]))
 
@@ -361,8 +343,7 @@ def locate(rgb, out):
                 or not 0 < x < r < surface.width or not 0 < y < b < surface.height):
             continue
         budget -= width*height
-        if budget < 0:
-            raise _Invalid('定位候选重叠过多，请缩小选区')
+        invalid_if(budget < 0, '定位候选重叠过多，请缩小选区')
         value = ImageStat.Stat(gray.crop((x, y, r, b))).mean[0]
         center = gray.getpixel(((x+r-1)//2, (y+b-1)//2))
         if 0.75 <= width/height <= 1.33 and center < value-38 and value > level:

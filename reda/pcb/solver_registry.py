@@ -12,7 +12,7 @@ import re
 
 from reda.core import security
 from reda.core.digest import encode, fingerprint
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 
 _ACTIVE=ContextVar('solver_adapter',default=None)
 BACKENDS={'astar':'grid', 'channel':'orthogonal', 'negotiated':'capacity_history'}
@@ -61,8 +61,9 @@ def external(board,r,variant,budget):
     try:
         result=propose(deepcopy(query))
         security.checkpoint()
-        require(type(result) is dict and len(encode(result))<=400000,'回执无效或过大')
-        result=json.loads(encode(result))
+        payload=encode(result) if type(result) is dict else None
+        require(payload is not None and len(payload)<=400000,'回执无效或过大')
+        result=json.loads(payload)
         require(set(result)=={'snapshot','status','spent','steps'} and
                 result['snapshot']==query['snapshot'] and result['status'] in STATES
                 and type(result['spent']) is int and 1<=result['spent']<=allowance,

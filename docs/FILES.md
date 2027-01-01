@@ -133,6 +133,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`ui/index.html`](../ui/index.html) | 三栏工作台、工程视图、学习页签和管理弹窗，按依赖顺序加载学堂、交付、追溯、分段与聊天脚本。 |
 | [`ui/layout.css`](../ui/layout.css) | 工序头、相邻导航、可展开的检查输入、窄栏操作、项目创建、动态页、分析面板和命令面板。 |
 | [`ui/learn.html`](../ui/learn.html) | 浏览器本地入口，限制资源来源，复用桌面课程和实验，无需 Tauri。 |
+| [`ui/controls.js`](../ui/controls.js) | 工作台共用的表单控件、折叠详情和异步请求有效性检查。 |
 | [`ui/state.js`](../ui/state.js) | 按项目与稳定工序键保存草稿和当前请求，按帧合并文字显示，刷新工具进度，过滤迟到消息并保留结束前的文字。 |
 | [`ui/style.css`](../ui/style.css) | 工作台基础布局、表单、状态与模型卡片的通用样式。 |
 | [`ui/tokens.css`](../ui/tokens.css) | 强调色、状态色和圆角变量，状态标记样式。各主题只覆盖这些变量。 |
@@ -227,6 +228,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/core/expression.py`](../reda/core/expression.py) | 在节点数和长度限制内解释数值表达式，拒绝任意代码。 |
 | [`reda/core/paths.py`](../reda/core/paths.py) | 限制工程相对路径、隐私文件、扩展名和链接。 |
 | [`reda/core/digest.py`](../reda/core/digest.py) | 计算原始字节、结构化数据、计划与审批策略的 SHA-256，保留各自的序列化规则。 |
+| [`reda/core/graph.py`](../reda/core/graph.py) | 共用图遍历与并查集，边的含义和判定条件由调用方决定。 |
 | [`reda/core/jsonio.py`](../reda/core/jsonio.py) | 严格读取 JSON、拒绝重复键并原子写回。 |
 | [`reda/core/locks.py`](../reda/core/locks.py) | 跨进程工程写锁和任务存活锁。 |
 | [`reda/core/security.py`](../reda/core/security.py) | 识别动作等级和只读历史接口，检查项目路径、代理权限和审批指纹，处理撤权、停止与审计。 |
@@ -1027,6 +1029,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/ui/test-decisions.mjs`](../tests/ui/test-decisions.mjs) | 检查「待决定 · 查证与修复」面板脚本。 |
 | [`tests/ui/test-gateway.mjs`](../tests/ui/test-gateway.mjs) | 检查实时 EDA 对话框的授权、视图与失效处理。 |
 | [`tests/ui/test-learning.mjs`](../tests/ui/test-learning.mjs) | 校验课程、术语、工序和位号映射、焊盘练习、实验边界、SVG、错题复习及存储降级。 |
+| [`tests/ui/test-workspace.mjs`](../tests/ui/test-workspace.mjs) | 校验技能、停用插件、跨代理保存、模型配置、版本恢复和异步回执隔离。 |
 | [`tests/ui/test-ui-state.mjs`](../tests/ui/test-ui-state.mjs) | 验证多项目并发、迟到消息隔离、文字合帧、工具即时刷新和中断末字保留。 |
 | [`tests/ui/test-understanding.mjs`](../tests/ui/test-understanding.mjs) | 检查工程理解弹窗的解析与对照流程。 |
 

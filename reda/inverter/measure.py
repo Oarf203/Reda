@@ -1,4 +1,6 @@
 """M-10. Independently evaluate recorded AC real power and true RMS readings."""
+from reda.core.contracts import check_status
+from reda.core.arguments import reject_if
 from .loss import number
 
 
@@ -18,14 +20,12 @@ def evaluate(s,record,revision):
     if record.get('steady_true_rms') is not True:
         unknown.append('未确认稳态真有效值')
     rows = record.get('points')
-    if not isinstance(rows,list) or len(rows)>64:
-        raise ValueError('实测数据应为至多 64 个负载点')
+    reject_if(not isinstance(rows,list) or len(rows)>64, '实测数据应为至多 64 个负载点')
     expected = {(b,k) for b in s['bus_v'] for k in s['loads']}
     seen = {}
     for row in rows:
         b,k = number(row,'bus_v'),number(row,'load')
-        if (b,k) in seen or (b,k) not in expected:
-            raise ValueError('重复或未约定的负载点')
+        reject_if((b,k) in seen or (b,k) not in expected, '重复或未约定的负载点')
         seen[b,k] = row
         v = number(row,'rms_v')
         watts = number(row,'out_w')
@@ -33,16 +33,16 @@ def evaluate(s,record,revision):
             unknown.append(f'{b} V 负载点 {k} 偏离目标功率超过 0.1%')
         if abs(v-s['output_v'])>s['output_v']*number(s,'voltage_tolerance_pct',high=100)/100:
             failures.append(f'{b} V 负载点 {k} 输出电压超限')
-        if 'thd_pct' in s:
-            if 'thd_pct' not in row:
-                unknown.append('缺少 THD 测量')
-            elif number(row,'thd_pct',zero=True)>s['thd_pct']:
-                failures.append('THD 超限')
-        if 'temperature_limit_c' in s:
-            if 'hotspot_c' not in row:
-                unknown.append('缺少温度实测')
-            elif number(row,'hotspot_c',-100,1000,zero=True)>s['temperature_limit_c']:
-                failures.append('热点温度超限')
+        for limit, field, bounds, missing, failed in (
+            ('thd_pct', 'thd_pct', (), '缺少 THD 测量', 'THD 超限'),
+            ('temperature_limit_c', 'hotspot_c', (-100,1000), '缺少温度实测', '热点温度超限'),
+        ):
+            if limit not in s:
+                continue
+            if field not in row:
+                unknown.append(missing)
+            elif number(row,field,*bounds,zero=True)>s[limit]:
+                failures.append(failed)
     if expected-seen.keys():
         unknown.append('负载或母线覆盖不全')
     for b in s['bus_v']:
@@ -67,6 +67,6 @@ def evaluate(s,record,revision):
             if (100*(full['out_w']-wp)/(pin+wp)<s['efficiency_pct']-1e-10 or
                     regulation+200*vp/s['output_v']>s['regulation_pct']+1e-10):
                 unknown.append(f'{b} V 测量不确定度覆盖规格边界')
-    return dict(status='FAIL' if failures else 'UNVERIFIED' if unknown else 'PASS',
+    return dict(status=check_status(failures, unknown),
                 results=results,failures=failures,unknown=unknown,
                 scope='所提供稳态实测记录的数值核对，仪表校准和原始记录仍需独立审核')

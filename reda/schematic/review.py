@@ -1,5 +1,7 @@
 """Independent physical endpoint and saved drawing checks, without invoking the editor."""
 from collections import Counter, defaultdict
+from reda.core.graph import reachable
+from reda.core.arguments import reject_if, require
 from reda.checks import schematic
 from reda.core.digest import fingerprint
 from reda.core.jsonio import load_json
@@ -19,10 +21,9 @@ def freeze(ir, intent):
     for pin,net in sorted(intent.items()):
         if net:
             classes[net].append(pin)
-    if (not classes or len({name.casefold() for name in classes})!=len(classes)
-            or any(len(v)<2 for v in classes.values())
-            or classes!={n:sorted(pins) for n,pins in ir['nets'].items()}):
-        raise ValueError('物理引脚等价类或网络作用域错误')
+    reject_if(not classes or len({name.casefold() for name in classes})!=len(classes)
+              or any(len(v)<2 for v in classes.values())
+              or classes!={n:sorted(pins) for n,pins in ir['nets'].items()}, '物理引脚等价类或网络作用域错误')
     return dict(intent_sha256=fingerprint(intent), classes=dict(classes),
                 nc=sorted(pin for pin,net in intent.items() if not net))
 
@@ -33,12 +34,9 @@ def _rect(a,b):
 
 def check_page(expected, pins, nc, segments, labels, external=(), boxes=None, directions=None):
     """Rebuild copper islands from segment ends. Names alone cannot prove a join."""
-    if not expected or expected.keys()!=pins.keys() or len(set(pins.values()))!=len(pins):
-        raise ValueError('引脚坐标缺失或重合')
-    if Counter(nc)!=Counter(k for k,v in expected.items() if not v):
-        raise ValueError('明确未接脚不匹配')
-    if len(segments)>2048 or len(pins)>768 or len(labels)>2048:
-        raise ValueError('图面复核预算超限')
+    reject_if(not expected or expected.keys()!=pins.keys() or len(set(pins.values()))!=len(pins), '引脚坐标缺失或重合')
+    reject_if(Counter(nc)!=Counter(k for k,v in expected.items() if not v), '明确未接脚不匹配')
+    reject_if(len(segments)>2048 or len(pins)>768 or len(labels)>2048, '图面复核预算超限')
     boxes = boxes or {}
     adj = defaultdict(set)
     names = {}
@@ -96,12 +94,7 @@ def check_page(expected, pins, nc, segments, labels, external=(), boxes=None, di
     for start in adj:
         if start in seen:
             continue
-        stack, nodes = [start], set()
-        while stack:
-            p = stack.pop()
-            if p not in nodes:
-                nodes.add(p)
-                stack.extend(adj[p]-nodes)
+        nodes = reachable(adj,[start])
         seen.update(nodes)
         net = names[start]
         if nodes.isdisjoint(terminals):
@@ -166,11 +159,9 @@ def readback(path, ir, intent, refs, index, devices):
     by_point = {v:k for k,v in pins.items()}
     for _,body in doc.all('ATTR'):
         if body['key']=='NO_CONNECT':
-            if body.get('value')!='yes':
-                raise ValueError('未接标志无效')
+            reject_if(body.get('value')!='yes', '未接标志无效')
             key = by_point.get(schematic.point(body,'x','y'))
-            if not key or not body['parentId'].startswith(owners[key.split('.')[0]]+'-'):
-                raise ValueError('未接标志归属错误')
+            require(key and body['parentId'].startswith(owners[key.split('.')[0]]+'-'), '未接标志归属错误')
             marks.append(key)
         elif body['key']=='NET':
             wire,net = body['parentId'],body['value']
@@ -201,8 +192,7 @@ def review(folder, ir, intent, report):
             manifest['config']['settings']['UNIVERSAL']['data'].get('netLabelCrossPageConnection') is not True):
         raise ValueError('跨页标签作用域未启用')
     sheets = manifest['profile']['sheets']
-    if len(sheets)!=len(pages) or len({s['schematic_uuid'] for s in sheets.values()})!=1:
-        raise ValueError('图页层级不符')
+    reject_if(len(sheets)!=len(pages) or len({s['schematic_uuid'] for s in sheets.values()})!=1, '图页层级不符')
     result = []
     for i,refs in enumerate(pages):
         title = 'P5' if i==0 else 'P5_'+str(i+1)
@@ -216,18 +206,15 @@ def review(folder, ir, intent, report):
     xy = {r:p for row in result for r,p in row['positions'].items()}
     if 'reflow' in ir:
         trace = report['reflow']
-        if trace['mode'] not in ('local','full') or trace['requested']!=ir['reflow']:
-            raise ValueError('重排范围记录不符')
+        reject_if(trace['mode'] not in ('local','full') or trace['requested']!=ir['reflow'], '重排范围记录不符')
         if trace['mode']=='local':
             fixed = trace['fixed']
             affected = set(trace['affected'])
             locked = {r for r,c in ir['components'].items() if c.get('locked')}
-            if (not set(ir['reflow'])<=affected<=xy.keys() or
-                    fixed.keys()!=((xy.keys()-affected)|locked) or
-                    any(xy.get(r)!=pt for r,pt in fixed.items())):
-                raise ValueError('图面冲突 局部重排改变了保留坐标')
-        if sum(row['pins'] for row in result)!=len(intent):
-            raise ValueError('网表差异 回读未覆盖全部引脚')
+            reject_if(not set(ir['reflow'])<=affected<=xy.keys() or
+                      fixed.keys()!=((xy.keys()-affected)|locked) or
+                      any(xy.get(r)!=pt for r,pt in fixed.items()), '图面冲突 局部重排改变了保留坐标')
+        reject_if(sum(row['pins'] for row in result)!=len(intent), '网表差异 回读未覆盖全部引脚')
     sheet = {ref:i for i,refs in enumerate(pages,1) for ref in refs}
     moved = [ref for ref,c in ir['components'].items() if 'x' in c and xy[ref]!=[c['x'],c['y']]]
     support = {ref:dict(anchor=anchor,role=roles[ref],same_page=sheet[ref]==sheet[anchor],

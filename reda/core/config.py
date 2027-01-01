@@ -3,6 +3,9 @@ import os
 from pathlib import Path
 
 
+def config_home():
+    return Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda')
+
+
 def settings_path():
-    root = os.environ.get('REDA_CONFIG_HOME') or str(Path.home() / '.reda')
-    return Path(root) / 'providers.json'
+    return config_home()/'providers.json'

@@ -1,6 +1,7 @@
 """Small stage-facing API. All edits stay inside the current project."""
 from pathlib import Path
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.jsonio import parse_json, mapping, store,load_json
 from reda.core.locks import writer
@@ -22,11 +23,9 @@ def _audit(root):
         from reda.hardware_ir import checked
         path=result['bom']
         raw=checked(root,path).read_bytes()
-        if sha(raw)!=artifacts[path]:
-            raise ValueError('读取期间原生 BOM 已变化')
+        reject_if(sha(raw)!=artifacts[path], '读取期间原生 BOM 已变化')
         items = Counter(row['Supplier Part'] for row in csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
-        if sum(items.values())!=result['parts']:
-            raise ValueError('原生 BOM 位号数量不一致')
+        reject_if(sum(items.values())!=result['parts'], '原生 BOM 位号数量不一致')
         result.update(bom_sha256=sha(raw),unique_codes=len(items))
         if len(items)<=40:
             result['quantities']=dict(sorted(items.items()))
@@ -80,9 +79,7 @@ def execute(project,name,args):
         return native.lookup(args['query'])
     if name=='draw_draft':
         result=draft.draw(root,**args)
-        if result.get('level')=='L1':
-            return guide(result,assess(root)[1])
-        return result
+        return guide(result,assess(root)[1]) if result.get('level')=='L1' else result
     if name=='draw_native':
         return workflow.build(root,**args)
     if name=='audit_native':
@@ -93,8 +90,7 @@ def execute(project,name,args):
             reason='输入已就绪，尚无可复核的同版原生工程' if result['can_draw'] else result['missing'][0]
             result.update(status='BLOCKED',reason=result.get('reason') or result.get('last_failure') or reason)
         return result
-    if name not in ('record_intent','prepare_design'):
-        raise ValueError('未知绘图工具')
+    require(name in ('record_intent','prepare_design'), '未知绘图工具')
     content=mapping(parse_json(args['data']),'data')
     if name=='record_intent':
         if not all(len(pin.split('.'))==2 and all(pin.split('.')) and isinstance(v,str) for pin,v in content.items()):
@@ -113,8 +109,7 @@ def execute(project,name,args):
             result['ports']={n:v for n,v in ports.items() if len(v['pages'])>1}
     with writer(root):
         path=root/relative
-        if security.safe_path(root,relative)!=path:
-            raise ValueError('输入路径无效')
+        reject_if(security.safe_path(root,relative)!=path, '输入路径无效')
         if path.exists():
             old=driver.sha(path)
             try:
@@ -129,14 +124,12 @@ def execute(project,name,args):
             if old!=args.get('previous'):
                 raise ValueError('先核对已有文件，previous 需要当前摘要 '+old)
             backup=root/'.pipeline/inputs'/old
-            if backup.resolve()!=backup:
-                raise ValueError('备份路径无效')
+            reject_if(backup.resolve()!=backup, '备份路径无效')
             backup.parent.mkdir(exist_ok=True)
             if not backup.exists():
                 with backup.open('xb') as f:
                     f.write(path.read_bytes())
-            if driver.sha(backup)!=old or driver.sha(path)!=old:
-                raise ValueError('输入已变化')
+            reject_if(driver.sha(backup)!=old or driver.sha(path)!=old, '输入已变化')
         elif args.get('previous'):
             raise ValueError('找不到上一版输入')
         security.checkpoint()

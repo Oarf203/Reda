@@ -57,7 +57,7 @@ function showChatTurn(parent,turn,scope=null){
   row.className='chat-turn';row.dataset.turn=String(turn.id);
   const sender=turn.inferred_source?'历史派工匹配 · 待核对':
     ({background:'主代理派工 · 后台只读',delegate:'主代理派工'})[turn.outcome?.source]||'你';
-  const author=el('div','',row);author.className='chat-author';
+  const author=container(row,'chat-author');
   el('strong',turn.id==null?sender:sender+' · #'+turn.id,author);
   if(turn.created){
     const date=new Date(turn.created);
@@ -68,7 +68,7 @@ function showChatTurn(parent,turn,scope=null){
   if(turn.outcome?.answered_turn)el('small','答复 #'+turn.outcome.answered_turn+' · 当时的需求草稿，签认状态见工序',row);
   const title=turn.history_flag==='approval_record'?'Reda · 审批记录':[turn.provider,turn.model].filter(Boolean).join(' · ');
   el('strong',title||'代理',row).className='chat-provider';
-  const box=el('div','',row);box.className='chat-answer';
+  const box=container(row,'chat-answer');
   chatAnswer(box,turn);
   if(turn.incomplete)el('small','部分历史记录无法解读，请核对原始资料。',row);
   turnInspector.entry(row,turn,scope);
@@ -99,22 +99,18 @@ function chatRecord(raw){
 }
 
 function renderAssistant(box,project,stage,options) {
-  const panel = el('section','',box), key = threadKey(project,stage);
+  const panel=container(box,'chat-panel','section'), key=threadKey(project,stage);
   const master = stage === 'project';
   const session=workbench.chatSession(key), folder=folders.get(project);
   const active=()=>panel.isConnected&&workbench.scope()===key&&folders.get(project)===folder;
-  panel.className='chat-panel';
-  const messages=el('div','',panel);messages.className='chat-messages';
-  const composer=el('div','',panel);composer.className='chat-composer';
-  const settings=el('details','',options);el('summary','代理配置',settings);
+  const messages=container(panel,'chat-messages'), composer=container(panel,'chat-composer');
+  const settings=detailBox(options,'代理配置');
   const auto=el('label','跟随已核对的工程查询',settings);
-  const checked=el('input','',auto);checked.type='checkbox';checked.checked=!!workbench.state(project).follow;
-  checked.setAttribute('aria-label','跟随工程查询');
+  const checked=formField(auto,'跟随工程查询',{type:'checkbox',checked:!!workbench.state(project).follow});
   checked.onchange=()=>{workbench.state(project).follow=checked.checked;workbench.save();};
-  const choice=el('select','',settings);choice.setAttribute('aria-label','代理模型');
-  el('option',master?'使用全局默认模型':'继承项目模型',choice).value='';
-  for(const name of Object.keys(config.profiles))el('option',name,choice).value=name;
-  const role=el('textarea','',settings);role.placeholder='这个代理负责什么？';role.maxLength=2000;
+  const modelList=Object.keys(config.profiles).map(name=>[name,name]);
+  const choice=formField(settings,'代理模型',{choices:[['',master?'使用全局默认模型':'继承项目模型'],...modelList]});
+  const role=formField(settings,'代理职责',{tag:'textarea',placeholder:'这个代理负责什么？',maxLength:2000});
   const apply=el('button','保存代理配置',settings);apply.disabled=true;
   let provider=config.active, missingProfile=false;
   const section = el('details','',options), heading=el('summary','会话分段',section);
@@ -122,10 +118,11 @@ function renderAssistant(box,project,stage,options) {
   const compress=el('button','压缩上下文',section), rotate=el('button','交接并新开',section);
   const archives=el('div','',section);
   const history=chatHistory(messages,archives,project,stage,session,active);
-  const activity=el('small','',messages);
-  activity.setAttribute('role','status');
+  const activity=statusLine(messages,'','small');
   activity.hidden=true;
   let token,loading=false,changing=false,refreshId=0,jobTimer;
+  const occupied=id=>pendingThreads.has(id)||activeChatActions.has(id);
+  const busy=()=>loading||changing||occupied(key);
   function watchJobs(thread){
     if(jobTimer)clearTimeout(jobTimer);
     const states={queued:'排队中',running:'分析中',approval_required:'等待授权，请打开后台任务',ready_to_resume:'已获授权，等待继续'};
@@ -136,11 +133,11 @@ function renderAssistant(box,project,stage,options) {
     // Read local task states only. Never re-submit a model request to poll a worker.
     const check=async()=>{
       if(!active())return;
-      if(!changing&&!loading&&!pendingThreads.has(key)&&!activeChatActions.has(key)){
+      if(!busy()){
         try{
           const rows=await invoke('jobs',project);
           if(!active())return;
-          if(!changing&&!loading&&!pendingThreads.has(key)&&pending.some(r=>
+          if(!busy()&&pending.some(r=>
              !rows.some(j=>j.id===r.id&&j.state===r.state))){
             await refreshThread();return;
           }
@@ -165,25 +162,21 @@ function renderAssistant(box,project,stage,options) {
     finally{changing=false;updateRoute();}
   }
   compress.onclick=()=>changeSegment('compress'); rotate.onclick=()=>changeSegment('handoff');
-  const memory = el('details','',options);
-  el('summary',master?'项目主代理记忆':'工序记忆',memory);
-  const notes = el('textarea','',memory), save = el('button','保存记忆',memory);
-  notes.maxLength=8000; notes.setAttribute('aria-label','工序记忆');
-  const question = el('textarea','',composer); question.placeholder=master?'与项目主代理对话…':'与工序代理对话…'; question.maxLength=8000;
-  question.value=drafts.get(key)||'';
+  const memory=detailBox(options,master?'项目主代理记忆':'工序记忆');
+  const notes=formField(memory,'工序记忆',{tag:'textarea',maxLength:8000}),save=el('button','保存记忆',memory);
+  const question=formField(composer,master?'项目消息':'工序消息',{tag:'textarea',maxLength:8000,
+    placeholder:master?'与项目主代理对话…':'与工序代理对话…',value:drafts.get(key)||''});
   question.oninput=()=>{if(active())drafts.set(key,question.value);};
-  question.setAttribute('aria-label',master?'项目消息':'工序消息');
-  const outgoing=el('article','',messages);
-  outgoing.className='chat-outgoing';outgoing.hidden=true;
+  const outgoing=container(messages,'chat-outgoing','article');
+  outgoing.hidden=true;
   el('strong','你',outgoing);
   const sentText=el('pre','',outgoing), routeText=el('strong','',outgoing);
-  const liveTools=el('section','',outgoing);
-  liveTools.className='live-tools';liveTools.hidden=true;
+  const liveTools=container(outgoing,'live-tools','section');
+  liveTools.hidden=true;
   const response=el('pre','',outgoing), traces=el('div','',outgoing);
   const problem=el('p','',outgoing), retry=el('button','重试',outgoing);
   problem.setAttribute('role','alert');retry.className='chat-retry';retry.hidden=true;
-  const send = el('button','发送给 '+provider,composer), status = el('pre','',messages);
-  status.setAttribute('role','status');
+  const send = el('button','发送给 '+provider,composer), status = statusLine(messages,'','pre');
   const reload=el('button','重新加载对话',messages);reload.hidden=true;
   const resume=el('button','从中断处继续',messages);resume.hidden=true;
   const restore=el('button','将原问题放回输入框',messages);restore.hidden=true;
@@ -193,8 +186,7 @@ function renderAssistant(box,project,stage,options) {
     restore.hidden=!turn?.question||!!turn.steps?.length||!!turn.outcome?.source||
       !!turn.outcome?.approved_turn||!!turn.outcome?.answered_turn||!!turn.outcome?.resumed_from;
     restore.onclick=()=>{
-      if(restore.hidden||!active()||token?.last!==latest.id||loading||changing||
-         pendingThreads.has(key)||activeChatActions.has(key))return;
+      if(restore.hidden||!active()||token?.last!==latest.id||busy())return;
       if(question.value)status.textContent='输入框已有草稿，已保留。';
       else{
         question.value=turn.question;question.oninput();
@@ -211,28 +203,24 @@ function renderAssistant(box,project,stage,options) {
     if(sharedRecovery.hidden)return;
     const view=el('button','查看变化',sharedRecovery);
     const content=el('div','',sharedRecovery);
-    view.onclick=async()=>{
-      if(!active()||!view.isConnected||view.disabled)return;
-      view.disabled=true;
-      try{
-        const data=await invoke('shared_status',project,stage);
-        if(!active()||!view.isConnected)return;
-        content.replaceChildren();
-        const current=data.records.find(r=>r.key===change.key);
-        if(current)el('p',current.key+'　原 v'+change.previous+' → 当前 v'+current.version+'　'+current.value,content);
-        else if(change.key)el('p',change.key+' 原 v'+change.previous+'，请重新查询当前记录。',content);
-        const pending=data.changes.filter(c=>c.status==='review').flatMap(c=>c.pending)
-          .filter(([s])=>master||s===stage).map(([s,k])=>displayStage(folder?.data,s)+' / '+k);
-        el('p','当前待复核　'+([...new Set(pending)].join('、')||'无'),content);
-      }catch(e){content.textContent=String(e);}
-      finally{view.disabled=false;}
-    };
+    const currentView=()=>active()&&view.isConnected;
+    view.onclick=buttonAction(view,async()=>{
+      if(!currentView())return;
+      const data=await invoke('shared_status',project,stage);
+      if(!currentView())return;
+      content.replaceChildren();
+      const current=data.records.find(r=>r.key===change.key);
+      if(current)el('p',current.key+'　原 v'+change.previous+' → 当前 v'+current.version+'　'+current.value,content);
+      else if(change.key)el('p',change.key+' 原 v'+change.previous+'，请重新查询当前记录。',content);
+      const pending=data.changes.filter(c=>c.status==='review').flatMap(c=>c.pending)
+        .filter(([s])=>master||s===stage).map(([s,k])=>displayStage(folder?.data,s)+' / '+k);
+      el('p','当前待复核　'+([...new Set(pending)].join('、')||'无'),content);
+    },e=>{if(currentView())content.textContent=String(e);});
     if(turn.outcome.source)return;
     const retryNew=el('button','按新版重新生成',sharedRecovery);
     el('small','先准备新消息，核对后发送。已完成的操作不会自动重放。',sharedRecovery);
     retryNew.onclick=()=>{
-      if(!active()||!retryNew.isConnected||token?.last!==turn.id||loading||changing||
-         pendingThreads.has(key)||activeChatActions.has(key))return;
+      if(!active()||!retryNew.isConnected||token?.last!==turn.id||busy())return;
       if(question.value){
         status.textContent='输入框已有草稿，请先处理这份草稿。';question.focus();return;
       }
@@ -252,10 +240,7 @@ function renderAssistant(box,project,stage,options) {
     return submit({provider,question:'重试',retry_turn:previous.retry},true);
   };
   reload.onclick=()=>refreshThread();
-  const once=el('select','',composer);
-  once.setAttribute('aria-label','仅本次使用模型');
-  once.add(new Option('本次跟随代理',''));
-  for(const name of Object.keys(config.profiles))once.add(new Option(name,name));
+  const once=formField(composer,'仅本次使用模型',{choices:[['','本次跟随代理'],...modelList]});
   composer.insertBefore(once,send);
   if(typeof archify!=='undefined')archify.bind(box.querySelector('.chat-toolbar')||composer,key,active);
   const atBottom=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<50;
@@ -273,7 +258,7 @@ function renderAssistant(box,project,stage,options) {
     const route=once.value||provider;
     send.textContent=route?'发送给 '+route:missingProfile?'请重选代理模型':'请先选择模型';
     send.title=route?'':missingProfile?'原绑定配置已删除，请在代理配置中重选，或在左侧下拉框选择本次模型。':'可在左侧下拉框选择本次模型，或在模型设置中设为默认。';
-    once.disabled=!token||loading||changing||pendingThreads.has(key)||activeChatActions.has(key);
+    once.disabled=!token||busy();
     actions.busy(once.disabled);
     compress.disabled=rotate.disabled=apply.disabled=once.disabled;
     if(follow)follow.disabled=once.disabled;
@@ -286,15 +271,23 @@ function renderAssistant(box,project,stage,options) {
   const actions=chatActions(messages,project,stage,session,active,respond);
   function ready(item){
     const owner=threadKey(project,item.agent);
-    return active()&&token&&!loading&&!changing&&!pendingThreads.has(key)&&!pendingThreads.has(owner)&&
-      !activeChatActions.has(key)&&!activeChatActions.has(owner);
+    return active()&&token&&!busy()&&!occupied(owner);
   }
   visibleChat={project,stage,active,ready,respond,refresh:()=>refreshThread(true)};
+  function stream(run,target,artifact,action){
+    const updates=new window.__TAURI__.core.Channel();
+    updates.onmessage=frame=>{
+      if(target===stage||frame.tool_progress)receiveFrame(key,run,frame);
+    };
+    const args={project,stage:target,artifact,updates};
+    if(action)args.action=action;
+    return window.__TAURI__.core.invoke('ask_stream',args);
+  }
   async function respond(item,payload){
     const owner=threadKey(project,item.agent);
     if(!ready(item))return;
-    const busy={};
-    activeChatActions.set(key,busy);activeChatActions.set(owner,busy);
+    const action={};
+    activeChatActions.set(key,action);activeChatActions.set(owner,action);
     changing=true;updateRoute();
     status.textContent=payload?.choice==='rejected'?'正在拒绝操作…':
       payload?.choice==='dismiss'?'正在取消询问…':'正在核对版本并继续任务…';
@@ -310,12 +303,8 @@ function renderAssistant(box,project,stage,options) {
         run.started=started;
         attach(run);
         timer=setInterval(()=>run.tick(),250);
-        const updates=new window.__TAURI__.core.Channel();
-        updates.onmessage=frame=>{
-          if(item.agent===stage||frame.tool_progress)receiveFrame(key,run,frame);
-        };
-        result=await window.__TAURI__.core.invoke('ask_stream',{project,stage:item.agent,updates,
-          action:payload?'chat_respond':'continue_run',artifact:payload?JSON.stringify({id:item.id,...payload}):item.id});
+        result=await stream(run,item.agent,payload?JSON.stringify({id:item.id,...payload}):item.id,
+                            payload?'chat_respond':'continue_run');
       }
       message=result.rejected?'已拒绝，未执行该操作。':result.dismissed?'已取消询问。':
         item.agent!==stage&&!result.awaiting_input&&!result.resumable?'工序已返回，请查看续跑回执。':'';
@@ -333,7 +322,7 @@ function renderAssistant(box,project,stage,options) {
         status.textContent=message;
         await refreshThread(true);
       }
-      if(busy.refresh)await busy.refresh();
+      if(action.refresh)await action.refresh();
       updateRoute();
     }
   }
@@ -432,16 +421,16 @@ function renderAssistant(box,project,stage,options) {
     finally{changing=false;updateRoute();}
   }
   apply.onclick=()=>configure({profile:choice.value,role:role.value});
-  save.onclick=async()=>{
-    if(!active()||save.disabled)return;
+  save.onclick=buttonAction(save,async()=>{
+    if(!active())return;
     const text=notes.value;
-    save.disabled=true;
-    try{
-      const thread=await invoke('memory',project,stage,JSON.stringify({text,version}));
-      version=thread.version;notesEdited=notes.value!==text;
-      status.textContent=notesEdited?'已保存提交的记忆，后续修改尚未保存':'记忆已保存';
-    }catch(e){status.textContent=String(e);}finally{save.disabled=false;}
-  };
+    notesEdited=true;
+    const thread=await invoke('memory',project,stage,JSON.stringify({text,version}));
+    if(!active())return;
+    version=thread.version;
+    notesEdited=notes.value!==text;
+    status.textContent=notesEdited?'已保存提交的记忆，后续修改尚未保存':'记忆已保存';
+  },e=>{if(active())status.textContent=String(e);});
   async function refreshThread(reveal=false){
     if(!active())return false;
     const id=++refreshId;
@@ -462,9 +451,12 @@ function renderAssistant(box,project,stage,options) {
       showSharedRecovery(thread.turns.at(-1));
       heading.textContent=`当前第 ${seg.number} 段 · 历史 ${seg.number-1} 段`;
       notes.placeholder=thread.sections.join('\n');
-      if(!notesEdited)notes.value=thread.memory;
-      if(!notesEdited||version==null)version=thread.version;
-      save.disabled=false;
+      // Only the first read enables saving. A late refresh cannot end a save or roll it back.
+      if(version==null)save.disabled=false;
+      if(version==null||(!notesEdited&&thread.version>=version)){
+        version=thread.version;
+        if(!notesEdited)notes.value=thread.memory;
+      }
       if(!reload.hidden)status.textContent='';
       reload.hidden=true;
       if(!pendingThreads.has(key)){
@@ -503,7 +495,7 @@ function renderAssistant(box,project,stage,options) {
     }
   }
   async function submit(request,retrying=false){
-    if(!active()||!token||loading||changing||pendingThreads.has(key)||activeChatActions.has(key))return;
+    if(!active()||!token||busy())return;
     const route=routeSnapshot(request),run=beginThread(key);
     run.request=request;run.token=token;
     delete session.result;
@@ -519,9 +511,7 @@ function renderAssistant(box,project,stage,options) {
     const timer=setInterval(()=>run.tick(),250);
     let reply;
     try{
-      const updates=new window.__TAURI__.core.Channel();
-      updates.onmessage=frame=>receiveFrame(key,run,frame);
-      reply=await window.__TAURI__.core.invoke('ask_stream',{project,stage,artifact:JSON.stringify(request),updates});
+      reply=await stream(run,stage,JSON.stringify(request));
     }catch(e){
       run.error=String(e)||'未收到回复';
     }finally{

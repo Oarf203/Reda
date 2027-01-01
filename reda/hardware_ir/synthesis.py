@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from reda.core.arguments import reject_if
 from reda.core import security
 from reda.core.digest import fingerprint
 from reda.core.jsonio import load_json,store
@@ -37,10 +38,8 @@ def evaluate(row,selected,design,models,table,max_fen):
 
 
 def plan(project,slots,fixed=None,budget=24,max_fen=None):
-    if type(budget)!=int or not 1<=budget<=100:
-        raise ValueError('尝试次数范围为 1 至 100')
-    if max_fen is not None and (type(max_fen)!=int or max_fen<0):
-        raise ValueError('物料预算单位为分，需为非负整数')
+    reject_if(type(budget)!=int or not 1<=budget<=100, '尝试次数范围为 1 至 100')
+    reject_if(max_fen is not None and (type(max_fen)!=int or max_fen<0), '物料预算单位为分，需为非负整数')
     options = matching.choices(project,slots)
     table,digest = parts.catalog(project)
     models,attempts,issues = {},[],{}
@@ -74,8 +73,7 @@ def plan(project,slots,fixed=None,budget=24,max_fen=None):
 
 
 def _check_files(folder,files):
-    if {p.name for p in folder.iterdir()}!=files.keys():
-        raise ValueError('候选文件清单变化')
+    reject_if({p.name for p in folder.iterdir()}!=files.keys(), '候选文件清单变化')
     for name,expected in files.items():
         path = folder/name
         if path.resolve()!=path or fingerprint(load_json(path))!=fingerprint(expected):
@@ -85,14 +83,12 @@ def _check_files(folder,files):
 def publish(project,plan_id,**params):
     with writer(project):
         result = plan(project,**params)
-        if not result['candidate'] or result['plan_id']!=plan_id:
-            raise ValueError('组合方案未通过或来源、报价、证据发生变化，请重新预览')
+        reject_if(not result['candidate'] or result['plan_id']!=plan_id, '组合方案未通过或来源、报价、证据发生变化，请重新预览')
         best = result['candidate']
         choice = best['choice']
         folder = security.safe_path(project,'candidates')
         dest = folder/('design-'+result['plan_id'])
-        if folder!=project/'candidates' or dest.resolve()!=dest:
-            raise ValueError('无效候选目录')
+        reject_if(folder!=project/'candidates' or dest.resolve()!=dest, '无效候选目录')
         folder.mkdir(exist_ok=True)
         files = {'design.enet.json':best['netlist'],'design.topology.json':best['profile'],
                  'bom.json':best['bom'],'review.json':result}
@@ -106,10 +102,8 @@ def publish(project,plan_id,**params):
             check = netlist.verify(load_json(stage/'design.enet.json'),load_json(stage/'design.topology.json'),
                                    best['refs'],selected,choice['connections'])
             ir = read(project,(stage/'design.enet.json').relative_to(project).as_posix())
-            if ir['baseline']['failures'] or check!=best['verification']:
-                raise ValueError('候选独立回读失败')
-            if plan(project,**params)['plan_id']!=plan_id:
-                raise ValueError('发布期间证据变化')
+            reject_if(ir['baseline']['failures'] or check!=best['verification'], '候选独立回读失败')
+            reject_if(plan(project,**params)['plan_id']!=plan_id, '发布期间证据变化')
             security.checkpoint()
             if dest.exists():
                 _check_files(dest,files)

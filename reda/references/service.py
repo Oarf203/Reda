@@ -3,10 +3,11 @@ import json
 import re
 import sqlite3
 
+from reda.core.contracts import reasons_for
 from reda.checks import electrical
 from reda.core import security
 from reda.core.jsonio import unique_object
-from reda.core.arguments import REFERENCE_FIELDS as FIELDS, reference_schema, validate_fields
+from reda.core.arguments import REFERENCE_FIELDS as FIELDS, reference_schema, validate_fields, reject_if, require
 from reda.pipeline import lessons
 from . import analysis, content, handoff, network, sources
 from .catalog import Index, fingerprint, local
@@ -16,15 +17,13 @@ def parse_voltage(text):
     if not text:
         return []
     match = re.fullmatch(r'(\d{1,5}(?:\.\d+)?)(?:\s*[-~至–]\s*(\d{1,5}(?:\.\d+)?))?\s*[Vv]?',text.strip())
-    if not match:
-        raise ValueError('输入电压示例 3.0-4.2 或 5，单位 V')
+    require(match, '输入电压示例 3.0-4.2 或 5，单位 V')
     return electrical._interval([float(match[1]),float(match[2] or match[1])])
 
 
 def _github_term(keyword):
     keyword = public_term(keyword)
-    if not re.fullmatch(r'[\w+ -]{1,80}',keyword):
-        raise ValueError('GitHub 仅接受公开关键词，请勿填写路径、链接、密钥或项目内容')
+    require(re.fullmatch(r'[\w+ -]{1,80}',keyword), 'GitHub 仅接受公开关键词，请勿填写路径、链接、密钥或项目内容')
     return keyword
 
 
@@ -51,13 +50,11 @@ def _github_candidates(keyword,warnings):
 
 def search(project, actor, index, query, voltage='', github='', link='', similar=''):
     query = query.strip()
-    if not query or len(query)>160:
-        raise ValueError('需要 1 至 160 字的检索词')
+    reject_if(not query or len(query)>160, '需要 1 至 160 字的检索词')
     voltage = parse_voltage(voltage)
     warnings = []
     anchor = index.get('retrieval-v1',similar,{}) if similar else {}
-    if similar and not anchor.get('boards'):
-        raise ValueError('相似检索需要本项目已索引的电路候选编号')
+    reject_if(similar and not anchor.get('boards'), '相似检索需要本项目已索引的电路候选编号')
     pool = list(sources.ti(link))
     online = set()
     if not link:
@@ -77,8 +74,7 @@ def local_search(project,index):
             *(c for c in index.candidates() if c['source']!='local')]
     features = {}
     def lookup(query, voltage=''):
-        if not query.strip() or len(query)>160:
-            raise ValueError('需要 1 至 160 字的检索词')
+        reject_if(not query.strip() or len(query)>160, '需要 1 至 160 字的检索词')
         return _rank_pool(project,index,pool,query,parse_voltage(voltage),list(warnings),
                           {},'','',set(),features)
     return lookup
@@ -151,21 +147,18 @@ def compare(project,actor,index,sid):
     records = index.get_many(('candidate','analysis'),request['ids'])
     has_board = False
     for cid in request['ids']:
-        if ('candidate',cid) not in records:
-            raise ValueError('本项目中没有这条参考记录，请重新搜索')
+        require(('candidate',cid) in records, '本项目中没有这条参考记录，请重新搜索')
         candidate = records['candidate',cid]
         report = records.get(('analysis',cid),{})
         has_board |= bool(report.get('boards'))
         rows.append(analysis.evaluate(candidate,report,request['query'],request['voltage']))
         evidence[cid] = fingerprint(report)
-    if len(rows)<3:
-        gaps.append('候选不足三项')
-    if not any(row['source']=='ti' and 'TIDA-' in row['title'] for row in rows):
-        gaps.append('缺少官方参考设计')
-    if not has_board:
-        gaps.append('还没有读出器件和网络的参考工程')
-    if any(not row['analyzed'] for row in rows):
-        gaps.append('部分候选尚未分析')
+    gaps.extend(reasons_for(
+        (len(rows)<3, '候选不足三项'),
+        (not any(row['source']=='ti' and 'TIDA-' in row['title'] for row in rows), '缺少官方参考设计'),
+        (not has_board, '还没有读出器件和网络的参考工程'),
+        (any(not row['analyzed'] for row in rows), '部分候选尚未分析'),
+    ))
     ranked = analysis.rank(rows)
     shortlist = [r['id'] for r in ranked if r['reuse']=='pending_review'][:3]
     if len(shortlist)<3:
@@ -194,8 +187,7 @@ def run(project,actor,name,params):
         params = json.loads(params,object_pairs_hook=unique_object)
     validate_fields(name,params,reference_schema(name),FIELDS[name])
     project = project.resolve()
-    if not (project/'.pipeline/P0.json').is_file():
-        raise ValueError('请先初始化 Reda 项目')
+    require((project/'.pipeline/P0.json').is_file(), '请先初始化 Reda 项目')
     with security.session(project,actor):
         try:
             index = Index(project)
@@ -223,8 +215,7 @@ def run(project,actor,name,params):
             if name=='reference_analyze':
                 if not files and candidate['source']=='local':
                     files = sources.fetch(project,index,candidate)
-                if not files:
-                    raise ValueError('请先通过 reference_fetch 获取固定版本资料')
+                require(files, '请先通过 reference_fetch 获取固定版本资料')
                 return dict(id=key,**analysis.analyze(index,candidate,files))
             raise ValueError('未知参考操作')
         except sqlite3.Error as exc:

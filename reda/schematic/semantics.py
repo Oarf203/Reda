@@ -1,6 +1,7 @@
 """Bounded semantic hints for the native renderer. Never derive wiring from hints."""
 import re
 from collections import defaultdict
+from reda.core.arguments import reject_if, require
 from reda.components import number
 from reda.core.digest import fingerprint
 from reda.hardware_ir.expansion import expand
@@ -21,18 +22,15 @@ def compile_design(design, root):
         return expand(design, root)
     ir = expand({k:v for k,v in design.items() if k != 'schematic'}, root)
     hints = design['schematic']
-    if not isinstance(hints, dict) or hints.keys() - {'symbols', 'nets', 'reflow'}:
-        raise ValueError('原理图约束格式无效')
+    reject_if(not isinstance(hints, dict) or hints.keys() - {'symbols', 'nets', 'reflow'}, '原理图约束格式无效')
     if 'reflow' in hints:
         refs = hints['reflow']
-        if (type(refs) is not list or not refs or
-                any(type(r) is not str or r not in ir['components'] for r in refs)
-                or len(set(refs)) != len(refs)):
-            raise ValueError('局部重排需要非空、无重复的已知位号列表')
+        reject_if(type(refs) is not list or not refs or
+                  any(type(r) is not str or r not in ir['components'] for r in refs)
+                  or len(set(refs)) != len(refs), '局部重排需要非空、无重复的已知位号列表')
         ir['reflow'] = sorted(refs, key=natural)
     symbols, nets = hints.get('symbols', {}), hints.get('nets', {})
-    if not isinstance(symbols, dict) or not isinstance(nets, dict):
-        raise ValueError('原理图约束缺少对象')
+    require(isinstance(symbols, dict) and isinstance(nets, dict), '原理图约束缺少对象')
     for ref, item in symbols.items():
         if ref not in ir['components'] or not isinstance(item, dict) or item.keys()-{'role','locked','x','y','anchor'}:
             raise ValueError('未知原理图器件或约束 '+ref)
@@ -132,15 +130,13 @@ def topology(ir):
     for ref, comp in parts.items():
         if comp.get('anchor'):
             anchors[ref] = comp['anchor']
-    if anchors.keys() & set(anchors.values()):
-        raise ValueError('关联器件不能循环或嵌套')
+    reject_if(anchors.keys() & set(anchors.values()), '关联器件不能循环或嵌套')
     return roles, anchors, edges
 
 
 def port_index(ir, pages):
     sheet = {ref:i for i,refs in enumerate(pages,1) for ref in refs}
-    if set(sheet)!=set(ir['components']) or len(sheet)!=sum(map(len,pages)):
-        raise ValueError('分页位号缺失或重复')
+    reject_if(set(sheet)!=set(ir['components']) or len(sheet)!=sum(map(len,pages)), '分页位号缺失或重复')
     result = {}
     types = kinds(ir)
     for net in sorted(ir['nets'],key=natural):

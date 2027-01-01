@@ -1,7 +1,7 @@
 """One flat model contract. Keep the JSON envelope private to the existing search executor."""
 import json
 
-from reda.core.arguments import InvalidArguments, validate_fields
+from reda.core.arguments import InvalidArguments, validate_fields, invalid_if
 from reda.core.jsonio import parse_json
 
 
@@ -28,8 +28,7 @@ def normalize(args):
             except (ValueError,RecursionError) as exc:
                 raise InvalidArguments('工程检索需要无重复键的参数对象') from exc
     validate_fields('engineering_search',body,parameters(),'query kind? voltage? limit? external? public_query?')
-    if ('external' in body)!=('public_query' in body):
-        raise InvalidArguments('联网检索必须同时指定 external 和独立公开词 public_query')
+    invalid_if(('external' in body)!=('public_query' in body), '联网检索必须同时指定 external 和独立公开词 public_query')
     try:
         raw = json.dumps(body,ensure_ascii=False,sort_keys=True,separators=(',',':'))
         raw.encode('utf8')

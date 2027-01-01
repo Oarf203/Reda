@@ -2,6 +2,7 @@
 from collections import defaultdict
 from itertools import combinations
 from math import dist
+from reda.core.contracts import assessment
 
 
 def _passive_stages(parts,pins,roles,switches):
@@ -119,6 +120,5 @@ def layout(project,ir,bridge,limits):
                    for a in copper[net] for b in copper[sense]):
                 failures.append(sense+' 过于靠近开关节点 '+net)
                 advice.append(dict(op='separate',nets=[sense,net]))
-    return dict(status='FAIL' if failures else 'UNVERIFIED' if unknown else 'PASS',
-                failures=failures,unknown=unknown,advice=advice,widths_mil=widths,gate_lengths_mil=lengths,
-                scope='直线铜段和桥臂中心距，不含覆铜载流、热验证及绝缘签认')
+    return assessment(failures, unknown, advice=advice, widths_mil=widths, gate_lengths_mil=lengths,
+                      scope='直线铜段和桥臂中心距，不含覆铜载流、热验证及绝缘签认')

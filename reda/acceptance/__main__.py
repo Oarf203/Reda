@@ -1,10 +1,8 @@
 """python -B -m reda.acceptance requirements.json [--out NEW_DIRECTORY]"""
 import argparse
-import json
 from pathlib import Path
-import sys
 
-from reda.core.jsonio import load_json
+from reda.core.jsonio import emit_report, load_json, pretty_json
 from reda.requirements.spec import _quote, _value
 from . import build
 
@@ -44,16 +42,8 @@ def main(argv=None):
     args = cli.parse_args(argv)
     try:
         plan = build(load_json(args.requirements))
-        payload = json.dumps(plan,ensure_ascii=False,indent=2)+'\n'
-        if args.out:
-            report = render(plan)
-            args.out.mkdir()
-            for filename,text in [('acceptance.json',payload),('acceptance.md',report)]:
-                with (args.out/filename).open('x',encoding='utf8',newline='\n') as stream:
-                    stream.write(text)
-            print(f"{plan['status']} · {len(plan['criteria'])} 项标准，{len(plan['questions'])} 项待确认 · {args.out}")
-        else:
-            sys.stdout.buffer.write(payload.encode('utf8'))
+        emit_report(args.out,'acceptance',pretty_json(plan,allow_nan=True),render(plan) if args.out else None,
+                    f"{plan['status']} · {len(plan['criteria'])} 项标准，{len(plan['questions'])} 项待确认")
     except (OSError,ValueError,RecursionError) as exc:
         cli.error(str(exc))
     return 1 if plan['conflicts'] or plan['unparsed'] else 0

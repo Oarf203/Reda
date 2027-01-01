@@ -125,7 +125,7 @@ const openProjectView=(()=>{
     if (!parts.length) return;
     const p=parts[0];
     const pinButtons=new Map();
-    const actions=el('div','',details);actions.className='dv-part-head';
+    const actions=container(details,'dv-part-head');
     const name=el('h3',p.ref+(parts.length>1?` +${parts.length-1}`:''),actions);
     name.title=name.textContent;
     const cite=el('button','引用到对话',actions);

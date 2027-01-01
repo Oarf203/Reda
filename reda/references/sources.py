@@ -8,6 +8,7 @@ import re
 from urllib.parse import quote, urlencode
 from urllib.request import Request, build_opener
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from . import network
 from .catalog import Candidate, LIMIT, MIB, kind, local_bytes, sha
@@ -29,8 +30,7 @@ CATALOG = (
 def ti(link=''):
     docs = list(CATALOG)
     if link:
-        if not link.startswith(TI) or not re.fullmatch(TI_PATH, link[len(TI):]):
-            raise ValueError('只接受 TI 官方 /lit/ PDF 直链')
+        require(link.startswith(TI) and re.fullmatch(TI_PATH, link[len(TI):]), '只接受 TI 官方 /lit/ PDF 直链')
         path = link[len(TI):]
         docs = [row for row in docs if row[2]==path] or [(PurePosixPath(path).stem.upper(),'',path)]
     for title, tags, path in docs:
@@ -52,11 +52,9 @@ def request(url, raw=False):
         raise ValueError('不允许的参考来源')
     try:
         with build_opener(*network.handlers()).open(Request(url, headers=headers), timeout=8) as response:
-            if int(response.headers.get('Content-Length',0)) > LIMIT:
-                raise ValueError('资料超过 16 MiB')
+            reject_if(int(response.headers.get('Content-Length',0)) > LIMIT, '资料超过 16 MiB')
             data = response.read(LIMIT+1)
-            if len(data)>LIMIT:
-                raise ValueError('资料超过 16 MiB')
+            reject_if(len(data)>LIMIT, '资料超过 16 MiB')
             return data
     except (OSError,HTTPException,UnicodeError) as exc:
         raise network.failure(exc) from None
@@ -74,8 +72,7 @@ def github(query, errors):
                 continue
             branch = quote(item['default_branch'],safe='')
             tree = json.loads(request(f'{API}/repos/{name}/git/trees/{branch}?recursive=1'))
-            if not re.fullmatch(GIT_ID,tree['sha']):
-                raise ValueError('无效 Git 树摘要')
+            require(re.fullmatch(GIT_ID,tree['sha']), '无效 Git 树摘要')
             files = []
             warnings = ['目录截断'] if tree.get('truncated') else []
             for obj in tree['tree']:
@@ -111,15 +108,13 @@ def download(candidate, file):
     if candidate['source']=='github':
         repo = candidate['title']
         oid = file['blob']
-        if not re.fullmatch(REPO,repo,re.ASCII) or not re.fullmatch(GIT_ID,oid):
-            raise ValueError('无效 Git 对象')
+        require(re.fullmatch(REPO,repo,re.ASCII) and re.fullmatch(GIT_ID,oid), '无效 Git 对象')
         data = request(f'{API}/repos/{repo}/git/blobs/{oid}',raw=True)
         if len(data)!=file['size'] or hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest()!=oid:
             raise ValueError('Git 文件与固定版本不符')
     else:
         data = request(file['url'],raw=True)
-    if file['kind'] in ('manual','guide') and not data.startswith(b'%PDF-'):
-        raise ValueError('资料没有 PDF 标识')
+    reject_if(file['kind'] in ('manual','guide') and not data.startswith(b'%PDF-'), '资料没有 PDF 标识')
     return data
 
 
@@ -130,8 +125,7 @@ def fetch(project, index, candidate):
         for file in cached:
             index.read(file['sha256'])
         return cached
-    if sum(f.get('size',0) for f in candidate['files']) > 64*MIB:
-        raise ValueError('工程超过 64 MiB')
+    reject_if(sum(f.get('size',0) for f in candidate['files']) > 64*MIB, '工程超过 64 MiB')
     files = []
     for file in candidate['files']:
         security.checkpoint()
@@ -139,8 +133,7 @@ def fetch(project, index, candidate):
             data = index.read(file['sha256'])
         elif candidate['source']=='local':
             data = local_bytes(project,candidate['origin'],file['path'])
-            if sha(data)!=file['sha256']:
-                raise ValueError('本地工程已变化，请重新检索')
+            reject_if(sha(data)!=file['sha256'], '本地工程已变化，请重新检索')
         else:
             data = download(candidate,file)
         files.append(dict(file,sha256=index.put(data),size=len(data)))

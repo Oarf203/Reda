@@ -3,7 +3,7 @@
 Impact is a scheduling hint, never a verification verdict. An edge points from
 an input to a dependent; bidirectional coupling needs both directed edges.
 """
-from collections import OrderedDict, defaultdict, deque
+from collections import OrderedDict, defaultdict
 from decimal import getcontext
 import json
 from math import copysign
@@ -11,6 +11,8 @@ import re
 from threading import Lock
 from weakref import ref
 
+from reda.core.graph import predecessors
+from reda.core.arguments import reject_if, require
 from reda.core.digest import sha
 
 
@@ -81,14 +83,12 @@ def analyze(graph, changed):
 
     # Multi-source BFS stores just one predecessor per node, even on long,
     # cyclic or diamond-shaped dependencies. Sorting makes ties reproducible.
-    queue = deque(sorted(roots))
-    trace = dict.fromkeys(queue)
-    while queue:
-        src = queue.popleft()
-        for dst, kind in sorted(links.get(src, ())):
-            if dst not in trace:
-                trace[dst] = {'from': src, 'to': dst, 'kind': kind}
-                queue.append(dst)
+    paths = predecessors(sorted(roots), lambda src: sorted(links.get(src, ())))
+    trace = dict.fromkeys(paths)
+    for dst, step in paths.items():
+        if step is not None:
+            src, (_, kind) = step
+            trace[dst] = {'from':src, 'to':dst, 'kind':kind}
     return dict(full=False, impacted=sorted(trace), reasons=[], trace=trace)
 
 
@@ -247,8 +247,7 @@ class _Tasks:
         # private snapshot, guarded task results and internal constants.
         raw = json.dumps(inputs, ensure_ascii=False, allow_nan=False,
                          separators=(',', ':')).encode()
-        if len(raw) > _BYTES:
-            raise ValueError('不缓存未通过保护的任务输入')
+        reject_if(len(raw) > _BYTES, '不缓存未通过保护的任务输入')
         return sha(raw)
 
     def run(self, kind, inputs, calculate, *args, with_digest=False):
@@ -258,8 +257,7 @@ class _Tasks:
         if payload is None:
             result = calculate(*args)
             payload = _encode(result)
-            if payload is None:
-                raise ValueError('不缓存未通过保护的计算结果')
+            reject_if(payload is None, '不缓存未通过保护的计算结果')
             self.stats['computed'] += 1
         else:
             result = json.loads(payload)
@@ -310,8 +308,7 @@ class _Tasks:
     def publish(self, adapter, saved, input_size, rows):
         # Replace the entire dependency set, including deletions and disabled
         # branches. Never expose partially evaluated or over-budget snapshots.
-        if not self.current or self.size > _BYTES:
-            raise ValueError('无可缓存的任务或结果超出预算')
+        reject_if(not self.current or self.size > _BYTES, '无可缓存的任务或结果超出预算')
         whole = None
         # Reassemble in final display order from individually guarded results.
         # Missing-group diagnostics and nested overlap rows need their own guard.
@@ -347,8 +344,7 @@ def incremental(name, data, scope, *, complete=False):
         rules = module._CHECKS if name == 'power' else module._GROUPS
         key = ('Y-06.v2', name, scope, repr(rules), str(getcontext()), complete)
         try:
-            if type(data) is not dict:
-                raise ValueError('领域输入需要 JSON 对象')
+            require(type(data) is dict, '领域输入需要 JSON 对象')
             tasks = _Tasks(key)
             exact = tasks.exact(data, module)
             if exact is not None:

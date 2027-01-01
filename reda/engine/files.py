@@ -1,9 +1,9 @@
 """Project-scoped file navigation and bounded text previews."""
-import hashlib
 import json
 from pathlib import Path
 
 from reda.core.database import session as db_session
+from reda.core.digest import file_sha
 from reda.pipeline import templates
 from reda.pipeline.catalog import directory
 from reda.pipeline.shared_drafts import checked_path, database_path, targets
@@ -65,8 +65,7 @@ def deliverable_index(project, *, states=None):
                 continue
             try:
                 file = checked_path(project, relative)
-                with file.open('rb') as stream:
-                    digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+                digest = file_sha(file)
                 size = file.stat().st_size
             except (OSError, ValueError):
                 continue

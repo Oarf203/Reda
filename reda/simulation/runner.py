@@ -7,7 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from reda.integrations.ngspice import SimulationError, locate
+from reda.integrations.ngspice import SimulationError, locate, reject_if
 
 ERROR_LINE = re.compile(r'(?i)(\berror\b|\bfatal\b|aborted|timestep too small|singular matrix|could not find|no such file)')
 
@@ -29,8 +29,7 @@ def version(executable=None):
 def _safe_name(name):
     if not isinstance(name, str) or not name or name.startswith(('/', '\\')) or '..' in name.split('/'):
         raise SimulationError('仿真文件名无效')
-    if '\\' in name or ':' in name:
-        raise SimulationError('仿真文件名无效')
+    reject_if('\\' in name or ':' in name, '仿真文件名无效')
     return name
 
 

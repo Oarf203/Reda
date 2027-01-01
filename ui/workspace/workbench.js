@@ -1,6 +1,17 @@
 const jobLabels={queued:'排队中',running:'运行中',failed:'分析失败',done:'分析完成 · 非工序通过',
   interrupted:'已中断',cancelled:'已取消',approval_required:'等待审批',ready_to_resume:'已批准 · 待续跑',
   rejected:'审批已拒绝',expired:'审批已失效'};
+
+function jobButton(parent,job,project,waiting,refresh,active,failure,cancelText='取消'){
+  if(['done','rejected','expired'].includes(job.state))return;
+  const cancel=waiting||['running','queued'].includes(job.state);
+  return actionButton(parent,cancel?cancelText:'重试',async()=>{
+    if(!parent.isConnected||!active())return;
+    await invoke(cancel?'cancel_job':'retry_job',project,'',job.id);
+    await refresh();
+  },{failure,once:true});
+}
+
 // The stage key stays immutable across renumbering. Store only view preferences on disk.
 class WorkspaceManager {
   constructor(){
@@ -199,40 +210,28 @@ class WorkspaceManager {
             this.go(name,job.target);
             if(selectedProject===name)securityCenter('审批');
           };
-          if(!['done','rejected','expired'].includes(job.state)){
-            const cancel=waiting||['running','queued'].includes(job.state);
-            const btn=el('button',cancel?'取消':'重试',task);
-            btn.onclick=async()=>{
-              btn.disabled=true;
-              try {await invoke(cancel?'cancel_job':'retry_job',name,'',job.id);await this.poll([name]);}
-              catch(e){reportError(e);btn.disabled=false;}
-            };
-          }
+          jobButton(task,job,name,waiting,()=>this.poll([name]),()=>manager.open,reportError);
         }
       }else{
-        const agents=el('details','',row);el('summary','分配项目和工序模型',agents);
-        agents.ontoggle=async()=>{
-          if(!agents.open||agents.childElementCount>1)return;
-          try {
-            const stages=await invoke('stage_list',name);
-            for(const s of [{id:'project',name:'主代理'},...stages]){
-              const field=el('label',s.name,agents), dropdown=el('select','',field);
-              dropdown.add(new Option(s.id==='project'?'全局默认':'跟随主代理',''));
-              for(const profile of Object.keys(config.profiles))dropdown.add(new Option(profile,profile));
-              dropdown.value=data.agents[s.id]||'';
-              dropdown.onchange=async()=>{
-                dropdown.disabled=true;
-                try{
-                  const {agent}=await invoke('thread',name,s.id);
-                  await invoke('agent',name,s.id,JSON.stringify({profile:dropdown.value,role:agent.role}));
-                  data.agents[s.id]=dropdown.value;
-                  if(selectedProject===name)render();
-                }catch(e){dropdown.value=data.agents[s.id]||'';reportError(e);}
-                finally{dropdown.disabled=false;}
-              };
-            }
-          }catch(e){reportError(e);}
-        };
+        const agents=detailBox(row,'分配项目和工序模型');
+        loadPanel(agents,()=>invoke('stage_list',name),stages=>{
+          for(const s of [{id:'project',name:'主代理'},...stages]){
+            const field=el('label',s.name,agents), dropdown=el('select','',field);
+            dropdown.add(new Option(s.id==='project'?'全局默认':'跟随主代理',''));
+            for(const profile of Object.keys(config.profiles))dropdown.add(new Option(profile,profile));
+            dropdown.value=data.agents[s.id]||'';
+            dropdown.onchange=async()=>{
+              dropdown.disabled=true;
+              try{
+                const {agent}=await invoke('thread',name,s.id);
+                await invoke('agent',name,s.id,JSON.stringify({profile:dropdown.value,role:agent.role}));
+                data.agents[s.id]=dropdown.value;
+                if(selectedProject===name)render();
+              }catch(e){dropdown.value=data.agents[s.id]||'';reportError(e);}
+              finally{dropdown.disabled=false;}
+            };
+          }
+        },{active:()=>manager.open&&agents.childElementCount===1,failure:reportError});
         for(const t of data.totals)el('p',`${t.provider} · ${t.model} · ${t.requests} 次 · ${t.prompt+t.completion} tokens · ${t.priced?'估算 '+t.cost.toFixed(5):'价格未知'} · ${t.requests-t.priced} 次未计价`,row);
       }
     }

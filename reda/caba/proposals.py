@@ -1,6 +1,7 @@
 """V/W: pure, bounded candidate preview. A proposal is never an execution grant."""
 from copy import deepcopy
 
+from reda.core.arguments import reject_if, require
 from reda.core.digest import fingerprint
 from reda.generation.orchestrator import generate
 from reda.verification.candidate_contracts import build
@@ -20,23 +21,19 @@ PCB = ('place_near', 'plan_route')
 
 def expand(params):
     """Build a draft from a T input, not a T verdict. Never copy a claimed PASS."""
-    if not isinstance(params,dict):
-        raise ValueError('提案需要 JSON 对象')
+    require(isinstance(params,dict), '提案需要 JSON 对象')
     if 'task' not in params:
         return params
-    if set(params)!={'task'} or not isinstance(params['task'],dict):
-        raise ValueError('任务草稿不能混入其他提案参数')
+    reject_if(set(params)!={'task'} or not isinstance(params['task'],dict), '任务草稿不能混入其他提案参数')
     args = dict(params['task'])
     name = args.pop('mode',None)
     tasks = {'wish':'需求和参考','parts':'完整料号与供电','strategy':'工艺与可布线性',
              'assembly':'机械装配','copper':'铜连通与回流','study':'离散扫参'}
-    if name not in tasks or 'example' in args:
-        raise ValueError('请选择可复核的 T 工具输入')
+    reject_if(name not in tasks or 'example' in args, '请选择可复核的 T 工具输入')
     snap = args.get('snapshot') if name in ('parts','copper') else None
     claim = dict(id='check',target=name,criterion=tasks[name],condition='当前输入')
     if name=='study':
-        if 'archive' in args or 'resume' in args:
-            raise ValueError('归档读取或恢复回执不能作为新实验输入，请重新提供原始模型。')
+        reject_if('archive' in args or 'resume' in args, '归档读取或恢复回执不能作为新实验输入，请重新提供原始模型。')
         if isinstance(args.get('adaptive'),dict):
             # A scheduled preview is not evidence. Start a new, bounded
             # experiment and bind the actual model (not a resume token).
@@ -48,8 +45,7 @@ def expand(params):
             if steps is not None:
                 count=len(args['x'])*len(args['y'])
                 limit=args.get('budget',count)
-                if not steps or type(limit) is not int or not 1<=limit<=count:
-                    raise ValueError('发起新实验须有可用精算预算')
+                reject_if(not steps or type(limit) is not int or not 1<=limit<=count, '发起新实验须有可用精算预算')
                 args['budget']=min(steps,limit)
             params={'choice':'first_counterexample'} if (opts['goal']=='blocker'
                     and opts['policy']=='adaptive') else {}
@@ -118,13 +114,11 @@ def evaluate(params, *, history=(), completed=()):
     if (not isinstance(data, dict) or not isinstance(inputs, dict)
             or set(inputs)-set(INPUT.values()) or any(not isinstance(v,dict) for v in inputs.values())):
         raise ValueError('候选请求或工具输入类型无效')
-    if data.get('actions'):
-        raise ValueError('请通过 goals 声明语义动作，不接受自定执行权限')
+    reject_if(data.get('actions'), '请通过 goals 声明语义动作，不接受自定执行权限')
     review = decision.evaluate(data)
     snap = review['snapshot']
     for source in ('board','schematic'):
-        if source in inputs and inputs[source].get('snapshot') != snap:
-            raise ValueError('目标工程和判据不属于同一快照')
+        reject_if(source in inputs and inputs[source].get('snapshot') != snap, '目标工程和判据不属于同一快照')
     context = fingerprint([data.get('context'),data['claims'],inputs])
     goals = params.get('goals')
     if goals is None:
@@ -138,8 +132,7 @@ def evaluate(params, *, history=(), completed=()):
         action, = item['actions']
         kind = action['type']
         contract = build(item)
-        if not contract.get('required'):
-            raise ValueError('没有独立强制检查的候选不能进入规划')
+        require(contract.get('required'), '没有独立强制检查的候选不能进入规划')
         # Even a PCB design action here is only a request for a read-only plan.
         item.update(contract=contract,access='read',context_digest=context,
                     key=fingerprint([kind, item['plugin'], contract.get('version')]),

@@ -4,18 +4,17 @@ Each batch member points at its current attempt. A waiting node reserves an ID
 but has no job or dispatch until its dependencies finish. Keep old attempt IDs
 so an explicit retry can never detach an obsolete job from its input checks.
 """
-from contextlib import closing
 import json
 from uuid import uuid4
 
 from reda.core import security
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, reject_if, require, invalid_if
 from reda.core.digest import policy_digest
 from reda.core.jsonio import parse_json
 from reda.core.locks import Busy
 from reda.core.preferences import preferences
-from reda.model import batches
-from reda.model.thread_store import ACTIVE, connection
+from reda.model import batches, profiles, providers
+from reda.model.thread_store import ACTIVE, writer
 from reda.ops.workspace import EngineeringSnapshot, SnapshotChanged
 from reda.pipeline import shared, stages
 
@@ -109,13 +108,11 @@ def _load(db, project, identifier):
     _enabled(project)
     row = db.execute('''SELECT batch,digest FROM batch_members JOIN job_batches USING(batch)
                         WHERE id=?''',(identifier,)).fetchone()
-    if not row:
-        raise ValueError('任务已被新版本替代，请核对最新批次')
+    require(row, '任务已被新版本替代，请核对最新批次')
     members = _members(db,row['batch'])
     directory = stages.catalog.directory(project)
     tasks = {n:members[k]['task'] for n,(k,_) in directory.items() if k in members}
-    if len(tasks)!=len(members) or row['digest']!=_digest(directory,tasks):
-        raise ValueError('调度目录或任务已变化，请使用新批次')
+    reject_if(len(tasks)!=len(members) or row['digest']!=_digest(directory,tasks), '调度目录或任务已变化，请使用新批次')
     return _graph(directory,tasks), members
 
 
@@ -154,11 +151,9 @@ def _current(project, target, graph, members, files=None):
     versions = _versions(project,subset,{target:files})
     for key in subset:
         row = members[key]
-        if row['inputs']!=versions[key]:
-            raise ValueError('工序或上游输入已变化，请重新提交调度')
-        if key!=target and (row['state']!='done' or row['delivered'] is None or
-                            not _sources_current(project,row)):
-            raise ValueError('前置分析尚未完成或已失效')
+        reject_if(row['inputs']!=versions[key], '工序或上游输入已变化，请重新提交调度')
+        reject_if(key!=target and (row['state']!='done' or row['delivered'] is None or
+                  not _sources_current(project,row)), '前置分析尚未完成或已失效')
 
 
 class _Snapshot(EngineeringSnapshot):
@@ -192,8 +187,7 @@ def snapshot(db, project, identifier, job, files):
     graph, members = _load(db,project,identifier)
     target = job['target']
     row = members[target]
-    if (row['id'],row['task'],row['provider'])!=(identifier,job['task'],job['provider']):
-        raise ValueError('调度任务不匹配')
+    reject_if((row['id'],row['task'],row['provider'])!=(identifier,job['task'],job['provider']), '调度任务不匹配')
     # Policy epochs can survive unrelated edits. Check the target as well
     # as the project before entering the stage conversation.
     with security.session(project,target):
@@ -204,7 +198,7 @@ def snapshot(db, project, identifier, job, files):
     return result
 
 
-def _prepare(db, project, batch, graph, versions, tasks, providers, epoch):
+def _prepare(db, project, batch, graph, versions, tasks, routes, epoch):
     prior = _members(db,batch)
     invalid = set()
     for key,node in graph.items():
@@ -226,11 +220,11 @@ def _prepare(db, project, batch, graph, versions, tasks, providers, epoch):
                 # No dispatch has used this reservation. Refresh it in place
                 # instead of accumulating an orphan on every status check.
                 db.execute('UPDATE stage_attempts SET provider=?,epoch=? WHERE id=?',
-                           (providers[key],epoch,row['id']))
+                           (routes[key],epoch,row['id']))
                 db.execute('UPDATE batch_members SET inputs=? WHERE id=?',(versions[key],row['id']))
                 continue
         invalid.add(key)
-        _bind(db,batch,key,versions[key],epoch,tasks[node['number']],providers[key])
+        _bind(db,batch,key,versions[key],epoch,tasks[node['number']],routes[key])
     return _members(db,batch)
 
 
@@ -288,7 +282,13 @@ def _dispatch(db, project, batch, graph, members, queue, launch):
                 layers=layers,items=items,jobs=jobs)
 
 
-def submit(project, tasks, directory, batch, *, provider, reconcile, queue, launch):
+def job_routes(db, targets):
+    routes = profiles.stage_routes(db,providers.settings(),targets)
+    require(all(routes.values()), '请先选择工序模型')
+    return routes
+
+
+def submit(project, tasks, directory, batch, *, reconcile, queue, launch):
     active = security.ACTIVE.get()
     if active and (security.key(active[0])!=security.key(project) or active[1]!='project'):
         raise security.AccessDenied('只能由本项目主代理调度工序')
@@ -299,10 +299,9 @@ def submit(project, tasks, directory, batch, *, provider, reconcile, queue, laun
         except ValueError as exc:
             raise InvalidArguments('tasks 必须为无重复键的 JSON 对象') from exc
     current = stages.catalog.directory(project)
-    if (not isinstance(tasks,dict) or not 1<=len(tasks)<=16 or directory!=current or
-            any(n not in directory or not isinstance(t,str) or not t.strip() or len(t)>8000
-                for n,t in tasks.items())):
-        raise InvalidArguments('需要当前目录中 1–16 个不同工序编号和任务')
+    invalid_if(not isinstance(tasks,dict) or not 1<=len(tasks)<=16 or directory!=current or
+               any(n not in directory or not isinstance(t,str) or not t.strip() or len(t)>8000
+                   for n,t in tasks.items()), '需要当前目录中 1–16 个不同工序编号和任务')
     from .review_status import validate_assignment
     for task in tasks.values():
         validate_assignment(task,directory)
@@ -316,18 +315,15 @@ def submit(project, tasks, directory, batch, *, provider, reconcile, queue, laun
             number = node['number']
             security.authorize(project,key,'dispatch','delegate_background',
                                dict(stage=number,task=tasks[number]))
-        providers = {k:provider(project,k) for k in graph}
         versions = _versions(project,graph)
-        with closing(connection(project)) as db, db:
-            _install(db)
-            db.execute('BEGIN IMMEDIATE')
+        with writer(project, _install) as db:
+            routes = job_routes(db,graph)
             security.ensure(epoch)
-            if directory!=stages.catalog.directory(project):
-                raise ValueError('工序目录已变化，请刷新后重新调度')
+            reject_if(directory!=stages.catalog.directory(project), '工序目录已变化，请刷新后重新调度')
             batches.reserve(db,batch,_digest(directory,tasks))
             ids = {r[0] for r in db.execute('SELECT id FROM batch_members WHERE batch=?',(batch,))}
             reconcile(db,project,members=ids)
-            members = _prepare(db,project,batch,graph,versions,tasks,providers,epoch)
+            members = _prepare(db,project,batch,graph,versions,tasks,routes,epoch)
             return _dispatch(db,project,batch,graph,members,queue,launch)
 
 
@@ -349,9 +345,8 @@ def retry(db, project, job, queue, launch):
     key = job['target']
     row = members[key]
     active = security.ACTIVE.get()
-    if active and (security.key(active[0])!=security.key(project) or
-                   (active[1]!='project' and (active[1]!=key or 'project' not in active[4]))):
-        raise security.AccessDenied('派工身份不匹配')
+    security.deny_if(active and (security.key(active[0])!=security.key(project) or
+                     (active[1]!='project' and (active[1]!=key or 'project' not in active[4]))), '派工身份不匹配')
     security.ensure(row['epoch'])
     _current(project,key,graph,members)
     number = graph[key]['number']

@@ -2,13 +2,13 @@
 import os
 from pathlib import Path
 
+from reda.core.arguments import reject_if
 from reda.core import security
 from reda.core.jsonio import parse_json
 
 
 def choose():
-    if os.name!='nt':
-        raise ValueError('桌面文件选择仅支持 Windows；其他平台请用 python -m reda.understanding')
+    reject_if(os.name!='nt', '桌面文件选择仅支持 Windows；其他平台请用 python -m reda.understanding')
     import ctypes as c
     from ctypes import wintypes as w
 
@@ -29,24 +29,21 @@ def choose():
                     flags=0x80000|0x1000|0x800|0x200|0x8|0x4)
     api=c.WinDLL('comdlg32')
     if not api.GetOpenFileNameW(c.byref(dialog)):
-        if api.CommDlgExtendedError():
-            raise ValueError('文件选择失败，请缩小范围')
+        reject_if(api.CommDlgExtendedError(), '文件选择失败，请缩小范围')
         return []
     names=buf[:].split('\0\0',1)[0].split('\0')
     if len(names)==1:
         return [Path(names[0])]
-    if any(not n or n!=Path(n).name for n in names[1:]):
-        raise ValueError('需要同目录普通文件')
+    reject_if(any(not n or n!=Path(n).name for n in names[1:]), '需要同目录普通文件')
     return [Path(names[0])/n for n in names[1:]]
 
 
 def run(root, artifact):
     options=parse_json(artifact or '{}')
-    if (type(options)!=dict or options.keys()-{'mode','ocr','query'}
-            or options.get('mode','schematic') not in ('schematic','pcb')
-            or type(options.get('ocr',False))!=bool or type(options.get('query',''))!=str
-            or len(options.get('query',''))>240):
-        raise ValueError('只接受图像模式、本机 OCR 开关和手册检索词')
+    reject_if(type(options)!=dict or options.keys()-{'mode','ocr','query'}
+              or options.get('mode','schematic') not in ('schematic','pcb')
+              or type(options.get('ocr',False))!=bool or type(options.get('query',''))!=str
+              or len(options.get('query',''))>240, '只接受图像模式、本机 OCR 开关和手册检索词')
     from .service import analyze
     with security.session(root,'project'),security.guard(root,'project','analysis','understand',options):
         paths=choose()
@@ -54,8 +51,7 @@ def run(root, artifact):
             return dict(cancelled=True)
         if options.get('query'):
             pdf=[p for p in paths if p.suffix.lower()=='.pdf']
-            if len(pdf)!=1:
-                raise ValueError('手册检索时请只选一份 PDF；解析原理图请清空检索词')
+            reject_if(len(pdf)!=1, '手册检索时请只选一份 PDF；解析原理图请清空检索词')
             options['manual']=pdf[0]
             paths.remove(pdf[0])
         security.checkpoint()

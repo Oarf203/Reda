@@ -1,16 +1,12 @@
 // Drafts and previews are local/read-only. Only explicit session controls can advance a run.
 function engineeringDecisions(parent,project) {
-  const panel=el('details','',parent);
+  const panel=detailBox(parent,'待决定 · 查证与修复');
   panel.className='decisions';
-  el('summary','待决定 · 查证与修复',panel);
-  const tools=el('div','',panel);
-  tools.className='record-tools';
-  const mode=el('select','',tools);
-  mode.setAttribute('aria-label','决策类型');
-  for(const [key,name] of Object.entries({project:'当前工程',knowledge:'工程预审',propose:'决策中心 · 查证与修复',wish:'许愿与参考',decision:'证据与预算',
-    parts:'器件与订单',strategy:'层叠与布线',copper:'铺铜、回流与孔',assembly:'3D 与装配',study:'扫参试验'})){
-    el('option',name,mode).value=key;
-  }
+  const tools=container(panel,'record-tools');
+  const mode=formField(tools,'决策类型',{choices:{
+    project:'当前工程',knowledge:'工程预审',propose:'决策中心 · 查证与修复',wish:'许愿与参考',decision:'证据与预算',
+    parts:'器件与订单',strategy:'层叠与布线',copper:'铺铜、回流与孔',assembly:'3D 与装配',study:'扫参试验'
+  }});
   const demo=el('button','载入示例',tools);
   const form=el('div','',panel), actions=el('div','',panel), body=el('div','',panel);
   actions.className='record-tools';
@@ -18,7 +14,8 @@ function engineeringDecisions(parent,project) {
   const precheck=el('button','带入工程预审',actions);
   const recent=el('button','最近会话',actions);
   const drafts=new Map();
-  let ticket=0, input, partInput, boardInput, revision, answers={}, example=false, review;
+  const requests=panelRequests(panel,()=>selectedProject===project);
+  let input, partInput, boardInput, revision, answers={}, example=false, review;
   const reviewGoals={blocker:'查阻断',feasible:'找可行候选',compare:'比方案',acceptance:'完整验收'};
   const reviewPolicies={full:'全量',shadow:'影子调度',adaptive:'按需调度'};
   const reviewDomains={design:'设计需求',power:'供电',production:'生产制造',experience:'工程经验'};
@@ -39,8 +36,7 @@ function engineeringDecisions(parent,project) {
     eligible:'满足排位条件',blocked:'上游阻断',already_supported:'已有支持',already_checked:'本轮已查',
     missing_budget:'缺少预算',missing_scale:'缺少成本换算依据',missing_cost:'缺少成本'};
   function disclosure(target,name,renderContent){
-    const details=el('details','',target);
-    el('summary',name,details);
+    const details=detailBox(target,name);
     if(!['propose','knowledge'].includes(mode.value))renderContent(details);
     else details.ontoggle=()=>{
       if(!details.open)return;
@@ -61,28 +57,19 @@ function engineeringDecisions(parent,project) {
     run.disabled=local.disabled=precheck.disabled=demo.disabled=recent.disabled=value;
   }
   function invalidate(){
-    ++ticket;
+    requests.invalidate();
     body.replaceChildren();
     busy(false);
   }
   function reviewForm(saved){
-    const box=el('div','',form);
-    box.className='knowledge-options';
+    const box=container(form,'knowledge-options');
     const values=saved??{};
     function control(parent,key,title,choices){
       const label=el('label',title,parent);
-      const field=el(choices?'select':'input','',label);
-      field.setAttribute('aria-label',title);
-      if(choices){
-        el('option',{goal:'沿用请求',policy:'沿用请求（默认全量）',focus:'不限定'}[key],field).value='';
-        for(const [id,name] of Object.entries(choices))el('option',name,field).value=id;
-      }else{
-        field.type='number';
-        field.min='0';
-        field.step=key==='money'?'any':'1';
-        field.placeholder='可选';
-      }
-      field.value=values[key]??'';
+      const empty={goal:'沿用请求',policy:'沿用请求（默认全量）',focus:'不限定'};
+      const props=choices?{choices:{'':empty[key],...choices}}:
+        {type:'number',min:'0',step:key==='money'?'any':'1',placeholder:'可选'};
+      const field=formField(label,title,{...props,value:values[key]??''});
       field[choices?'onchange':'oninput']=()=>{
         if(!field.isConnected)return;
         values[key]=field.validity?.badInput?'无效':field.value;
@@ -99,8 +86,7 @@ function engineeringDecisions(parent,project) {
       if(focus.disabled)values.focus=focus.value='';
     }
     syncFocus();
-    const budget=el('div','',box);
-    budget.className='knowledge-budget';
+    const budget=container(box,'knowledge-budget');
     for(const [key,name] of Object.entries(budgetNames))control(budget,key,name);
     el('small','留空沿用请求。完整验收覆盖全部领域，影子调度按全量结果判断。预算只限制本次分析，不授予联网、付费或写入权限。',box);
     return values;
@@ -130,6 +116,10 @@ function engineeringDecisions(parent,project) {
     }
     return mergeReviewFields(raw,{adaptive:options});
   }
+  function fillRequest(value){
+    input.value=JSON.stringify(value,null,2);
+    input.oninput();
+  }
   function change(){
     invalidate();
     form.replaceChildren();
@@ -147,12 +137,9 @@ function engineeringDecisions(parent,project) {
       el('small','查看本版阻断项，按工序查看证据或回到历史版本。',form);
       el('button','工程预审',form).onclick=()=>{mode.value='knowledge';change();};
       el('button','进入决策中心',form).onclick=()=>{mode.value='propose';change();};
-      const details=el('details','',form);
-      el('summary','绑定板级 DRC 回执（可选）',details);
-      boardInput=el('textarea','',details);
-      boardInput.setAttribute('aria-label','板级回执 JSON');
-      boardInput.placeholder='{"source":"engineering/…/…eprj3","snapshot":"…","drc":"pcb-reports/…json"}';
-      boardInput.value=draft?.text||'';
+      const details=detailBox(form,'绑定板级 DRC 回执（可选）');
+      boardInput=formField(details,'板级回执 JSON',{tag:'textarea',value:draft?.text||'',
+        placeholder:'{"source":"engineering/…/…eprj3","snapshot":"…","drc":"pcb-reports/…json"}'});
       boardInput.oninput=()=>{
         invalidate();
         revision=undefined;
@@ -174,19 +161,14 @@ function engineeringDecisions(parent,project) {
       }
       decisionBoardForm(form,project,request=>{
         example=false;
-        input.value=JSON.stringify(request,null,2);
-        input.oninput();
+        fillRequest(request);
       });
     }else if(knowledge){
       el('small','载入示例、从「许愿与参考」带入需求原话，或填写设计 JSON。仅预审输入内容，不改工程。',form);
       review=reviewForm(draft?.review);
-      const details=el('details','',form);
-      el('summary','使用已导入的测板',details);
-      const source=el('input','',details),snapshot=el('input','',details);
-      source.setAttribute('aria-label','预审工程相对路径');
-      source.placeholder='engineering/…/…eprj3';
-      snapshot.setAttribute('aria-label','预审工程快照');
-      snapshot.placeholder='工程视图中的完整快照';
+      const details=detailBox(form,'使用已导入的测板');
+      const source=formField(details,'预审工程相对路径',{placeholder:'engineering/…/…eprj3'});
+      const snapshot=formField(details,'预审工程快照',{placeholder:'工程视图中的完整快照'});
       const fill=el('button','填入测板并替换预审草稿',details);
       fill.onclick=()=>{
         if(!fill.isConnected||!panel.open||selectedProject!==project||mode.value!=='knowledge')return;
@@ -197,28 +179,21 @@ function engineeringDecisions(parent,project) {
           return;
         }
         example=false;
-        input.value=JSON.stringify({board},null,2);
-        input.oninput();
+        fillRequest({board});
         details.open=false;
         input.focus();
       };
     }else el('small',wish?'输入原话。回答只作草稿，需另行确认需求。':'载入合成示例，或粘贴本次复核的 JSON 数据。',form);
-    input=el('textarea','',form);
-    input.setAttribute('aria-label',wish?'需求原话':knowledge?'预审请求 JSON':propose?'决策请求 JSON':'复核参数 JSON');
-    input.rows=wish?4:propose||knowledge?6:10;
-    input.placeholder=wish?'例如：想做一块 Type-C 供电的呼吸灯…':knowledge?'{"design":{"text":"需求原话"}}':
+    const title=wish?'需求原话':knowledge?'预审请求 JSON':propose?'决策请求 JSON':'复核参数 JSON';
+    const placeholder=wish?'例如：想做一块 Type-C 供电的呼吸灯…':knowledge?'{"design":{"text":"需求原话"}}':
       propose?'可包含 "mode":"propose"':'不需要写 mode 字段';
-    input.value=draft?.text||'';
+    input=formField(form,title,{tag:'textarea',rows:wish?4:propose||knowledge?6:10,placeholder,value:draft?.text||''});
     if(['study','strategy','copper','assembly'].includes(key)){
       el('small','按需分析可在 JSON 顶层填写 "adaptive":{"goal":"blocker","policy":"adaptive","budget":{"steps":20}}。'+
         (key==='study'?'扫参使用此对象时，拟合开关请改填 "fit":true。':''),form);
     }
-    if(wish){
-      partInput=el('input','',form);
-      partInput.placeholder='可选：完整料号，以空格或逗号分隔';
-      partInput.setAttribute('aria-label','指定完整料号');
-      partInput.value=draft?.parts||'';
-    }
+    if(wish)partInput=formField(form,'指定完整料号',{
+      placeholder:'可选：完整料号，以空格或逗号分隔',value:draft?.parts||''});
     function edit(event){
       if((propose||knowledge)&&event)example=false;
       invalidate();
@@ -235,8 +210,7 @@ function engineeringDecisions(parent,project) {
     mode.value=request.mode;
     change();
     example=sample;
-    input.value=JSON.stringify(request,null,2);
-    input.oninput();
+    fillRequest(request);
   }
   precheck.onclick=()=>{
     if(mode.value!=='wish'||precheck.disabled||!panel.open||!panel.isConnected||selectedProject!==project)return;
@@ -261,10 +235,7 @@ function engineeringDecisions(parent,project) {
     for(const q of v.questions){
       const item=card(q.question,q.impact);
       if(q.quotes.length)el('p',q.quotes.join(' ↔ '),item);
-      const field=el('input','',item);
-      field.setAttribute('aria-label',q.question);
-      field.placeholder='输入答复，点击「更新问题」';
-      field.maxLength=500;
+      const field=formField(item,q.question,{placeholder:'输入答复，点击「更新问题」',maxLength:500});
       field.oninput=()=>{answers[q.field]={text:field.value,token:q.token};};
       el('button','以后决定',item).onclick=()=>{field.value='以后决定';field.oninput();};
     }
@@ -276,16 +247,13 @@ function engineeringDecisions(parent,project) {
       const row=card(c.title,scopes[c.scope]+' · '+c.license+' · '+(c.measured?'有实测记录':'未见实测'));
       if(c.conflicts.length)el('p',c.conflicts.join('；'),row);
       if(c.source==='local'||c.cached){
-        const analyze=el('button','复核本地资料',row);
-        analyze.onclick=async()=>{
-          const seq=ticket;
-          analyze.disabled=true;
-          try{
-            await invoke('reference_analyze',project,'project',JSON.stringify({id:c.id}));
-            if(seq===ticket&&panel.isConnected&&selectedProject===project)await submit(true);
-          }catch(e){if(seq===ticket)el('p',String(e),row);}
-          finally{analyze.disabled=false;}
-        };
+        let current;
+        actionButton(row,'复核本地资料',async()=>{
+          current=requests.capture(()=>panel.open&&row.isConnected);
+          if(!current())return;
+          await invoke('reference_analyze',project,'project',JSON.stringify({id:c.id}));
+          if(current())await submit(true);
+        },{failure:e=>{if(current())el('p',String(e),row);}});
       }
       showData(row,'来源与限制',c);
     }
@@ -302,8 +270,7 @@ function engineeringDecisions(parent,project) {
     if(schedule.focus)scope.push(title(reviewDomains,schedule.focus));
     const row=card(scope.join(' · '),describe(reason));
     row.className='knowledge-schedule';
-    const counts=el('div','',row);
-    counts.className='knowledge-counts';
+    const counts=container(row,'knowledge-counts');
     for(const [key,name] of Object.entries({total:'任务总数',computed:'已计算',hits:'已复用',deferred:'已延期'})){
       el('span',name+' '+(stats[key]??'未提供'),counts);
     }
@@ -335,8 +302,7 @@ function engineeringDecisions(parent,project) {
       const total=valid(schedule.eligible)?'可处理项共 '+schedule.eligible+' 项。':'';
       if(schedule.eligible!==0)el('p',total+'本页从第 '+(offset+1)+' 项开始，仅转交本页提案。',row);
     }
-    const bar=el('div','',row);
-    bar.className='record-tools';
+    const bar=container(row,'record-tools');
     function page(label,target){
       if(!valid(target))return;
       const button=el('button',label,bar);
@@ -366,8 +332,7 @@ function engineeringDecisions(parent,project) {
     el('strong','未授权 · 禁止生产放行',header);
     const scope=v.scope||'仅限本次输入，不代表整板验收';
     el('small','范围 · '+(typeof scope==='string'?scope:JSON.stringify(scope)),body);
-    const counts=el('div','',body);
-    counts.className='knowledge-counts';
+    const counts=container(body,'knowledge-counts');
     for(const [key,name] of Object.entries(states))el('span',name+' '+summary[key],counts);
     const selected=findings.find(f=>f.id===v.selected);
     function finding(parent,f,primary){
@@ -526,12 +491,9 @@ function engineeringDecisions(parent,project) {
     for(const item of v.rejected||[])el('p','未采纳 · '+describe(item),body);
     if(request){
       el('p','开始后保存会话，每次只执行一步。不会改动源板。',body).className='notice';
-      const other=el('details','',body);
-      el('summary','可选：从另一项目校准方法排序',other);
+      const other=detailBox(body,'可选：从另一项目校准方法排序');
       el('p','仅在来源项目单次批准后读取最多 128 条同方法统计，不导入原始证据或授权。留空只用本项目。',other);
-      const prior=el('input','',other);
-      prior.placeholder='同一工作区内的来源项目名';
-      prior.setAttribute('aria-label','校准来源项目');
+      const prior=formField(other,'校准来源项目',{placeholder:'同一工作区内的来源项目名'});
       const start=el('button','保存并开始本轮',body);
       start.className='primary';
       start.onclick=()=>session(start,'start',request,prior.value.trim());
@@ -552,8 +514,7 @@ function engineeringDecisions(parent,project) {
     const interrupted=pending?.execution_id;
     if(interrupted)el('p','执行待对账 · '+interrupted,header);
     else if(describe(pending))el('p','未决 · '+describe(pending),header);
-    const bar=el('div','',header);
-    bar.className='record-tools';
+    const bar=container(header,'record-tools');
     sessionButton(bar,'刷新会话','get',id);
     const stopped=['completed','done','cancelled','failed','stale','applied','reconciliation_required'].includes(state);
     const paused=state==='paused'||state==='stopped';
@@ -620,8 +581,7 @@ function engineeringDecisions(parent,project) {
       return;
     }
     el('strong','请先确认差异，再到安全中心批准「仅一次」，返回此处再点一次「确认申请副本」。',row);
-    const bar=el('div','',row);
-    bar.className='record-tools';
+    const bar=container(row,'record-tools');
     function reset(){
       bar.replaceChildren();
       el('button','申请副本',bar).onclick=()=>{
@@ -638,20 +598,17 @@ function engineeringDecisions(parent,project) {
   async function session(button,op,value,prior=''){
     const alive=()=>panel.open&&panel.isConnected&&selectedProject===project&&mode.value==='propose';
     if(!alive()||run.disabled||!button.isConnected)return;
-    const seq=++ticket;
-    const current=()=>alive()&&seq===ticket;
+    const current=requests.begin(alive);
     const apply=op==='apply';
     // Reuse exactly the JSON that passed preview, including numeric literals and duplicate keys.
     const artifact=op==='start'?'{"op":"start","request":'+value+
       (prior?',"calibrate_from":'+JSON.stringify(prior):'')+'}':
       JSON.stringify(apply?value:op==='recent'?{op}:{op,run_id:value});
-    const controls=body.querySelectorAll('button');
+    const unlock=lockControls(body.querySelectorAll('button'));
     busy(true);
-    for(const node of controls)node.disabled=true;
     const area=button===recent?body:button.parentElement;
     area.querySelector('[role=status]')?.remove();
-    const message=el('p','正在处理…',area);
-    message.setAttribute('role','status');
+    const message=statusLine(area,'正在处理…');
     try{
       const data=await invoke(apply?'engineering_apply_candidate':'engineering_session',project,'',artifact);
       if(!current())return;
@@ -680,7 +637,7 @@ function engineeringDecisions(parent,project) {
     }finally{
       if(current()){
         busy(false);
-        for(const node of controls)node.disabled=false;
+        unlock();
       }
     }
   }
@@ -760,24 +717,16 @@ function engineeringDecisions(parent,project) {
           showData(row,'拓扑建议',s.references);
           showData(row,'后续实验与费用',s.next);
         }
-        const trial=el('button','分级求解预览',body);
-        trial.onclick=()=>{
-          const data=JSON.parse(input.value);
-          data.options??={};
-          data.options.solver={mode:'auto',...data.options.solver};
-          input.value=JSON.stringify(data,null,2);
-          input.oninput();
-          return submit();
-        };
-        const rollback=el('button','预览回到基线',body);
-        rollback.onclick=()=>{
-          const data=JSON.parse(input.value);
-          data.options??={};
-          data.options.strategy={...data.options.strategy,...v.rollback};
-          input.value=JSON.stringify(data,null,2);
-          input.oninput();
-          submit();
-        };
+        function preview(label,update){
+          el('button',label,body).onclick=()=>{
+            const data=JSON.parse(input.value);
+            update(data.options??={});
+            fillRequest(data);
+            return submit();
+          };
+        }
+        preview('分级求解预览',options=>{options.solver={mode:'auto',...options.solver};});
+        preview('预览回到基线',options=>{options.strategy={...options.strategy,...v.rollback};});
       }
       for(const s of v.scenarios||[]){
         const row=card(s.process+' · '+s.boards+' 块',s.complete?'非劣订单':'预算耗尽，不能确认最优');
@@ -805,8 +754,7 @@ function engineeringDecisions(parent,project) {
     showData(body,'完整结果与版本',v);
   }
   async function submit(search=false,sample=false,page){
-    const key=mode.value, seq=++ticket;
-    const current=()=>seq===ticket&&panel.isConnected&&selectedProject===project;
+    const key=mode.value, current=requests.begin();
     busy(true);
     body.textContent='正在核对…';
     try{
@@ -881,7 +829,7 @@ function engineeringDecisions(parent,project) {
   panel.ontoggle=()=>{
     if(!panel.open){
       if(mode.value==='propose'&&run.disabled)invalidate();
-      else {++ticket;busy(false);}
+      else {requests.invalidate();busy(false);}
     }
     else if(mode.value==='project')submit();
   };
@@ -919,16 +867,9 @@ function mergeReviewFields(raw,fields){
 
 // Build an editable draft only. A remembered view can be stale, so expose both fields.
 function decisionBoardForm(form,project,fill){
-  const box=el('details','',form);
+  const box=detailBox(form,'填写已有测板 · 间距或布线');
   box.className='decision-board';
-  el('summary','填写已有测板 · 间距或布线',box);
-  function field(parent,title,hint){
-    const label=el('label',title,parent);
-    const input=el('input','',label);
-    input.placeholder=hint;
-    input.setAttribute('aria-label',title);
-    return input;
-  }
+  const field=(parent,title,placeholder)=>formField(el('label',title,parent),title,{placeholder});
   const file=field(box,'PCB 工程相对路径','engineering/…/board.eprj3');
   const revision=field(box,'PCB 完整快照','与判据绑定同一快照');
   const view=workbench.state(project).views?.[workbench.scope()];
@@ -937,10 +878,7 @@ function decisionBoardForm(form,project,fill){
     revision.value=view.snapshot;
     el('small','取自上次工程视图，请核实路径和快照。',box);
   }
-  const kind=el('select','',box);
-  kind.setAttribute('aria-label','PCB 目标');
-  el('option','调整间距 · place_near',kind).value='place_near';
-  el('option','规划布线 · plan_route',kind).value='plan_route';
+  const kind=formField(box,'PCB 目标',{choices:{place_near:'调整间距 · place_near',plan_route:'规划布线 · plan_route'}});
   const place=el('div','',box), route=el('div','',box);
   const target=field(place,'移动位号','R1'), reference=field(place,'参考位号','J1');
   const max=field(place,'最大中心距 (mil)','按该板规则填写');

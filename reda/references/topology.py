@@ -27,6 +27,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 import re
 
+from reda.core.graph import reachable
+from reda.core.arguments import reject_if, require
 from reda.checks.topology import GROUND, SUPPLY
 from reda.core.digest import fingerprint
 
@@ -54,12 +56,10 @@ def _number(value):
 
 
 def _constraints(row):
-    if type(row) is not dict or len(row) > 32:
-        raise ValueError('invalid_constraints')
+    reject_if(type(row) is not dict or len(row) > 32, 'invalid_constraints')
     result = {}
     for key, value in row.items():
-        if type(key) is not str or not _KEY.fullmatch(key):
-            raise ValueError('invalid_constraint_key')
+        reject_if(type(key) is not str or not _KEY.fullmatch(key), 'invalid_constraint_key')
         if _number(value):
             result[key] = (value, value)
         elif (type(value) is list and len(value) == 2 and all(map(_number, value))
@@ -73,16 +73,13 @@ def _constraints(row):
 
 
 def _check_conditions(target, case):
-    if target.keys() != case.keys():
-        raise ValueError('missing_constraint')
+    reject_if(target.keys() != case.keys(), 'missing_constraint')
     for key in sorted(target):
         need = target[key]
         have = case[key]
-        if type(have) is not type(need):
-            raise ValueError('constraint_type')
+        require(type(have) is type(need), 'constraint_type')
         if type(need) is tuple:
-            if not have[0] <= need[0] <= need[1] <= have[1]:
-                raise ValueError('constraint_range')
+            require(have[0] <= need[0] <= need[1] <= have[1], 'constraint_range')
         elif have != need:
             raise ValueError('constraint_mismatch')
 
@@ -112,27 +109,21 @@ class _Block:
 
 class _Graph:
     def __init__(self, parts):
-        if type(parts) is not dict or not 1 <= len(parts) <= 1024:
-            raise ValueError('invalid_parts')
+        reject_if(type(parts) is not dict or not 1 <= len(parts) <= 1024, 'invalid_parts')
         self.roles, self.pins = {}, {}
         endpoints = defaultdict(list)
         count = 0
         for ref, part in parts.items():
-            if (type(ref) is not str or not _ID.fullmatch(ref)
-                    or not _fields(part, {'role', 'pins'})):
-                raise ValueError('invalid_part')
+            reject_if(type(ref) is not str or not _ID.fullmatch(ref)
+                      or not _fields(part, {'role', 'pins'}), 'invalid_part')
             role, pins = part.get('role'), part.get('pins')
-            if not _text(role) or role.casefold() in _UNKNOWN:
-                raise ValueError('invalid_role')
-            if type(pins) is not dict or not 1 <= len(pins) <= 256:
-                raise ValueError('invalid_pins')
+            reject_if(not _text(role) or role.casefold() in _UNKNOWN, 'invalid_role')
+            reject_if(type(pins) is not dict or not 1 <= len(pins) <= 256, 'invalid_pins')
             count += len(pins)
-            if count > 8192:
-                raise ValueError('too_many_pins')
+            reject_if(count > 8192, 'too_many_pins')
             self.roles[ref] = role.casefold()
             for pin, net in pins.items():
-                if not _text(pin) or type(net) is not str or (net and not _text(net)):
-                    raise ValueError('invalid_pin')
+                reject_if(not _text(pin) or type(net) is not str or (net and not _text(net)), 'invalid_pin')
                 endpoints[net].append((ref, pin))
             self.pins[ref] = sorted(pins.items())
 
@@ -159,11 +150,7 @@ class _Graph:
         for start in sorted(parts):
             if start in self.owner:
                 continue
-            seen, todo = {start}, [start]
-            while todo:
-                new = links[todo.pop()] - seen
-                seen.update(new)
-                todo.extend(new)
+            seen = reachable(links,[start])
             block = self._block(tuple(sorted(seen)))
             self.blocks.append(block)
             for ref in seen:
@@ -200,25 +187,19 @@ def _patterns(case, graph):
     rows, grouped = [], set()
     for key, maximum in (('groups', 48), ('near', 2)):
         entries = case.get(key, [])
-        if type(entries) is not list or len(entries) > 128:
-            raise ValueError('invalid_patterns')
+        reject_if(type(entries) is not list or len(entries) > 128, 'invalid_patterns')
         for refs in entries:
-            if (type(refs) is not list or not 2 <= len(refs) <= maximum
-                    or any(type(r) is not str or r not in graph.owner for r in refs)
-                    or len(set(refs)) != len(refs)):
-                raise ValueError('invalid_refs')
-            if any(graph.owner[r] is not graph.owner[refs[0]] for r in refs):
-                raise ValueError('cross_block')
+            reject_if(type(refs) is not list or not 2 <= len(refs) <= maximum
+                      or any(type(r) is not str or r not in graph.owner for r in refs)
+                      or len(set(refs)) != len(refs), 'invalid_refs')
+            reject_if(any(graph.owner[r] is not graph.owner[refs[0]] for r in refs), 'cross_block')
             if key == 'near':
-                if refs[1] not in graph.links[refs[0]]:
-                    raise ValueError('no_local_net')
+                require(refs[1] in graph.links[refs[0]], 'no_local_net')
             else:
-                if grouped.intersection(refs):
-                    raise ValueError('overlapping_groups')
+                reject_if(grouped.intersection(refs), 'overlapping_groups')
                 grouped.update(refs)
             rows.append((key, tuple(sorted(refs))))
-    if not rows or len(set(rows)) != len(rows):
-        raise ValueError('invalid_patterns')
+    reject_if(not rows or len(set(rows)) != len(rows), 'invalid_patterns')
     return sorted(rows)
 
 
@@ -235,13 +216,10 @@ def _transfer(source, target, index, patterns):
         if block.refs[0] in mapped:
             continue
         candidates = index.get(block.digest, ())
-        if not candidates:
-            raise ValueError('topology_mismatch')
+        require(candidates, 'topology_mismatch')
         targets = [b for b in candidates if b.incidence == block.incidence]
-        if not targets:
-            raise ValueError('domain_mismatch')
-        if len(targets) != 1 or targets[0].refs in used:
-            raise ValueError('ambiguous_block')
+        require(targets, 'domain_mismatch')
+        reject_if(len(targets) != 1 or targets[0].refs in used, 'ambiguous_block')
         dest = targets[0]
         by_color = {color: r for r, color in dest.colors.items()}
         if len(by_color) != len(dest.refs) or len(set(block.colors.values())) != len(block.refs):
@@ -255,11 +233,9 @@ def _transfer(source, target, index, patterns):
             if source.roles[r] != target.roles[t] or len(source.pins[r]) != len(target.pins[t]):
                 raise ValueError('topology_mismatch')
             for (pin, a), (other, b) in zip(source.pins[r], target.pins[t]):
-                if pin != other or source.kinds[a] != target.kinds[b]:
-                    raise ValueError('topology_mismatch')
+                reject_if(pin != other or source.kinds[a] != target.kinds[b], 'topology_mismatch')
                 if source.kinds[a] != 'open':
-                    if nets.setdefault(a, b) != b or reverse.setdefault(b, a) != a:
-                        raise ValueError('topology_mismatch')
+                    reject_if(nets.setdefault(a, b) != b or reverse.setdefault(b, a) != a, 'topology_mismatch')
     hints = [(key, tuple(sorted(mapped[r] for r in refs))) for key, refs in patterns]
     return hints, {r: mapped[r] for _, refs in patterns for r in refs}
 
@@ -280,9 +256,8 @@ def retrieve(design, cases, limit=3):
     contribute. The two lists groups and near are for separate human review.
     Subgraphs describe the target even when no case can be transferred.
     """
-    if (type(design) is not dict or type(cases) is not list or len(cases) > 128
-            or type(limit) is not int or not 1 <= limit <= 32):
-        raise ValueError('invalid_request')
+    reject_if(type(design) is not dict or type(cases) is not list or len(cases) > 128
+              or type(limit) is not int or not 1 <= limit <= 32, 'invalid_request')
     target = _Graph(design.get('parts'))
     constraints = _constraints(design.get('constraints', {}))
     index = defaultdict(list)
@@ -298,10 +273,8 @@ def retrieve(design, cases, limit=3):
     for i, (name, case) in enumerate(zip(ids, cases)):
         evidence = {}
         try:
-            if not name or not _fields(case, _CASE):
-                raise ValueError('invalid_case')
-            if counts[name] != 1:
-                raise ValueError('duplicate_id')
+            require(name and _fields(case, _CASE), 'invalid_case')
+            reject_if(counts[name] != 1, 'duplicate_id')
             _check_conditions(constraints, _constraints(case.get('constraints', {})))
             source = _Graph(case.get('parts'))
             patterns = _patterns(case, source)

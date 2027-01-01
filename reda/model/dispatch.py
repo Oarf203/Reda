@@ -12,8 +12,6 @@ from reda.pipeline import stages
 
 
 def _dispatch(calls, execute, project, stage, inputs, deadline, progress, base):
-    from reda.core import security
-
     def run(index):
         security.checkpoint()
         started = time.monotonic()
@@ -51,12 +49,9 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
     master = stage == 'project'
     readonly = run.readonly
     try:
-        if name in preferences(project,stage)['disabled']:
-            raise security.AccessDenied('此代理已停用该插件')
-        if readonly and name not in allowed:
-            raise security.AccessDenied('后台分析只允许读取')
-        if name not in allowed or not contracts.in_scope(name,scope):
-            raise security.AccessDenied('当前代理或外发范围不允许使用此工具')
+        security.deny_if(name in preferences(project,stage)['disabled'], '此代理已停用该插件')
+        security.deny_if(readonly and name not in allowed, '后台分析只允许读取')
+        security.deny_if(name not in allowed or not contracts.in_scope(name,scope), '当前代理或外发范围不允许使用此工具')
         if name=='ask_user_question':
             from . import dialogue, continuations, questions
             items = questions.for_dialogue(args)['questions']
@@ -137,17 +132,10 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                 queued=enqueue(project,target,task)
                 return dict(queued,stage=number,name=title)
             from . import assertions, coordination, team_budget
-            from .thread_store import connection
-            from .jobs import reconcile
-            from contextlib import closing
-            if name=='followup_task' and 'delegate' not in allowed:
-                raise security.AccessDenied('同步派工未启用')
-            with closing(connection(project)) as db, db:
-                db.execute('BEGIN IMMEDIATE')
-                active = coordination.active_job(db,target)
-                if active:
-                    reconcile(db,project,members=(active['id'],))
-                    active = coordination.active_job(db,target)
+            from .thread_store import writer
+            security.deny_if(name=='followup_task' and 'delegate' not in allowed, '同步派工未启用')
+            with writer(project) as db:
+                active = coordination.active_job(db,target,reconcile_project=project)
                 if not active and name=='delegate':
                     prior = team_budget.previous_job(db,target,task)
                     if prior:

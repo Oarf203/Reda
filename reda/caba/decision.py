@@ -1,6 +1,7 @@
 """T-01/02. Replayable finite cells, not an interval hull or a release decision."""
 from datetime import date, datetime, timezone
 from graphlib import TopologicalSorter
+from reda.core.arguments import reject_if, require
 from reda.core.digest import fingerprint
 
 RESOURCES = ('minutes', 'money', 'delay_s', 'compute', 'tokens', 'external_calls')
@@ -13,26 +14,22 @@ def number(value, *, positive=False):
 
 
 def indexed(rows):
-    if not isinstance(rows, list) or len(rows) > 256:
-        raise ValueError('每类最多 256 条')
+    reject_if(not isinstance(rows, list) or len(rows) > 256, '每类最多 256 条')
     result = {}
     for row in rows:
         key = row['id']
-        if not isinstance(key, str) or not key.strip() or len(key)>128 or key in result:
-            raise ValueError('编号缺失或重复')
+        reject_if(not isinstance(key, str) or not key.strip() or len(key)>128 or key in result, '编号缺失或重复')
         result[key] = row
     return result
 
 
 def resource(key, value):
-    if key == 'external_calls' and type(value) is not int:
-        raise ValueError('外部调用次数须为整数')
+    reject_if(key == 'external_calls' and type(value) is not int, '外部调用次数须为整数')
     return number(value)
 
 
 def _cost(values):
-    if not isinstance(values, dict) or set(values).difference(RESOURCES):
-        raise ValueError('未知成本维度')
+    reject_if(not isinstance(values, dict) or set(values).difference(RESOURCES), '未知成本维度')
     return {key: resource(key, value) for key, value in values.items()}
 
 
@@ -40,8 +37,7 @@ def stop(state, budget):
     """Called before another expansion. Exhaustion never proves impossibility."""
     if set(state)-{'cancelled','tool_failed','attempts','elapsed_s','stagnant','signature','visited','spent'}:
         raise ValueError('未知的调度状态')
-    if set(budget)-{'limits','scales','attempts','elapsed_s','stagnant'}:
-        raise ValueError('未知的预算字段')
+    reject_if(set(budget)-{'limits','scales','attempts','elapsed_s','stagnant'}, '未知的预算字段')
     if state.get('cancelled'):
         return 'cancelled'
     if state.get('tool_failed'):
@@ -71,11 +67,9 @@ def _schedule(actions, cards, budget, state):
     pending = {k for k, c in cards.items() if c['verdict'] in ('unknown', 'conflict')}
     pool, gated, plan = [], [], []
     for key, action in indexed(actions).items():
-        if not isinstance(action['targets'],list) or not action['targets']:
-            raise ValueError('动作需要非空判据列表')
+        require(isinstance(action['targets'],list) and action['targets'], '动作需要非空判据列表')
         targets = set(action['targets'])
-        if not targets <= cards.keys():
-            raise ValueError('动作引用未知判据')
+        require(targets <= cards.keys(), '动作引用未知判据')
         cost = _cost(action['cost'])
         if not targets & pending:
             continue
@@ -101,8 +95,7 @@ def _schedule(actions, cards, budget, state):
             probability = a.get('probability')
             value = None
             if probability is not None:
-                if number(probability) > 1 or not a.get('basis'):
-                    raise ValueError('概率须在 0–1 内并给出估计依据')
+                reject_if(number(probability) > 1 or not a.get('basis'), '概率须在 0–1 内并给出估计依据')
                 value = (probability * gain - risk) / (normalized + 1e-9)
             choices.append(dict(id=key, cells=cells, cost=cost, normalized=normalized,
                                 hard=hard, gain=[0, gain], value=value, basis=a.get('basis')))
@@ -133,28 +126,22 @@ def evaluate(params):
         raise ValueError('未识别的命题参数')
     snapshot = params['snapshot']
     cells = indexed(params['claims'])
-    if not cells or not isinstance(snapshot, str) or not snapshot.strip():
-        raise ValueError('需要非空快照和判据')
+    require(cells and isinstance(snapshot, str) and snapshot.strip(), '需要非空快照和判据')
     graph, seen = {}, set()
     for key, cell in cells.items():
-        if (not all(isinstance(cell.get(k),str) and cell[k].strip() for k in ('target','criterion'))
-                or cell.get('condition') in (None,'') or not isinstance(cell.get('requires',[]),list)
-                or not isinstance(cell.get('scopes',[]),list)):
-            raise ValueError('需明确命题对象、判据、工况和依赖列表')
+        reject_if(not all(isinstance(cell.get(k),str) and cell[k].strip() for k in ('target','criterion'))
+                  or cell.get('condition') in (None,'') or not isinstance(cell.get('requires',[]),list)
+                  or not isinstance(cell.get('scopes',[]),list), '需明确命题对象、判据、工况和依赖列表')
         identity = fingerprint([cell['target'], cell['criterion'], cell['condition'],
                                 cell.get('unit'), cell.get('assumptions')])
-        if identity in seen:
-            raise ValueError('请合并相同对象、判据与工况，勿按候选重复计权')
+        reject_if(identity in seen, '请合并相同对象、判据与工况，勿按候选重复计权')
         seen.add(identity)
         graph[key] = tuple(dict.fromkeys(cell.get('requires', [])))
-        if set(graph[key]).difference(cells):
-            raise ValueError('依赖判据不存在')
-        if type(cell.get('hard', True)) is not bool:
-            raise ValueError('hard 需要布尔值')
+        reject_if(set(graph[key]).difference(cells), '依赖判据不存在')
+        require(type(cell.get('hard', True)) is bool, 'hard 需要布尔值')
     evidence = indexed(params.get('evidence', []))
     withdrawn = set(params.get('withdrawn', []))
-    if not withdrawn <= evidence.keys():
-        raise ValueError('撤回记录不存在')
+    require(withdrawn <= evidence.keys(), '撤回记录不存在')
     # If the original is retracted its mirrors no longer count as independent
     # support. Removing only a mirror must not retract the original.
     retracted = {(e['claim'],e['source'],e.get('version')) for key,e in evidence.items()
@@ -165,8 +152,7 @@ def evaluate(params):
     for eid, e in evidence.items():
         key = e['claim']
         cell = cells[key]
-        if e['direction'] not in ('support', 'refute'):
-            raise ValueError('证据方向必须为 support 或 refute')
+        require(e['direction'] in ('support', 'refute'), '证据方向必须为 support 或 refute')
         reason = None
         if eid in withdrawn or (key,e.get('upstream'),e.get('version')) in retracted:
             reason = 'withdrawn'
@@ -220,8 +206,7 @@ def evaluate(params):
     status = ('CONFLICT' if any(c['verdict'] in ('refuted','conflict') for c in cards.values())
               else 'UNVERIFIED' if unresolved else 'SUPPORTED')
     baseline = params.get('baseline',{})
-    if not isinstance(baseline,dict):
-        raise ValueError('baseline 需要上次判据版本映射')
+    require(isinstance(baseline,dict), 'baseline 需要上次判据版本映射')
     revisions = {key: card['revision'] for key,card in cards.items()}
     changed = sorted(k for k in baseline.keys()|revisions.keys() if revisions.get(k)!=baseline.get(k))
     removed = sorted(baseline.keys()-revisions.keys())

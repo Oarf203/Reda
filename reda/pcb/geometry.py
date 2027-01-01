@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 import json
 import math
 
-from shapely import Point, LineString, Polygon, box, affinity, STRtree
+from shapely import GeometryCollection, Point, LineString, Polygon, box, affinity, STRtree
 from shapely.errors import GEOSException
 from shapely.ops import unary_union
 
@@ -118,7 +118,8 @@ class Board:
         groups=defaultdict(list)
         for p in self.pads():
             groups[p.ref].append(p.shape)
-        return {ref:unary_union(shapes).envelope for ref,shapes in groups.items()}
+        # An envelope only needs extrema. Avoid overlaying every pad of a footprint.
+        return {ref:GeometryCollection(shapes).envelope for ref,shapes in groups.items()}
 
     def move(self,ref,x,y):
         a,b=self.parts[ref]

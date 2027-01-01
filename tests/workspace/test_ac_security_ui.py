@@ -9,13 +9,14 @@ import unittest
 class SecurityForm(unittest.TestCase):
     def test_consent_reset_impact_preview_and_resume_hook(self):
         script = Path(__file__).resolve().parents[2]/'ui/workspace/security.js'
+        controls = (script.parents[1]/'controls.js').read_text(encoding='utf8')
         harness = r"""
 const assert=require('node:assert/strict');
 const window={addEventListener(){}}, manager={open:true}, folders=new Map();
 const selectedProject='fixture',selectedStage='P4',displayStage=(_,key)=>key;
 function el(tag,textContent,parentElement){
   const node={tag,textContent,parentElement,children:[],style:{},isConnected:true,
-    classList:{toggle(){}},before(){},setAttribute(){},replaceChildren(){this.children=[];},
+    classList:{toggle(){}},before(){},setAttribute(k,v){if(k==='aria-label')this.ariaLabel=v;},replaceChildren(){this.children=[];},
     querySelectorAll(tag){return all(this).filter(c=>c.tag===tag);}};
   if(parentElement)parentElement.children.push(node);
   return node;
@@ -31,7 +32,7 @@ const config={profiles:{
   two:{model:'model-2',base_url:'https://two.invalid/v1',protocol:'responses',data_scope:'question'}
 }};
 const error=reportError=e=>{throw e;};
-let body, resumed=[], issued=[];
+let body, resumed=[], issued=[], completePreview;
 const modal=()=>body=el('section','',root);
 const resumeControl=(row,project,item)=>resumed.push([row,project,item.id]);
 const view={stopped:false,policies:[],levels:{},approvals:[
@@ -41,7 +42,11 @@ const view={stopped:false,policies:[],levels:{},approvals:[
 async function invoke(operation,project,stage,raw){
   issued.push(operation);
   if(operation==='security_view')return view;
-  if(operation==='security_policy_preview')return {changed:JSON.parse(raw).mode!=='standard',affected:3};
+  if(operation==='security_policy_preview'){
+    const {mode}=JSON.parse(raw);
+    if(mode==='custom')return new Promise(resolve=>{completePreview=resolve;});
+    return {changed:mode!=='standard',affected:3};
+  }
   throw Error('unexpected write');
 }
 """
@@ -98,10 +103,23 @@ async function check(){
   policy.value='read';policy.onchange();await Promise.resolve();
   assert.equal(save.disabled,false);
   assert(all(body).some(n=>n.textContent.includes('3 项')));
+  const staleSave=save.onclick;
+  policy.value='custom';policy.onchange();
+  assert(save.disabled);
+  for(const key of ['share','cloud']){
+    const select=body.querySelectorAll('select').find(n=>n.name===key);
+    assert.deepEqual(select.children.map(n=>n.value),['ask','deny']);
+  }
+  policy.value='standard';policy.onchange();await Promise.resolve();
+  completePreview({changed:true,affected:99});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(save.disabled);
+  assert(!all(body).some(n=>n.textContent.includes('99 项')));
+  await staleSave();
   assert(issued.every(op=>['security_view','security_policy_preview'].includes(op)));
 }
 check().catch(e=>{console.error(e);process.exitCode=1;});
 """
-        result = subprocess.run(['node','-'],input=harness+script.read_text(encoding='utf8')+checks,
+        result = subprocess.run(['node','-'],input=harness+controls+script.read_text(encoding='utf8')+checks,
                                 encoding='utf8',capture_output=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stderr)

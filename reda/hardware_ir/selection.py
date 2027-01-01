@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from reda.checks import datasheet, topology
 from reda.core import security
-from reda.core.digest import fingerprint, sha
+from reda.core.digest import file_sha, fingerprint, sha
 from reda.core.jsonio import load_json
 from reda.ops.parse_eprj3 import read_pcb
 from . import checked, parts, read
@@ -288,27 +288,46 @@ def _project(project, data):
     _need(ir['snapshot'] == data['snapshot'], 'snapshot', '工程版本已变化，请更新快照')
     _need(ir['pcb'] and ir['enet'], 'project', '需有同版 PCB 和独立 ENET 引脚证据')
     _match(not ir['baseline']['failures'], 'project', '工程冲突 '+str(ir['baseline']['failures'][:4]))
-    folder = Path(source).parent
-    def bound(name):
-        path = checked(root, (folder/name).as_posix())
-        _need(sha(path.read_bytes()) == ir['files'][name], 'snapshot', '工程证据发生变化')
-        return path
-    enet = topology.from_netlist(load_json(bound(ir['enet'])))
-    lib = defaultdict(dict)
-    uid = None
-    def collect(head, body, number):
-        nonlocal uid
-        if head['type'] == 'DOCHEAD':
-            uid = body.get('uuid') if body['docType'] == 'FOOTPRINT' else None
-        elif uid and head['type'] == 'PAD':
-            _need(head['id'] not in lib[uid], 'duplicate_pad', '重复封装焊盘')
-            lib[uid][head['id']] = body
-    read_pcb(bound(ir['pcb']), collect=collect)
+    ctx = _evidence_context(root, ir, '工程证据发生变化')
+    bound = ctx['bound']
+    library = _pad_library(bound(ir['pcb']))
     bound(ir['pcb'])
     bound(ir['enet'])
     table, digest = parts.catalog(root)
-    return dict(ir=ir, names=enet.parts, library=lib, table=table, digest=digest,
-                bound=bound, reports={})
+    return dict(ctx, library=library, table=table, digest=digest)
+
+
+def _evidence_context(root, ir, changed):
+    """Only bind the netlist here. A failed baseline may still allow a supply review."""
+    folder = Path(ir['source']).parent
+    def bound(name):
+        path = checked(root, (folder/name).as_posix())
+        _need(file_sha(path) == ir['files'][name], 'snapshot', changed)
+        return path
+    enet = topology.from_netlist(load_json(bound(ir['enet'])))
+    return dict(ir=ir, names=enet.parts, bound=bound, reports={})
+
+
+def _pad_library(path, *, require_uuid=False):
+    """Supply reviews require each footprint ID. Selection ignores unidentifiable documents."""
+    library = {} if require_uuid else defaultdict(dict)
+    footprint = None
+
+    def collect(head, body, number):
+        nonlocal footprint
+        if head['type'] == 'DOCHEAD':
+            footprint = body if body['docType']=='FOOTPRINT' else None
+            if require_uuid and footprint is not None:
+                library.setdefault(footprint['uuid'], {})
+        elif footprint is not None and head['type']=='PAD':
+            uid = footprint.get('uuid')
+            if require_uuid or uid:
+                pads = library[uid]
+                _need(head['id'] not in pads, 'duplicate_pad', '重复封装焊盘')
+                pads[head['id']] = body
+
+    read_pcb(path, collect=collect)
+    return library
 
 
 def _native(ctx, line):

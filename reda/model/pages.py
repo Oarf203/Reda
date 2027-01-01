@@ -5,7 +5,8 @@ import json
 import secrets
 from threading import Lock
 
-from reda.model.tool_registry import InvalidArguments
+from reda.core.arguments import InvalidArguments, invalid_if
+from reda.core.pagination import json_prefix, json_rows, json_size, page
 from reda.ops.workspace import SnapshotChanged
 
 
@@ -19,16 +20,10 @@ def _json(value):
 
 
 def _prefix(text,room):
-    lo,hi = 0,min(len(text),room)
-    while lo < hi:
-        mid = (lo+hi+1)//2
-        if len(_json(text[:mid]))-2 <= room:
-            lo = mid
-        else:
-            hi = mid-1
-    if text and not lo:
+    prefix = json_prefix(text,room)
+    if text and not prefix:
         raise ValueError('标识过长，无法返回有效证据页')
-    return text[:lo]
+    return prefix
 
 
 class Pages:
@@ -90,18 +85,14 @@ class Pages:
         return result
 
     def detail(self,query_id,code='',offset=0):
-        from reda.core.pagination import page
         with self.lock:
             data = self.queries.get(query_id)
-        if not data:
-            raise InvalidArguments('查询不在本轮缓存内，已释放或过期')
+        invalid_if(not data, '查询不在本轮缓存内，已释放或过期')
         if code:
             data = data.get('devices',{}).get(code)
-            if not data:
-                raise InvalidArguments('此批次没有这个器件')
+            invalid_if(not data, '此批次没有这个器件')
         raw = _json(data)
-        if offset>=len(raw):
-            raise InvalidArguments('偏移超出结果范围')
+        invalid_if(offset>=len(raw), '偏移超出结果范围')
         return dict(query_id=query_id,code=code,untrusted=True,authorized=False,
                     **page(raw,hashlib.sha256(raw.encode()).hexdigest(),offset))
 
@@ -139,8 +130,7 @@ class Pages:
     def resolve(self,source,cursor):
         with self.lock:
             entry = self.entries.get(cursor)
-        if not entry or entry[0]!=source:
-            raise InvalidArguments('续读位置无效，请保持本轮原始查询、板文件或输入文件不变')
+        invalid_if(not entry or entry[0]!=source, '续读位置无效，请保持本轮原始查询、板文件或输入文件不变')
         return entry[1]
 
 
@@ -149,8 +139,7 @@ def record_page(record, offset=0):
     if not offset and len(_json(record)) <= LIMIT:
         return record
     text = _json({k:record[k] for k in ('value','evidence')})
-    if not 0 <= offset < len(text):
-        raise InvalidArguments('续读偏移超出共享记录范围，请使用 next_offset')
+    invalid_if(not 0 <= offset < len(text), '续读偏移超出共享记录范围，请使用 next_offset')
     meta = {k:record[k] for k in ('key','version','current_version','historical','owner')}
     result = dict(meta, offset=offset, next_offset=max(len(text),1000), truncated=False, excerpt='')
     part = _prefix(text[offset:], LIMIT-len(_json(result)))
@@ -258,18 +247,23 @@ def board_receipt(result,issue=None):
     if issue:
         compact['next'] = {k:'0'*16 for k,v in fields.items() if v}
         compact['totals'] = {k:len(v) for k,v in fields.items() if v}
-    if len(_json(compact))>LIMIT:
+    room = LIMIT-json_size(compact)
+    if room<0:
         return dict(error='板文件标识过长，请在工程索引中查看',truncated=True)
     active = list(fields)
     while active:
         for key in active.copy():
             i = len(row[key])
             if i<len(fields[key]):
-                row[key].append(fields[key][i])
-                if len(_json(compact))<=LIMIT:
+                item = fields[key][i]
+                size = json_size(item) + (2 if i else 0)
+                if size<=room:
+                    row[key].append(item)
+                    room -= size
                     continue
-                row[key].pop()
-                row['truncated'] = True
+                if not row['truncated']:
+                    row['truncated'] = True
+                    room += 1  # JSON true uses one less character than false.
             active.remove(key)
     if issue:
         pending = {k:issue(row,k,v,len(row[k]),0) for k,v in fields.items() if len(row[k])<len(v)}
@@ -290,14 +284,10 @@ def board_page(issue,row,key,values,start,offset):
         result = dict(boards=[output])
     page = dict(field=key,start=start,end=len(values),total=len(values))
     result.update(page=page,next={key:'0'*16},truncated=False)
-    end = start
     if not offset:
-        while end<len(values):
-            output[key].append(values[end])
-            if len(_json(result))>LIMIT:
-                output[key].pop()
-                break
-            end += 1
+        rows = (values[i] for i in range(start,len(values)))
+        output[key].extend(json_rows(rows,LIMIT-json_size(result)))
+    end = start+len(output[key])
     if end==start:
         raw = _json(values[start])
         fragment = dict(offset=offset,total=len(raw),text='')

@@ -19,6 +19,8 @@ import math
 from shapely import affinity
 from shapely.errors import GEOSException
 
+from reda.core.graph import Partition
+from reda.core.arguments import reject_if, require
 from reda.core.digest import fingerprint, sha
 from .rules import DEFAULTS, FIXED_ROLES
 
@@ -41,8 +43,7 @@ def _number(value):
 
 
 def _xy(point):
-    if len(point) != 2 or not all(map(_number, point)):
-        raise ValueError('position')
+    reject_if(len(point) != 2 or not all(map(_number, point)), 'position')
     return tuple(point)
 
 
@@ -56,10 +57,9 @@ def _copper(c):
 
 
 def _pad(pad, xy, layer, routed):
-    if (pad.layers != (layer,) or pad.net in routed or not _text(pad.pin)
-            or not _text(pad.net) or pad.path or pad.width or not pad.shape.is_valid
-            or pad.shape.is_empty or not pad.shape.area > 0):
-        raise ValueError('pad')
+    reject_if(pad.layers != (layer,) or pad.net in routed or not _text(pad.pin)
+              or not _text(pad.net) or pad.path or pad.width or not pad.shape.is_valid
+              or pad.shape.is_empty or not pad.shape.area > 0, 'pad')
     x, y = xy
 
     def offset(point):
@@ -74,10 +74,9 @@ def _pad(pad, xy, layer, routed):
 
 
 def _evidence(ref, part, xy, pose, pads, routed):
-    if (not isinstance(part, dict) or part.keys() - _IDENTITY - _PART
-            or part.get('ref', ref) != ref or not _text(part.get('footprint'))
-            or not any(_text(part.get(k)) for k in ('mpn', 'device', 'value', 'supplier_part'))):
-        raise ValueError('identity')
+    reject_if(not isinstance(part, dict) or part.keys() - _IDENTITY - _PART
+              or part.get('ref', ref) != ref or not _text(part.get('footprint'))
+              or not any(_text(part.get(k)) for k in ('mpn', 'device', 'value', 'supplier_part')), 'identity')
     origin = part.get('placement')
     if pose is None:
         pose = origin
@@ -85,14 +84,12 @@ def _evidence(ref, part, xy, pose, pads, routed):
         raise ValueError('pose')
     angle, layer = pose['angle'], pose['layerId']
     for loc in (pose, origin):
-        if (loc.keys() != {'x', 'y', 'angle', 'layerId'} or not _number(loc['angle'])
-                or type(loc['layerId']) is not int or layer not in (1, 2)
-                or (loc['angle'], loc['layerId']) != (angle, layer)):
-            raise ValueError('pose')
+        reject_if(loc.keys() != {'x', 'y', 'angle', 'layerId'} or not _number(loc['angle'])
+                  or type(loc['layerId']) is not int or layer not in (1, 2)
+                  or (loc['angle'], loc['layerId']) != (angle, layer), 'pose')
     pins = part['pins']
-    if not pads or not pins or pins != {p.pin: p.net for p in pads} or any(
-            pins[p.pin] != p.net for p in pads):
-        raise ValueError('pins')
+    reject_if(not pads or not pins or pins != {p.pin: p.net for p in pads} or any(
+              pins[p.pin] != p.net for p in pads), 'pins')
     geometry = sorted(_pad(p, xy, layer, routed) for p in pads)
     material = {k: part[k] for k in part.keys() & _PART}
     return fingerprint((material, angle, layer, geometry))
@@ -119,24 +116,10 @@ def _partition(rows):
 
 def _blocks(refs, edges):
     """Connected components of the net and declared relation hypergraph."""
-    parent = {ref: ref for ref in refs}
-
-    def root(ref):
-        while parent[ref] != ref:
-            parent[ref] = parent[parent[ref]]
-            ref = parent[ref]
-        return ref
-
+    blocks = Partition(refs)
     for edge in edges:
-        if not edge:
-            continue
-        first = root(edge[0])
-        for ref in edge[1:]:
-            parent[root(ref)] = first
-    blocks = defaultdict(list)
-    for ref in sorted(refs):
-        blocks[root(ref)].append(ref)
-    return list(blocks.values())
+        blocks.join(edge)
+    return blocks.groups()
 
 
 def _relations(aa, r, refs, nets, fixed):
@@ -145,14 +128,12 @@ def _relations(aa, r, refs, nets, fixed):
     allowed = set()
     for key in ('exchangeable', 'groups', 'near'):
         for index, group in enumerate(aa.get(key, ())):
-            if (not isinstance(group, (tuple, list)) or len(group) < 2 or len(set(group)) != len(group)
-                    or not set(group) <= refs or (key == 'near' and len(group) != 2)):
-                raise ValueError('relation')
+            reject_if(not isinstance(group, (tuple, list)) or len(group) < 2 or len(set(group)) != len(group)
+                      or not set(group) <= refs or (key == 'near' and len(group) != 2), 'relation')
             edges.append(group)
             if key == 'exchangeable':
                 # Do not close overlapping permissions transitively.
-                if allowed.intersection(group):
-                    raise ValueError('exchangeable')
+                reject_if(allowed.intersection(group), 'exchangeable')
                 allowed.update(group)
             for ref in group:
                 labels[ref].append((key, index))
@@ -164,8 +145,7 @@ def _relations(aa, r, refs, nets, fixed):
             if row['kind'] == 'pin_loop':
                 named.extend(pin.rpartition('.')[0] for key in ('supply', 'return_pins')
                              for pin in row[key])
-            if not set(named) <= refs:
-                raise ValueError('electrical')
+            require(set(named) <= refs, 'electrical')
             fixed.update(named)
             edges.append(named)
         elif row['kind'] not in ('isolation', 'sense', 'timing'):
@@ -177,21 +157,18 @@ def _moves(board, moves, parts, origins):
     """Undo the edits in reverse. A legal landing must have been vacant."""
     positions = {k: _xy(xy) for k, xy in board.parts.items()}
     occupied = set(positions.values())
-    if len(occupied) != len(positions):
-        raise ValueError('overlap')
+    reject_if(len(occupied) != len(positions), 'overlap')
     moved = set()
     for op in reversed(moves):
         ref = op['ref']
-        if (op.keys() != {'op', 'ref', 'x', 'y'} or op['op'] != 'place_components'
-                or ref in moved or _xy((op['x'], op['y'])) != positions[ref]):
-            raise ValueError('moves')
+        reject_if(op.keys() != {'op', 'ref', 'x', 'y'} or op['op'] != 'place_components'
+                  or ref in moved or _xy((op['x'], op['y'])) != positions[ref], 'moves')
         if ref in origins:
             start = _xy(origins[ref])
         else:
             loc = parts[ref]['placement']
             start = _xy((loc['x'], loc['y']))
-        if start in occupied:
-            raise ValueError('occupied')
+        reject_if(start in occupied, 'occupied')
         occupied.remove(positions[ref])
         occupied.add(start)
         moved.add(ref)
@@ -200,15 +177,14 @@ def _moves(board, moves, parts, origins):
 
 def _proof(board, r, targets, moves, aa, pads, nets, routed):
     refs = board.parts.keys()
-    if (aa.get('mode') not in ('light', 'standard', 'full')
-            or aa.keys() - {'mode', 'exchangeable', 'groups', 'near', 'failed_nets', 'rounds', 'priority'}
-            or r.keys() - _RULES - _INTERNAL or board.unknown or board.pours or board.fills
-            or board.outline is None or board.outline.is_empty or not board.outline.is_valid
-            or board.rules.keys() - {'name', 'clearance', 'trace_gap', 'spacing', 'min_width', 'max_width'}
-            or not board.rules.get('spacing', {'resolved': True})['resolved']
-            or any(c.kind not in ('pad', 'via', 'trace') or
-                   (c.kind == 'pad' and c.ref not in refs) for c in board.copper)):
-        raise ValueError('unsupported')
+    reject_if(aa.get('mode') not in ('light', 'standard', 'full')
+              or aa.keys() - {'mode', 'exchangeable', 'groups', 'near', 'failed_nets', 'rounds', 'priority'}
+              or r.keys() - _RULES - _INTERNAL or board.unknown or board.pours or board.fills
+              or board.outline is None or board.outline.is_empty or not board.outline.is_valid
+              or board.rules.keys() - {'name', 'clearance', 'trace_gap', 'spacing', 'min_width', 'max_width'}
+              or not board.rules.get('spacing', {'resolved': True})['resolved']
+              or any(c.kind not in ('pad', 'via', 'trace') or
+                     (c.kind == 'pad' and c.ref not in refs) for c in board.copper), 'unsupported')
     parts = r.get('_aa_parts', {})
     strategy = r.get('strategy') or {}
     roles = strategy.get('roles', {})
@@ -217,9 +193,8 @@ def _proof(board, r, targets, moves, aa, pads, nets, routed):
     fixed.update(r.get('_fixed_origins', {}))
     fixed.update((r.get('mechanical') or {}).get('moves', {}))
     fixed.update(k for k, role in roles.items() if role in FIXED_ROLES)
-    if (strategy.keys() - {'roles', 'region', 'restore', 'processes', 'as_of'}
-            or not (movable | fixed | pads.keys() | board.placements.keys()) <= refs):
-        raise ValueError('constraints')
+    reject_if(strategy.keys() - {'roles', 'region', 'restore', 'processes', 'as_of'}
+              or not (movable | fixed | pads.keys() | board.placements.keys()) <= refs, 'constraints')
     moved = _moves(board, moves, parts, r.get('_origins', {}))
 
     allowed, labels, blocks = _relations(aa, r, refs, nets, fixed)
@@ -233,9 +208,8 @@ def _proof(board, r, targets, moves, aa, pads, nets, routed):
             evidence = _evidence(ref, part, xy, board.placements.get(ref), pads[ref], routed)
             origin = part['placement']
             start = _xy((origin['x'], origin['y']))
-            if (_xy(r.get('_origins', {}).get(ref, start)) != start
-                    or (ref not in moved and xy != start)):
-                raise ValueError('origin')
+            reject_if(_xy(r.get('_origins', {}).get(ref, start)) != start
+                      or (ref not in moved and xy != start), 'origin')
             constraints = [(ref in table, table.get(ref)) for table in (
                 roles, r.get('zones', {}), r.get('fanout', {}), r.get('heights_mm', {}))]
             colors[ref] = fingerprint((evidence, labels[ref], constraints))
@@ -281,9 +255,8 @@ def signature(board, r, targets, moves):
         blocks, colors, rejected, moved, distances = _proof(
             board, r, targets, moves, aa, pads, nets, routed)
         poses = {ref: tuple(sorted(loc.items())) for ref, loc in board.placements.items()}
-        if any(not _number(loc['angle']) or not _number(loc['x']) or not _number(loc['y'])
-               for loc in board.placements.values()):
-            raise ValueError('pose')
+        reject_if(any(not _number(loc['angle']) or not _number(loc['x']) or not _number(loc['y'])
+                  for loc in board.placements.values()), 'pose')
     except _ERRORS:
         # Never use a shared sentinel as a cache key on a failed proof.
         raw = ('aa.exact.v1', context, board.parts, board.placements, absolute, moves, order)

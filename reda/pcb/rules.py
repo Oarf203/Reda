@@ -1,4 +1,5 @@
 """P2–P3. Net-name hints are not certified design rules. Units are mil, ohm, mA and ps."""
+from collections import defaultdict
 import math
 import re
 
@@ -16,8 +17,7 @@ def classify(name):
     if re.match(r'^(?:VCC|VDD|VBUS|VSYS|VOUT|VIN|BAT|VBAT|[0-9]+(?:\.[0-9]+)?V[0-9]*)',n):return 'power'
     if re.search('DDR|DQS|^DQ[0-9]|LPDDR',n):return 'memory'
     if re.search('USB|PCIE|MIPI|LVDS|HDMI|SERDES|SATA|ETH_|^D[+-]$',n):return 'fast'
-    if re.search('CLK|CLOCK|XTAL|OSC',n):return 'clock'
-    return 'signal'
+    return 'clock' if re.search('CLK|CLOCK|XTAL|OSC',n) else 'signal'
 
 
 def hints(nets):
@@ -73,6 +73,27 @@ def width_issue(board,r,width):
 
 FIXED_ROLES=('connector','switch','heatsink','mount','enclosure')
 _ROLES=(*FIXED_ROLES,'critical','driver','sense','bypass','passive','heat_source')
+
+
+def routing_groups(board, rules, *, include_unnamed=False):
+    """Group endpoints once and keep both legs whenever a selected net belongs to a pair."""
+    pads = defaultdict(list)
+    for pad in board.pads():
+        if pad.net or include_unnamed:
+            pads[pad.net].append(pad)
+    wired = {c.net for c in board.copper if c.kind!='pad'}
+    requested = set(rules['route']) or {n for n,ps in pads.items() if len(ps)>1 and n not in wired}
+    requested.update(rules['reroute'])
+    pairs = [pair for pair in rules['pairs'] if requested.intersection(pair)]
+    return pads, wired, pairs, requested.difference(n for pair in pairs for n in pair)
+
+
+def fixed_components(board, rules, pads=None):
+    """Protect explicit locks, fixed mechanical roles, routed copper and through pads."""
+    roles = (rules.get('strategy') or {}).get('roles', {})
+    fixed = set(board.locked) | set(rules['fixed']) | {ref for ref,v in roles.items() if v in FIXED_ROLES}
+    routed = {c.net for c in board.copper if c.kind!='pad'} | board.locked_nets
+    return fixed | {p.ref for p in (board.pads() if pads is None else pads) if p.net in routed or len(p.layers)>1}
 
 
 def validate_strategy(cfg,ir):

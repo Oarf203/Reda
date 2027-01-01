@@ -2,6 +2,8 @@
 import json
 import re
 
+from reda.core.arguments import reject_if, require
+from reda.core.pagination import json_prefix, json_rows
 from reda.core.text import terms
 from reda.pipeline import shared
 
@@ -324,32 +326,20 @@ def _fit_receipts(steps, budget):
 
 
 def encode_context(context, limit=10000):
-    if limit < 2:
-        raise ValueError('JSON context needs at least two characters')
+    reject_if(limit < 2, 'JSON context needs at least two characters')
     packed = {}
     encode = _encode
     def fit(value, budget):
         raw = encode(value)
         if len(raw) <= budget:
             return value
-        lo, hi = 0, min(len(raw), budget)
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if len(encode({'excerpt':raw[:mid], 'truncated':True})) <= budget:
-                lo = mid
-            else:
-                hi = mid - 1
-        return {'excerpt':raw[:lo], 'truncated':True}
+        excerpt = dict(excerpt='',truncated=True)
+        excerpt['excerpt'] = json_prefix(raw,budget-len(encode(excerpt)))
+        return excerpt
 
     def latest_answers(rows, room):
-        # Keep complete questions with their answers. A prefix can silently
-        # discard the user's latest correction after a few clarification rounds.
-        recent = []
-        for row in reversed(rows):
-            if len(encode([row,*recent]))>room:
-                break
-            recent.insert(0,row)
-        return recent
+        # A prefix could discard the user's most recent correction.
+        return list(json_rows(reversed(rows),room-2,compact=True))[::-1]
 
     budgets = {'id':32,'project':120,'status':36,'tool_error':160,'review_documents':1200,'inbox':1350,'active_jobs':520,'user_inputs':3500,'research_report':2000,'operation_index':4000,'facts':FACT_BUDGET,
                'receipts':1350,'current_draft':560,'requires':150,'progress':350,
@@ -364,28 +354,27 @@ def encode_context(context, limit=10000):
         values['capabilities'] = {k:v for k,v in capabilities.items() if k!='tools'}
         if not values['capabilities']:
             values.pop('capabilities')
-    if isinstance(values.get('shared'), dict) and 'record_index' in values['shared']:
-        values['shared'] = dict(values['shared'])
-        values['record_index'] = values['shared'].pop('record_index')
-    if isinstance(values.get('shared'), dict) and 'facts' in values['shared']:
-        # The regular brief (including tool refreshes) also works on its own.
-        values['shared'] = dict(values['shared'])
-        values.setdefault('facts', values['shared'].pop('facts'))
-    if isinstance(values.get('facts'), dict) and values['facts'].get('items'):
-        # Don't spend the shared budget repeating the same effective values.
-        if isinstance(values.get('shared'), dict) and isinstance(values['shared'].get('records'), list):
-            shown = {(r['key'], r['version']) for r in values['facts']['items']}
-            values['shared'] = dict(values['shared'], records=[
-                r for r in values['shared']['records'] if (r.get('key'), r.get('version')) not in shown])
+    if isinstance(values.get('shared'),dict):
+        shared = values['shared'] = dict(values['shared'])
+        if 'record_index' in shared:
+            values['record_index'] = shared.pop('record_index')
+        if 'facts' in shared:
+            values.setdefault('facts',shared.pop('facts'))
+        facts = values.get('facts')
+        if isinstance(facts,dict) and facts.get('items') and isinstance(shared.get('records'),list):
+            # Budget live facts once even when the same version also appears in the brief.
+            shown = {(r['key'],r['version']) for r in facts['items']}
+            shared['records'] = [r for r in shared['records'] if (r.get('key'),r.get('version')) not in shown]
     for field, first in [('handoff', ('next','updated_since','source','through')),
                          ('shared', ('changes','records'))]:
         if isinstance(values.get(field),dict):
             value = values[field]
             values[field] = {**{k:value[k] for k in first if k in value}, **value}
     # Reserve each section before redistributing spare room to the largest evidence.
+    remaining = limit - 2  # braces; the compact encoder uses one colon and one comma
     for key, budget in budgets.items():
         if key in values:
-            room = limit - len(encode({**packed, key:None})) + len('null')
+            room = remaining - len(encode(key)) - 1 - bool(packed)
             if key == 'shared' and isinstance(values[key], dict):
                 # Even with a whole receipt page, keep active change status
                 # and counts alongside the independently budgeted facts.
@@ -418,14 +407,16 @@ def encode_context(context, limit=10000):
                 section = _fit_facts(values[key], min(room, budget))
             else:
                 section = fit(values[key],budget)
-            candidate = {**packed, key:section}
-            if len(encode(candidate)) <= limit:
-                packed = candidate
+            size = len(encode(section))
+            if size <= room:
+                packed[key] = section
+                remaining = room - size
     for key in packed:
         if key in ('facts','operation_index'):
             continue
-        room = limit - len(encode(packed)) + len(encode(packed[key]))
+        room = remaining + len(encode(packed[key]))
         packed[key] = latest_answers(values[key],room) if key=='user_inputs' else fit(values[key],room)
+        remaining = room - len(encode(packed[key]))
     return encode(packed)
 
 
@@ -433,20 +424,17 @@ def retrieve(project, stage, args):
     from reda.model.thread_store import connection
     from contextlib import closing
     query=args.get('query','');kind=args.get('kind','records');offset=args.get('offset',0)
-    if not isinstance(query,str) or type(offset) is not int or offset<0:
-        raise ValueError('需要查询词和非负偏移量')
+    reject_if(not isinstance(query,str) or type(offset) is not int or offset<0, '需要查询词和非负偏移量')
     if kind in ('turns','notes'):
         with closing(connection(project)) as db:
             if kind=='turns':
                 if 'id' in args:
                     turn_id = args['id']
-                    if type(turn_id) is not int:
-                        raise ValueError('需要消息编号')
+                    require(type(turn_id) is int, '需要消息编号')
                     row = db.execute('''SELECT question,answer,s.data AS steps FROM turns t
                                      LEFT JOIN turn_tools s ON t.id=s.turn_id WHERE stage=? AND id=?''',
                                      (stage,turn_id)).fetchone()
-                    if not row:
-                        raise ValueError('当前对话没有此消息')
+                    require(row, '当前对话没有此消息')
                     turn = _turn(row,set())
                     raw = row['question'] + '\n' + turn['answer']
                     parts = turn.get('historical_find_devices')

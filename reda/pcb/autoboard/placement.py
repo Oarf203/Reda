@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from reda.core import security
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from .design import ANGLES, EDGE, collides, envelope, place, rect, rotate
 
 BODY_GAP=.36

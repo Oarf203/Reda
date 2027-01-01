@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import tempfile
 
+from reda.core.arguments import reject_if, require
 from reda.pcb import assembly
 
 MM=.0254
@@ -12,7 +13,6 @@ MM=.0254
 
 def payload(board,r,snapshot):
     from shapely import Point
-    from reda.hardware_ir.document import require
     require(board.outline is not None and not board.outline.interiors,'机械导出需要完整外框')
     def mm(v):return round(v*MM,8)
     def xy(p):return [mm(n) for n in p]
@@ -34,7 +34,7 @@ def payload(board,r,snapshot):
 
 
 def accept(board,r,snapshot):
-    from reda.hardware_ir.document import number,require
+    from reda.hardware_ir.document import number
     from reda.pcb.geometry import point,rectangle
     # Reserve the enclosing square on every layer, including candidate routes.
     for x,y,d in r['mounts_mm']:
@@ -62,14 +62,12 @@ def assembly_payload(model, bindings, snapshot, **limits):
     parts = []
     for row in model['parts']:
         extra = bindings.get(row['ref'], {})
-        if set(extra) - {'side', 'mirror', 'rotation_deg', 'mpn', 'footprint', 'step_version',
-                         'model', 'envelope', 'tolerance', 'connector', 'port', 'pins'}:
-            raise ValueError('模型不能覆盖 PCB 位置、边界或锁定状态')
+        reject_if(set(extra) - {'side', 'mirror', 'rotation_deg', 'mpn', 'footprint', 'step_version',
+                  'model', 'envelope', 'tolerance', 'connector', 'port', 'pins'}, '模型不能覆盖 PCB 位置、边界或锁定状态')
         parts.append({**row, **extra})
     result = {**model, **limits, 'parts': parts, 'expected_snapshot': snapshot,
               'status': 'UNVERIFIED', 'authorized': False}
-    if assembly.evaluate(result)['status'] == 'INVALID':
-        raise ValueError('机械扩展数据无效')
+    reject_if(assembly.evaluate(result)['status'] == 'INVALID', '机械扩展数据无效')
     return result
 
 
@@ -77,11 +75,9 @@ class _FreeCAD:
     """The directory is selected by the local operator, never by exchange JSON."""
     def __init__(self, directory, app, part):
         root = Path(directory)
-        if root.anchor.startswith(('\\\\', '//')):
-            raise ValueError('仅支持本地模型目录')
+        reject_if(root.anchor.startswith(('\\\\', '//')), '仅支持本地模型目录')
         self.directory = root.resolve(strict=True)
-        if not self.directory.is_dir():
-            raise ValueError('需要本地 STEP 模型目录')
+        require(self.directory.is_dir(), '需要本地 STEP 模型目录')
         self.app, self.part = app, part
         self.shapes = {}
         self.bytes_left = 64 * 1024**2

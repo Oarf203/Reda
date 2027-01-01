@@ -8,10 +8,10 @@ from shapely import LineString, Point, affinity, box
 from shapely.ops import unary_union,linemerge
 
 from reda.core import security
-from reda.hardware_ir.edit import require
+from reda.core.arguments import require
 from .geometry import Obstacles, point, track, via, rectangle
 from .electrical import pin_loop_issues, preference
-from .rules import FIXED_ROLES, fabrication_issues, net_width, reference_planes, width_issue
+from .rules import fixed_components, routing_groups, fabrication_issues, net_width, reference_planes, width_issue
 
 
 def hpwl(board,classes):
@@ -50,12 +50,9 @@ def placement(board,r,variant,targets):
     selected=list(dict.fromkeys([*targets,*r['movable']]))
     if not selected:return []
     boxes=board.bounds()
-    routed={c.net for c in board.copper if c.kind!='pad'} | board.locked_nets
     required=set(r.get('reference_nets',()))
     planes=reference_planes(r) if required else {}
-    fixed=set(board.locked)|set(r['fixed'])
-    fixed.update(k for k,v in (r.get('strategy') or {}).get('roles',{}).items() if v in FIXED_ROLES)
-    fixed.update(p.ref for p in board.pads() if p.net in routed or len(p.layers)>1)
+    fixed=fixed_components(board,r)
     # Reject the entire move list before translating even one pad.
     for ref in selected:
         require(ref not in fixed and ref in boxes,
@@ -69,14 +66,17 @@ def placement(board,r,variant,targets):
         selected.sort(key=lambda ref:(ref not in targets,ranks.get(roles.get(ref),4),
                                        min((order.get(p.net,5) for p in pads if p.ref==ref),default=5)))
     moves=[]
+    security.checkpoint()
+    outline=board.outline.buffer(-r['clearance'])
     for ref in selected:
         security.checkpoint()
-        local=[p for p in board.pads() if p.ref==ref]
+        pads=board.pads()
+        local=[p for p in pads if p.ref==ref]
         referenced=[p for p in local if p.net in required]
         nets={p.net for p in local if p.net}
         pitch=max((net_width(r,n) for n in nets),default=r['width'])
         x,y=board.parts[ref]
-        neighbors=[p for p in board.pads() if p.ref!=ref and p.net in nets]
+        neighbors=[p for p in pads if p.ref!=ref and p.net in nets]
         if ref in targets:
             candidates=[point(targets[ref])]
         else:
@@ -89,14 +89,15 @@ def placement(board,r,variant,targets):
                 peers.sort(key=lambda k:math.dist(board.parts[k],(x,y)))
                 anchors.extend(board.parts[k] for k in peers[:2])
                 anchors.extend(r['_origins'][k] for k in peers[:2] if r['_origins'][k]!=board.parts[k])
-            size=max(boxes[ref].bounds[2]-boxes[ref].bounds[0],boxes[ref].bounds[3]-boxes[ref].bounds[1])
+            left,bottom,right,top=boxes[ref].bounds
+            size=max(right-left,top-bottom)
             step=max(r['grid'],size/2+r['clearance'])*(1+.12*variant)
             candidates=[(round((a+i*step)/r['grid'])*r['grid'],round((b+j*step)/r['grid'])*r['grid'])
                         for a,b in anchors for i in range(-3,4) for j in range(-3,4)]
             candidates.append((x,y))
         obstacles=unary_union([v for key,v in boxes.items() if key!=ref]+board.keepouts+
                               [c.shape for c in board.copper if c.kind!='pad'])
-        interior=board.outline.buffer(-r['clearance'])
+        interior=outline
         if ref in r['zones']:
             zone=rectangle(r['zones'][ref])
             interior=interior.intersection(zone)
@@ -367,49 +368,57 @@ def paired(board,pads,pair,r,budget):
     return []
 
 
+def trial_order(items, variant, *, key=None):
+    ordered = sorted(items,key=key,reverse=bool(variant%2))
+    pivot = (variant//2)%len(ordered) if ordered else 0
+    return ordered[pivot:]+ordered[:pivot]
+
+
+def endpoint_issue(board,pads,existing,net):
+    if net in board.locked_nets:
+        return net+' 网络已锁定'
+    if net in existing or len(pads[net])<2:
+        return net+' 已有铜线或不足两焊盘'
+
+
+def net_issues(board,r,pads,net,*,existing=None):
+    # Negotiated jobs check locked endpoints first. Ordinary pairs use a joint lock check.
+    width=net_width(r,net)
+    if issue:=width_issue(board,r,width):
+        yield f'{net} {issue} ({width} mil)'
+    if existing is not None and (issue:=endpoint_issue(board,pads,existing,net)):
+        yield issue
+    if net in r.get('reference_nets',()):
+        if not set(r['signal_layers']).intersection(r['_planes']):
+            yield net+' 无参考平面证据'
+        elif any(not _referenced_pad(p,r['_planes'],r) for p in pads[net]):
+            yield net+' 焊盘出线跨参考平面缺口'
+
+
 def route(board,r,variant,budget):
     steps,misses=[],[]
     issues=fabrication_issues(r)+pin_loop_issues(board,r['electrical'])
     if issues:return [],issues
     if r.get('reference_nets'):r=dict(r,_planes=reference_planes(r))
-    pads=defaultdict(list)
-    existing={c.net for c in board.copper if c.kind!='pad'}
-    for p in board.pads():
-        if p.net:pads[p.net].append(p)
-    names=list(dict.fromkeys((r['route'] or sorted(n for n,ps in pads.items() if len(ps)>1 and n not in existing))+r['reroute']))
+    pads,existing,pairs,names=routing_groups(board,r)
     order=priority(board,r) if r.get('_local') else {}
-    pairs=[pair for pair in r['pairs'] if set(pair).intersection(names)]
-    paired_nets={n for pair in pairs for n in pair}
-    names=[n for n in names if n not in paired_nets]
     def route_pair(pair):
         security.checkpoint()
-        if set(pair)&(existing|board.locked_nets) or len(steps)>62 or budget[0]<2:
-            reason=' 已有走线或锁定' if set(pair)&(existing|board.locked_nets) else ' 成对布线预算不足'
+        locked=any(n in existing or n in board.locked_nets for n in pair)
+        if locked or len(steps)>62 or budget[0]<2:
+            reason=' 已有走线或锁定' if locked else ' 成对布线预算不足'
             misses.append('/'.join(pair)+reason)
             return
         budget[0]-=2
         new=paired(board,pads,pair,r,budget)
         if new:steps.extend(new)
         else:misses.append('/'.join(pair)+(' 成对搜索预算耗尽' if budget[0]<=0 else ' 未找到匹配焊盘间距、层和避障的成对路径'))
-    names=sorted(names,key=lambda n:(r['classes'][n] not in ('fast','memory','clock'),len(pads[n]),n))
-    if variant%2:names.reverse()
-    if names:
-        offset=(variant//2)%len(names)
-        names=names[offset:]+names[:offset]
-    jobs=pairs+names
+    jobs=pairs+trial_order(names,variant,
+                           key=lambda n:(r['classes'][n] not in ('fast','memory','clock'),len(pads[n]),n))
     if order:jobs.sort(key=lambda job:min(order[n] for n in job) if isinstance(job,list) else order[job])
     for n in jobs:
-        blocked=[]
         members=n if isinstance(n,list) else [n]
-        for net in members:
-            width=net_width(r,net)
-            issue=width_issue(board,r,width)
-            if issue:blocked.append(f'{net} {issue} ({width} mil)')
-            if net in r.get('reference_nets',()):
-                layers=set(r['signal_layers']) & r['_planes'].keys()
-                if not layers:blocked.append(net+' 无参考平面证据')
-                elif any(not _referenced_pad(p,r['_planes'],r) for p in pads[net]):
-                    blocked.append(net+' 焊盘出线跨参考平面缺口')
+        blocked=[issue for net in members for issue in net_issues(board,r,pads,net)]
         if blocked:
             misses.extend(blocked)
             continue
@@ -417,11 +426,8 @@ def route(board,r,variant,budget):
             route_pair(n)
             continue
         security.checkpoint()
-        if n in board.locked_nets:
-            misses.append(n+' 网络已锁定')
-            continue
-        if n in existing or len(pads[n])<2:
-            misses.append(n+' 已有铜线或不足两焊盘')
+        if issue:=endpoint_issue(board,pads,existing,n):
+            misses.append(issue)
             continue
         if budget[0]<=0 or len(steps)>=64:
             misses.append(n+' 搜索或操作预算已耗尽')

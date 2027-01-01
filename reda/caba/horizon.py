@@ -8,13 +8,13 @@ from functools import lru_cache
 from graphlib import TopologicalSorter
 from math import isfinite
 
+from reda.core.arguments import reject_if, require
 from . import conflicts, decision, planner
 
 
 def _amount(value):
-    if (type(value) not in (int, float) or value < 0
-            or (type(value) is float and not isfinite(value))):
-        raise ValueError('成本、权重和预算须为有限非负数字')
+    reject_if(type(value) not in (int, float) or value < 0
+              or (type(value) is float and not isfinite(value)), '成本、权重和预算须为有限非负数字')
     return Decimal(str(value))
 
 
@@ -25,9 +25,8 @@ def _index(rows):
 
 
 def _refs(keys, cells, *, required=False):
-    if (not isinstance(keys, list) or (required and not keys)
-            or any(not isinstance(k, str) or k not in cells for k in keys)):
-        raise ValueError('需要有效的判据编号列表')
+    reject_if(not isinstance(keys, list) or (required and not keys)
+              or any(not isinstance(k, str) or k not in cells for k in keys), '需要有效的判据编号列表')
     return sorted(set(keys))
 
 
@@ -35,9 +34,8 @@ def _graph(claims):
     cells = _index(claims)
     graph = {}
     for k, row in sorted(cells.items()):
-        if (type(row.get('hard', True)) is not bool
-                or row.get('status', 'unknown') not in ('unknown', 'supported', 'refuted')):
-            raise ValueError('判据 hard 或 status 无效')
+        reject_if(type(row.get('hard', True)) is not bool
+                  or row.get('status', 'unknown') not in ('unknown', 'supported', 'refuted'), '判据 hard 或 status 无效')
         _amount(row.get('mass', 1))
         graph[k] = _refs(row.get('requires', []), cells)
     # Include self so a change to either the target or any ancestor invalidates it.
@@ -58,8 +56,7 @@ def _replay(history, snapshot, tests, targets, ancestors):
     """Replay host records in order. A change forgets only affected trials."""
     signs, changed = {}, set()
     for row in history:
-        if not isinstance(row, dict):
-            raise ValueError('历史记录须为对象')
+        require(isinstance(row, dict), '历史记录须为对象')
         if row.get('snapshot') != snapshot:
             continue
         if 'invalidated' in row:
@@ -102,8 +99,7 @@ def _number(value):
     if value == int(value):
         return int(value)
     result = float(value)
-    if not isfinite(result):
-        raise ValueError('累计数值超过浮点数范围')
+    require(isfinite(result), '累计数值超过浮点数范围')
     return result
 
 
@@ -198,8 +194,7 @@ def schedule(claims, experiments, budget, *, history=(), snapshot='') -> dict:
     total coverage, lower cost and shorter plans, in that order. If truncated
     is true, some candidate prefixes were pruned and optimality is unknown.
     """
-    if not isinstance(snapshot, str) or (snapshot and not snapshot.strip()):
-        raise ValueError('快照应为字符串')
+    reject_if(not isinstance(snapshot, str) or (snapshot and not snapshot.strip()), '快照应为字符串')
     cells, graph, ancestors = _graph(claims)
     tests = _index(experiments)
     targets = {key: _refs(row.get('claim_ids'), cells, required=True) for key, row in tests.items()}

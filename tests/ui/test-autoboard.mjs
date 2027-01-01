@@ -34,7 +34,9 @@ let result={...plan,selected:0,blockers:['缺少空板']},opened;
 const sandbox=vm.createContext({el,sheet:()=>el('body',''),Option:class{constructor(name,id){this.value=id;}},
   workbench:{scope:()=>1},manager:{open:true,close(){}},badge:(p,t)=>el('span',t,p),
   invoke:async (name,_p,_a,json)=>{calls.push([name,JSON.parse(json)]);return result;}});
-for(const f of ['autoboard','pcb'])vm.runInContext(readFileSync(new URL('../../ui/engineering/'+f+'.js',import.meta.url),'utf8'),sandbox);
+for(const f of ['controls','engineering/autoboard','engineering/pcb']){
+  vm.runInContext(readFileSync(new URL('../../ui/'+f+'.js',import.meta.url),'utf8'),sandbox);
+}
 const byTitle=t=>nodes.findLast(n=>n.textContent===t);
 const byLabel=t=>nodes.findLast(n=>n.attributes['aria-label']===t);
 sandbox.pcbWorkbench('demo','project',{board:{file:'base.epcb2',snapshot:'input'},files:[]},k=>{opened=k;});

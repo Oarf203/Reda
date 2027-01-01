@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from reda.core.arguments import reject_if, require
 from reda.checks import datasheet, topology
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -14,11 +15,9 @@ from .facts import diff, baseline, evidence_for
 
 
 def checked(project, source):
-    if not isinstance(source,str) or not source or Path(source).is_absolute() or ':' in source:
-        raise ValueError('需要项目相对路径')
+    reject_if(not isinstance(source,str) or not source or Path(source).is_absolute() or ':' in source, '需要项目相对路径')
     path = security.safe_path(project,source)
-    if path!=project/source or not path.is_file():
-        raise ValueError('文件不存在或路径含链接')
+    reject_if(path!=project/source or not path.is_file(), '文件不存在或路径含链接')
     return path
 
 
@@ -29,8 +28,7 @@ def inventory(root):
         base = Path(folder)
         for name in dirs+names:
             path = base/name
-            if path.resolve()!=path or name.startswith('.') or ':' in name:
-                raise ValueError('工程目录包含隐藏资源或链接')
+            reject_if(path.resolve()!=path or name.startswith('.') or ':' in name, '工程目录包含隐藏资源或链接')
         for name in sorted(names):
             path = base/name
             if path.suffix.lower() not in {'.eprj3','.epcb2','.esch2','.ecfg','.csv','.json','.pdf','.tsv'}:
@@ -38,8 +36,7 @@ def inventory(root):
             security.safe_path(root,path)
             size = path.stat().st_size
             total += size
-            if size>100*1024**2 or total>256*1024**2 or len(files)>=512:
-                raise ValueError('工程大小超过分析上限')
+            reject_if(size>100*1024**2 or total>256*1024**2 or len(files)>=512, '工程大小超过分析上限')
             files[path.relative_to(root).as_posix()] = driver.sha(path)
     return files
 
@@ -76,8 +73,7 @@ def read_scope():
 
 def _circuit(board, profile):
     parts = {p['ref']:p for p in board['parts']}
-    if len(parts)!=len(board['parts']) or parts.keys()!=board['components'].keys():
-        raise ValueError('PCB 元件与属性不一致')
+    reject_if(len(parts)!=len(board['parts']) or parts.keys()!=board['components'].keys(), 'PCB 元件与属性不一致')
     pads = ((p['ref'],p['pin'],p['net']) for p in board['pads'])
     return topology.Circuit(parts,pads,profile)
 
@@ -117,8 +113,7 @@ def read(project, source):
         result = deepcopy(cache[key])
     else:
         result = _assemble(root,source,files,standalone)
-    if files!=scan():
-        raise ValueError('读取期间工程已变化')
+    reject_if(files!=scan(), '读取期间工程已变化')
     if cache is not None and key not in cache:
         if len(cache)>=2:
             cache.pop(next(iter(cache)))
@@ -133,27 +128,23 @@ def _assemble(root,source,files,standalone):
         _unique(find('.eprj3'),'工程清单')
     pcb = _unique(find('.epcb2'),'PCB')
     net = _unique([k for k in files if k.endswith('.enet.json') or Path(k).name=='actual.json'],'网表')
-    if not pcb and not net:
-        raise ValueError('没有 PCB 或 ENET 证据')
+    reject_if(not pcb and not net, '没有 PCB 或 ENET 证据')
     bom = _unique([k for k in find(('.csv','.tsv')) if 'bom' in Path(k).stem.lower()],'BOM')
     profile_file = _unique(find('.topology.json'),'拓扑配置')
     config = {}
     manual_evidence = {}
     if profile_file:
         name = (pcb or net).removesuffix('.epcb2').removesuffix('.enet.json').removesuffix('.json')
-        if profile_file!=name+'.topology.json':
-            raise ValueError('拓扑配置与目标文件名不匹配')
+        reject_if(profile_file!=name+'.topology.json', '拓扑配置与目标文件名不匹配')
         raw = load_json(root/profile_file)
-        if standalone and raw.get('manuals'):
-            raise ValueError('含手册的配置须使用工程目录')
+        reject_if(standalone and raw.get('manuals'), '含手册的配置须使用工程目录')
         config = datasheet.resolve_profile(raw,(root/profile_file).parent)
         # resolve_profile re-extracts the selected PDF rows and checks the review.
         # A free-form datasheets.source string never counts as a reviewed manual.
         for selection in raw.get('manuals',[]):
             model = selection['model'].upper()
             filename = (Path(profile_file).parent/selection['file']).as_posix()
-            if model in manual_evidence or files.get(filename)!=selection['sha256']:
-                raise ValueError('手册重复或不属于本版工程')
+            reject_if(model in manual_evidence or files.get(filename)!=selection['sha256'], '手册重复或不属于本版工程')
             rows = {k:selection[k] for k in ('range','positive','negative')}
             manual_evidence[model] = dict(file=filename,sha256=files[filename],rows=rows,
                                          pages=sorted({int(v[1:].split('t')[0]) for v in rows.values()}),
@@ -162,8 +153,7 @@ def _assemble(root,source,files,standalone):
     board = evidence.parse(root/pcb,geometry=geometry.setdefault(pcb,{})) if pcb else None
     exported = topology.from_netlist(load_json(root/net),config if not pcb else {}) if net else None
     circuit = _circuit(board,config) if board else exported
-    if not circuit.parts:
-        raise ValueError('无器件')
+    require(circuit.parts, '无器件')
     pages = []
     for name in find('.esch2'):
         security.checkpoint()

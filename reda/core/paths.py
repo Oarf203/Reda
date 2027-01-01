@@ -9,11 +9,22 @@ EXT = {'.txt','.md','.csv','.json','.xml','.c','.cpp','.h','.py','.cir','.sp','.
 PRIVATE = re.compile(r'password|passwd|secret|credential|token|provider|api[-_]?key|private|^id_rsa',re.I)
 
 
+def reserved(name):
+    return os.path.isreserved(name) if hasattr(os.path,'isreserved') else PureWindowsPath(name).is_reserved()
+
+
+def local_drive(path):
+    if os.name != 'nt':
+        return True
+    from ctypes import windll
+    return not path.drive.startswith('\\\\') and windll.kernel32.GetDriveTypeW(path.anchor) in (2,3,5,6)
+
+
 def relative(path):
     parts = path.replace('\\','/').split('/')
     if len(path)>240 or len(parts)>16 or any(
             not re.fullmatch(r'[\w()+-][\w .()+-]*',p) or p.endswith(('.', ' '))
-            or (os.path.isreserved(p) if hasattr(os.path,'isreserved') else PureWindowsPath(p).is_reserved())
+            or reserved(p)
             or PRIVATE.search(p) for p in parts):
         raise ValueError('需要相对路径，禁止隐私或特殊文件')
     if Path(path).suffix.lower() not in EXT:

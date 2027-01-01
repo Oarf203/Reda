@@ -2,6 +2,7 @@
 from pathlib import Path
 from time import perf_counter
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import load_json
 from reda.core.security import checkpoint
 from . import sources, semantics
@@ -123,22 +124,18 @@ def analyze(paths, *, manual=None, query='', region=None, mode='schematic', ocr=
     before=(session.computed,session.reused)
     entries=[(Path(p),sources.identify(Path(p))) for p in paths]
     images=[p for p,k in entries if k=='raster']
-    if (region is not None or sina) and len(images)!=1:
-        raise ValueError('局部识图或离线候选包需指定唯一图像')
+    reject_if((region is not None or sina) and len(images)!=1, '局部识图或离线候选包需指定唯一图像')
     if manual:
-        if not query or Path(manual).suffix.lower()!='.pdf':
-            raise ValueError('手册须为 PDF 并指定检索词')
+        reject_if(not query or Path(manual).suffix.lower()!='.pdf', '手册须为 PDF 并指定检索词')
         entries.append((Path(manual),'manual'))
     elif checks or visual or query:
         raise ValueError('请指定手册')
     for path,kind in ((sina,'sina'),(checks,'checks')):
         if path:
-            if Path(path).suffix.lower()!='.json':
-                raise ValueError('请提供 JSON 证据文件')
+            reject_if(Path(path).suffix.lower()!='.json', '请提供 JSON 证据文件')
             entries.append((Path(path),kind))
     meta=sources.inventory(entries)
-    if len({s['sha256'] for s in meta})!=len(meta):
-        raise ValueError('请勿重复选择同一份资料')
+    reject_if(len({s['sha256'] for s in meta})!=len(meta), '请勿重复选择同一份资料')
     review=Review(meta)
     items, fab, issues, outcomes = [], [], [], []
     opt=dict(mode=mode,ocr=ocr,region=region)
@@ -204,8 +201,7 @@ def analyze(paths, *, manual=None, query='', region=None, mode='schematic', ocr=
     parts,pins,tracks=(base.get(k,[]) for k in ('parts','pins','tracks'))
     if checks:
         expected=load_json(checks)
-        if not isinstance(expected,dict) or not isinstance(expected.get('ref'),str):
-            raise ValueError('手册核对表缺少目标位号')
+        require(isinstance(expected,dict) and isinstance(expected.get('ref'),str), '手册核对表缺少目标位号')
         matches=[p for p in parts if p['ref']==expected['ref']]
         if len(matches)!=1 or expected.get('page') not in {h['page'] for h in manual_result['hits']}:
             raise ValueError('需指定唯一位号与命中页')
@@ -225,8 +221,7 @@ def analyze(paths, *, manual=None, query='', region=None, mode='schematic', ocr=
     review.add('验收边界','scope',[s['id'] for s in meta],
                '只读分析不替代网表意图、ERC/DRC、制造检查和实测，不得改板或放行')
     checkpoint()
-    if sources.inventory(entries)!=meta:
-        raise ValueError('分析期间资料变化，已作废本轮结果')
+    reject_if(sources.inventory(entries)!=meta, '分析期间资料变化，已作废本轮结果')
     result=review.finish(budget)
     stats=dict(computed=session.computed-before[0],reused=session.reused-before[1],
                external_calls=0,visual_rerank_requested=visual is not None,

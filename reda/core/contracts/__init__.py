@@ -58,3 +58,17 @@ class ToolResult(TypedDict, total=False):
     status: str
     evidence_id: str
     reason: str
+
+
+def check_status(failures, unknown):
+    """Only for three-state checks. A known failure takes precedence over missing evidence."""
+    return 'FAIL' if failures else 'UNVERIFIED' if unknown else 'PASS'
+
+
+def assessment(failures, unknown, **data):
+    return dict(status=check_status(failures, unknown), failures=failures, unknown=unknown, **data)
+
+
+def reasons_for(*checks):
+    """Preserve the order and multiplicity of independent diagnostic messages."""
+    return [message for applies, message in checks if applies]

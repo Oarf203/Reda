@@ -2,12 +2,13 @@
 from pathlib import Path
 
 from reda import hardware_ir
+from reda.core.contracts import reasons_for
 from reda.core import security
 from reda.core.digest import fingerprint, sha
 from reda.core.locks import writer
 from reda.core.jsonio import store,load_json,parse_json
 from reda.hardware_ir import edit
-from reda.hardware_ir.edit import require
+from reda.core.arguments import require
 from . import mechanical
 from .audit import audit
 from .geometry import extract, rectangle
@@ -99,11 +100,11 @@ def review(project,source,snapshot,options):
     ir,board,r,targets=load(project,source,snapshot,rules)
     initial=audit(board,r)
     blockers=sorted(board.unknown)+list(ir['baseline']['failures'])
-    if not r['signal_layers']:blockers.append('没有可用信号层')
-    if len(board.parts)>500 or len(board.pads())>2500 or len(r['movable'])>64:
-        blockers.append('超过单轮布局布线容量')
-    if any(c.kind=='pad' and len(c.layers)>1 and (c.ref in r['movable'] or c.ref in targets) for c in board.copper):
-        blockers.append('通孔器件需固定')
+    blockers.extend(reasons_for(
+        (not r['signal_layers'], '没有可用信号层'),
+        (len(board.parts)>500 or len(board.pads())>2500 or len(r['movable'])>64, '超过单轮布局布线容量'),
+        (any(c.kind=='pad' and len(c.layers)>1 and (c.ref in r['movable'] or c.ref in targets) for c in board.copper), '通孔器件需固定'),
+    ))
     report=dict(schema='reda.pcb.plan.v1',source=source,pcb=ir['pcb'],snapshot=snapshot,unit='mil',
                 baseline=initial,ir_baseline=ir['baseline'],geometry=preview(board),
                 signal_layers=r['signal_layers'],pairs=hints(ir['nets']),stackup=stackup(board,r),blockers=blockers,

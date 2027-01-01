@@ -1,5 +1,6 @@
 """Compile a bounded hierarchy into physical pins. Never consult the independent intent."""
 from collections import defaultdict
+from reda.core.arguments import reject_if, require
 from reda.components import matches, select
 from reda.core.digest import fingerprint
 from reda.core.jsonio import mapping
@@ -17,13 +18,11 @@ def from_library(project,selection):
     refs=mapping(selection.get('refs'),'refs')
     offers=mapping(selection.get('offers'),'offers')
     links=result['design']['components']
-    if set(links)!=set(refs) or set(links)!=set(offers):
-        raise ValueError('模块展开必须逐个绑定既有器件与真实候选')
+    reject_if(set(links)!=set(refs) or set(links)!=set(offers), '模块展开必须逐个绑定既有器件与真实候选')
     names={}
     for label,item in links.items():
         ref=refs[label]
-        if not isinstance(ref,str) or ref in parts:
-            raise ValueError('组合后位号冲突')
+        reject_if(not isinstance(ref,str) or ref in parts, '组合后位号冲突')
         spec=mapping(offers[label],label)
         if item.get('mpn') and item['mpn']!=select(spec)['mpn']:
             raise ValueError('替换已验证模块物料前须重新核验 '+ref)
@@ -37,27 +36,23 @@ def from_library(project,selection):
 def expand(design,project=None):
     mapping(design,'design')
     if 'composition' in design:
-        if project is None or set(design)!={'composition'}:
-            raise ValueError('模块组合需要已初始化工程和独立组合规格')
+        reject_if(project is None or set(design)!={'composition'}, '模块组合需要已初始化工程和独立组合规格')
         resolved,names=from_library(project,design['composition'])
         ir=expand(resolved)
         ir.update(snapshot=fingerprint(design),module_networks=names,modules=design['composition']['instances'])
         return ir
     templates=design.get('modules',{})
     offers=design.get('offers',{})
-    if not isinstance(templates,dict) or not isinstance(offers,dict):
-        raise ValueError('无效模块或候选表')
+    require(isinstance(templates,dict) and isinstance(offers,dict), '无效模块或候选表')
     components, nets, owners, provenance = {},defaultdict(list),{},[]
     def visit(block, path, ports, rename, stack):
         mapping(block,'module')
-        if len(stack)>12 or len(provenance)>200:
-            raise ValueError('模块展开超限')
+        reject_if(len(stack)>12 or len(provenance)>200, '模块展开超限')
         used=set()
         def resolve(net):
             if net=='':
                 return ''
-            if not matches(net,r'[A-Za-z][A-Za-z0-9_+-]{0,47}'):
-                raise ValueError('网络名无效')
+            require(matches(net,r'[A-Za-z][A-Za-z0-9_+-]{0,47}'), '网络名无效')
             used.add(net)
             if net in ports:
                 return ports[net]
@@ -75,8 +70,7 @@ def expand(design,project=None):
             if not matches(ref,r'[A-Z]{1,6}[1-9][0-9]{0,5}') or ref in components or len(components)>=200:
                 raise ValueError('非法、重复或过多位号 '+str(ref))
             choices=spec.get('candidates',[])
-            if not isinstance(choices,list):
-                raise ValueError('候选格式无效')
+            require(isinstance(choices,list), '候选格式无效')
             try:
                 chosen=select(dict(spec,candidates=[offers.get(o) if isinstance(o,str) else o for o in choices]))
             except ValueError as exc:
@@ -109,13 +103,11 @@ def expand(design,project=None):
                                    snapshot=fingerprint(tpl)))
             visit(tpl,(*path,name),{k:resolve(v) for k,v in bind.items()},
                   {k:rename.get(v,v) for k,v in refs.items()},(*stack,key))
-        if set(ports)-used:
-            raise ValueError('未连接模块端口')
+        reject_if(set(ports)-used, '未连接模块端口')
     visit(design,(),{},{},())
     if not nets or any(len(v)<2 for v in nets.values()):
         raise ValueError('没有有效网络或存在悬空网络 '+','.join(k for k,v in nets.items() if len(v)<2))
     folded={k.casefold() for k in nets}
-    if len(folded)!=len(nets) or max(map(len,nets))>72:
-        raise ValueError('网络同名或过长')
+    reject_if(len(folded)!=len(nets) or max(map(len,nets))>72, '网络同名或过长')
     return dict(schema='reda.physical.v1',snapshot=fingerprint(design),components=components,
                 nets=dict(nets),modules=provenance,release='BLOCKED')

@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 import stat
 
+from reda.core.arguments import reject_if, require
 from reda.core.database import session as db_session
 from reda.core.digest import encode
 from reda.core.jsonio import parse_json
@@ -39,10 +40,9 @@ def _safe(path, *, directory=False):
         info = path.lstat()
     except FileNotFoundError:
         return False
-    if (getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or (directory and not stat.S_ISDIR(info.st_mode))
-            or (not directory and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1))):
-        raise ValueError('会话账本路径无效，禁止链接或特殊文件')
+    reject_if(getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+              or (directory and not stat.S_ISDIR(info.st_mode))
+              or (not directory and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1)), '会话账本路径无效，禁止链接或特殊文件')
     return True
 
 
@@ -80,14 +80,12 @@ def _database(project, *, write=False, create=False):
 
 
 def _identifier(value):
-    if not isinstance(value, str) or not value.strip() or '\0' in value:
-        raise ValueError('会话、快照、执行和提案编号须为非空字符串')
+    reject_if(not isinstance(value, str) or not value.strip() or '\0' in value, '会话、快照、执行和提案编号须为非空字符串')
     return value
 
 
 def _document(data):
-    if not isinstance(data, dict):
-        raise ValueError('需要 JSON 对象')
+    require(isinstance(data, dict), '需要 JSON 对象')
     # The host filters sensitive inputs. Reject embedded grants even on replay.
     stack = [data]
     try:
@@ -98,11 +96,9 @@ def _document(data):
         item = stack.pop()
         if isinstance(item, dict):
             for key, value in item.items():
-                if not isinstance(key, str):
-                    raise ValueError('会话数据的键必须是字符串')
-                if key.casefold() in ('approval', 'approvals', 'approval_id', 'approval_token',
-                                      'authorization', 'approved', 'authorized') and value:
-                    raise ValueError('会话账本不能保存审批')
+                require(isinstance(key, str), '会话数据的键必须是字符串')
+                reject_if(key.casefold() in ('approval', 'approvals', 'approval_id', 'approval_token',
+                          'authorization', 'approved', 'authorized') and value, '会话账本不能保存审批')
                 stack.append(value)
         elif isinstance(item, (list, tuple)):
             # PCB tool results may use tuples. encode() persists them as arrays.
@@ -113,26 +109,21 @@ def _document(data):
 
 
 def _cost(values, *, required=True):
-    if not isinstance(values, dict) or set(values).difference(RESOURCES):
-        raise ValueError('未知成本维度')
-    if required and not values:
-        raise ValueError('成本未知，须提供明确的成本记录')
+    reject_if(not isinstance(values, dict) or set(values).difference(RESOURCES), '未知成本维度')
+    reject_if(required and not values, '成本未知，须提供明确的成本记录')
     return {key: resource(key, value) for key, value in values.items()}
 
 
 def _limits(budget):
-    if not isinstance(budget, dict):
-        raise ValueError('预算须为 JSON 对象')
+    require(isinstance(budget, dict), '预算须为 JSON 对象')
     if set(budget).issubset(RESOURCES):
         return _cost(budget, required=False)
-    if set(budget) - {'limits', 'scales', 'attempts', 'elapsed_s', 'stagnant'}:
-        raise ValueError('未知预算字段')
+    reject_if(set(budget) - {'limits', 'scales', 'attempts', 'elapsed_s', 'stagnant'}, '未知预算字段')
     _cost(budget.get('scales', {}), required=False)
     for key in ('attempts', 'elapsed_s', 'stagnant'):
         if key in budget:
             number(budget[key])
-    if 'attempts' in budget and type(budget['attempts']) is not int:
-        raise ValueError('次数必须为整数')
+    reject_if('attempts' in budget and type(budget['attempts']) is not int, '次数必须为整数')
     return _cost(budget.get('limits', {}), required=False)
 
 
@@ -141,8 +132,7 @@ def _check_budget(db, run_id, budget, cost):
     if 'attempts' in budget:
         attempts, = db.execute('SELECT count(*) FROM proposals WHERE run_id=?',
                                (run_id,)).fetchone()
-        if attempts >= budget['attempts']:
-            raise ValueError('执行次数预算已耗尽')
+        reject_if(attempts >= budget['attempts'], '执行次数预算已耗尽')
     scales = budget.get('scales', {})
     if not limits and not scales:
         return
@@ -166,8 +156,7 @@ def _event(db, run_id, kind, execution_id=None):
 def _run(db, run_id):
     _identifier(run_id)
     row = db and db.execute('SELECT * FROM runs WHERE run_id=?', (run_id,)).fetchone()
-    if not row:
-        raise ValueError('会话不存在')
+    require(row, '会话不存在')
     return row
 
 
@@ -241,10 +230,8 @@ def begin(project, run_id, execution_id, proposal_id, cost) -> dict:
     cost = _cost(cost)
     with _database(project, write=True) as db:
         row = _run(db, run_id)
-        if row['status'] != 'running':
-            raise ValueError('会话已暂停')
-        if _pending(db, run_id):
-            raise ValueError('已有待对账执行，禁止重发')
+        reject_if(row['status'] != 'running', '会话已暂停')
+        reject_if(_pending(db, run_id), '已有待对账执行，禁止重发')
         _check_budget(db, run_id, parse_json(row['budget']), cost)
         db.execute('INSERT INTO proposals VALUES(?,?,?,?)',
                    (run_id, execution_id, proposal_id, encode(cost)))
@@ -257,25 +244,20 @@ def finish(project, run_id, execution_id, receipt, actual_cost) -> dict:
     _identifier(execution_id)
     body = _document(receipt)
     actual = _cost(actual_cost)
-    if (not receipt or receipt.get('run_id', run_id) != run_id
-            or receipt.get('execution_id', execution_id) != execution_id):
-        raise ValueError('回执为空或会话、执行编号不匹配')
+    reject_if(not receipt or receipt.get('run_id', run_id) != run_id
+              or receipt.get('execution_id', execution_id) != execution_id, '回执为空或会话、执行编号不匹配')
     receipt_id = _identifier(receipt['receipt_id']) if 'receipt_id' in receipt else None
     with _database(project, write=True) as db:
         _run(db, run_id)
         old = db.execute('''SELECT body,actual_cost FROM receipts
                             WHERE run_id=? AND execution_id=?''', (run_id, execution_id)).fetchone()
         if old:
-            if old['body'] != body or parse_json(old['actual_cost']) != actual:
-                raise ValueError('重复结算时回执或成本不一致')
+            reject_if(old['body'] != body or parse_json(old['actual_cost']) != actual, '重复结算时回执或成本不一致')
             return _view(db, run_id)
         pending = _pending(db, run_id)
-        if not pending or pending['execution_id'] != execution_id:
-            raise ValueError('没有匹配的待对账执行')
-        if receipt.get('proposal_id', pending['proposal_id']) != pending['proposal_id']:
-            raise ValueError('回执提案编号不匹配')
-        if any(value and key not in actual for key, value in pending['cost'].items()):
-            raise ValueError('实际成本不完整，须人工对账')
+        reject_if(not pending or pending['execution_id'] != execution_id, '没有匹配的待对账执行')
+        reject_if(receipt.get('proposal_id', pending['proposal_id']) != pending['proposal_id'], '回执提案编号不匹配')
+        reject_if(any(value and key not in actual for key, value in pending['cost'].items()), '实际成本不完整，须人工对账')
         db.execute('INSERT INTO receipts VALUES(?,?,?,?,?)',
                    (run_id, execution_id, receipt_id, body, encode(actual)))
         _event(db, run_id, 'finish', execution_id)
@@ -293,10 +275,8 @@ def pause(project, run_id) -> dict:
 def resume(project, run_id, snapshot) -> dict:
     with _database(project, write=True) as db:
         row = _run(db, run_id)
-        if row['snapshot'] != snapshot:
-            raise ValueError('工程快照已变化，需重新预览')
-        if _pending(db, run_id):
-            raise ValueError('执行结果待人工对账，禁止继续')
+        reject_if(row['snapshot'] != snapshot, '工程快照已变化，需重新预览')
+        reject_if(_pending(db, run_id), '执行结果待人工对账，禁止继续')
         if row['status'] != 'running':
             db.execute("UPDATE runs SET status='running' WHERE run_id=?", (run_id,))
             _event(db, run_id, 'resume')

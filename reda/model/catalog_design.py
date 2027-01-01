@@ -1,6 +1,6 @@
 """Expand concise sheet rows with devices from this turn's approved library reads."""
 import re
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, invalid_if
 from reda.core.jsonio import mapping
 from reda.components import verify_device
 
@@ -21,10 +21,9 @@ def _nets(ref, tokens, pins):
 
 def expand_rows(data, history):
     ids = data.get('query_ids')
-    if (set(data)-{'query_ids','sheets','schematic'} or not isinstance(ids,list)
-            or not 1<=len(ids)<=6 or any(not isinstance(key,str) or key not in history for key in ids)
-            or len(set(ids))!=len(ids)):
-        raise InvalidArguments('query_ids 必须来自本轮完整的 find_devices 回执，不能混入其他设计输入')
+    invalid_if(set(data)-{'query_ids','sheets','schematic'} or not isinstance(ids,list)
+               or not 1<=len(ids)<=6 or any(not isinstance(key,str) or key not in history for key in ids)
+               or len(set(ids))!=len(ids), 'query_ids 必须来自本轮完整的 find_devices 回执，不能混入其他设计输入')
     known, conflicts = {}, set()
     for key in ids:
         batch = history[key]
@@ -38,8 +37,7 @@ def expand_rows(data, history):
             raise InvalidArguments('图页组名限字母开头的 1–16 位字母数字，内容为非空行数组')
         parts, ports = {}, set()
         for line in lines:
-            if not isinstance(line,str) or len(fields:=line.split())<3:
-                raise InvalidArguments('每行需要位号、C 号和各脚网络')
+            invalid_if(not isinstance(line,str) or len(fields:=line.split())<3, '每行需要位号、C 号和各脚网络')
             ref,code,*tokens = fields
             if ref in used or len(used)>=200:
                 raise InvalidArguments('重复或超限的位号 '+ref[:24])

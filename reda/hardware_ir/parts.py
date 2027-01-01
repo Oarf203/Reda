@@ -4,6 +4,8 @@ from datetime import date
 from types import SimpleNamespace
 import json
 
+from reda.core.contracts import assessment, check_status
+from reda.core.arguments import reject_if, require
 from reda.checks import electrical
 from reda.core.digest import sha
 from reda.core.jsonio import _unique_object
@@ -16,12 +18,10 @@ def catalog(project):
     if not (project/CATALOG).exists():
         return {},None
     path = checked(project,CATALOG)
-    if path.stat().st_size>2**20:
-        raise ValueError('物料表超过 1 MiB')
+    reject_if(path.stat().st_size>2**20, '物料表超过 1 MiB')
     raw = path.read_bytes()
     table = json.loads(raw,object_pairs_hook=_unique_object)
-    if not isinstance(table,dict) or len(table)>2000:
-        raise ValueError('物料表需要型号映射，最多 2000 项')
+    reject_if(not isinstance(table,dict) or len(table)>2000, '物料表需要型号映射，最多 2000 项')
     for mpn,row in table.items():
         electrical._label(mpn)
         if not isinstance(row,dict) or set(row)-{'package','pins','source','date','stock','fen',
@@ -31,11 +31,9 @@ def catalog(project):
             electrical._label(row.get(k))
         date.fromisoformat(row['date'])
         for k in ('stock','fen'):
-            if type(row.get(k))!=int or not 0<=row[k]<=10**10:
-                raise ValueError('库存和单价分需为非负整数')
+            reject_if(type(row.get(k))!=int or not 0<=row[k]<=10**10, '库存和单价分需为非负整数')
         pins = row.get('pins')
-        if not isinstance(pins,dict) or not pins:
-            raise ValueError('物料需有引脚功能映射')
+        require(isinstance(pins,dict) and pins, '物料需有引脚功能映射')
         for k,v in pins.items():
             electrical._label(k)
             electrical._label(v)
@@ -81,8 +79,7 @@ def compatibility(part,row,check=None):
             missing.append('工作电压或手册范围不明')
         elif limits[0]>v[0] or limits[1]<v[1]:
             errors.append('手册供电范围不符')
-    return dict(status='FAIL' if errors else 'UNVERIFIED' if missing else 'PASS',
-                failures=errors,unknown=missing)
+    return assessment(errors, missing)
 
 
 def audit(components,checks,table):
@@ -106,15 +103,14 @@ def audit(components,checks,table):
         kind = part.get('kind')
         si = electrical.passive(part.get('value'),kind) if kind in ('resistor','capacitor') else None
         lines[ref] = dict(mpn=model,offer=row,alternatives=alternatives,nominal_si=si,rule=check,**result)
-    return dict(status='FAIL' if errors else 'UNVERIFIED' if missing else 'PASS',lines=lines,
+    return dict(status=check_status(errors, missing),lines=lines,
                 failures=errors,unknown=missing,total_fen=total if all(m in table for m in quantities) else None,
                 scope='本地报价、数量、封装、引脚与已声明参数，替代料仅供复核')
 
 
 def inspect(project,source,snapshot):
     ir = read(project,source)
-    if ir['snapshot']!=snapshot:
-        raise ValueError('物料工程版本变化')
+    reject_if(ir['snapshot']!=snapshot, '物料工程版本变化')
     table,digest = catalog(project)
     return dict(snapshot=snapshot,catalog=digest,branches=ir['branches'],authorized=False,
                 **audit(ir['components'],{c['ref']:c for c in ir['constraints']},table))
@@ -126,12 +122,10 @@ def screen(project,source,snapshot,ref,candidates):
     ir = read(project,source)
     if ir['snapshot']!=snapshot:
         return dict(status='BLOCKED',reason='物料工程版本变化',snapshot=ir['snapshot'],authorized=False)
-    if not isinstance(ref,str) or ref not in ir['components']:
-        raise ValueError('请指定存在的器件位号')
-    if (not isinstance(candidates,list) or not 1<=len(candidates)<=20 or
-            any(not isinstance(m,str) or not m.strip() or m!=m.strip() for m in candidates)
-            or len({m.upper() for m in candidates})!=len(candidates)):
-        raise ValueError('需要 1–20 个不重复的候选料号')
+    reject_if(not isinstance(ref,str) or ref not in ir['components'], '请指定存在的器件位号')
+    reject_if(not isinstance(candidates,list) or not 1<=len(candidates)<=20 or
+              any(not isinstance(m,str) or not m.strip() or m!=m.strip() for m in candidates)
+              or len({m.upper() for m in candidates})!=len(candidates), '需要 1–20 个不重复的候选料号')
     part = ir['components'][ref]
     table,digest = catalog(project)
     inputs = {(Path(source).parent/k).as_posix():v for k,v in ir['files'].items()}
@@ -165,7 +159,5 @@ def screen_rows(ir,ref,part,table,candidates):
                 errors.append('候选库存不足')
             if proof and check and offer.get('supply_v') and offer['supply_v']!=check.get('recommended_v'):
                 errors.append('报价表供电限值与已复核手册不符')
-        state = 'FAIL' if errors else 'UNVERIFIED' if missing else 'PASS'
-        rows[mpn] = dict(status=state,failures=errors,unknown=missing,offer=offer,
-                         supply=check,manual=proof)
+        rows[mpn] = assessment(errors, missing, offer=offer, supply=check, manual=proof)
     return rows

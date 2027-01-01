@@ -3,6 +3,24 @@
 const activeChatActions=new Map();
 let visibleChat;
 
+function chatDetail(panel,messages,text,className){
+  const group=detailBox(panel,text,className);
+  group.ontoggle=()=>{
+    if(!group.open||!panel.isConnected)return;
+    const tall=messages&&panel.offsetHeight>messages.clientHeight;
+    panel.scrollIntoView({block:tall?(className==='approval-team'?'end':'start'):'nearest'});
+  };
+  return group;
+}
+
+function chatButton(active,parent,text,fn,style=''){
+  const button=el('button',text,parent);
+  button.type='button';
+  button.className=style;
+  button.onclick=()=>{if(!button.disabled&&active()&&button.isConnected)return fn();};
+  return button;
+}
+
 // Both views use the same local checkpoint and emit the same explicit decision.
 function approvalCard(panel,item,send,{active,messages}){
   const waiting=item.state==='pending',preview=item.preview;
@@ -16,21 +34,11 @@ function approvalCard(panel,item,send,{active,messages}){
     preview?.kind==='proposal'?'允许提交记录 '+preview.record+' 的变更建议吗？':
     scoped?'允许使用云端模型吗？':search?'允许用这个公开词联网检索吗？':label+' · '+item.resource;
   el('h3',title,panel);
-  function details(text){
-    const group=el('details','',panel);
-    el('summary',text,group);
-    group.ontoggle=()=>{
-      if(!group.open||!panel.isConnected)return;
-      const tall=messages&&panel.offsetHeight>messages.clientHeight;
-      panel.scrollIntoView({block:tall?(group.className==='approval-team'?'end':'start'):'nearest'});
-    };
-    return group;
-  }
   if(scoped){
     const parts=item.resource.split(' · ');
     if(parts.length===4){
       const [profile,model,url,scope]=parts;
-      const info=el('div','',panel);info.className='approval-model';
+      const info=container(panel,'approval-model');
       el('strong',profile+' · '+model,info);
       el('small',url,info);
       el('span','发送内容 · '+scope,info);
@@ -46,7 +54,7 @@ function approvalCard(panel,item,send,{active,messages}){
     el('p','已经批准，正在等你继续。'+risk,panel);
   }else el('p',item.policy,panel);
   if(preview){
-    const detail=details(preview.kind==='pcb_build'?'查看源板与方案编号':'查看拟写入内容 · '+Array.from(preview.content).length+' 字符');
+    const detail=chatDetail(panel,messages,preview.kind==='pcb_build'?'查看源板与方案编号':'查看拟写入内容 · '+Array.from(preview.content).length+' 字符');
     if(preview.kind==='pcb_build'){
       el('p','源板 · '+preview.path,detail);
       el('p','方案 · '+preview.plan_id,detail);
@@ -60,14 +68,11 @@ function approvalCard(panel,item,send,{active,messages}){
   const selected=new Set();
   let task;
   if(scoped&&item.agent==='project'&&item.team?.members?.length){
-    const group=details('同时允许指定工序 · 可选');
-    group.className='approval-team';
+    const group=chatDetail(panel,messages,'同时允许指定工序 · 可选','approval-team');
     el('p','所选工序仅在本次直接派工时可发送各自的数据。后台任务、独立续跑和写入另行核对。',group);
-    const grid=el('div','',group);grid.className='approval-members';
+    const grid=container(group,'approval-members');
     for(const member of item.team.members){
-      const label=el('label','',grid),check=el('input','',label);
-      check.type='checkbox';check.checked=false;check.autocomplete='off';
-      el('span',member.label,label);
+      const check=consentField(grid,member.label);
       check.onchange=()=>{
         if(check.disabled||!panel.isConnected||!active())return;
         if(check.checked)selected.add(member.agent);else selected.delete(member.agent);
@@ -79,12 +84,7 @@ function approvalCard(panel,item,send,{active,messages}){
   }
   const expiry=new Date(item.expires*1000).toLocaleString();
   el('small','到期 '+expiry+' · 指纹 '+item.digest.slice(0,12),panel);
-  const row=el('div','',panel);row.className='chat-action-row';
-  function button(text,fn,style=''){
-    const b=el('button',text,row);b.type='button';b.className=style;
-    b.onclick=()=>{if(!b.disabled&&active()&&b.isConnected)return fn();};
-    return b;
-  }
+  const button=chatButton.bind(null,active,container(panel,'chat-action-row'));
   const decide=choice=>send({choice,digest:item.digest});
   if(waiting){
     if(scoped)task=button('允许本次任务并继续',()=>selected.size?
@@ -97,41 +97,20 @@ function approvalCard(panel,item,send,{active,messages}){
 }
 
 function chatActions(messages,project,stage,session,active,run){
-  const box=el('div','',messages);
-  box.className='chat-actions';
+  const box=container(messages,'chat-actions');
   box.setAttribute('aria-label','待你处理');
   const drafts=session.questions??=new Map();
-  let items=[],locked=false;
-  const paused=new Set();
+  const action=chatButton.bind(null,active);
+  const line=panel=>container(panel,'chat-action-row');
+  let items=[],locked=false,unlock;
   function busy(value){
     locked=value;
     box.setAttribute('aria-busy',String(value));
-    if(!value){
-      for(const control of paused)control.disabled=false;
-      paused.clear();
-      return;
+    if(value)unlock??=lockControls(['button','textarea','input'].flatMap(tag=>[...box.querySelectorAll(tag)]));
+    else{
+      unlock?.();
+      unlock=null;
     }
-    for(const tag of ['button','textarea','input'])for(const node of box.querySelectorAll(tag)){
-      if(!node.disabled){paused.add(node);node.disabled=true;}
-    }
-  }
-  function details(panel,label){
-    const group=el('details','',panel);
-    el('summary',label,group);
-    group.ontoggle=()=>{
-      if(group.open&&panel.isConnected)
-        panel.scrollIntoView({block:panel.offsetHeight<=messages.clientHeight?'nearest':'start'});
-    };
-    return group;
-  }
-  function action(parent,label,fn,style=''){
-    const b=el('button',label,parent);
-    b.type='button';b.className=style;
-    b.onclick=()=>{if(!b.disabled&&active()&&b.isConnected)return fn();};
-    return b;
-  }
-  function line(parent){
-    const row=el('div','',parent);row.className='chat-action-row';return row;
   }
   function ask(panel,item,send,header){
     const state=drafts.get(item.id)??{page:0,values:{},custom:{},folded:false};
@@ -153,7 +132,7 @@ function chatActions(messages,project,stage,session,active,run){
     if(note.length)el('p',note.join(/[。！？]$/.test(note[0])?' ':'。'),panel);
     const options=q.options||[];
     if(options.some(o=>o.description)){
-      const compare=details(panel,'对比方案');
+      const compare=chatDetail(panel,messages,'对比方案');
       for(const o of options){
         const row=el('div','',compare);
         el('b',o.label,row);el('span',o.description||'未提供说明',row);
@@ -193,9 +172,8 @@ function chatActions(messages,project,stage,session,active,run){
     });
     let field;
     if(custom){
-      field=el('textarea','',panel);field.value=state.custom[id]??'';
-      field.rows=2;field.maxLength=500;field.dataset.question=item.id;
-      field.placeholder='输入你的要求';field.setAttribute('aria-label',q.question);
+      field=formField(panel,q.question,{tag:'textarea',value:state.custom[id]??'',rows:2,maxLength:500,placeholder:'输入你的要求'});
+      field.dataset.question=item.id;
     }
     const nav=state.page||custom||q.multi?line(panel):row;
     if(state.page)action(nav,'上一题',()=>{state.page--;paint();});
@@ -227,11 +205,11 @@ function chatActions(messages,project,stage,session,active,run){
     },'link');
   }
   function paint(reveal=true){
-    paused.clear();
+    unlock=null;
     box.replaceChildren();
     const data=folders.get(project)?.data;
     for(const item of items){
-      const panel=el('section','',box);panel.className='chat-action';
+      const panel=container(box,'chat-action','section');
       panel.dataset.kind=item.kind;
       const name=displayStage(data,item.agent);
       const header=line(panel);
@@ -249,7 +227,7 @@ function chatActions(messages,project,stage,session,active,run){
       data.stages.some(s=>s.id===d.stage&&(s.engineering?.document?.file||s.rule?.files?.[0])===d.path&&
         !s.engineering?.document?.handoff_to&&s.rule?.kind!=='handoff'&&s.engineering?.next_action?.action==='human_review'));
     if(review&&!items.some(i=>i.agent===review.stage)){
-      const panel=el('section','',box);panel.className='chat-action';panel.dataset.kind='review';
+      const panel=container(box,'chat-action','section');panel.dataset.kind='review';
       const joint=review.stage==='P0';
       el('small',displayStage(data,review.stage)+(joint?' · 两份文档，一次签认':' · 人工评审'),panel);
       el('h3',joint?'调研报告和需求规格已备好':review.path+' 等待核对',panel);

@@ -348,9 +348,7 @@ def check(path, ir, board, options):
         if tree is None:
             return None
         hits = tree.query(shape, predicate='dwithin', distance=mil['silk_pad'])
-        if not len(hits):
-            return None
-        return min(shape.distance(sides[side][int(k)]) for k in hits)
+        return min(shape.distance(sides[side][int(k)]) for k in hits) if len(hits) else None
 
     silk_lines = unparsed = fills = 0
     for ref, c in ir['components'].items():

@@ -1,33 +1,34 @@
 """One writer to a conversation at a time, including across desktop processes."""
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from contextvars import ContextVar
 
 from reda.core import security
 from reda.core.locks import Busy, agent_lock
 
 
-def active_job(db,stage):
-    return db.execute("""SELECT id,state,updated FROM jobs JOIN dispatches USING(id)
+def active_job(db, stage, *, reconcile_project=None):
+    sql = """SELECT id,state,updated FROM jobs JOIN dispatches USING(id)
         WHERE target=? AND state IN ('queued','running','approval_required','ready_to_resume')
-        LIMIT 1""",(stage,)).fetchone()
+        LIMIT 1"""
+    job = db.execute(sql,(stage,)).fetchone()
+    if job and reconcile_project is not None:
+        from .jobs import reconcile
+        reconcile(db,reconcile_project,members=(job['id'],))
+        return db.execute(sql,(stage,)).fetchone()
+    return job
 
 
 @contextmanager
 def lease(project, stage, job_id):
-    from .thread_store import connection
-    from .jobs import reconcile
+    from .thread_store import writer
     # Queue writers probe this same non-blocking lock inside BEGIN IMMEDIATE.
     # A foreground request entering during a queue commit must see the new row.
     with agent_lock(project,stage):
         if not job_id and stage!='project':
-            with closing(connection(project)) as db, db:
-                db.execute('BEGIN IMMEDIATE')
-                existing = active_job(db,stage)
+            with writer(project) as db:
+                existing = active_job(db,stage,reconcile_project=project)
                 if existing:
-                    reconcile(db,project,members=(existing['id'],))
-                    existing = active_job(db,stage)
-                    if existing:
-                        raise Busy('该工序已有后台任务 '+existing['id'][:8]+'，请先核对任务状态')
+                    raise Busy('该工序已有后台任务 '+existing['id'][:8]+'，请先核对任务状态')
         yield
 
 

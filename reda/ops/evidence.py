@@ -1,6 +1,7 @@
 """Board-scoped links between LCEDA instances, library metadata and page evidence."""
 from collections import Counter, defaultdict
 
+from reda.core.arguments import reject_if, require
 from reda.checks import schematic
 from reda.ops import parse_eprj3
 
@@ -26,23 +27,19 @@ class Metadata:
             self.kind, self.uuid = body['docType'], text(body.get('uuid'))
         elif kind == 'META':
             if self.kind == 'DEVICE':
-                if self.uuid and self.uuid in self.devices:
-                    raise ValueError('重复器件库 UUID')
+                reject_if(self.uuid and self.uuid in self.devices, '重复器件库 UUID')
                 if self.uuid:
                     self.devices[self.uuid] = (body.get('attributes') or {}, number)
             elif self.kind == 'FOOTPRINT':
-                if self.uuid in self.footprints:
-                    raise ValueError('重复封装库 UUID')
+                reject_if(self.uuid in self.footprints, '重复封装库 UUID')
                 if self.uuid:
                     self.footprints[self.uuid] = text(body.get('title'))
             elif self.kind in ('PCB','SCH','SCH_PAGE'):
                 key = (self.kind, self.uuid)
-                if key in self.meta:
-                    raise ValueError('重复文档元数据')
+                reject_if(key in self.meta, '重复文档元数据')
                 self.meta[key] = body
         elif self.kind == 'PCB' and kind in ('COMPONENT','ATTR'):
-            if header['id'] in self.pcb:
-                raise ValueError('PCB 图元 ID 重复')
+            reject_if(header['id'] in self.pcb, 'PCB 图元 ID 重复')
             self.pcb[header['id']] = (kind,body,number)
 
     def parts(self, records):
@@ -97,8 +94,7 @@ def parse(path, *, geometry=None, inventory=False):
             elif active and facts is not None:
                 facts.add(head,body)
             if active and geometry is not None and head['type'] in ('LINE','VIA'):
-                if head['id'] in geometry:
-                    raise ValueError('PCB 走线或过孔 ID 重复')
+                reject_if(head['id'] in geometry, 'PCB 走线或过孔 ID 重复')
                 geometry[head['id']] = body
         board = parse_eprj3.read_pcb(path,collect=meta if geometry is None and not inventory else collect)
         if facts is not None:
@@ -111,8 +107,7 @@ def parse(path, *, geometry=None, inventory=False):
     pages = schematic.read_pages(path.read_bytes(),collect=meta)
     if path.suffix.lower()=='.ecfg':
         return {uuid:text(body.get('board')) for (kind,uuid),body in meta.meta.items() if kind=='SCH' and uuid}
-    if not pages:
-        raise ValueError('未找到 SCH_PAGE')
+    require(pages, '未找到 SCH_PAGE')
     sheets = []
     for uuid,records in pages.items():
         if geometry is not None:

@@ -5,7 +5,7 @@ import time
 from uuid import uuid4
 
 from reda.core import security
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, reject_if, require, invalid_if
 from reda.core.digest import sha
 from reda.core.locks import exclusive
 from reda.model import agent_workspace as ws
@@ -36,9 +36,8 @@ def remember(project,actor,name,data):
 def previous(project,actor,key,expected):
     with ws.storage(project,actor) as (db,scope):
         row = db.execute('SELECT tool,body FROM evidence WHERE scope=? AND id=?',(scope,key)).fetchone()
-    if (not row or row['tool'] not in expected or
-            sha((row['tool']+'\0'+row['body']).encode())!=key):
-        raise InvalidArguments('找不到匹配的原始证据，请重新核对')
+    invalid_if(not row or row['tool'] not in expected or
+               sha((row['tool']+'\0'+row['body']).encode())!=key, '找不到匹配的原始证据，请重新核对')
     return row['tool'],ws.parse_json(row['body'])
 
 
@@ -64,8 +63,7 @@ def materialize(project,actor,evidence_id):
             for k,value in docs.items():
                 path = folder/(k+'.json')
                 store(path,value)
-                if load_json(path)!=value:
-                    raise ValueError('证据回读不一致')
+                reject_if(load_json(path)!=value, '证据回读不一致')
             security.checkpoint()
             folder.rename(dest)
     return dict(folder=name,files=[name+'/'+k+'.json' for k in docs],authorized=False)
@@ -75,8 +73,7 @@ def evidence(project,actor,name,**args):
     with ws.storage(project,actor) as (db,scope):
         if name=='evidence_read':
             row = db.execute('SELECT * FROM evidence WHERE scope=? AND id=?',(scope,args['id'])).fetchone()
-            if not row:
-                raise ValueError('证据已过期或不属于本任务')
+            require(row, '证据已过期或不属于本任务')
             return dict(tool=row['tool'],at=row['at'],historical=True,
                         **ws.page(row['body'],sha(row['body'].encode()),args.get('offset',0)))
         query = args.get('query','')
@@ -89,27 +86,23 @@ def evidence(project,actor,name,**args):
 
 def validate(steps):
     from reda.model import tool_registry
-    if not isinstance(steps,list) or not 1<=len(steps)<=16:
-        raise InvalidArguments('计划需要 1–16 步')
+    invalid_if(not isinstance(steps,list) or not 1<=len(steps)<=16, '计划需要 1–16 步')
     ids = set()
     for item in steps:
-        if not isinstance(item,dict) or set(item)-{'id','after','tool','args'}:
-            raise InvalidArguments('计划字段不合法')
+        invalid_if(not isinstance(item,dict) or set(item)-{'id','after','tool','args'}, '计划字段不合法')
         key = item.get('id')
         tool = item.get('tool')
         deps = item.get('after',[])
-        if (not isinstance(key,str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,24}',key) or key in ids
-                or not isinstance(tool,str) or tool not in PLANNABLE or not isinstance(deps,list)
-                  or any(not isinstance(k,str) for k in deps) or len(set(deps))!=len(deps)):
-            raise InvalidArguments('步骤编号、依赖或工具不合法')
+        invalid_if(not isinstance(key,str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,24}',key) or key in ids
+                   or not isinstance(tool,str) or tool not in PLANNABLE or not isinstance(deps,list)
+                     or any(not isinstance(k,str) for k in deps) or len(set(deps))!=len(deps), '步骤编号、依赖或工具不合法')
         tool_registry.validate(tool,item.get('args'))
         ids.add(key)
     # Stable topological order keeps existing checkpoint prefixes intact.
     ordered, done = [], set()
     while len(ordered)<len(steps):
         ready = next((s for s in steps if s['id'] not in done and set(s.get('after',()))<=done),None)
-        if ready is None:
-            raise InvalidArguments('依赖缺失或成环')
+        invalid_if(ready is None, '依赖缺失或成环')
         ordered.append(ready)
         done.add(ready['id'])
     return ordered
@@ -124,8 +117,7 @@ def save(project,state):
 def load(project,key):
     with ws.storage(project,'project') as (db,scope):
         row = db.execute('SELECT body FROM plans WHERE scope=? AND id=?',(scope,key)).fetchone()
-        if not row:
-            raise ValueError('找不到本任务检查点')
+        require(row, '找不到本任务检查点')
         return json.loads(row[0])
 
 
@@ -148,8 +140,7 @@ def run(project,name,args,invoke,snapshot,deadline,remaining):
             plans = [json.loads(row[0]) for row in rows]
             return dict(plans=[{k:s[k] for k in ('id','state','attempts')} for s in plans])
     key = args.get('id') or uuid4().hex
-    if not re.fullmatch('[a-f0-9]{32}',key):
-        raise InvalidArguments('任务编号无效')
+    invalid_if(not re.fullmatch('[a-f0-9]{32}',key), '任务编号无效')
     if name=='task_status':
         return summary(load(project,key))
     with exclusive(settings_path().parent/'agent-locks'/(key+'.lock')):
@@ -159,8 +150,7 @@ def run(project,name,args,invoke,snapshot,deadline,remaining):
             if 'id' in args:
                 old = load(project,key)
                 # Completed work is immutable. Only pending work may be replanned.
-                if steps[:len(old['done'])]!=old['steps'][:len(old['done'])]:
-                    raise InvalidArguments('重规划须保留已完成前缀')
+                invalid_if(steps[:len(old['done'])]!=old['steps'][:len(old['done'])], '重规划须保留已完成前缀')
                 state = dict(old,steps=steps,state='paused',pause_reason=None)
         else:
             state = load(project,key)
@@ -171,8 +161,7 @@ def run(project,name,args,invoke,snapshot,deadline,remaining):
             snapshot.pin_input(path,digest)
         snapshot.validate()
         for path,digest in state['drafts'].items():
-            if ws.draft(project,'project','draft_read',path)['sha256']!=digest:
-                raise ValueError('草稿已变化，需重新规划')
+            reject_if(ws.draft(project,'project','draft_read',path)['sha256']!=digest, '草稿已变化，需重新规划')
         # A crash leaves at most one in-flight, idempotent analysis.
         if len(state['done'])==len(state['steps']):
             state['pause_reason']=None

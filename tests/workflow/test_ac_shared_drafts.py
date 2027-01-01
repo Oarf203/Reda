@@ -42,6 +42,50 @@ class ProjectCase(unittest.TestCase):
 
 
 class SharedDraftTests(ProjectCase):
+    def test_revision_reads_wait_for_publication_only_at_stage_checks(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import contextmanager
+        from threading import Event
+
+        path = shared.shared_drafts.database_path(self.project)
+        with session(path) as db:
+            db.execute('CREATE TABLE legacy(id INTEGER)')
+        self.assertEqual(shared.inputs(self.project,'P3'),({},[]))
+        self.publish()
+        self.act('P3','cite_record',key='REQ-A',version=1,evidence='引用')
+        cid = self.propose()
+        self.decide(cid,True)
+        before = {stage:shared.input_versions(self.act(stage),stage) for stage in ('P3','P5','project')}
+        self.assertEqual(before['P3'][1],['REQ-A'])
+        waiting = Event()
+
+        @contextmanager
+        def trace(*args, **kwargs):
+            with session(*args, **kwargs) as db:
+                db.set_trace_callback(lambda sql: waiting.set() if sql=='BEGIN IMMEDIATE' else None)
+                yield db
+
+        with ThreadPoolExecutor(max_workers=1) as pool, session(path) as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute("UPDATE refs SET version=2 WHERE stage='P3'")
+            for stage,expected in before.items():
+                self.assertEqual(shared.current_inputs(self.project,stage),expected)
+            with patch.object(shared,'db_session',trace), patch.object(shared,'operate',side_effect=AssertionError):
+                check = pool.submit(shared.inputs,self.project,'P3')
+                self.assertTrue(waiting.wait(5))
+                self.assertFalse(check.done())
+                db.commit()
+                after = check.result(timeout=5)
+        self.assertEqual(after, shared.input_versions(self.act('P3'),'P3'))
+        self.assertEqual(after[0]['REQ-A'],2)
+        self.assertNotEqual(after,before['P3'])
+        with self.assertRaisesRegex(ValueError,'未知工序'):
+            shared.inputs(self.project,'absent')
+        with session(path) as db:
+            db.execute("UPDATE events SET body='broken' WHERE action='decide_change'")
+        with self.assertRaises(json.JSONDecodeError):
+            shared.inputs(self.project,'P3')
+
     def test_record_body_budget_is_distinct_from_notes_and_matches_declaration(self):
         from reda.model import tool_registry
         for name in ('publish_record','request_change'):

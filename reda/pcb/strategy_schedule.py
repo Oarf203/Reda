@@ -1,11 +1,11 @@
 """One plan only. No project state, approval, native check or receipt is cached."""
-from collections import defaultdict
 from copy import deepcopy
 from dataclasses import replace
 
 from reda.core.digest import fingerprint
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from .geometry import CopperIndex
+from .rules import routing_groups
 
 
 def rule_key(r):
@@ -17,17 +17,11 @@ def rule_key(r):
 
 def jobs(board,r):
     """Prune only proven inapplicability. A plated pad can bridge signal layers."""
-    pads=defaultdict(list)
-    for p in board.pads():
-        pads[p.net].append(p)
-    wired={c.net for c in board.copper if c.kind!='pad'}
-    requested=set(r['route'] or [n for n,ps in pads.items() if len(ps)>1 and n not in wired])
-    requested.update(r['reroute'])
-    pairs={n for pair in r['pairs'] for n in pair}
-    singles=requested-pairs
+    # Include unassigned pads for the conservative engine-pruning test only.
+    pads,_,pairs,singles=routing_groups(board,r,include_unnamed=True)
     must_jump=any(len(pads[n])==2 and not set(r['signal_layers']).intersection(
                   pads[n][0].layers,pads[n][1].layers) for n in singles)
-    paired_only=bool(requested) and not singles
+    paired_only=bool(pairs) and not singles
     engines=r['engines']
     order=sorted(engines,key=lambda engine:engine!='channel')
     omitted={}

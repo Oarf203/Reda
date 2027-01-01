@@ -5,6 +5,7 @@ editor's save dialog; 3D capture opens a temporary preview. Never follow a
 blob/file reference, select a page, zoom, or submit a second EDA job.
 """
 from dataclasses import dataclass, field
+from functools import partial
 from http.client import HTTPConnection
 import json
 import math
@@ -15,6 +16,7 @@ from threading import Timer
 from time import monotonic
 from uuid import uuid4
 
+from reda.core.jsonio import unique_object
 from reda.core.version import VERSION
 from reda.integrations.gateway_data import library_args
 
@@ -111,10 +113,7 @@ def _arguments(tool, args):
     return args
 
 
-def _unique(pairs):
-    result = dict(pairs)
-    _require(len(result) == len(pairs))
-    return result
+_unique = partial(unique_object, error=GatewayError, message=_PROTOCOL_ERROR)
 
 
 def _finite(text):

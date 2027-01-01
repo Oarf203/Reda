@@ -3,7 +3,7 @@ from collections import defaultdict
 import math
 
 from reda.core import security
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from .design import WIDTH, EDGE
 from .grid import Grid, SCALE, VIA_COST, cell
 from .placement import pads_at

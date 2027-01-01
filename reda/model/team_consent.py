@@ -1,6 +1,7 @@
 """Explicit, short-lived model consent for a lead's synchronous delegates."""
 import time
 
+from reda.core.arguments import reject_if
 from reda.core import security
 from reda.core.digest import policy_digest
 from reda.core.preferences import preferences
@@ -21,8 +22,10 @@ def _offer(db,project,thread,row,state):
     if (row['project']!=path or resource!=row['resource'] or model['data_scope']=='question'
             or any(security.verdict(db,path,'project',a)=='deny' for a in ('dispatch','cloud'))):
         return None
-    refs = dict(thread.execute('SELECT scope,profile FROM agents'))
-    if state['payload'].get('once',profiles.assignment(config,refs,'project')[1])!=route:
+    directory = stages.catalog.directory(project)
+    keys = {key for key,_ in directory.values()}
+    routes = profiles.stage_routes(thread,config,keys | {'project'})
+    if state['payload'].get('once',routes['project'])!=route:
         return None
     # A wider, existing grant already covers these agents. Do not ask again.
     covered = {r[0] for r in db.execute("""SELECT COALESCE(g.agent,a.agent)
@@ -30,10 +33,8 @@ def _offer(db,project,thread,row,state):
         WHERE a.project=? AND a.epoch=? AND a.expires>? AND a.state='project'
               AND a.action='cloud' AND a.resource=?""",(path,row['epoch'],int(time.time()),resource))}
     members = []
-    directory = stages.catalog.directory(project)
-    keys = {key for key,_ in directory.values()}
     for number,(key,title) in directory.items():
-        if (key in covered or profiles.assignment(config,refs,key)[1]!=route or
+        if (key in covered or routes[key]!=route or
                 any(security.verdict(db,path,key,a)=='deny' for a in ('dispatch','analysis','cloud')) or
                 security.verdict(db,path,key,'read')!='allow' or
                 stages.is_skipped(project,key,cards=keys)):
@@ -60,20 +61,17 @@ def preview(db,project,thread,row,state):
 
 def issue(db,project,thread,identifier,state,selection):
     """Called inside the same transaction that claims the pending checkpoint."""
-    if (not isinstance(selection,dict) or set(selection)!={'snapshot','agents'}
-            or not isinstance(selection['agents'],list) or not selection['agents']
-            or not all(isinstance(a,str) for a in selection['agents'])
-            or len(set(selection['agents']))!=len(selection['agents'])):
-        raise ValueError('请明确选择本次允许的工序')
+    reject_if(not isinstance(selection,dict) or set(selection)!={'snapshot','agents'}
+              or not isinstance(selection['agents'],list) or not selection['agents']
+              or not all(isinstance(a,str) for a in selection['agents'])
+              or len(set(selection['agents']))!=len(selection['agents']), '请明确选择本次允许的工序')
     row = db.execute('SELECT * FROM approvals WHERE id=?',(identifier,)).fetchone()
     offer = _offer(db,project,thread,row,state)
-    if not offer or offer[0]['snapshot']!=selection['snapshot']:
-        raise ValueError('工序名单或模型已变化，请刷新后重新选择')
+    reject_if(not offer or offer[0]['snapshot']!=selection['snapshot'], '工序名单或模型已变化，请刷新后重新选择')
     view,profile = offer
     selected = set(selection['agents'])
     members = [m for m in view['members'] if m['agent'] in selected]
-    if len(members)!=len(selected):
-        raise ValueError('选择了本次任务范围外的工序')
+    reject_if(len(members)!=len(selected), '选择了本次任务范围外的工序')
     db.executemany('INSERT INTO approval_delegates VALUES(?,?,?,?)',
                    ((identifier,m['agent'],m['label'],profile) for m in members))
     for member in members:

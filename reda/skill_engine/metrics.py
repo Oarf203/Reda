@@ -15,56 +15,52 @@ def feedback(project,actor,run,outcome,note):
             raise ValueError('未找到本项目与代理的调用记录')
 
 
+_VERSIONS = """SELECT name,digest,COUNT(*) calls,SUM(status='PASS') completed,
+               COUNT(feedback) rated,SUM(feedback='useful') useful,
+               SUM(feedback='needs_work') needs_work,SUM(feedback='incorrect') incorrect,
+               MAX(at) last_at FROM runs"""
+_COUNTS = ('calls','completed','rated','useful','needs_work','incorrect')
+
+
+def _versions(db, where, params, *, ranked=False):
+    order = ' ORDER BY calls DESC,name' if ranked else ''
+    return [dict(row) for row in db.execute(_VERSIONS+where+' GROUP BY name,digest'+order,params)]
+
+
 def report(project,actor):
     p.user_only()
     scope = (security.key(project),actor)
     if not p.db_path().exists():
         return dict(runs=[],versions=[])
     with p.database(False) as db:
-        rows = db.execute('''SELECT id,name,digest,action,status,at,feedback,note FROM runs
-                             WHERE project=? AND actor=? ORDER BY rowid DESC LIMIT 100''',scope)
-        groups = db.execute('''SELECT name,digest,COUNT(*) calls,SUM(status='PASS') completed,
-                               COUNT(feedback) rated, SUM(feedback='useful') useful,
-                               SUM(feedback='needs_work') needs_work, SUM(feedback='incorrect') incorrect,
-                               MAX(at) last_at
-                               FROM runs WHERE project=? AND actor=? GROUP BY name,digest''',scope)
-        return dict(runs=[dict(row) for row in rows],versions=[dict(row) for row in groups])
+        where = ' WHERE project=? AND actor=?'
+        rows = db.execute('SELECT id,name,digest,action,status,at,feedback,note FROM runs'+where+
+                          ' ORDER BY rowid DESC LIMIT 100',scope)
+        return dict(runs=[dict(row) for row in rows],versions=_versions(db,where,scope))
 
 
 def _where(project=None,actor=None):
-    clauses,params = [],[]
+    scope = {}
     if project is not None:
-        clauses.append('project=?');params.append(security.key(project))
+        scope['project'] = security.key(project)
     if actor is not None:
-        clauses.append('actor=?');params.append(actor)
-    return (' WHERE '+' AND '.join(clauses)) if clauses else '',params
+        scope['actor'] = actor
+    where = ' AND '.join(key+'=?' for key in scope)
+    return (' WHERE '+where if where else ''),list(scope.values())
 
 
 def summary(project=None,actor=None):
     """Aggregate outcomes across projects and agents, with per-version flags."""
     p.user_only()
-    if not p.db_path().exists():
-        return dict(versions=[],totals=dict(calls=0,completed=0,rated=0,useful=0,needs_work=0,incorrect=0))
-    where,params = _where(project,actor)
-    with p.database(False) as db:
-        rows = db.execute('''SELECT name,digest,COUNT(*) calls,SUM(status='PASS') completed,
-                             COUNT(feedback) rated,SUM(feedback='useful') useful,
-                             SUM(feedback='needs_work') needs_work,SUM(feedback='incorrect') incorrect,
-                             MAX(at) last_at
-                             FROM runs'''+where+''' GROUP BY name,digest
-                             ORDER BY calls DESC,name''',params)
-        versions = []
-        for row in rows:
-            item = dict(row)
-            rated = item['rated'] or 0
-            item['useful'] = item['useful'] or 0
-            item['needs_work'] = item['needs_work'] or 0
-            item['incorrect'] = item['incorrect'] or 0
-            item['flagged'] = bool(item['incorrect'] and rated and item['incorrect']*3>=rated)
-            versions.append(item)
-    totals = {key: sum(item[key] for item in versions)
-              for key in ('calls','completed','rated','useful','needs_work','incorrect')}
-    return dict(versions=versions,totals=totals)
+    versions = []
+    if p.db_path().exists():
+        with p.database(False) as db:
+            versions = _versions(db, *_where(project,actor), ranked=True)
+    for item in versions:
+        for field in ('useful','needs_work','incorrect'):
+            item[field] = item[field] or 0
+        item['flagged'] = bool(item['rated'] and item['incorrect']*3 >= item['rated'])
+    return dict(versions=versions,totals={k:sum(item[k] for item in versions) for k in _COUNTS})
 
 
 def quality(project,actor):
@@ -99,8 +95,7 @@ def csv_text(rows):
     out = io.StringIO()
     writer = csv.DictWriter(out,fieldnames=fields,extrasaction='ignore')
     writer.writeheader()
-    for row in rows:
-        writer.writerow({key:('' if row.get(key) is None else row.get(key)) for key in fields})
+    writer.writerows(rows)
     return out.getvalue()
 
 

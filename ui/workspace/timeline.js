@@ -53,21 +53,14 @@ function renderTimeline(result,{project,stage,data,content,line,details,run,stat
         : (Array.isArray(d.skills) && d.skills.length ? d.skills.join(' → ') : d.operation_id);
       const row = details(`副本待核对 · ${operation}`,d,'error');
       el('p','请先确认编辑器已停止写入，核对候选文件和备份。解除拦截不会发布或重试。',row);
-      const label = el('label','',row);
-      const checked = el('input','',label);
-      checked.type = 'checkbox';
-      label.append(`已核对 ${d.manifest} 的 ${operation} 操作`);
-      const ack = el('button','解除编辑拦截',row);
-      ack.disabled = true;
-      checked.onchange = () => { ack.disabled = !checked.checked; };
-      ack.onclick = async () => {
-        if (!checked.checked) return;
-        ack.disabled = true;
-        try {
-          await invoke('ack_edit',project,event.stage,d.operation_id);
-          if (row.isConnected) await run('timeline');
-        } catch (e) { ack.disabled = false; el('p',String(e),row); }
-      };
+      const checked=consentField(row,`已核对 ${d.manifest} 的 ${operation} 操作`);
+      const ack=actionButton(row,'解除编辑拦截',async()=>{
+        if(!checked.checked||!row.isConnected)return;
+        await invoke('ack_edit',project,event.stage,d.operation_id);
+        if(row.isConnected)await run('timeline');
+      },{lock:[checked],once:true,failure:e=>el('p',String(e),row)});
+      ack.disabled=true;
+      checked.onchange=()=>{ack.disabled=!checked.checked;};
       continue;
     }
     const audit=timelineAuditLabel(event);

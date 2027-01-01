@@ -10,6 +10,7 @@ Signal kinds: general, high_speed, differential, clock, sensitive. Reference
 planes use closed rectangles [xmin,ymin,xmax,ymax] and an explicit list of
 rectangular voids. An empty void list models an unbroken plane, not a scan.
 """
+from reda.core.arguments import bounded, require as _check
 from dataclasses import dataclass
 from decimal import Decimal, getcontext
 import math
@@ -39,11 +40,6 @@ def _finding(key, status, reason, followup, subjects=(), *, bounds=None, source=
     return row
 
 
-def _check(ok, why):
-    if not ok:
-        raise ValueError(why)
-
-
 def _obj(value, name, size=32):
     _check(isinstance(value, dict) and len(value) <= size, f'{name} 需要不超过 {size} 项的对象')
     return value
@@ -62,9 +58,7 @@ def _name(value, field='标识'):
 
 
 def _num(value):
-    _check(type(value) in (int, float) and -1e6 <= value <= 1e6,
-           '需要有限数值，绝对值不超过 1e6')
-    return float(value)
+    return float(bounded(value, -1e6, 1e6, message='需要有限数值，绝对值不超过 1e6'))
 
 
 def _interval(value, label, minimum=1e-9):

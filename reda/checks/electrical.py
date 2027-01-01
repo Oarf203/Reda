@@ -2,6 +2,7 @@
 import math
 import re
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import mapping
 
 
@@ -27,16 +28,14 @@ def passive(text, kind):
 
 
 def _interval(value):
-    if (not isinstance(value, list) or len(value) != 2
-            or any(type(v) not in (int, float) or not -1e6 <= v <= 1e6 for v in value)
-            or value[0] > value[1]):
-        raise ValueError('电压范围应为按升序排列的两个有限数值，单位 V')
+    reject_if(not isinstance(value, list) or len(value) != 2
+              or any(type(v) not in (int, float) or not -1e6 <= v <= 1e6 for v in value)
+              or value[0] > value[1], '电压范围应为按升序排列的两个有限数值，单位 V')
     return value
 
 
 def _label(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError('料号、引脚、网络和来源必须是非空文本')
+    require(isinstance(value, str) and value.strip(), '料号、引脚、网络和来源必须是非空文本')
     return value.strip()
 
 
@@ -56,8 +55,7 @@ def profile_for(parts, data):
     if not isinstance(data, dict) or data.keys() - {'rails_v','values','source','datasheets'}:
         raise ValueError('无效的拓扑分析配置或未知字段')
     rails, values, specs = (data.get(k,{}) for k in ('rails_v','values','datasheets'))
-    if not all(isinstance(d,dict) for d in (rails,values,specs)):
-        raise ValueError('网络范围、器件参数和手册规则应为对象')
+    require(all(isinstance(d,dict) for d in (rails,values,specs)), '网络范围、器件参数和手册规则应为对象')
     if rails or values or 'source' in data:
         _label(data.get('source'))
     for name, voltage in rails.items():

@@ -1,4 +1,5 @@
 """Conversation schema and terminal job receipts shared by workers and foreground turns."""
+from contextlib import closing, contextmanager
 import json
 import sqlite3
 import time
@@ -17,6 +18,16 @@ def connection(project):
     return db
 
 
+@contextmanager
+def writer(project, install=None):
+    """Install optional tables before taking the writer lock, then own commit and close."""
+    with closing(connection(project)) as db, db:
+        if install:
+            install(db)
+        db.execute('BEGIN IMMEDIATE')
+        yield db
+
+
 def initialize(db):
     db.executescript('''CREATE TABLE IF NOT EXISTS turns (
         id INTEGER PRIMARY KEY, stage TEXT NOT NULL, question TEXT NOT NULL,
@@ -24,9 +35,8 @@ def initialize(db):
         CREATE INDEX IF NOT EXISTS turns_stage ON turns(stage,id);
         CREATE TABLE IF NOT EXISTS notes(stage TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL);''')
     db.execute('CREATE TABLE IF NOT EXISTS agents(scope TEXT PRIMARY KEY, profile TEXT NOT NULL, role TEXT NOT NULL)')
-    db.execute('CREATE TABLE IF NOT EXISTS turn_usage(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
-    db.execute('CREATE TABLE IF NOT EXISTS turn_tools(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
-    db.execute('CREATE TABLE IF NOT EXISTS turn_outcomes(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+    for table in ('turn_usage', 'turn_tools', 'turn_outcomes'):
+        db.execute(f'CREATE TABLE IF NOT EXISTS {table}(turn_id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
     db.row_factory = sqlite3.Row
     from . import team_budget
     db.execute("""CREATE TABLE IF NOT EXISTS agent_messages(

@@ -139,6 +139,18 @@ class Grid(unittest.TestCase):
             self.assertEqual(calc.call_count, 49)
             self.assertIsNone(token)
 
+    def test_parse_once_without_caching_samples(self):
+        import ast
+        with patch.object(ast, 'parse', wraps=ast.parse) as parse:
+            full = study.evaluate(self.grid)
+        parse.assert_called_once()
+        self.assertEqual(full['cost']['exact'], 16)
+        self.assertEqual([s['value'] for s in full['samples']],
+                         [1 - (x-1)**2 - (y-1)**2 for x in self.grid['x'] for y in self.grid['y']])
+        with patch.object(ast, 'parse', side_effect=AssertionError):
+            empty = study.evaluate(self.grid, adaptive=options(steps=0))
+        self.assertFalse(empty['samples'])
+
     def test_zero_does_not_execute(self):
         with patch.object(study, 'calculate', side_effect=AssertionError), \
              patch.object(boundaries, 'screen_grid', side_effect=AssertionError):

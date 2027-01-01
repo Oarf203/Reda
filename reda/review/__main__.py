@@ -2,9 +2,9 @@
 import argparse
 import json
 from pathlib import Path
-import sys
 
-from reda.core.jsonio import load_json
+from reda.core.arguments import reject_if
+from reda.core.jsonio import emit_report, load_json, pretty_json
 from reda.requirements.spec import _quote, _value
 from . import build
 
@@ -71,25 +71,15 @@ def main(argv=None):
         paths.extend(options.values())
         inputs = [load_json(p) for p in paths]
         extra = dict(zip(options,inputs[3:]))
-        if any(not isinstance(v,dict) for v in extra.values()):
-            raise ValueError('分析记录和修改清单必须为 JSON 对象')
+        reject_if(any(not isinstance(v,dict) for v in extra.values()), '分析记录和修改清单必须为 JSON 对象')
         report = build(*inputs[:3],project=args.project,refs=args.refs,**extra)
         def encode(value):
-            return json.dumps(value,ensure_ascii=False,indent=2,sort_keys=True,allow_nan=False)+'\n'
+            return pretty_json(value,sort_keys=True)
         payload = encode(report)
-        if any(encode(load_json(p))!=encode(old) for p,old in zip(paths,inputs)):
-            raise ValueError('审查期间输入文件变化，请重试')
-        if args.check and encode(load_json(args.check))!=payload:
-            raise ValueError('旧报告与当前输入不一致，请重新审查')
-        if args.out:
-            markdown = render(report)
-            args.out.mkdir()
-            for name,content in [('review.json',payload),('review.md',markdown)]:
-                with (args.out/name).open('x',encoding='utf-8',newline='\n') as stream:
-                    stream.write(content)
-            print(f"{report['status']} · {len(report['findings'])} 项发现 · 未授权执行 · {args.out}")
-        else:
-            sys.stdout.buffer.write(payload.encode('utf8'))
+        reject_if(any(encode(load_json(p))!=encode(old) for p,old in zip(paths,inputs)), '审查期间输入文件变化，请重试')
+        reject_if(args.check and encode(load_json(args.check))!=payload, '旧报告与当前输入不一致，请重新审查')
+        emit_report(args.out,'review',payload,render(report) if args.out else None,
+                    f"{report['status']} · {len(report['findings'])} 项发现 · 未授权执行")
     except (OSError,ValueError,RecursionError) as exc:
         cli.error(str(exc))
     return int(report['status']=='blocked')

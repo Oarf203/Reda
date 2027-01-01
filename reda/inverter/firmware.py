@@ -1,5 +1,6 @@
 """M-09. Portable reference code only. The caller owns timer setup and independent hardware trips."""
 from math import sin, pi
+from reda.core.contracts import reasons_for
 from .control import parameters, intervals
 
 
@@ -17,13 +18,11 @@ def timing(s):
         if type(cfg[key])!=int or not 1<=cfg[key]<=10**9:
             raise ValueError('MCU 时序需为正整数：'+key)
     ticks = s['ticks']
-    failures = []
-    if cfg['period_ticks']!=ticks or cfg['clock_hz']!=ticks*s['switch_hz']:
-        failures.append('计数时钟或完整载波周期与控制模型不符')
-    if cfg['dead_ticks']!=dead:
-        failures.append('死区与参考固件不符')
-    if not cfg['latched'] or cfg['break_ticks']*10**9>cfg['max_trip_ns']*cfg['clock_hz']:
-        failures.append('故障关断超时或未锁存')
+    failures = reasons_for(
+        (cfg['period_ticks']!=ticks or cfg['clock_hz']!=ticks*s['switch_hz'], '计数时钟或完整载波周期与控制模型不符'),
+        (cfg['dead_ticks']!=dead, '死区与参考固件不符'),
+        (not cfg['latched'] or cfg['break_ticks']*10**9>cfg['max_trip_ns']*cfg['clock_hz'], '故障关断超时或未锁存'),
+    )
     # The earliest switching edge is monotone in |modulation|. Check both legs at the limit.
     start,end = cfg['adc_tick'],cfg['adc_tick']+cfg['adc_ticks']
     first = ticks

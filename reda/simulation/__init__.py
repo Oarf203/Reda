@@ -3,9 +3,9 @@
 A measured period is evidence about one model at one operating point. It is neither a
 board acceptance result nor a replacement for first-article testing.
 """
-import hashlib
+from reda.core.digest import sha as _sha
 import math
-from reda.integrations.ngspice import DEFAULT, SimulationError, locate, run as run_spice
+from reda.integrations.ngspice import DEFAULT, SimulationError, locate, run as run_spice, reject_if
 import re
 import subprocess
 import tempfile
@@ -15,10 +15,6 @@ SUBCKT = 'THRES CONT TRIG RESET OUT DISC VCC GND'
 FORBIDDEN = re.compile(r'^\s*(\.(control|endc|include|inc|lib|osdi|codemodel|csparam|sources|system)\b|'
                        r'(shell|system|source|write|wrdata|exec|set|rusage)\b)', re.I | re.M)
 LIMIT = dict(resistance=(1e2, 1e8), capacitance=(1e-12, 1e-3), vcc=(1.0, 18.0), models=2_000_000)
-
-
-def _sha(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def _number(name, value, bounds):
@@ -31,11 +27,9 @@ def read_model(path, name='TLC555'):
     """Return model bytes only when it is a single plain SPICE library with the expected subcircuit."""
     path = Path(path).resolve(strict=True)
     data = path.read_bytes()
-    if not 0 < len(data) <= LIMIT['models']:
-        raise SimulationError('模型文件为空或过大')
+    reject_if(not 0 < len(data) <= LIMIT['models'], '模型文件为空或过大')
     text = data.decode('utf-8', 'replace')
-    if FORBIDDEN.search(text):
-        raise SimulationError('模型含脚本、外部引用或系统指令，拒绝使用')
+    reject_if(FORBIDDEN.search(text), '模型含脚本、外部引用或系统指令，拒绝使用')
     head = re.search(rf'^\.subckt\s+{re.escape(name)}\s+([^\r\n]*)', text, re.I | re.M)
     if not head or head.group(1).split('PARAMS')[0].split() != SUBCKT.split():
         raise SimulationError(f'模型缺少 {name} 子电路，或引脚顺序与模板不一致')
@@ -105,8 +99,7 @@ def sweep(model, ra, rb, c, vcc, tolerance, *, ngspice=None, timeout=120, name='
     all-high corners. That monotonic assumption is recorded in the result; other effects such as
     temperature, leakage and supply spread are not covered.
     """
-    if not isinstance(tolerance, dict) or set(tolerance) - {'r', 'c'}:
-        raise SimulationError('容差只接受 r 和 c')
+    reject_if(not isinstance(tolerance, dict) or set(tolerance) - {'r', 'c'}, '容差只接受 r 和 c')
     r, k = (tolerance.get(x, 0) for x in ('r', 'c'))
     for label, value, top in (('r', r, 0.5), ('c', k, 0.9)):
         if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= top:

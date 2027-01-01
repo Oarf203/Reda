@@ -1,6 +1,7 @@
 """Identity, file budgets, ENET adaptation and same-design representation checks."""
 from collections import Counter, defaultdict
 
+from reda.core.arguments import reject_if, require
 from reda.core.digest import fingerprint, sha
 from reda.core.jsonio import load_json
 from reda.checks.topology import from_netlist
@@ -27,8 +28,7 @@ def identify(path):
 
 
 def inventory(entries):
-    if not 1<=len(entries)<=16:
-        raise ValueError('一次选择 1–16 个文件')
+    require(1<=len(entries)<=16, '一次选择 1–16 个文件')
     sources=[]
     size=0
     for i,(path,kind) in enumerate(entries,1):
@@ -42,8 +42,7 @@ def inventory(entries):
             count=len(raw)
             digest=sha(raw)
         size+=count
-        if size>192*1024**2:
-            raise ValueError('资料合计超过 192 MiB')
+        reject_if(size>192*1024**2, '资料合计超过 192 MiB')
         sources.append(dict(id=f's{i}',kind=kind,name=path.name,sha256=digest,bytes=count))
     return sources
 
@@ -62,13 +61,11 @@ def mechanical(path):
     data=read_file(path,limit=32*1024**2).decode('latin-1')
     if path.suffix.lower()=='.dxf':
         lines=data.splitlines()
-        if not lines or len(lines)>500000 or 'SECTION' not in data or 'EOF' not in data:
-            raise ValueError('不支持的 DXF，需文本图元')
+        reject_if(not lines or len(lines)>500000 or 'SECTION' not in data or 'EOF' not in data, '不支持的 DXF，需文本图元')
         counts=Counter(b.strip() for a,b in zip(lines[0::2],lines[1::2])
                        if a.strip()=='0' and b.strip() in ('LINE','LWPOLYLINE','CIRCLE','ARC','INSERT'))
     else:
-        if not data.startswith('ISO-10303-21;') or 'END-ISO-10303-21;' not in data:
-            raise ValueError('未识别 STEP 交换格式')
+        reject_if(not data.startswith('ISO-10303-21;') or 'END-ISO-10303-21;' not in data, '未识别 STEP 交换格式')
         counts={k:data.count(k+'(') for k in ('MANIFOLD_SOLID_BREP','CARTESIAN_POINT','ADVANCED_FACE')}
     return dict(entities=dict(counts),issues=['仅识别机械图元；请在装配检查中绑定单位、实体及位姿'])
 

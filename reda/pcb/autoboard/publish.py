@@ -9,7 +9,7 @@ from reda.core import security
 from reda.core.digest import fingerprint, sha
 from reda.core.jsonio import store
 from reda.core.locks import writer
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from reda.ops import driver, edit_journal
 from reda.references.catalog import Index
 from . import native_review

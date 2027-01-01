@@ -1,5 +1,5 @@
 """File-bound facts shared by design review, candidate receipts and verification."""
-from reda.core.contracts import ChangeSet, Evidence, VerificationResult
+from reda.core.contracts import ChangeSet, Evidence, VerificationResult, assessment
 from reda.core.digest import fingerprint
 
 
@@ -17,8 +17,7 @@ def evidence_for(files) -> Evidence:
 
 
 def baseline(errors, missing):
-    return dict(status='FAIL' if errors else 'UNVERIFIED' if missing else 'PASS',
-                failures=errors, unknown=missing, scope='结构、实例、引脚、BOM 与已知供电条件')
+    return assessment(errors, missing, scope='结构、实例、引脚、BOM 与已知供电条件')
 
 
 def changes(before, after) -> ChangeSet:

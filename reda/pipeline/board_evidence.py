@@ -2,6 +2,7 @@
 import re
 from pathlib import PurePosixPath
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import mapping, parse_json
 from reda.core.paths import internal_engineering_name
 from reda.pipeline.evidence import _digest
@@ -31,22 +32,18 @@ def _source(text, stage, bound):
         if not bound and FAB not in text:
             return
         data = mapping(parse_json(text), '制造清单')
-        if data.get('format') != FAB:
-            raise ValueError('已绑定 PCB 的制造清单需要 reda-fab-v1 格式')
+        reject_if(data.get('format') != FAB, '已绑定 PCB 的制造清单需要 reda-fab-v1 格式')
         return data
 
 
 def _attachment(project, name, expected, *, board=False):
-    if (not isinstance(name, str) or not name or len(name) > 240 or not name.isprintable()
-            or any(c in name for c in '\\:*?"<>|') or name.startswith('/')
-            or any(p in ('', '.', '..') or p.endswith(('.', ' ')) for p in name.split('/'))):
-        raise ValueError('需要规范的项目相对文件名')
+    reject_if(not isinstance(name, str) or not name or len(name) > 240 or not name.isprintable()
+              or any(c in name for c in '\\:*?"<>|') or name.startswith('/')
+              or any(p in ('', '.', '..') or p.endswith(('.', ' ')) for p in name.split('/')), '需要规范的项目相对文件名')
     path = PurePosixPath(name)
     if board:
-        if any(internal_engineering_name(p) for p in path.parts):
-            raise ValueError('内部或试绘副本不能登记为工程板')
-        if path.suffix.lower() != '.epcb2':
-            raise ValueError('板文件需要 .epcb2 后缀')
+        reject_if(any(internal_engineering_name(p) for p in path.parts), '内部或试绘副本不能登记为工程板')
+        reject_if(path.suffix.lower() != '.epcb2', '板文件需要 .epcb2 后缀')
     elif len(path.parts) < 2 or path.parts[0] != 'fab':
         raise ValueError('制造清单附件须位于项目 fab 目录')
     if not isinstance(expected, str) or not re.fullmatch('[0-9a-f]{64}', expected):
@@ -64,16 +61,13 @@ def verify(project, stage, text, upstream=None):
         return {}, {}
     board, digest = data.get('board_file'), data.get('pcb_sha256')
     _attachment(project,board,digest,board=True)
-    if bound and (board != previous['board_file'] or digest != previous.get('pcb_sha256')):
-        raise ValueError('板文件与上游核验版本不一致')
+    reject_if(bound and (board != previous['board_file'] or digest != previous.get('pcb_sha256')), '板文件与上游核验版本不一致')
     evidence = dict(board_file=board,pcb_sha256=digest)
     artifacts = {board:digest}
     if stage == 'P10':
-        if not bound:
-            raise ValueError('请先核验同版 PCB 的 DRC 报告')
+        require(bound, '请先核验同版 PCB 的 DRC 报告')
         files = mapping(data.get('files'), '制造文件 SHA-256 清单')
-        if len(files) > 256:
-            raise ValueError('制造文件清单过长')
+        reject_if(len(files) > 256, '制造文件清单过长')
         names = {board.casefold()}
         for name, value in files.items():
             _attachment(project,name,value)
@@ -95,14 +89,11 @@ def _fabrication_check(project, manifest, artifacts):
     name = 'checks/fabrication.json'
     raw = read_file(project/name,65536)
     digest = sha256(raw).hexdigest()
-    if digest!=manifest['verification_sha256'] or _digest(project,name)!=digest:
-        raise ValueError('制造检查配置已变化')
+    reject_if(digest!=manifest['verification_sha256'] or _digest(project,name)!=digest, '制造检查配置已变化')
     spec = mapping(parse_json(raw),'制造检查')
-    if any(spec.get(k)!=manifest[k] for k in ('board_file','pcb_sha256')):
-        raise ValueError('制造检查与清单的 PCB 不一致')
+    reject_if(any(spec.get(k)!=manifest[k] for k in ('board_file','pcb_sha256')), '制造检查与清单的 PCB 不一致')
     intent = 'engineering-intent.json'
-    if not spec.get('intent_sha256') or _digest(project,intent)!=spec['intent_sha256']:
-        raise ValueError('缺少同版独立接线意图')
+    reject_if(not spec.get('intent_sha256') or _digest(project,intent)!=spec['intent_sha256'], '缺少同版独立接线意图')
     for key in ('gerber','bom','pnp'):
         if not isinstance(spec.get(key),str) or spec[key] not in manifest['files']:
             raise ValueError('制造检查资料未登记在同版清单 '+key)
@@ -110,7 +101,6 @@ def _fabrication_check(project, manifest, artifacts):
     for item in details:
         if not item['ok']:
             raise ValueError('制造交叉核验未通过 '+item['name']+' '+str(item['issues'][:1]))
-        if item['kind']!='native' and manifest['files'][spec[item['kind']]]!=item['sha256']:
-            raise ValueError('核对期间制造资料变化')
+        reject_if(item['kind']!='native' and manifest['files'][spec[item['kind']]]!=item['sha256'], '核对期间制造资料变化')
     artifacts.update({name:digest,intent:spec['intent_sha256']})
     return details[-1]['checks']['pins']

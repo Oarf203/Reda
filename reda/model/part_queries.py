@@ -3,6 +3,7 @@ import json
 from collections import Counter
 
 from reda.core import security
+from reda.core.pagination import json_size
 from reda.core.arguments import InvalidArguments
 from reda.schematic import native
 
@@ -86,10 +87,10 @@ def preview(data, key, limit=2100):
         result['abridged'] = True
 
     def fits():
-        return len(json.dumps(result,ensure_ascii=False))<=limit
+        return json_size(result)<=limit
 
     pending = data.get('pending_queries')
-    if pending and len(json.dumps(pending,ensure_ascii=False))<=limit//5:
+    if pending and json_size(pending)<=limit//5:
         result['pending_queries'] = pending
 
     # Preserve term coverage first. Include one actual ordering code/package per

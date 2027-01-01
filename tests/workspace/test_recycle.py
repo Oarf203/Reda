@@ -116,6 +116,28 @@ class RecycleTests(unittest.TestCase):
         self.assertTrue(all(item['retained'] for item in dashboard('recycle_view')['items']))
         dashboard('restore_item', 'active', 'P4')
 
+    def test_preview_uses_one_catalog_and_purge_rechecks_the_archive(self):
+        dashboard('create', 'A')
+        project = self.root/'A'
+        first, second = [dashboard('add_stage','A','',name)['id'] for name in ('甲','乙')]
+        for stage in (first,second):
+            dashboard('archive_item','A',stage)
+        state = project/'.pipeline'/f'{second}.json'
+        state.write_bytes(b'{')
+        with patch.object(catalog,'definitions',wraps=catalog.definitions) as definitions:
+            items = dashboard('recycle_view')['items']
+        self.assertEqual(definitions.call_count, 1)
+        self.assertTrue(items[1]['evidence'])
+        self.assertIn('无法核实', items[1]['retained'])
+        with self.assertRaisesRegex(ValueError,'无法核实'):
+            dashboard('purge_stage','A',second)
+        previous = items[0]['archive_id']
+        dashboard('restore_item','A',first)
+        dashboard('archive_item','A',first)
+        with self.assertRaisesRegex(ValueError,'已变化'):
+            catalog.purge(project,first,archive_id=previous)
+        self.assertEqual(set(catalog.custom(project)),{first,second})
+
     def test_policy_busy_and_bad_marker_never_remove_protected_items(self):
         a, b, c, d = [self.archive(name) for name in ('A', 'B', 'C', 'D')]
         security.manage(a, 'project', 'security_policy', dict(scope='project', mode='read'))

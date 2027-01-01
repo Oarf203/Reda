@@ -1,10 +1,8 @@
 """python -B -m reda.planning requirements.json acceptance.json [--out NEW_DIRECTORY]"""
 import argparse
-import json
 from pathlib import Path
-import sys
 
-from reda.core.jsonio import load_json
+from reda.core.jsonio import emit_report, load_json, pretty_json
 from reda.requirements.spec import _quote, _value
 from . import build, validate
 
@@ -68,16 +66,8 @@ def main(argv=None):
             print('计划与当前输入一致，未执行任何任务。')
             return 0
         plan = build(req,criteria,project=args.project)
-        payload = json.dumps(plan,ensure_ascii=False,indent=2)+'\n'
-        if args.out:
-            report = render(plan)
-            args.out.mkdir()
-            for name,text in [('execution_plan.json',payload),('execution_plan.md',report)]:
-                with (args.out/name).open('x',encoding='utf8',newline='\n') as stream:
-                    stream.write(text)
-            print(f"仅规划 · {len(plan['tasks'])} 项任务，{len(plan['ready'])} 项可开始 · {args.out}")
-        else:
-            sys.stdout.buffer.write(payload.encode('utf-8'))
+        emit_report(args.out,'execution_plan',pretty_json(plan,allow_nan=True),render(plan) if args.out else None,
+                    f"仅规划 · {len(plan['tasks'])} 项任务，{len(plan['ready'])} 项可开始")
     except (ValueError,OSError,RecursionError) as exc:
         cli.error(str(exc))
     return 1 if plan['conflicts'] or plan['unparsed'] else 0

@@ -1,6 +1,7 @@
 """V/W host adapters. Only registered, non-writing checks and previews live here."""
 from copy import deepcopy
 
+from reda.core.arguments import reject_if, require
 from reda.caba import evaluate
 from reda.caba.proposals import PCB
 from reda.core.digest import fingerprint
@@ -9,17 +10,13 @@ from reda.hardware_ir.service import execute
 
 def compile_board(action, raw):
     """Resolve semantic intent against explicit desktop engineering constraints."""
-    if set(raw) - {'source','snapshot','options'} or not {'source','snapshot'} <= raw.keys():
-        raise ValueError('板级输入需要来源和快照')
+    reject_if(set(raw) - {'source','snapshot','options'} or not {'source','snapshot'} <= raw.keys(), '板级输入需要来源和快照')
     options = deepcopy(raw.get('options', {}))
-    if not isinstance(options,dict) or not isinstance(options.get('strategy',{}),dict):
-        raise ValueError('无效规划参数')
-    if not 1 <= options.get('budget',20000) <= 200000:
-        raise ValueError('单轮规划预算应为 1–200000')
+    require(isinstance(options,dict) and isinstance(options.get('strategy',{}),dict), '无效规划参数')
+    require(1 <= options.get('budget',20000) <= 200000, '单轮规划预算应为 1–200000')
     params = action['params']
     strategy = options.setdefault('strategy', {})
-    if strategy.get('restore') or strategy.get('rollback') or options.get('mechanical'):
-        raise ValueError('请将恢复或机械变更作为独立方案')
+    reject_if(strategy.get('restore') or strategy.get('rollback') or options.get('mechanical'), '请将恢复或机械变更作为独立方案')
     if action['type']=='place_near':
         target, anchor = params['target'], params['reference']
         if target==anchor or options.get('reroute') or options.get('movable', [target])!=[target]:
@@ -28,17 +25,14 @@ def compile_board(action, raw):
         rules = [row for row in options.get('electrical',[])
                  if row.get('kind')=='bypass' and set(row.get('refs',[]))=={target,anchor}
                  and row.get('source') and row.get('max_mil')]
-        if len(rules)!=1:
-            raise ValueError('需要唯一、带来源和距离上限的已声明邻近规则')
+        reject_if(len(rules)!=1, '需要唯一、带来源和距离上限的已声明邻近规则')
         options['movable'] = [target]
-        if target in options.get('fixed',[]):
-            raise ValueError('目标器件已固定')
+        reject_if(target in options.get('fixed',[]), '目标器件已固定')
     elif action['type']=='plan_route':
         net = params.get('net')
         if not net or options.get('movable') or options.get('reroute') not in (None,[],[net]):
             raise ValueError('请仅指定单个目标网，不得同时移动器件')
-        if options.get('route') not in (None,[],[net]):
-            raise ValueError('请求网络与布线范围不一致')
+        require(options.get('route') in (None,[],[net]), '请求网络与布线范围不一致')
         options['route'] = [net]
     else:
         raise ValueError('不能编译为板级操作')
@@ -49,26 +43,21 @@ def board_plan(project, item, inputs):
     action = item['actions'][0]
     args = compile_board(action,inputs['board'])
     report = execute(project,'pcb_plan',args)
-    if any(report.get(k)!=args[k] for k in ('source','snapshot')):
-        raise ValueError('规划回执的工程来源或快照不匹配')
+    reject_if(any(report.get(k)!=args[k] for k in ('source','snapshot')), '规划回执的工程来源或快照不匹配')
     steps = report.get('steps',[])
     moved = sorted(set(s['ref'] for s in steps if s['op']=='place_components'))
     nets = sorted(set(s['net'] for s in steps if 'net' in s))
     allowed = {'place_components','remove_routes','route_pcb','add_via'}
     params = action['params']
-    if any(s['op'] not in allowed for s in steps):
-        raise ValueError('规划结果含未注册操作')
+    reject_if(any(s['op'] not in allowed for s in steps), '规划结果含未注册操作')
     if action['type']=='place_near':
-        if moved and moved!=[params['target']]:
-            raise ValueError('规划移动了未指定器件')
+        reject_if(moved and moved!=[params['target']], '规划移动了未指定器件')
         # Only connections belonging to the moving part are within scope.
         related = {p['net'] for p in report['geometry']['pads'] if p['ref']==params['target']}
-        if set(nets)-related or any(s['op']=='remove_routes' for s in steps):
-            raise ValueError('规划影响了未授权网络，请缩小布线范围')
+        reject_if(set(nets)-related or any(s['op']=='remove_routes' for s in steps), '规划影响了未授权网络，请缩小布线范围')
         in_scope = bool(moved)
     else:
-        if moved or set(nets)-{params['net']}:
-            raise ValueError('规划越过指定网络')
+        reject_if(moved or set(nets)-{params['net']}, '规划越过指定网络')
         in_scope = bool(nets)
     summary = dict(moved=moved,nets=nets,operations=len(steps),
                    removals=sum(s['op']=='remove_routes' for s in steps),
@@ -106,8 +95,7 @@ def run(project, item, inputs):
         from reda.caba import study
         return dict(study.evaluate(args,find_violation=True),mode='study'),None
     if name in ('wish','parts','strategy','copper','assembly','study'):
-        if 'mode' in args or 'example' in args:
-            raise ValueError('工具数据不能覆盖模式或使用演示回执')
+        reject_if('mode' in args or 'example' in args, '工具数据不能覆盖模式或使用演示回执')
         if name=='wish' and kind!='search_reference':
             args = dict(args,local=False)
         raw = evaluate(dict(args,mode=name),project=project)
@@ -120,12 +108,10 @@ def run(project, item, inputs):
         return raw,None
     if name=='schematic' and 'groups' not in args:
         from reda.generation.schematic import build
-        if set(args)-{'source','snapshot','grouping'}:
-            raise ValueError('原理图自动分组仅接受来源、快照和 grouping')
+        reject_if(set(args)-{'source','snapshot','grouping'}, '原理图自动分组仅接受来源、快照和 grouping')
         source = args['source']
         ir = execute(project,'inspect_hardware',dict(source=source))
-        if ir['snapshot']!=args['snapshot']:
-            raise ValueError('原理图已变化')
+        reject_if(ir['snapshot']!=args['snapshot'], '原理图已变化')
         semantic = build(ir,args.get('grouping'))
         if semantic['status']=='BLOCKED':
             return semantic,None

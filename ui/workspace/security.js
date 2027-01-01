@@ -18,12 +18,10 @@ function describeAssistance(button,style){
 function assistanceSelector(container,value,id){
   const label=el('label','设计协作方式',container);
   label.htmlFor=id;
-  const field=el('select','',container);
-  field.id=id;field.ariaLabel='设计协作方式';
-  for(const [key,[name]] of Object.entries(assistanceChoices))el('option',name,field).value=key;
-  field.value=Object.hasOwn(assistanceChoices,value)?value:'standard';
-  const note=el('small','',container);
-  note.setAttribute('role','status');
+  const field=formField(container,'设计协作方式',{id,
+    choices:Object.entries(assistanceChoices).map(([key,[name]])=>[key,name]),
+    value:Object.hasOwn(assistanceChoices,value)?value:'standard'});
+  const note=statusLine(container,'','small');
   const update=()=>{note.textContent=assistanceChoices[field.value][1]+' 协作方式不增加权限。';};
   update();
   return {field,update};
@@ -32,8 +30,7 @@ function assistancePanel(body,project,state,current,feedback){
   const previous=state.assistance||'standard';
   const {field,update}=assistanceSelector(body,previous,'project-assistance');
   const save=el('button','保存协作方式',body);
-  const notice=el('p',feedback||'对新任务生效，已暂停的问答保留原设置。',body);
-  notice.setAttribute('role','status');
+  const notice=statusLine(body,feedback||'对新任务生效，已暂停的问答保留原设置。');
   const active=state.approvals.filter(item=>item.state==='project'&&!item.covered_by);
   el('h3','项目级授权 · '+active.length,body);
   for(const item of active){
@@ -68,26 +65,12 @@ function installCreateSecurity(container=$('#create-security'),providers=config)
   const assistance=assistanceSelector(container,'guided','create-assistance');
   const securityLabel=el('label','操作权限',container);
   securityLabel.htmlFor='create-security-mode';
-  const mode=el('select','',container);
-  mode.id='create-security-mode';mode.ariaLabel='新项目安全模式';
-  for(const [key,label] of Object.entries(policyModes)){
-    if(key!=='custom')el('option',label+'模式',mode).value=key;
-  }
-  mode.value='standard';
-  const impact=el('small','',container);
-  impact.setAttribute('role','status');
-  function check(id,text){
-    const label=el('label','',container);
-    const input=el('input','',label);
-    input.id=id;input.type='checkbox';input.autocomplete='off';input.style.width='auto';
-    el('span',text,label);
-    return input;
-  }
-  const drafts=check('create-drafts','允许常规项目草稿');
+  const mode=formField(container,'新项目安全模式',{id:'create-security-mode',value:'standard',
+    choices:Object.entries(policyModes).filter(([k])=>k!=='custom').map(([k,label])=>[k,label+'模式'])});
+  const impact=statusLine(container,'','small');
+  const drafts=consentField(container,'允许常规项目草稿',{id:'create-drafts'});
   const draftInfo=el('small','限发布和引用项目内记录、记录引脚意图、准备设计及绘制草稿。',container);
-  const cloud=el('select','',container);
-  cloud.id='create-cloud-model';cloud.ariaLabel='新项目云端授权模型';
-  el('option','不预授权云端',cloud).value='';
+  const cloud=formField(container,'新项目云端授权模型',{id:'create-cloud-model',choices:{'':'不预授权云端'}});
   const profiles=new Map();
   const scopes={question:'仅当前问题',stage:'当前问题和工序上下文',full:'历史、记忆、工序上下文和问题'};
   for(const [name,p] of Object.entries(providers?.profiles||{})){
@@ -102,11 +85,10 @@ function installCreateSecurity(container=$('#create-security'),providers=config)
     el('option',name+' · '+spec.model,cloud).value=name;
   }
   cloud.disabled=!profiles.size;
-  const details=el('small','',container);
-  details.setAttribute('role','status');
-  const consent=check('create-cloud-confirm','同意向上述模型外发，可能产生费用');
-  const summary=el('small','',container);
-  summary.setAttribute('role','status');
+  const details=statusLine(container,'','small');
+  const consent=consentField(container,'同意向上述模型外发，可能产生费用',{id:'create-cloud-confirm'});
+  for(const field of [drafts,consent])field.style.width='auto';
+  const summary=statusLine(container,'','small');
   function describe(){
     const chosen=[];
     if(drafts.checked&&!drafts.disabled)chosen.push('常规草稿');
@@ -150,8 +132,8 @@ function securityCall(cmd,args={}){
   return invoke('security_'+cmd,selectedProject,selectedStage||'project',JSON.stringify(args));
 }
 const runControl=(()=>{
-  const button=$('#stop-all'),status=el('small','已停止',button.parentElement);
-  status.id='stop-status';status.setAttribute('role','status');
+  const button=$('#stop-all'),status=statusLine(button.parentElement,'已停止','small');
+  status.id='stop-status';
   status.style.cssText='align-self:center;margin-right:6px';
   button.parentElement.style.flexWrap='wrap';button.style.minWidth='max-content';
   button.before(status);
@@ -230,93 +212,74 @@ async function refreshApprovalChat(project){
     await visibleChat.refresh();
 }
 function projectGrantForm(body,project,state,call){
-  const panel=el('details','',body);
-  el('summary','项目限时授权 · 减少重复审批',panel);
+  const panel=detailBox(body,'项目限时授权 · 减少重复审批');
   const box=el('div','',panel);
   box.style.cssText='display:grid;gap:8px;overflow-wrap:anywhere';
-  const current=()=>box.isConnected&&manager.open&&selectedProject===project;
-  let ticket=0;
-  panel.ontoggle=async()=>{
-    const request=++ticket;
-    box.replaceChildren();
-    if(!panel.open||!current())return;
-    try{
-      const view=await call('grant_preview');
-      if(!current()||request!==ticket)return;
-      el('small','仅本项目主代理和当前已有工序，新增工序不继承。只在调用时核对，不会自动续跑。联网检索、其他模型、修改副本和签核不包含在内。',box);
-      if(!view.offers.length){
-        el('p','没有新的可授权资源。请核对已授权项目、模型配置和上级策略。',box);
-        return;
+  loadPanel(panel,()=>call('grant_preview'),(view,current)=>{
+    el('small','仅本项目主代理和当前已有工序，新增工序不继承。只在调用时核对，不会自动续跑。联网检索、其他模型、修改副本和签核不包含在内。',box);
+    if(!view.offers.length){
+      el('p','没有新的可授权资源。请核对已授权项目、模型配置和上级策略。',box);
+      return;
+    }
+    const checkbox=text=>consentField(el('article','',box),text);
+    const drafts=view.offers.filter(o=>o.action==='project');
+    const models=view.offers.filter(o=>o.action==='cloud');
+    const draft=checkbox('允许常规项目草稿（仅下方列出的工具）');
+    draft.disabled=!drafts.length;
+    const model=formField(box,'项目云端资源',{value:'',disabled:!models.length,
+      choices:[['','不授权云端模型'],...models.map(item=>[item.resource,item.resource])]});
+    const ttl=formField(box,'项目授权期限',{value:'',choices:[
+      ['','仅一次（在请求旁批准，不添加项目授权）'],...view.days.map(n=>[String(n),'本项目 '+n+' 天'])]});
+    const scope=statusLine(box,'','div');
+    const consent=checkbox('已核对以上范围、期限及待审请求，确认授权');
+    const save=el('button','确认项目授权',box);
+    const names={publish_record:'发布项目记录',cite_record:'引用项目记录',record_intent:'记录引脚意图',
+                 prepare_design:'准备设计',draw_draft:'绘制预审草图'};
+    let selection;
+    function update(){
+      consent.checked=false;save.disabled=consent.disabled=true;
+      scope.replaceChildren();
+      const chosen=[...(draft.checked?drafts:[]),...models.filter(m=>m.resource===model.value)];
+      const groups=new Map(),covered=[];
+      for(const item of chosen){
+        const ids=item.agents.join(',');
+        if(!groups.has(ids))groups.set(ids,[]);
+        groups.get(ids).push(names[item.resource]||item.resource);
+        covered.push(...item.pending);
       }
-      function checkbox(label){
-        const row=el('label','',el('article','',box));
-        const input=el('input','',row);
-        input.type='checkbox';input.autocomplete='off';input.checked=false;
-        el('span',label,row);
-        return input;
+      for(const [ids,resources] of groups){
+        el('strong',resources.join('、'),scope);
+        el('p',ids.split(',').map(id=>view.agents[id]).join('、'),scope);
       }
-      const drafts=view.offers.filter(o=>o.action==='project');
-      const models=view.offers.filter(o=>o.action==='cloud');
-      const draft=checkbox('允许常规项目草稿（仅下方列出的工具）');
-      draft.disabled=!drafts.length;
-      const model=el('select','',box);model.ariaLabel='项目云端资源';
-      el('option','不授权云端模型',model).value='';
-      for(const item of models)el('option',item.resource,model).value=item.resource;
-      model.value='';model.disabled=!models.length;
-      const ttl=el('select','',box);ttl.ariaLabel='项目授权期限';
-      el('option','仅一次（在请求旁批准，不添加项目授权）',ttl).value='';
-      for(const n of view.days)el('option','本项目 '+n+' 天',ttl).value=String(n);
-      ttl.value='';
-      const scope=el('div','',box);scope.setAttribute('role','status');
-      const consent=checkbox('已核对以上范围、期限及待审请求，确认授权');
-      const save=el('button','确认项目授权',box);
-      const names={publish_record:'发布项目记录',cite_record:'引用项目记录',record_intent:'记录引脚意图',
-                   prepare_design:'准备设计',draw_draft:'绘制预审草图'};
-      let selection;
-      function update(){
-        consent.checked=false;save.disabled=consent.disabled=true;
-        scope.replaceChildren();
-        const chosen=[...(draft.checked?drafts:[]),...models.filter(m=>m.resource===model.value)];
-        const groups=new Map(),covered=[];
-        for(const item of chosen){
-          const ids=item.agents.join(',');
-          if(!groups.has(ids))groups.set(ids,[]);
-          groups.get(ids).push(names[item.resource]||item.resource);
-          covered.push(...item.pending);
+      if(model.value)el('p','允许按上述范围多次外发数据，可能产生费用。',scope);
+      if(covered.length){
+        const pending=state.approvals.filter(a=>a.state==='pending'&&covered.includes(a.id));
+        if(pending.length!==covered.length){
+          el('p','待审请求已变化，请重新打开安全中心核对。',scope);
+          return;
         }
-        for(const [ids,resources] of groups){
-          el('strong',resources.join('、'),scope);
-          el('p',ids.split(',').map(id=>view.agents[id]).join('、'),scope);
-        }
-        if(model.value)el('p','允许按上述范围多次外发数据，可能产生费用。',scope);
-        if(covered.length){
-          const pending=state.approvals.filter(a=>a.state==='pending'&&covered.includes(a.id));
-          if(pending.length!==covered.length){
-            el('p','待审请求已变化，请重新打开安全中心核对。',scope);
-            return;
-          }
-          el('p','同时批准 '+covered.length+' 条待审请求：'+pending.map(a=>view.agents[a.agent]+' · '+a.digest.slice(0,12)).join('、'),scope);
-        }
-        selection={snapshot:view.snapshot,days:Number(ttl.value),cloud:model.value||null,drafts:draft.checked};
-        consent.disabled=!chosen.length||!selection.days;
-        if(!consent.disabled)el('small','有效 '+ttl.value+' 天。可在审批列表按资源撤销；已授权的范围不重复授予、不延期。',scope);
+        el('p','同时批准 '+covered.length+' 条待审请求：'+pending.map(a=>view.agents[a.agent]+' · '+a.digest.slice(0,12)).join('、'),scope);
       }
-      model.onchange=draft.onchange=ttl.onchange=update;
-      consent.onchange=()=>{save.disabled=consent.disabled||!consent.checked;};
-      update();
-      save.onclick=async()=>{
-        if(!current()||request!==ticket||save.disabled||consent.disabled||!consent.checked)return;
-        save.disabled=consent.disabled=ttl.disabled=draft.disabled=model.disabled=true;
-        try{
-          await call('grant',{...selection,confirm:true});
-          await refreshApprovalChat(project);
-          if(current())await securityCenter();
-        }catch(e){
-          if(current())reportError(String(e)+' 请折叠后重新展开核对。');
-        }
-      };
-    }catch(e){if(current()&&request===ticket)reportError(e);}
-  };
+      selection={snapshot:view.snapshot,days:Number(ttl.value),cloud:model.value||null,drafts:draft.checked};
+      consent.disabled=!chosen.length||!selection.days;
+      if(!consent.disabled)el('small','有效 '+ttl.value+' 天。可在审批列表按资源撤销；已授权的范围不重复授予、不延期。',scope);
+    }
+    model.onchange=draft.onchange=ttl.onchange=update;
+    consent.onchange=()=>{save.disabled=consent.disabled||!consent.checked;};
+    update();
+    save.onclick=async()=>{
+      if(!current()||save.disabled||consent.disabled||!consent.checked)return;
+      save.disabled=consent.disabled=ttl.disabled=draft.disabled=model.disabled=true;
+      try{
+        await call('grant',{...selection,confirm:true});
+        await refreshApprovalChat(project);
+        if(current())await securityCenter();
+      }catch(e){
+        if(current())reportError(String(e)+' 请折叠后重新展开核对。');
+      }
+    };
+  },{active:()=>manager.open&&selectedProject===project&&box.isConnected,
+     reset:()=>box.replaceChildren(),failure:reportError});
 }
 function approvalList(body,project,state,who,change){
   const items=state.approvals.filter(item=>!item.covered_by||item.resumable);
@@ -325,20 +288,16 @@ function approvalList(body,project,state,who,change){
   const rank=item=>item.state==='pending'?(item.superseded?3:0):item.resumable?1:2;
   const current=()=>body.isConnected&&manager.open&&(!project||selectedProject===project);
   function decisions(parent,item,later=false){
-    const buttons=el('div','',parent);buttons.className='chat-action-row';
+    const buttons=container(parent,'chat-action-row');
     const choices=item.state==='pending'?{once:'仅一次',task:'本任务',project:'本项目当前代理 30 天',rejected:'拒绝'}:
       {revoked:item.covered_by?'取消此断点':'撤销'};
     for(const [choice,label] of Object.entries(choices)){
       if(choice==='task'&&!item.task)continue;
       if(['task','project'].includes(choice)&&item.once_only)continue;
       if(later&&choice==='rejected'||item.superseded&&item.state==='pending'&&choice!=='rejected')continue;
-      const b=el('button',label,buttons);
-      b.onclick=async()=>{
-        if(b.disabled||!current()||!b.isConnected)return;
-        b.disabled=true;
-        try{await change('decide',{id:item.id,choice});}
-        finally{if(b.isConnected)b.disabled=false;}
-      };
+      const b=actionButton(buttons,label,()=>{
+        if(current()&&b.isConnected)return change('decide',{id:item.id,choice});
+      },{failure:reportError});
     }
   }
   for(const [i,title] of groups.entries()){
@@ -347,8 +306,7 @@ function approvalList(body,project,state,who,change){
     const holder=i===3?el('details','',body):body;
     el(i===3?'summary':'h3',title+' · '+rows.length,holder).className='approval-group';
     for(const item of rows){
-      const row=el('section','',holder);
-      row.className='security-approval';
+      const row=container(holder,'security-approval','section');
       if(item.inline&&item.state==='pending'&&project&&!state.stopped){
         const card=item.inline;
         row.className+=' chat-action';
@@ -356,8 +314,7 @@ function approvalList(body,project,state,who,change){
         el('small',who(item.agent)+' · #'+card.turn+(card.delegated?' · 主代理派工':''),row);
         el('p',card.task,row).className='chat-task';
         approvalCard(row,card,payload=>resolveApproval(row,project,card,payload),{active:current});
-        const later=el('details','',row);
-        el('summary','仅批准，稍后继续',later);
+        const later=detailBox(row,'仅批准，稍后继续');
         el('p','以下操作只保存授权。选择 30 天会覆盖当前代理此后对同一资源的请求。',later);
         decisions(later,item,true);
         continue;
@@ -367,8 +324,7 @@ function approvalList(body,project,state,who,change){
       el('strong',label+' · '+(actionNames[item.action]||item.action),row);
       el('p',item.resource,row);
       if(item.agents){
-        const details=el('details','',row);
-        el('summary','查看授权范围',details);
+        const details=detailBox(row,'查看授权范围');
         el('p',item.agents.map(who).join('、'),details);
       }
       if(item.superseded)el('small','对话或模型已变化，原断点不能继续。请核对已执行的步骤后重新发起。',row);
@@ -416,7 +372,7 @@ async function securityCenter(page='审批',workspace=false,feedback=''){
     resume.onclick=()=>runControl.confirmResume(call,()=>securityCenter(page,workspace));
     runControl.paint();
     if(page==='审批'){
-      if(feedback)el('p',feedback,body).setAttribute('role','status');
+      if(feedback)statusLine(body,feedback);
       approvalList(body,project,state,who,change);
       if(project&&!state.stopped)projectGrantForm(body,project,state,call);
     }else if(page==='协作'&&project){
@@ -427,36 +383,33 @@ async function securityCenter(page='审批',workspace=false,feedback=''){
         el('span',`${new Date(row.at*1000).toLocaleString()} · ${row.agent==='*'?(row.project==='*'?'全局':'项目'):who(row.agent)}\n${actionNames[row.action]||row.action} · ${row.resource} · ${row.outcome}`,line);
       }
     }else{
-      const scope=el('select','',body);scope.ariaLabel='策略范围';
-      if(project){el('option','当前项目',scope).value='project';el('option','当前代理',scope).value='agent';}
-      el('option','全局',scope).value='global';
-      const mode=el('select','',body);mode.ariaLabel='安全模式';
-      for(const [id,name] of Object.entries(policyModes))el('option',name,mode).value=id;
+      const choices=project?{project:'当前项目',agent:'当前代理',global:'全局'}:{global:'全局'};
+      const scope=formField(body,'策略范围',{choices});
+      const mode=formField(body,'安全模式',{choices:policyModes});
       const help=el('p','',body);
       const rules=el('section','',body);
-      const impact=el('p','',body);
-      impact.setAttribute('role','status');
+      const impact=statusLine(body);
       const save=el('button','保存策略',body);
-      let version=0;
+      const previews=panelRequests(body,current);
       function values(){
         return {scope:scope.value,mode:mode.value,rules:mode.value==='custom'?
           Object.fromEntries([...rules.querySelectorAll('select')].map(s=>[s.name,s.value])):{}};
       }
       async function preview(){
-        const request=++version,args=values();
+        const active=previews.begin(),args=values();
         save.disabled=true;
         impact.textContent='正在核对审批影响…';
         try{
           const result=await call('policy_preview',args);
-          if(request!==version||!body.isConnected)return;
+          if(!active())return;
           const target={global:'所有项目',project:'当前项目',agent:who(agent)}[args.scope];
           impact.textContent=result.changed?
             `保存会中断${target}内的在途任务。${result.affected} 项代理审批或授权将失效，其余保留。`:
             '策略未变。运行中的任务、待审批和有效授权均保留。';
           save.disabled=!result.changed;
-          save.onclick=()=>{if(request===version)return change('policy',args);};
+          save.onclick=()=>{if(active()&&!save.disabled)return change('policy',args);};
         }catch(e){
-          if(request===version&&body.isConnected)impact.textContent='无法核对影响，请重新选择策略。'+e;
+          if(active())impact.textContent='无法核对影响，请重新选择策略。'+e;
         }
       }
       function fill(){
@@ -466,13 +419,9 @@ async function securityCenter(page='审批',workspace=false,feedback=''){
         for(const [key,name] of Object.entries(actionNames)){
           if(['unknown','publish'].includes(key))continue;
           const row=el('article','',rules);el('span',`L${state.levels[key]} · ${name}`,row);
-          const select=el('select','',row);select.name=key;select.ariaLabel=name;
-          for(const [v,label] of Object.entries({ask:'询问',allow:'允许',deny:'拒绝'})){
-            if(v==='allow'&&['share','cloud'].includes(key))continue;
-            el('option',label,select).value=v;
-          }
-          select.value=values[key]||'ask';
-          if(!select.value)select.value='ask';
+          const choices=['share','cloud'].includes(key)?{ask:'询问',deny:'拒绝'}:{ask:'询问',allow:'允许',deny:'拒绝'};
+          const value=Object.hasOwn(choices,values[key])?values[key]:'ask';
+          formField(row,name,{name:key,choices,value});
         }
         mode.onchange();
       }

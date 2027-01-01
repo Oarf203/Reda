@@ -9,6 +9,7 @@ import sys
 import tempfile
 from uuid import uuid4
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.jsonio import parse_json
 from reda.core.locks import writer
@@ -25,8 +26,7 @@ def node():
     executable = os.environ.get('REDA_NODE') or (packaged if packaged.is_file() else shutil.which('node'))
     if not executable or not Path(executable).is_absolute() or not Path(executable).is_file():
         raise ValueError('图解需要 Node.js 18+，请安装后重启 Reda，或用 REDA_NODE 指定可执行文件的绝对路径')
-    if not (CORE / 'index.mjs').is_file() or not WORKER.is_file():
-        raise ValueError('缺少 Archify 图解组件，请检查 Reda 安装包')
+    require((CORE / 'index.mjs').is_file() and WORKER.is_file(), '缺少 Archify 图解组件，请检查 Reda 安装包')
     return str(executable)
 
 
@@ -64,20 +64,16 @@ def diagram(spec):
     """Project a small, closed vocabulary into native automatic layout schemas."""
     _fields(spec, ('type', 'title', 'nodes', 'edges'))
     kind = spec['type']
-    if kind not in ('architecture', 'workflow'):
-        raise ValueError('对话仅支持 architecture（架构图）和 workflow（流程图）')
+    require(kind in ('architecture', 'workflow'), '对话仅支持 architecture（架构图）和 workflow（流程图）')
     title = _text(spec['title'], '标题', 48)
-    if not isinstance(spec['nodes'], list) or not 1 <= len(spec['nodes']) <= 32:
-        raise ValueError('图解需要 1–32 个节点')
-    if not isinstance(spec['edges'], list) or len(spec['edges']) > 64:
-        raise ValueError('图解最多 64 条连线')
+    require(isinstance(spec['nodes'], list) and 1 <= len(spec['nodes']) <= 32, '图解需要 1–32 个节点')
+    reject_if(not isinstance(spec['edges'], list) or len(spec['edges']) > 64, '图解最多 64 条连线')
     ids, nodes, edges = {}, [], []
     for index, item in enumerate(spec['nodes'], 1):
         _fields(item, ('id', 'label'), ('note',))
         key = item['id']
-        if (not isinstance(key, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,31}', key)
-                or key in ids):
-            raise ValueError('节点 id 不可重复，限 32 位，字母开头，后接字母、数字、下划线或连字符')
+        reject_if(not isinstance(key, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,31}', key)
+                  or key in ids, '节点 id 不可重复，限 32 位，字母开头，后接字母、数字、下划线或连字符')
         ids[key] = f'n{index}'
         block = dict(id=ids[key], type='backend', label=_text(item['label'], '节点名', 32))
         if 'note' in item:
@@ -125,14 +121,12 @@ def render(data, fmt):
 
 
 def desktop(project, actor, action, raw):
-    if len(raw.encode('utf8')) > 65536:
-        raise ValueError('图解请求超过 64 KiB')
+    reject_if(len(raw.encode('utf8')) > 65536, '图解请求超过 64 KiB')
     request = parse_json(raw)
     export = action == 'archify_export'
     _fields(request, ('spec', 'format') if export else ('spec',))
     fmt = request.get('format', 'svg')
-    if fmt not in FORMATS:
-        raise ValueError('请选择 SVG、HTML 或 Excalidraw')
+    require(fmt in FORMATS, '请选择 SVG、HTML 或 Excalidraw')
     data = diagram(request['spec'])
     kind = data['diagram_type']
     reply = dict(type=kind, title=data['meta']['title'], status='draft', authorized=False)

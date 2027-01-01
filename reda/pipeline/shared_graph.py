@@ -1,6 +1,9 @@
 """Citation paths and the review obligations created by accepted changes."""
 from collections import defaultdict, deque
+from functools import lru_cache
 import json
+
+from reda.core.graph import path_to, predecessors
 
 
 def graph(heads, refs):
@@ -11,24 +14,16 @@ def graph(heads, refs):
     return links
 
 
-def cycle(links, stage, key, owner):
+def _paths(links, owner, target=None):
+    return predecessors([owner], lambda node: links.get(node, {}).items(), target=target)
+
+
+def cycle(links, stage, key, owner, *, paths=None):
     """Show the proposed edge and one shortest path back to its citing stage."""
-    queue = deque([owner])
-    previous = {owner:None}
-    while queue:
-        node = queue.popleft()
-        if node == stage:
-            path = []
-            while node != owner:
-                source,record = previous[node]
-                path.append(f' —[{record}]→ {node}')
-                node = source
-            return f'{stage} —[{key}]→ {owner}' + ''.join(reversed(path))
-        for target,record in links.get(node,{}).items():
-            if target not in previous:
-                previous[target] = node,record
-                queue.append(target)
-    return None
+    previous = paths(owner) if paths else _paths(links, owner, stage)
+    path = path_to(previous,stage)
+    if path is not None:
+        return f'{stage} —[{key}]→ {owner}' + ''.join(f' —[{record}]→ {node}' for node,record in path)
 
 
 def affected(key, heads, refs):
@@ -70,9 +65,15 @@ def _impact(heads, changes, stage, key):
 def overview(db, heads, refs, changes):
     """Only the project operator sees the full reason and impact of a manual unlink."""
     links, cycles = graph(heads,refs), []
+
+    # Many citations share owners. Reuse only within this view of the project.
+    @lru_cache(maxsize=64)
+    def paths(owner):
+        return _paths(links, owner)
+
     for ref in refs:
         stage,key = ref['stage'],ref['key']
-        path = cycle(links,stage,key,heads[key]['owner'])
+        path = cycle(links,stage,key,heads[key]['owner'],paths=paths)
         if path:
             cycles.append(dict(ref,path=path,impact=list(_impact(heads,changes,stage,key))))
     extra = {}

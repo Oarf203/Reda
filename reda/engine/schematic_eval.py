@@ -1,9 +1,9 @@
 """Offline schematic fixtures; mutations exist only in memory."""
-import hashlib
 import json
 from copy import deepcopy
 
 from reda.checks import netlist, schematic
+from reda.core.digest import file_sha
 from reda.core.jsonio import load_json
 
 
@@ -19,7 +19,7 @@ def evaluate(examples):
     spec = board / 'intent.json'
     paths = (source, enet, spec)
     try:
-        before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+        before = {p.name: file_sha(p) for p in paths}
         raw = source.read_bytes()
         document, intent = load_json(enet), load_json(spec)
         for title, page, target, patch, expected, codes, reason in [
@@ -62,7 +62,7 @@ def evaluate(examples):
             diff = result['differences']
             ok = result['status']=='fail' and diff==[dict(pin=ref+'.'+pin,expected=old,actual=new)]
             cases.append(dict(case=title,expected='fail',actual=result['status'],ok=ok,differences=diff))
-        unchanged = all(hashlib.sha256(p.read_bytes()).hexdigest()==before[p.name] for p in paths)
+        unchanged = all(file_sha(p)==before[p.name] for p in paths)
         return dict(ok=unchanged and len(cases)==12 and all(c['ok'] for c in cases),
                     total=12,cases=cases,unchanged=unchanged,sha256=before)
     except (OSError,ValueError,TypeError,KeyError,AttributeError) as exc:

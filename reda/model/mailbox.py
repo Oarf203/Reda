@@ -1,12 +1,11 @@
 """Project-local notes. Messages are untrusted context, never executable requests or grants."""
-from contextlib import closing
 from datetime import datetime, timezone
 import json
 from uuid import uuid4
 
 from reda.core import security
 from reda.core.digest import policy_digest
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, invalid_if
 from reda.core.preferences import preferences
 from reda.pipeline import stages
 
@@ -16,33 +15,27 @@ def revision(row):
 
 
 def send(project,actor,args,directory,job=None,expected=None):
-    from .thread_store import connection
+    from .thread_store import writer
     from .coordination import active_job
     active = security.ACTIVE.get()
-    if not active or security.key(active[0])!=security.key(project) or active[1]!=actor:
-        raise security.AccessDenied('代理身份不匹配')
+    security.deny_if(not active or security.key(active[0])!=security.key(project) or active[1]!=actor, '代理身份不匹配')
     number,body = args['stage'],args['message'].strip()
     if not body or len(body)>400 or len(json.dumps(body,ensure_ascii=False))>530 or (number!='P0' and number not in directory):
         raise InvalidArguments('请核对工序显示编号并提供 1–400 字的消息')
     target = 'project' if number=='P0' else directory[number][0]
-    if target==actor or directory!=stages.catalog.directory(project):
-        raise InvalidArguments('目标不能为自己，工序顺序须保持一致')
-    if target!='project' and stages.read_stage(project,target)['status']=='skipped':
-        raise InvalidArguments('目标工序已跳过')
+    invalid_if(target==actor or directory!=stages.catalog.directory(project), '目标不能为自己，工序顺序须保持一致')
+    invalid_if(target!='project' and stages.read_stage(project,target)['status']=='skipped', '目标工序已跳过')
     for agent in (actor,target):
-        if 'send_message' in preferences(project,agent)['disabled']:
-            raise security.AccessDenied('代理消息已停用')
+        security.deny_if('send_message' in preferences(project,agent)['disabled'], '代理消息已停用')
     request = dict(sender=actor,target=target,body=body,job=job,expected=expected)
     with security.guard(project,actor,'dispatch','send_message',request):
         security.authorize(project,target,'dispatch','send_message',request)
-        with closing(connection(project)) as db, db:
-            db.execute('BEGIN IMMEDIATE')
+        with writer(project) as db:
             security.checkpoint()
             if job:
                 item=active_job(db,target)
-                if (not item or item['id']!=job or (expected and revision(item)!=expected)
-                        or item['state'] not in ('queued','running')):
-                    raise InvalidArguments('原任务已结束或更新，请核对回执')
+                invalid_if(not item or item['id']!=job or (expected and revision(item)!=expected)
+                           or item['state'] not in ('queued','running'), '原任务已结束或更新，请核对回执')
             prior = db.execute("""SELECT id FROM agent_messages WHERE sender=? AND target=? AND
                     body=? AND received IS NULL AND job IS ?""",(actor,target,body,job)).fetchone()
             if prior:

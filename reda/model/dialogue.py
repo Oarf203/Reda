@@ -3,6 +3,7 @@ import json
 import time
 from uuid import uuid4
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import policy_digest
 from reda.planning import plan_revision
@@ -58,7 +59,7 @@ def propose(project,stage,items,context,scope,inputs):
 
 def store(db,project,stage,epoch,body):
     install(db)
-    current,stopped = db.execute('SELECT epoch,stopped FROM control').fetchone()
+    current,stopped = security.control(db)
     if stopped or not security._current(db,epoch,current,security.key(project),stage):
         return False
     db.execute('INSERT INTO question_frames VALUES(?,?,?,?,?,?)',
@@ -71,23 +72,20 @@ def get(db,project,stage,identifier):
     row = db.execute("""SELECT body FROM question_frames JOIN control USING(epoch)
         WHERE question_frames.id=? AND project=? AND stage=? AND stopped=0""",
         (identifier,security.key(project),stage)).fetchone()
-    if not row:
-        raise ValueError('问题已处理、已过期或当前项目不匹配，请刷新对话')
+    require(row, '问题已处理、已过期或当前项目不匹配，请刷新对话')
     return row[0]
 
 
 def claim(project,stage,state,identity,inputs,model_digest):
     version = revision(project,stage,state['segment'],inputs,model_digest)
-    if (identity!=state['identity'] or version!=state['question_revision']
-            or model_digest!=state['model_digest']):
-        raise ValueError('模型、会话或工程输入已变化，请重新核对问题')
+    reject_if(identity!=state['identity'] or version!=state['question_revision']
+              or model_digest!=state['model_digest'], '模型、会话或工程输入已变化，请重新核对问题')
     identifier = state['answer_id']
     rows = state.get('group_answers',[])+state['answers']
     security.checkpoint()
     with security.database() as db:
         state_raw = state.pop('_raw')
-        if get(db,project,stage,identifier)!=state_raw:
-            raise ValueError('问题已变化，请重新核对')
+        reject_if(get(db,project,stage,identifier)!=state_raw, '问题已变化，请重新核对')
         path = security.key(project)
         epoch = db.execute('SELECT epoch FROM control').fetchone()[0]
         if len(rows)<len(state['questions']):
@@ -96,8 +94,7 @@ def claim(project,stage,state,identity,inputs,model_digest):
             pending = json.loads(state_raw)
             pending['group_answers'] = rows
             body = json.dumps(pending,ensure_ascii=False,allow_nan=False)
-            if len(body.encode())>2*1024**2:
-                raise ValueError('问题断点过大，请取消并分次提问')
+            reject_if(len(body.encode())>2*1024**2, '问题断点过大，请取消并分次提问')
             db.execute('UPDATE question_frames SET id=?,body=? WHERE id=?',(uuid4().hex,body,identifier))
             security.log(db,path,stage,'answer_question',identifier,'pending')
             return False

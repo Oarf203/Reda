@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from shapely import Polygon, STRtree, box
 from shapely.errors import GEOSException
 
-from reda.hardware_ir.document import require
+from reda.core.contracts import reasons_for
+from reda.core.graph import Groups
+from reda.core.arguments import require
 from .review_schedule import StepLimit
 
 EPS = 1e-7
@@ -35,20 +37,6 @@ class Item:
     @property
     def key(self):
         return self.net, self.domain
-
-
-class Groups:
-    def __init__(self, n):
-        self.parent = list(range(n))
-
-    def root(self, i):
-        while i != self.parent[i]:
-            self.parent[i] = self.parent[self.parent[i]]
-            i = self.parent[i]
-        return i
-
-    def join(self, a, b):
-        self.parent[self.root(b)] = self.root(a)
 
 
 def _window(review, hole, key):
@@ -210,14 +198,12 @@ def _report():
 def _cases(review, findings, report):
     data, gaps = review.d, report['gaps']
     report['layers'] = list(review.layers)
-    if 'layers' not in data:
-        gaps.append('missing_layers')
-    if not any(review.planes.values()) or data.get('_pours', 0) > len(data.get('fills', [])):
-        gaps.append('missing_fill')
-    if data.get('_unknown'):
-        gaps.append('native_unverified')
-    if len(findings) > 32:
-        gaps.append('case_limit')
+    gaps.extend(reasons_for(
+        ('layers' not in data, 'missing_layers'),
+        (not any(review.planes.values()) or data.get('_pours', 0) > len(data.get('fills', [])), 'missing_fill'),
+        (data.get('_unknown'), 'native_unverified'),
+        (len(findings) > 32, 'case_limit'),
+    ))
     holes = {h['id']: h for h in review.holes}
     cases = []
     for finding in findings[:32]:

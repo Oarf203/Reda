@@ -3,7 +3,7 @@ import json
 import math
 
 from reda.checks import netlist
-from reda.core.digest import fingerprint,sha
+from reda.core.digest import file_sha, fingerprint
 from reda.core.jsonio import load_json,_unique_object
 from reda.hardware_ir import sheets,inventory,checked
 from reda.hardware_ir.edit import require,number
@@ -73,7 +73,7 @@ def verify(project,source,snapshot,options,simulation,live,*,system=None,inverte
             checks['netlist']=dict(comparison,status=comparison['status'].upper(),origin='原生原理图导出')
     require(inventory(folder)==model['files'],'联合复验期间工程变化')
     for path,digest in inputs.items():
-        require(sha(checked(project,path).read_bytes())==digest,'联合复验期间配置或实测报告变化')
+        require(file_sha(checked(project,path))==digest,'联合复验期间配置或实测报告变化')
     states={c['status'] for c in checks.values()}
     status=next((s for s in ('FAIL','BLOCKED','UNVERIFIED') if s in states),'PASS')
     return dict(schema='reda.engineering.check.v1',source=source,snapshot=snapshot,status=status,

@@ -1,5 +1,6 @@
 """Closed semantic action vocabulary shared by goals and proposals."""
 import re
+from reda.core.arguments import reject_if, require
 
 
 KINDS = (
@@ -23,8 +24,7 @@ OBSERVATIONS = {
 
 
 def observation(kind, target):
-    if not isinstance(kind, str) or kind not in OBSERVATIONS:
-        raise ValueError('未知只读实验')
+    reject_if(not isinstance(kind, str) or kind not in OBSERVATIONS, '未知只读实验')
     return dict(kind=kind, target=identifier(target), output=OBSERVATIONS[kind],
                 post_check='same_snapshot_and_scope', authorized=False)
 _OPTIONAL = frozenset(('ref', 'net', 'constraint_ref', 'choice'))
@@ -33,9 +33,8 @@ _IDENTIFIER = re.compile(r'[\w+\-][\w.+\-]{0,127}')
 
 
 def identifier(value):
-    if (type(value) is not str or not _IDENTIFIER.fullmatch(value)
-            or '..' in value or value.endswith('.')):
-        raise ValueError('invalid_identifier')
+    reject_if(type(value) is not str or not _IDENTIFIER.fullmatch(value)
+              or '..' in value or value.endswith('.'), 'invalid_identifier')
     return value
 
 
@@ -49,9 +48,8 @@ ADVICE = {
 
 
 def design_advice(proposal, parts, nets):
-    if (type(proposal) is not dict or type(proposal.get('kind')) is not str
-            or proposal['kind'] not in ADVICE):
-        raise ValueError('未知工程建议')
+    reject_if(type(proposal) is not dict or type(proposal.get('kind')) is not str
+              or proposal['kind'] not in ADVICE, '未知工程建议')
     effect, key, lo, hi = ADVICE[proposal['kind']]
     values = proposal.get(key)
     scope = parts if key=='refs' else nets
@@ -63,13 +61,10 @@ def design_advice(proposal, parts, nets):
 
 
 def parameters(kind, params):
-    if kind not in KINDS:
-        raise ValueError('unknown_kind')
-    if type(params) is not dict:
-        raise ValueError('invalid_params')
+    require(kind in KINDS, 'unknown_kind')
+    require(type(params) is dict, 'invalid_params')
     if kind == 'place_near':
-        if params.keys() != _PLACEMENT:
-            raise ValueError('invalid_placement')
+        reject_if(params.keys() != _PLACEMENT, 'invalid_placement')
     elif not params.keys() <= _OPTIONAL:
         raise ValueError('invalid_params')
     return {key: identifier(value) for key, value in params.items()}

@@ -5,6 +5,7 @@ from re import search
 from time import perf_counter
 from uuid import uuid4
 
+from reda.core.arguments import reject_if, require
 from reda.caba import ledger, proposals, receipts
 from reda.core import security
 from reda.core.digest import encode, fingerprint
@@ -13,28 +14,22 @@ from . import candidate_tools as tools
 
 
 def _check_input(request):
-    if not isinstance(request,dict) or request.get('mode')!='propose':
-        raise ValueError('需要完整的 propose 请求')
-    if len(encode(request).encode()) > 512*1024:
-        raise ValueError('会话输入超过 512 KiB')
+    reject_if(not isinstance(request,dict) or request.get('mode')!='propose', '需要完整的 propose 请求')
+    reject_if(len(encode(request).encode()) > 512*1024, '会话输入超过 512 KiB')
     # Simulations of user-declared evidence remain available in read-only mode.
     body = proposals.expand({k:v for k,v in request.items() if k!='mode'})
     data = body.get('decision')
-    if not isinstance(data,dict) or not isinstance(data.get('claims'),list):
-        raise ValueError('请提供候选判据 decision.claims')
-    if data.get('evidence') or data.get('withdrawn') or data.get('state'):
-        raise ValueError('自填证据或运行状态只能预览，请用本机回执开始会话')
-    if len(data['claims'])>64:
-        raise ValueError('每次会话最多 64 个判据，请分批复核')
+    require(isinstance(data,dict) and isinstance(data.get('claims'),list), '请提供候选判据 decision.claims')
+    reject_if(data.get('evidence') or data.get('withdrawn') or data.get('state'), '自填证据或运行状态只能预览，请用本机回执开始会话')
+    reject_if(len(data['claims'])>64, '每次会话最多 64 个判据，请分批复核')
     stack = [request]
     while stack:
         obj = stack.pop()
         if isinstance(obj,dict):
             for key,value in obj.items():
-                if key.casefold().replace('-','_') in {
-                        'api_key','apikey','password','secret','access_token','authorization',
-                        'auth_token','private_key','approval','authorized','messages','prompt'}:
-                    raise ValueError('请移除密钥、对话或授权字段')
+                reject_if(key.casefold().replace('-','_') in {
+                          'api_key','apikey','password','secret','access_token','authorization',
+                          'auth_token','private_key','approval','authorized','messages','prompt'}, '请移除密钥、对话或授权字段')
                 stack.append(value)
         elif isinstance(obj,list):
             stack.extend(obj)
@@ -51,10 +46,9 @@ def _current(project, body):
             continue
         if args is not None:
             src = args['source']
-            if (not isinstance(src,str) or not src.startswith(('engineering/','candidates/'))
-                    or not src.lower().endswith('.eprj3') or '..' in src.split('/') or '\\' in src
-                    or args['snapshot']!=snap):
-                raise ValueError('需要同版已导入工程的相对路径')
+            reject_if(not isinstance(src,str) or not src.startswith(('engineering/','candidates/'))
+                      or not src.lower().endswith('.eprj3') or '..' in src.split('/') or '\\' in src
+                      or args['snapshot']!=snap, '需要同版已导入工程的相对路径')
             security.safe_path(project,src)
             if execute(project,'inspect_hardware',dict(source=src))['snapshot']!=snap:
                 raise ValueError('工程快照变化，候选与旧审批已失效，请重新预览')
@@ -96,13 +90,11 @@ def _prior(project, name, request):
     """One-time permission to transfer bounded method statistics, not design data."""
     from reda.engine import recycle
     project = Path(project).resolve()
-    if (not isinstance(name,str) or not name or name in ('.','..') or name!=Path(name).name
-            or any(c in name for c in '/\\:') or name.endswith((' ','.'))):
-        raise ValueError('需指定同一工作区内的其他项目名')
+    reject_if(not isinstance(name,str) or not name or name in ('.','..') or name!=Path(name).name
+              or any(c in name for c in '/\\:') or name.endswith((' ','.')), '需指定同一工作区内的其他项目名')
     source = project.parent/name
-    if (source==project or source.resolve()!=source or source.parent!=project.parent
-            or not (source/'.pipeline/P0.json').is_file() or recycle.hidden(source)):
-        raise ValueError('参考项目不可用')
+    reject_if(source==project or source.resolve()!=source or source.parent!=project.parent
+              or not (source/'.pipeline/P0.json').is_file() or recycle.hidden(source), '参考项目不可用')
     allowed = {p['key'] for p in proposals.evaluate(request)['proposals']}
     rows = []
     with security.guard(source,'project','share','VW 方法统计 → '+project.name,
@@ -234,10 +226,8 @@ def _settle(project, view, receipt, cost):
 
 def _step(project, view):
     last = view['receipts'][-1] if view['receipts'] else {}
-    if last.get('applied') or last.get('board_plan',{}).get('can_apply'):
-        raise ValueError('请先核对已生成的计划或副本')
-    if len(view['receipts'])>=64:
-        raise ValueError('本轮已到执行上限，请拆分任务')
+    reject_if(last.get('applied') or last.get('board_plan',{}).get('can_apply'), '请先核对已生成的计划或副本')
+    reject_if(len(view['receipts'])>=64, '本轮已到执行上限，请拆分任务')
     item = _select(_preview(project,view))
     ident = fingerprint([view['run_id'],item['id'],'check'])
     security.checkpoint()
@@ -262,22 +252,18 @@ def _step(project, view):
 
 
 def _bound(project, view, plan_id):
-    if not view['receipts']:
-        raise ValueError('需先生成候选规划')
+    require(view['receipts'], '需先生成候选规划')
     last = view['receipts'][-1]
     plan = last.get('board_plan',{})
-    if not plan.get('can_apply') or plan['id']!=plan_id:
-        raise ValueError('没有匹配的可应用计划')
+    reject_if(not plan.get('can_apply') or plan['id']!=plan_id, '没有匹配的可应用计划')
     preview = _preview(project,view,include_done=True)
     item = _select(preview,last['proposal_id'])
-    if item['actions'][0]['type'] not in proposals.PCB:
-        raise ValueError('目标不是 PCB 候选')
+    require(item['actions'][0]['type'] in proposals.PCB, '目标不是 PCB 候选')
     args = tools.compile_board(item['actions'][0],view['payload']['inputs']['board'])
     expected = dict(id=plan_id,**args,summary=plan['summary'],can_apply=True,
                     contract_digest=fingerprint(item['contract']),proposal_id=item['id'],
                     context_digest=item['context_digest'],cost=item['cost'])
-    if plan != dict(expected,binding=fingerprint(expected)):
-        raise ValueError('候选计划、快照、契约或参数变化，请重新规划')
+    reject_if(plan != dict(expected,binding=fingerprint(expected)), '候选计划、快照、契约或参数变化，请重新规划')
     return item,plan,preview['plan']
 
 
@@ -293,11 +279,9 @@ def _after(project,view,item,plan,ident,raw,start):
 
 
 def _apply(project,view,plan_id):
-    if view['status']!='running' or view['pending']:
-        raise ValueError('请先继续会话或核对中断结果')
+    reject_if(view['status']!='running' or view['pending'], '请先继续会话或核对中断结果')
     item,plan,check = _bound(project,view,plan_id)
-    if check['stop'] or item['id'] not in check['ranked']:
-        raise ValueError('计划已失效或可用预算不足，不能发起副本审批')
+    reject_if(check['stop'] or item['id'] not in check['ranked'], '计划已失效或可用预算不足，不能发起副本审批')
     run_id = view['run_id']
     binding = fingerprint([run_id,plan['binding'],view['snapshot'],view['receipts'][-1]['receipt_id']])
     epoch,_ = security.control()
@@ -317,14 +301,12 @@ def _reconcile(project,view):
     from reda.references.catalog import Index
     pending = view['pending']
     ident = pending['execution_id']
-    if not ident.startswith('copy:'):
-        raise ValueError('只读检查中断，成本待核对；不得自动重试，请重新预览')
+    require(ident.startswith('copy:'), '只读检查中断，成本待核对；不得自动重试，请重新预览')
     plan_id = view['receipts'][-1]['board_plan']['id']
     start = perf_counter()
     item,plan,_ = _bound(project,view,plan_id)
     report, expected = tools.board_plan(project,item,view['payload']['inputs'])
-    if expected != plan:
-        raise ValueError('无法复现中断时的计划，需人工对账')
+    reject_if(expected != plan, '无法复现中断时的计划，需人工对账')
     key = fingerprint([plan['source'],plan['snapshot'],report['steps']])
     raw = Index(project).get('edit',key,{})
     if not raw or raw['snapshot']!=execute(project,'inspect_hardware',dict(source=raw['source']))['snapshot']:
@@ -335,11 +317,9 @@ def _reconcile(project,view):
 
 
 def _handle(project, args, *, apply=False):
-    if not isinstance(args,dict) or len(encode(args).encode())>512*1024:
-        raise ValueError('需要 512 KiB 内的会话参数')
+    reject_if(not isinstance(args,dict) or len(encode(args).encode())>512*1024, '需要 512 KiB 内的会话参数')
     op = 'apply' if apply else args.get('op')
-    if not apply and op=='apply':
-        raise ValueError('副本必须使用独立的单次审批入口')
+    reject_if(not apply and op=='apply', '副本必须使用独立的单次审批入口')
     if op=='recent' and set(args)=={'op'}:
         return dict(runs=ledger.recent(project))
     if op=='start' and {'op','request'}<=set(args)<={'op','request','calibrate_from'}:
@@ -351,8 +331,7 @@ def _handle(project, args, *, apply=False):
         view = ledger.start(project,uuid4().hex,snap,body,body['decision'].get('budget',{}))
         return _response(project,view)
     fields = {'run_id','plan_id'} if apply else {'op','run_id'}
-    if set(args)!=fields or op not in ('apply','get','pause','resume','step'):
-        raise ValueError('未知的候选会话命令或多余字段')
+    reject_if(set(args)!=fields or op not in ('apply','get','pause','resume','step'), '未知的候选会话命令或多余字段')
     run_id = args['run_id']
     view = ledger.get(project,run_id)
     if op=='get':

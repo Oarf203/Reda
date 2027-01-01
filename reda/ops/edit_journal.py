@@ -4,6 +4,7 @@ from contextvars import ContextVar
 import json
 from pathlib import Path
 import sqlite3
+from reda.core.arguments import reject_if, require
 from reda.core.database import session as db_session
 from uuid import uuid4
 
@@ -17,8 +18,7 @@ _parent = ContextVar('parent_edit', default=None)
 @contextmanager
 def journal(root, *, create=False):
     path = root / '.pipeline/edit-journal.sqlite3'
-    if path.resolve() != path:
-        raise ValueError('副本操作记录路径无效')
+    reject_if(path.resolve() != path, '副本操作记录路径无效')
     if not create and not path.exists():
         yield None
         return
@@ -77,12 +77,10 @@ def applied(root, operation: str) -> tuple[str, dict]:
     with journal(root) as db:
         row = db and db.execute("SELECT stage,manifest,body FROM edits WHERE id=? AND status='applied'",
                                 (operation,)).fetchone()
-    if not row:
-        raise ValueError('未找到已完成的 H5 操作，不能用预览或待核对记录复验')
+    require(row, '未找到已完成的 H5 操作，不能用预览或待核对记录复验')
     actor,manifest,body = row
     detail = json.loads(body,object_pairs_hook=unique_object)
-    if detail['operation_id']!=operation or detail['manifest']!=manifest:
-        raise ValueError('操作日志与工程不一致')
+    reject_if(detail['operation_id']!=operation or detail['manifest']!=manifest, '操作日志与工程不一致')
     ensure_clear(root,manifest)
     return actor,detail
 

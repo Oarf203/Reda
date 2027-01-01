@@ -6,7 +6,7 @@ const boardInsight=(()=>{
   const dpr=()=>Math.max(1,window.devicePixelRatio||1);
 
   function canvas(parent,g,{height=440,mirror=false,onPick,paint}={}){
-    const wrap=el('div','',parent);wrap.className='board-view';
+    const wrap=container(parent,'board-view');
     const surface=el('canvas','',wrap);surface.tabIndex=0;
     surface.setAttribute('aria-label','板图 · 滚轮缩放，拖动平移，双击复位');
     const ctx=surface.getContext('2d');
@@ -108,13 +108,13 @@ const boardInsight=(()=>{
   }
 
   function swatches(parent,items){
-    const legend=el('div','',parent);legend.className='pcb-legend';
+    const legend=container(parent,'pcb-legend');
     for(const [color,name] of items)el('span',name,legend).style.setProperty('--swatch',color);
     return legend;
   }
 
   function segmented(parent,label,options,value,onChange){
-    const wrap=el('div','',parent);wrap.className='segmented';wrap.setAttribute('role','group');wrap.setAttribute('aria-label',label);
+    const wrap=container(parent,'segmented');wrap.setAttribute('role','group');wrap.setAttribute('aria-label',label);
     const buttons=options.map(([key,text])=>{
       const b=el('button',text,wrap);b.type='button';b.setAttribute('aria-pressed',String(key===value));
       b.onclick=()=>{for(const x of buttons)x.setAttribute('aria-pressed',String(x===b));onChange(key);};
@@ -125,16 +125,16 @@ const boardInsight=(()=>{
 
   // iBOM: one BOM line per reel, linked both ways to footprints on the board.
   function ibom(parent,data,{project}={}){
-    const root=el('div','',parent);root.className='ibom';
+    const root=container(parent,'ibom');
     const s=data.summary;
-    const head=el('div','',root);head.className='ibom-head';
+    const head=container(root,'ibom-head');
     el('strong',`交互式装配图 · ${s.parts} 个器件 · ${s.lines} 行物料`,head);
     badge(head,'仅供核对','unverified','当前文件快照 · 非实物验收');
     const key=`reda.ibom.${project||''}.${data.source}.${data.snapshot}`;
     let placed;
     try{placed=new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch{placed=new Set();}
     const save=()=>{try{localStorage.setItem(key,JSON.stringify([...placed]));}catch{}};
-    const bar=el('div','',root);bar.className='ibom-bar';
+    const bar=container(root,'ibom-bar');
     const search=el('input','',bar);search.type='search';search.placeholder='位号、值、封装或型号';
     search.setAttribute('aria-label','筛选物料');
     let side=s.bottom&&!s.top?'bottom':'top';
@@ -143,11 +143,11 @@ const boardInsight=(()=>{
     const nets=el('select','',bar);nets.setAttribute('aria-label','高亮网络');
     nets.add(new Option('高亮网络',''));
     for(const n of [...new Set(data.geometry.pads.map(p=>p.net).filter(Boolean))].sort())nets.add(new Option(n,n));
-    const progress=el('small','',bar);progress.className='ibom-progress';
-    const layout=el('div','',root);layout.className='ibom-layout';
-    const list=el('div','',layout);list.className='ibom-list';
-    const stage=el('div','',layout);stage.className='ibom-stage';
-    const status=el('p','',root);status.className='ibom-status';status.setAttribute('role','status');
+    const progress=container(bar,'ibom-progress','small');
+    const layout=container(root,'ibom-layout');
+    const list=container(layout,'ibom-list');
+    const stage=container(layout,'ibom-stage');
+    const status=container(root,'ibom-status','p');status.setAttribute('role','status');
     const parts=new Map(data.parts.map(p=>[p.ref,p]));
     const groupOf=new Map();for(const g of data.groups)for(const ref of g.refs)groupOf.set(ref,g);
     let active=null,activeRef='';
@@ -248,16 +248,16 @@ const boardInsight=(()=>{
 
   // DFM: every finding has a place on the board, so the list and the markers stay together.
   function dfm(parent,data){
-    const root=el('div','',parent);root.className='dfm';
+    const root=container(parent,'dfm');
     const p=data.profile,v=p.values;
-    const head=el('div','',root);head.className='ibom-head';
+    const head=container(root,'ibom-head');
     el('strong',`DFM 预检 · ${data.fail} 项不满足 · ${data.warn} 项提示`,head);
     badge(head,data.status,data.status,'离线预检 · 非制造放行');
     el('p',`${p.name} · ${p.layers} 层 · ${p.copper_oz} oz · 线宽/线距 ${v.track}/${v.space} mm · 过孔 ${v.via_hole}/${v.via_diameter} mm · 通孔环宽 ≥${v.ring} mm · 铜到板边 ≥${v.edge} mm`,root).className='dfm-profile';
     const src=el('small','参数取自 ',root);
     const link=el('a',p.source.replace(/^https?:\/\//,''),src);link.href=p.source;link.target='_blank';link.rel='noreferrer';
     src.append(` · ${p.fetched} 读取${data.board.size_mm.length?` · 板尺寸 ${data.board.size_mm.join(' × ')} mm`:''}`);
-    const counts=el('div','',root);counts.className='dfm-counts';
+    const counts=container(root,'dfm-counts');
     let filter='';
     for(const [rule,c] of Object.entries(data.counts)){
       const b=el('button','',counts);b.type='button';b.dataset.rule=rule;
@@ -268,9 +268,9 @@ const boardInsight=(()=>{
     }
     if(!Object.keys(data.counts).length)el('p','已建模几何未发现超出工艺能力的项目。',counts);
     const layout=el('div','',root);layout.className='ibom-layout'+(data.findings.length?'':' single');
-    const list=el('div','',layout);list.className='dfm-list ibom-list';
+    const list=container(layout,'dfm-list ibom-list');
     if(!data.findings.length)list.hidden=true;
-    const stage=el('div','',layout);stage.className='ibom-stage';
+    const stage=container(layout,'ibom-stage');
     let selected=null;
     const board=canvas(stage,data.geometry,{height:440,paint(api){
       for(const f of data.findings){
@@ -296,7 +296,7 @@ const boardInsight=(()=>{
     }
     render();
     swatches(root,[[palette.fail,'不满足'],[palette.warn,'提示'],[palette.pad,'焊盘']]);
-    const limits=el('details','',root);el('summary',`检查范围与限制 · ${data.limits.length} 条`,limits);
+    const limits=detailBox(root,`检查范围与限制 · ${data.limits.length} 条`);
     el('p',`已检查 ${data.checked.traces} 段走线、${data.checked.pads} 个焊盘、${data.checked.vias} 个过孔、${data.checked.holes} 个钻孔、${data.checked.silk} 段丝印、${data.checked.texts} 处字符。`,limits);
     for(const item of data.limits)el('p',item,limits);
     el('p',data.note,limits);
@@ -305,14 +305,14 @@ const boardInsight=(()=>{
 
   // Version diff drawn over the compared board: green added, red removed, amber moved.
   function diff(parent,data){
-    const root=el('div','',parent);root.className='pcb-diff';
+    const root=container(parent,'pcb-diff');
     const c=data.counts;
-    const head=el('div','',root);head.className='ibom-head';
+    const head=container(root,'ibom-head');
     const hasChanges=Object.values(c).some(n=>n>0);
     el('strong',hasChanges?'版本差异':data.limits?.length?'比较不完整，已检查项未发现差异':'已检查项未发现差异',head);
     if(data.limits?.length)el('small','比较范围受限 · '+data.limits.join('、'),root);
     if(!hasChanges)return root;
-    const chips=el('div','',root);chips.className='dfm-counts';
+    const chips=container(root,'dfm-counts');
     const names={added:'新增器件',removed:'删除器件',moved:'移动',rotated:'旋转',flipped:'换面',changed:'属性变更',
       pins:'引脚网络',nets_added:'新增网络',nets_removed:'删除网络',traces_added:'新增走线',traces_removed:'删除走线',
       vias_added:'新增过孔',vias_removed:'删除过孔',net_length:'走线长度变化',outline:'板框'};
@@ -347,7 +347,7 @@ const boardInsight=(()=>{
     swatches(root,[[palette.add,'新增'],[palette.del,'删除'],[palette.move,'移动、旋转或换面']]);
     const section=(title,rows,text)=>{
       if(!rows.length)return;
-      const d=el('details','',root);el('summary',`${title} · ${rows.length}`,d);
+      const d=detailBox(root,`${title} · ${rows.length}`);
       d.ontoggle=()=>{if(d.open&&d.childElementCount===1){const ul=el('ul','',d);for(const r of rows)el('li',text(r),ul);}};
     };
     section('新增器件',data.components.added,r=>r);

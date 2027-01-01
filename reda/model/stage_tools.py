@@ -2,6 +2,8 @@
 from functools import partial
 import json
 
+from reda.core import security
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import parse_json
 from reda.model.pages import board_receipt, board_page, input_page
 from reda.model import tool_registry as registry
@@ -10,8 +12,8 @@ from reda.checks import engineering
 from reda.pipeline import stages, shared, lessons
 
 
-def catalog(stage, project=None, *, unfiltered=False):
-    rule = stages.card_for(project,stage)['rule']
+def catalog(stage, project=None, *, unfiltered=False, cards=None):
+    rule = (cards[stage] if cards is not None else stages.card_for(project,stage))['rule']
     names = registry.stage_names(stage,rule['kind'])
     inputs = list(rule['files'])
     if stage==stages.catalog.REQUIREMENTS:
@@ -44,7 +46,6 @@ def catalog(stage, project=None, *, unfiltered=False):
 
 def input_status(project,stage,inputs):
     """Presence is a hint only. Do not inspect hidden sign-offs or bypass a job snapshot."""
-    from reda.core import security
     from .job_inputs import input_path
     if security.denied_actions(project,stage,{'read'},include_approval=True):
         return {}
@@ -66,7 +67,6 @@ def input_status(project,stage,inputs):
 
 
 def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None, turn_id=None):
-    from reda.core import security
     args = registry.validate(name,args)
     resource=name
     if name=='publish_record':
@@ -80,11 +80,9 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         if name=='find_devices' and deadline is not None:
             import time
             from reda.schematic.native import find_devices
-            if name not in catalog(stage,project)['tools']:
-                raise security.AccessDenied('此工序未启用批量查料')
+            security.deny_if(name not in catalog(stage,project)['tools'], '此工序未启用批量查料')
             return find_devices(args['queries'],timeout_s=min(90,deadline-time.monotonic()))
-        if snapshot is not None and snapshot.project != project.resolve():
-            raise ValueError('工程快照不属于当前项目')
+        reject_if(snapshot is not None and snapshot.project != project.resolve(), '工程快照不属于当前项目')
         if pages is None or name not in ('board_query','read_input'):
             if 'cursor' in args:
                 raise registry.InvalidArguments('续读仅限原问答')
@@ -96,8 +94,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         state = pages.resolve(source,cursor) if cursor else ()
         if name=='board_query':
             if state:
-                if name not in catalog(stage,project)['tools']:
-                    raise security.AccessDenied('此代理已停用该插件')
+                security.deny_if(name not in catalog(stage,project)['tools'], '此代理已停用该插件')
                 return board_page(issue,*state)
             return board_receipt(_execute(project,stage,name,params,snapshot),issue)
         result = _execute(project,stage,name,dict(params,_position=state),snapshot)
@@ -108,8 +105,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
 
 def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
     spec = catalog(stage,project)
-    if name not in spec['tools'] or not isinstance(args, dict):
-        raise ValueError('该工序未登记此工具或参数无效')
+    reject_if(name not in spec['tools'] or not isinstance(args, dict), '该工序未登记此工具或参数无效')
     if name in ('activate_tools','query_detail','ask_user_question'):
         raise registry.InvalidArguments('此工具需要本轮会话')
     if registry.TOOLS[name].group=='search':
@@ -171,7 +167,6 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         if name=='prepare_design':
             data = parse_json(args['data'])
             if isinstance(data,dict) and ('sheets' in data or 'query_ids' in data):
-                from reda.core import security
                 from .catalog_design import expand_rows
                 if pages is None or not {'find_devices','query_detail'} <= set(spec['tools']):
                     raise registry.InvalidArguments('紧凑设计需要本轮查料及详情读取能力')
@@ -203,11 +198,9 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         return lessons.access(project, stage, name, args)
     if name == 'read_input':
         file = args.get('file')
-        if file not in spec['inputs']:
-            raise ValueError('文件不属于本工序的输入')
+        require(file in spec['inputs'], '文件不属于本工序的输入')
         path = (project / file).resolve()
-        if not path.is_relative_to(project.resolve()):
-            raise ValueError('文件超出项目目录')
+        require(path.is_relative_to(project.resolve()), '文件超出项目目录')
         from reda.model.job_inputs import input_path
         source = input_path(project,stage,file,path)
         position = args.get('_position',())
@@ -219,8 +212,7 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
                 raise SnapshotChanged()
             position = (position[0] if position else 0,digest)
         return input_page(source,file,*position)
-    if registry.TOOLS[name].group!='check':
-        raise ValueError('缺少工序工具执行入口')
+    reject_if(registry.TOOLS[name].group!='check', '缺少工序工具执行入口')
     # Public numbers can move. Keep the durable state keys for dispatch/replay.
     labels = {key:dict(number=number,name=title)
               for number,(key,title) in stages.catalog.directory(project).items()}

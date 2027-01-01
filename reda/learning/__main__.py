@@ -1,8 +1,8 @@
 import argparse
-import json
 import sqlite3
 import sys
 from zipfile import BadZipFile
+from reda.core.jsonio import pretty_json
 from . import capture,find,inspect
 
 
@@ -25,7 +25,7 @@ def main(argv=None):
         code = 0
     except (ValueError,OSError,KeyError,TypeError,IndexError,AttributeError,RecursionError,OverflowError,sqlite3.Error,BadZipFile) as exc:
         result,code = dict(status='BLOCKED',message=str(exc),authorized=False),2
-    sys.stdout.buffer.write((json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2)+'\n').encode())
+    sys.stdout.buffer.write(pretty_json(result).encode())
     return code
 
 

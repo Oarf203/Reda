@@ -57,6 +57,26 @@ class ImportTests(SkillCase):
         p.activate(pack.digest)
         self.assertEqual(p.catalog()['fixture'].digest,pack.digest)
 
+    def test_display_caps_each_skill_without_truncating_history_or_rollback(self):
+        from reda.model import library
+        from reda.skill_engine import packages as p
+        self.write('second')
+        self.write('fixture')
+        template, other = sorted(p.scan(self.source),key=lambda pack:pack.meta['name'])
+        versions = [p.Pack(dict(template.meta,version=str(i)),template.text) for i in range(35)]
+        p.install([*versions,other])
+        with p.database() as db:
+            for pack in [*versions,other]:
+                p._switch(db,pack.meta['name'],pack.digest)
+        rows = library.manage(self.project,'project')['installed_packs']
+        self.assertEqual([r['name'] for r in rows],['second','fixture'])
+        self.assertEqual([len(r['versions']) for r in rows],[1,30])
+        self.assertEqual([len(r['history']) for r in rows],[1,30])
+        for key in ('versions','history'):
+            self.assertEqual([v['digest'] for v in rows[1][key]],[item.digest for item in reversed(versions[-30:])])
+            self.assertEqual(len(p.versions('fixture')[key]),35)
+        self.assertEqual(p.rollback('fixture',versions[0].digest)['active'],versions[0].digest)
+
     def test_reject_unsafe(self):
         from reda.skill_engine import packages as p
         for bad in ['name: second\n','disable-model-invocation: maybe\n','name: a\n',
@@ -236,6 +256,40 @@ class RuntimeTests(SkillCase):
             self.assertEqual(evaluate(skills=True,live=True)['status'],'BLOCKED')
             provider.assert_not_called()
 
+    def test_library_reads_one_pack_snapshot_and_one_extension_scan(self):
+        from reda.model import library
+        from reda.skill_engine import storage, instructions
+        from reda.core import database
+        for i in range(6):
+            self.write('test-'+str(i),body='tag'+str(i))
+        self.load()
+        with patch.object(database,'connect',wraps=database.connect) as connections, \
+                patch.object(instructions,'extension_files',wraps=instructions.extension_files) as scans:
+            view = library.manage(self.project,'project')
+        self.assertEqual(sum(c.args[0]==storage.db_path() for c in connections.call_args_list),1)
+        scans.assert_called_once()
+        packs = [p for p in view['entries'] if p['slug'].startswith('test-')]
+        self.assertEqual(len(packs),6)
+        for pack in packs:
+            self.assertIn(pack['id'],view['skills'])
+        with storage.database() as db:
+            db.execute("UPDATE packs SET body='{}' WHERE name='test-2'")
+        with self.assertRaisesRegex(ValueError,'快照校验失败'):
+            library.manage(self.project,'project')
+
+    def test_import_selection_distinguishes_none_empty_and_order(self):
+        from reda.skill_engine import packages as p
+        self.write('abc')
+        self.write('def')
+        self.assertEqual(p.import_directory(self.source,[])['items'],[])
+        self.assertFalse(p.versions('abc')['versions'])
+        with self.assertRaisesRegex(ValueError,'目录没有这些技能'):
+            p.import_directory(self.source,['abc','missing'])
+        self.assertFalse(p.versions('abc')['versions'])
+        items = p.import_directory(self.source,['def','abc'])['items']
+        self.assertEqual([i.meta['name'] for i in items],['def','abc'])
+        self.assertEqual({i.digest for i in p.import_directory(self.source)['items']},{i.digest for i in items})
+
     def test_desktop_preview_and_feedback(self):
         from reda.engine.dashboard import dashboard
         self.enterContext(patch.dict(os.environ,REDA_PROJECTS=str(self.root)))
@@ -370,6 +424,10 @@ class ManagementTests(SkillCase):
         self.assertEqual(matches[0]['id'],'fixture')
         self.assertIn('关键词',matches[0]['reason'])
         run = self.call('skill_read',skill='fixture')['run_id']
+        unrated = metrics.summary(self.project,'project')['versions'][0]
+        self.assertEqual([unrated[key] for key in ('rated','useful','needs_work','incorrect','flagged')],
+                         [0,0,0,0,False])
+        self.assertEqual(metrics.summary(self.project,'P1')['versions'],[])
         metrics.feedback(self.project,'project',run,'useful','核对通过')
         second = self.call('skill_read',skill='fixture')['run_id']
         summary = metrics.summary(self.project,'project')
@@ -378,6 +436,13 @@ class ManagementTests(SkillCase):
         rows = metrics.export_rows(self.project,'project')
         self.assertEqual({row['id'] for row in rows},{run,second})
         self.assertIn('fixture',metrics.csv_text(rows))
+        self.assertNotIn('None',metrics.csv_text([dict(id='a',note=None,extra='ignored')]))
+        metrics.feedback(self.project,'project',second,'incorrect','不匹配')
+        summary = metrics.summary(self.project,'project')
+        self.assertTrue(summary['versions'][0]['flagged'])
+        self.assertEqual(summary['totals']['incorrect'],1)
+        self.assertEqual(metrics.report(self.project,'project')['versions'][0]['rated'],2)
+        self.assertEqual(metrics.quality(self.project,'project')['fixture'],dict(rated=2,useful=1,incorrect=1))
         pruned = metrics.prune(days=90,keep=1)
         self.assertEqual(pruned['removed'],1)
         self.assertEqual(pruned['kept'],1)

@@ -14,7 +14,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
 from reda.core import security
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from reda.pcb import dfm
 from reda.pcb.coordinates import MM
 from reda.pcb.geometry import pad_shape

@@ -3,6 +3,7 @@ import json
 import os
 import time
 
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import _unique_object
 from .request_errors import RequestFailure
 
@@ -16,8 +17,7 @@ def _frames(response):
             checkpoint()
             next_check = time.monotonic() + 0.2
         total += len(line)
-        if total > 8_000_000:
-            raise ValueError('流式响应超过限制')
+        reject_if(total > 8_000_000, '流式响应超过限制')
         if line.startswith(b'event:'):
             event = line[6:].strip().decode()
             continue
@@ -48,8 +48,7 @@ def _emitter(scope):
 
     def emit(piece):
         nonlocal visible
-        if not isinstance(piece, str):
-            raise ValueError('流式文本格式无效')
+        require(isinstance(piece, str), '流式文本格式无效')
         if visible is None and piece.strip():
             visible = not piece.lstrip().startswith(('{','`','<','｜','|'))
         # A marker may be split across frames or follow ordinary prose. Keep
@@ -88,8 +87,7 @@ def decode(response, scope):
             for part in delta.get('tool_calls') or []:
                 index = part['index']
                 from reda.model.tool_registry import MAX_BATCH
-                if type(index) is not int or not 0 <= index < MAX_BATCH:
-                    raise ValueError('工具分片序号无效')
+                reject_if(type(index) is not int or not 0 <= index < MAX_BATCH, '工具分片序号无效')
                 call = calls.setdefault(index,dict(id='',type='function',function=dict(name='',arguments='')))
                 if part.get('type') not in (None,'function'):raise ValueError('不支持的调用类型')
                 call['id'] += part.get('id') or ''
@@ -100,15 +98,13 @@ def decode(response, scope):
             chunks.append(piece)
             emit(piece)
     if not finished: raise RequestFailure('stream_interrupted','流式回复中断，请重试')
-    if set(calls) != set(range(len(calls))):
-        raise ValueError('工具分片序号不连续')
+    reject_if(set(calls) != set(range(len(calls))), '工具分片序号不连续')
     return ''.join(chunks),usage,[calls[i] for i in sorted(calls)]
 
 
 def decode_events(response, protocol, scope):
     readers = {'responses': _responses, 'messages': _messages}
-    if protocol not in readers:
-        raise ValueError('未知流式协议')
+    require(protocol in readers, '未知流式协议')
     packets = _frames(response)
     try:
         return readers[protocol]((p for p in packets if p is not None), _emitter(scope))
@@ -145,8 +141,7 @@ def _responses(packets, emit):
                 raise RequestFailure('incomplete','Responses 流式请求未完成')
             # Some gateways only include usage in the terminal frame.
             output = result.get('output') or []
-            if not isinstance(output, list):
-                raise ValueError('Responses 输出格式错误')
+            require(isinstance(output, list), 'Responses 输出格式错误')
             if output:
                 items = dict(enumerate(output))
             for i, pieces in texts.items():
@@ -155,8 +150,7 @@ def _responses(packets, emit):
                     item['content'] = [dict(type='output_text',text=''.join(pieces))]
             for i, pieces in arguments.items():
                 item = items[i]
-                if item['type'] != 'function_call':
-                    raise ValueError('Responses 工具分片不匹配')
+                reject_if(item['type'] != 'function_call', 'Responses 工具分片不匹配')
                 if not item.get('arguments'):
                     item['arguments'] = ''.join(pieces)
             for item in items.values():
@@ -183,8 +177,7 @@ def _messages(packets, emit):
         elif message is None:
             raise ValueError('Messages 缺少消息起始事件')
         elif kind.startswith('content_block_'):
-            if packet['index'] != len(content):
-                raise ValueError('Messages 内容块顺序错误')
+            reject_if(packet['index'] != len(content), 'Messages 内容块顺序错误')
             if kind=='content_block_start' and block is None:
                 block = packet['content_block']
                 pieces = []
@@ -203,8 +196,7 @@ def _messages(packets, emit):
                 if block['type']=='tool_use':
                     if pieces:
                         block['input'] = json.loads(''.join(pieces),object_pairs_hook=_unique_object)
-                    if not isinstance(block.get('input'),dict):
-                        raise ValueError('Messages 工具参数无效')
+                    require(isinstance(block.get('input'),dict), 'Messages 工具参数无效')
                 content.append(block)
                 block = None
             else:
@@ -216,8 +208,7 @@ def _messages(packets, emit):
             reason = message.get('stop_reason')
             if block is not None or reason not in ('end_turn','stop_sequence','tool_use'):
                 raise RequestFailure('incomplete','Messages 回复被截断或未正常结束')
-            if (reason=='tool_use') != any(b['type']=='tool_use' for b in content):
-                raise ValueError('Messages 工具调用不完整')
+            reject_if((reason=='tool_use') != any(b['type']=='tool_use' for b in content), 'Messages 工具调用不完整')
             return dict(message, content=content, usage=usage)
         elif kind=='message_start':
             raise ValueError('Messages 消息重复')

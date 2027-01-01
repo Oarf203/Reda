@@ -56,8 +56,7 @@ def _operator(prefix,suffix):
         if re.search('(?:'+pattern+r')\s*$',prefix): return op
     if suffix.lstrip().startswith(('以内','以下')): return 'max'
     if suffix.lstrip().startswith('以上'): return 'min'
-    if suffix.lstrip().startswith('左右'): return 'approx'
-    return 'eq'
+    return 'approx' if suffix.lstrip().startswith('左右') else 'eq'
 
 
 def _field(unit,before,after):

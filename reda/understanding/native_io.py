@@ -1,13 +1,14 @@
 """限定读取本地普通文件及 ZIP 中的指定数据流。绝不按清单中的路径打开文件。"""
 import io
 import os
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 import stat
 import struct
 import unicodedata
 import zipfile
 import zlib
 
+from reda.core.paths import reserved
 from .native_common import require
 
 FILE_LIMIT = 24 * 1024**2
@@ -154,9 +155,7 @@ def sources(path):
             '不接受远程、设备或越界路径')
     path = path.absolute()
     if os.name == 'nt':
-        require(not path.drive.startswith('\\') and not any(
-                (os.path.isreserved(p) if hasattr(os.path, 'isreserved') else PureWindowsPath(p).is_reserved())
-                for p in path.parts[1:]), '不接受设备或保留路径')
+        require(not path.drive.startswith('\\') and not any(map(reserved,path.parts[1:])), '不接受设备或保留路径')
     for parent in reversed(path.parents):
         _stat(parent)
     info = _stat(path)
@@ -165,6 +164,4 @@ def sources(path):
         require(stat.S_ISREG(info.st_mode), '需要工程清单文件')
         return _folder(path)
     data = _file(path, info)
-    if ext in ('.epro', '.epro2'):
-        return _archive(data)
-    return {path.name: data}
+    return _archive(data) if ext in ('.epro', '.epro2') else {path.name: data}

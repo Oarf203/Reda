@@ -1,7 +1,7 @@
 """Shared bounded PCB trials for project plans and offline strategy comparisons."""
 from reda.core import security
 from reda.core.digest import fingerprint
-from reda.hardware_ir.edit import require
+from reda.core.arguments import require
 from .audit import audit
 from .geometry import rectangle
 from .router import placement,route,tune
@@ -34,12 +34,14 @@ def optimize(board,r,targets,baseline,*,recheck_local=None):
         security.checkpoint()
         if portfolio and not portfolio.admit():break
         copy=board.clone()
-        clear=[]
-        for net in r['reroute']:
-            require(net not in board.locked_nets,'网络存在锁定铜线')
-            require(any(c.net==net and c.kind!='pad' for c in board.copper),'网络没有可拆走线')
-            copy.copper=[c for c in copy.copper if c.net!=net or c.kind=='pad']
-            clear.append(dict(op='remove_routes',net=net))
+        clear=[dict(op='remove_routes',net=net) for net in r['reroute']]
+        if clear:
+            routed={c.net for c in board.copper if c.kind!='pad'}
+            for net in r['reroute']:
+                require(net not in board.locked_nets,'网络存在锁定铜线')
+                require(net in routed,'网络没有可拆走线')
+            remove=set(r['reroute'])
+            copy.copper=[c for c in copy.copper if c.net not in remove or c.kind=='pad']
         keepouts=copy.keepouts
         if r.get('strategy') and 'region' in r['strategy']:
             region=rectangle(r['strategy']['region'])
@@ -95,7 +97,7 @@ def optimize(board,r,targets,baseline,*,recheck_local=None):
                 if not routes and 'adapter' not in portfolio.cfg:
                     equivalent.add(log['equivalence']['order_key'])
         if scope is not None:
-            trials[-1].update(audit_reused=reused,attempt=fingerprint(candidate))
+            trials[-1].update(audit_reused=reused,attempt=digest)
         better=(portfolio.rank(check,len(candidate))<portfolio.rank(best,len(steps))
                 if portfolio else rank(check)<rank(best))
         if eligible and (better or ((targets or clear or r['zones']) and not selected)):

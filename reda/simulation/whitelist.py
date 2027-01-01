@@ -1,8 +1,9 @@
 """Whitelist validation for SPICE netlists and model libraries."""
-import hashlib
+import math
 import re
 
-from reda.integrations.ngspice import SimulationError
+from reda.core.digest import sha
+from reda.integrations.ngspice import SimulationError, require, reject_if
 
 MAX_LINES = 5000
 MAX_ELEMENTS = 1000
@@ -24,11 +25,9 @@ NODE = re.compile(r'^[A-Za-z0-9_+.]+$')
 
 def _clean_lines(text):
     if isinstance(text, bytes):
-        if len(text) > 8_000_000:
-            raise SimulationError('网表过大')
+        reject_if(len(text) > 8_000_000, '网表过大')
         text = text.decode('utf-8', 'replace')
-    if not isinstance(text, str):
-        raise SimulationError('网表必须是文本')
+    require(isinstance(text, str), '网表必须是文本')
     raw = text.splitlines()
     if len(raw) > MAX_LINES:
         raise SimulationError(f'网表超过 {MAX_LINES} 行')
@@ -56,35 +55,29 @@ def validate(text, *, max_elements=MAX_ELEMENTS):
     if isinstance(text, str):
         raw_first = next((line.strip() for line in text.splitlines() if line.strip()), '')
     lines = list(_clean_lines(text))
-    if not lines:
-        raise SimulationError('网表为空')
+    require(lines, '网表为空')
     first = lines[0][1]
     start = 1 if (raw_first and not raw_first.startswith(('*', '.')) and not first.startswith('.')) else 0
-    elements = models = 0
+    elements = 0
     model_names, subckts, stack = [], [], []
     for number, line in lines[start:]:
         tokens = line.split()
         head = tokens[0]
         if head.startswith('.'):
             command = head.lower()
-            if command not in ALLOWED_DOT:
-                raise SimulationError(f'第 {number} 行包含不允许的指令 {head}')
-            if command == '.subckt':
-                if len(tokens) < 3:
-                    raise SimulationError(f'第 {number} 行 .subckt 格式无效')
-                stack.append(tokens[1])
-                subckts.append(tokens[1])
-            elif command == '.ends':
-                if not stack:
-                    raise SimulationError(f'第 {number} 行 .ends 没有对应 .subckt')
+            require(command in ALLOWED_DOT, f'第 {number} 行包含不允许的指令 {head}')
+            if command in ('.subckt','.model'):
+                require(len(tokens)>=3, f'第 {number} 行 {command} 格式无效')
+                if command=='.subckt':
+                    stack.append(tokens[1])
+                    subckts.append(tokens[1])
+                else:
+                    model_names.append(tokens[1])
+            elif command=='.ends':
+                require(stack, f'第 {number} 行 .ends 没有对应 .subckt')
                 stack.pop()
-            elif command == '.model':
-                if len(tokens) < 3:
-                    raise SimulationError(f'第 {number} 行 .model 格式无效')
-                model_names.append(tokens[1])
-            elif command == '.end':
-                if stack:
-                    raise SimulationError(f'第 {number} 行 .subckt 未闭合')
+            elif command=='.end':
+                require(not stack, f'第 {number} 行 .subckt 未闭合')
                 break
             continue
         if len(tokens) < 3:
@@ -104,10 +97,8 @@ def validate(text, *, max_elements=MAX_ELEMENTS):
         elements += 1
         if elements > max_elements:
             raise SimulationError(f'网表超过 {max_elements} 个元件')
-    if stack:
-        raise SimulationError('网表存在未闭合的 .subckt')
-    if elements == 0:
-        raise SimulationError('网表没有元件')
+    reject_if(stack, '网表存在未闭合的 .subckt')
+    reject_if(elements == 0, '网表没有元件')
     return dict(lines=len(lines), elements=elements, models=model_names, subckts=subckts)
 
 
@@ -125,40 +116,28 @@ def _number(token):
     except ValueError:
         return False
     suffix = match.group(2).lower()
-    if suffix:
-        if suffix.startswith('meg'):
-            value *= 1e6
-        elif suffix[0] in SUFFIX:
-            value *= SUFFIX[suffix[0]]
-        else:
-            return False
-    return value == value and abs(value) != float('inf')
+    factor = 1e6 if suffix.startswith('meg') else SUFFIX.get(suffix[:1])
+    return math.isfinite(value) if not suffix else factor is not None and math.isfinite(value*factor)
 
 
 def validate_model(text, *, name=None, pins=None, max_bytes=MAX_MODEL_BYTES):
     """Validate a plain model library (no scripts or external references)."""
     data = text.encode('utf-8') if isinstance(text, str) else bytes(text)
-    if not data or len(data) > max_bytes:
-        raise SimulationError('模型文件为空或过大')
+    reject_if(not data or len(data) > max_bytes, '模型文件为空或过大')
     clean = data.decode('utf-8', 'replace')
-    if FORBIDDEN.search(clean):
-        raise SimulationError('模型含脚本、外部引用或系统指令，拒绝使用')
+    reject_if(FORBIDDEN.search(clean), '模型含脚本、外部引用或系统指令，拒绝使用')
+    requested = name
+    token = re.escape(name) if name else r'\S+'
+    match = re.search(rf'^\s*\.subckt\s+({token})\s+([^\r\n]*)',clean,re.I|re.M)
     subckt = None
-    if name:
-        match = re.search(rf'^\s*\.subckt\s+{re.escape(name)}\s+([^\r\n]*)', clean, re.I | re.M)
-        model = re.search(rf'^\s*\.model\s+{re.escape(name)}\b', clean, re.I | re.M)
-        if not match and not model:
-            raise SimulationError(f'模型缺少 {name} 子电路或模型定义')
-        if match:
-            subckt = match.group(1).split('PARAMS')[0].split()
-            if pins is not None and subckt != list(pins):
-                raise SimulationError('模型引脚顺序与预期不一致')
-    else:
-        match = re.search(r'^\s*\.subckt\s+(\S+)\s+([^\r\n]*)', clean, re.I | re.M)
-        if match:
-            name = match.group(1)
-            subckt = match.group(2).split('PARAMS')[0].split()
-    return dict(name=name, subckt=subckt, pins=subckt, sha256=hashlib.sha256(data).hexdigest(),
+    if match:
+        name = name or match[1]
+        subckt = match[2].split('PARAMS')[0].split()
+        if requested and pins is not None:
+            require(subckt==list(pins),'模型引脚顺序与预期不一致')
+    elif name and not re.search(rf'^\s*\.model\s+{token}\b',clean,re.I|re.M):
+        raise SimulationError(f'模型缺少 {name} 子电路或模型定义')
+    return dict(name=name, subckt=subckt, pins=subckt, sha256=sha(data),
                 bytes=len(data))
 
 

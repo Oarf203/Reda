@@ -6,7 +6,7 @@ import re
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .raster_input import _Invalid
+from .raster_input import _Invalid, invalid_if
 from .raster_geometry import blobs
 
 
@@ -65,8 +65,7 @@ def _words(mask, scale):
                 and w*h*0.12 <= area < w*h*0.96):
             continue
         count += 1
-        if count > 768:
-            raise _Invalid('OCR 字符候选过多，请缩小区域')
+        invalid_if(count > 768, 'OCR 字符候选过多，请缩小区域')
         key = next((n for n in range(b-scale, b+scale+1) if n in rows), b)
         rows[key].append((x, y, r, b))
     for row in rows.values():
@@ -90,9 +89,7 @@ def _role(word):
         return 'value'
     if word.isdigit():
         return 'number'
-    if re.fullmatch(r'[A-Z+][A-Z0-9+]{1,23}', word):
-        return 'label'
-    return 'text'
+    return 'label' if re.fullmatch(r'[A-Z+][A-Z0-9+]{1,23}', word) else 'text'
 
 
 def recognize(mask, out):

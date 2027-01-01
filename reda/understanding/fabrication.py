@@ -14,6 +14,7 @@ import math
 import re
 from pathlib import Path, PurePosixPath
 
+from reda.core.arguments import reject_if, require
 from . import fab_cam, fab_probe
 from .fab_io import MAX_TOTAL, MB, archive, read_file
 from .fab_tables import table
@@ -95,8 +96,7 @@ class _Audit:
         else:
             return False
         self.points += len(points)
-        if self.points > 200000:
-            raise ValueError('制造坐标总数超限')
+        reject_if(self.points > 200000, '制造坐标总数超限')
         return True
 
     def read(self, path, expected=None):
@@ -109,8 +109,7 @@ class _Audit:
             file.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
             suffix = path.suffix.lower()
             if suffix in _TABLES:
-                if expected == 'gerber':
-                    raise ValueError('预期 Gerber 制造文件')
+                reject_if(expected == 'gerber', '预期 Gerber 制造文件')
                 result = table(raw, xlsx=suffix == '.xlsx', expected=expected)
                 kind = result['kind']
                 self.require_unique(kind, file)
@@ -119,8 +118,7 @@ class _Audit:
                     self.purchases = result.pop('purchases')
                 file.update(result)
                 return
-            if expected in ('bom', 'pnp'):
-                raise ValueError('BOM 和贴片表只支持 CSV、TSV、XLSX')
+            reject_if(expected in ('bom', 'pnp'), 'BOM 和贴片表只支持 CSV、TSV、XLSX')
             file['kind'] = 'gerber'
             if suffix == '.zip':
                 self.require_unique('archive', file)
@@ -136,8 +134,7 @@ class _Audit:
                         self.problem(f'{name} {exc}', file)
                     if self.points > 200000:
                         break
-                if not recognized:
-                    raise ValueError('归档中没有可核验的制造数据')
+                require(recognized, '归档中没有可核验的制造数据')
             elif not self.cam(path.name, raw, file):
                 raise ValueError('未识别的制造文件或 Gerber 层')
         except fab_cam.Unsupported as exc:

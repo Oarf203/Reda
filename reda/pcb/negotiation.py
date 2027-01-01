@@ -3,7 +3,7 @@
 The cost map is advisory. Only geometrically legal, complete jobs can be
 published. A job is a whole net or both rails of a differential pair.
 """
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, replace
 import math
 
@@ -14,7 +14,7 @@ from reda.core import security
 from . import router
 from .electrical import pin_loop_issues
 from .geometry import CopperIndex
-from .rules import fabrication_issues, net_width, reference_planes, width_issue
+from .rules import routing_groups, fabrication_issues, net_width, reference_planes
 from .spacing import resolve
 
 
@@ -273,19 +273,8 @@ def _blockers(probe, movable, channels, board, r):
 
 def _preflight(job, pads, board, existing, r, slots):
     for net in job:
-        width = net_width(r,net)
-        issue = width_issue(board,r,width)
-        if issue:
-            return f'{net} {issue} ({width} mil)'
-        if net in board.locked_nets:
-            return net+' 网络已锁定'
-        if net in existing or len(pads[net])<2:
-            return net+' 已有铜线或不足两焊盘'
-        if net in r.get('reference_nets',()):
-            if not set(r['signal_layers']).intersection(r['_planes']):
-                return net+' 无参考平面证据'
-            if any(not router._referenced_pad(p,r['_planes'],r) for p in pads[net]):
-                return net+' 焊盘出线跨参考平面缺口'
+        if issue := next(router.net_issues(board,r,pads,net,existing=existing),None):
+            return issue
         if len(pads[net])-1>slots:
             return net+' 端点数超过剩余操作预算'
     if len(job)==2 and any(len(pads[n])!=2 for n in job):
@@ -309,15 +298,8 @@ def route(board, r, variant, budget):
     if not r['signal_layers'] or not set(r['signal_layers'])<=set(board.routable):
         return [],['未启用、锁定或非信号层']
     r = dict(r,_planes=reference_planes(r))
-    pads = defaultdict(list)
-    for p in board.pads():
-        if p.net:
-            pads[p.net].append(p)
-    existing = {c.net for c in board.copper if c.kind!='pad'}
-    names = set(r['route'] or [n for n in pads if len(pads[n])>1 and n not in existing])
-    names.update(r['reroute'])
-    jobs = [tuple(pair) for pair in r['pairs'] if names.intersection(pair)]
-    jobs.extend((n,) for n in sorted(names.difference(n for pair in jobs for n in pair)))
+    pads,existing,pairs,singles = routing_groups(board,r)
+    jobs = router.trial_order([tuple(pair) for pair in pairs]+[(n,) for n in singles],variant)
     priority = router.priority(board,r)
     roles = (r.get('strategy') or {}).get('roles',{})
     for n,ps in pads.items():
@@ -327,10 +309,6 @@ def route(board, r, variant, budget):
             priority[n] = min(priority[n],3)
     def rank(job):
         return min(priority[n] for n in job)
-    jobs.sort(reverse=bool(variant%2))
-    if jobs:
-        pivot = (variant//2)%len(jobs)
-        jobs = jobs[pivot:]+jobs[:pivot]
     # Soft advice may break ties within a safety tier; it cannot displace
     # a more critical job or authorize a new net.
     preferred=set(cfg.get('priority',()))
@@ -374,9 +352,7 @@ def route(board, r, variant, budget):
                 result = _tree(work,pads[net],net,opts,remaining,variant+turn,room)
         finally:
             budget[0] -= start-remaining[0]
-        if result is not None and _legal(assemble(results),result,r):
-            return result
-        return None
+        return result if result is not None and _legal(assemble(results),result,r) else None
 
     rounds = max(0,cfg['rounds'])
     for i,job in enumerate(jobs):

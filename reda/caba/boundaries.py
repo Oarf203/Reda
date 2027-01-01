@@ -10,35 +10,31 @@ import ast
 from fractions import Fraction
 from itertools import product
 from math import inf, isfinite, nextafter
+from reda.core.arguments import reject_if, require
 
 
 def _number(value):
-    if type(value) not in (int, float) or not isfinite(value):
-        raise ValueError('区间端点需要有限数值')
+    reject_if(type(value) not in (int, float) or not isfinite(value), '区间端点需要有限数值')
     # Use the decimal number as transmitted in JSON. Round only at the output.
     return Fraction(str(value))
 
 
 def _pair(values, *, limits=False):
-    if not isinstance(values, list) or len(values) != 2:
-        raise ValueError('需要闭区间 [下界, 上界]')
+    reject_if(not isinstance(values, list) or len(values) != 2, '需要闭区间 [下界, 上界]')
     lo, hi = [None if limits and x is None else _number(x) for x in values]
-    if (lo is None and hi is None) or (lo is not None and hi is not None and lo > hi):
-        raise ValueError('区间上下界无效')
+    reject_if((lo is None and hi is None) or (lo is not None and hi is not None and lo > hi), '区间上下界无效')
     return lo, hi
 
 
 def _bounds(expr, inputs, depth=0):
     # At most 64 leaves per expression, evaluated at at most 64 corners.
-    if depth > 6:
-        raise ValueError('区间表达式过深')
+    reject_if(depth > 6, '区间表达式过深')
     if isinstance(expr, str):
         return inputs[expr]
     if not isinstance(expr, list):
         value = _number(expr)
         return value, value
-    if len(expr) != 3 or expr[0] not in ('+', '-', '*', '/'):
-        raise ValueError('仅支持二元区间四则运算')
+    reject_if(len(expr) != 3 or expr[0] not in ('+', '-', '*', '/'), '仅支持二元区间四则运算')
     op, left, right = expr
     a, b = _bounds(left, inputs, depth + 1)
     c, d = _bounds(right, inputs, depth + 1)
@@ -66,9 +62,7 @@ def _outward(value, direction):
 def _side(value, lower, upper):
     if lower is not None and value < lower:
         return 'below'
-    if upper is not None and value > upper:
-        return 'above'
-    return None
+    return 'above' if upper is not None and value > upper else None
 
 
 def propagate(spec):
@@ -79,16 +73,13 @@ def propagate(spec):
     """
     lower, upper = _pair(spec['allowed'], limits=True)
     kind = spec.get('kind')
-    if kind not in (None, 'enclosure', 'operating_range'):
-        raise ValueError('请选择保守包络或工作范围')
+    require(kind in (None, 'enclosure', 'operating_range'), '请选择保守包络或工作范围')
     if 'interval' in spec:
-        if 'expr' in spec or 'inputs' in spec:
-            raise ValueError('直接区间和表达式不能混用')
+        reject_if('expr' in spec or 'inputs' in spec, '直接区间和表达式不能混用')
         raw, expr = {'x': spec['interval']}, 'x'
     else:
         raw, expr = spec['inputs'], spec['expr']
-    if not isinstance(raw, dict) or len(raw) > 6:
-        raise ValueError('最多 6 个区间变量')
+    reject_if(not isinstance(raw, dict) or len(raw) > 6, '最多 6 个区间变量')
     inputs = {key: _pair(raw[key]) for key in sorted(raw)}
     try:
         lo, hi = _bounds(expr, inputs)

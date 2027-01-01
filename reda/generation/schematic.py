@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from itertools import combinations
 
+from reda.core.arguments import reject_if
 from reda.checks.topology import GROUND, SUPPLY
 
 
@@ -16,20 +17,17 @@ def _options(ir, options):
         raise ValueError('未知原理图分组选项')
     capacity = opts.get('page_capacity', _CAPACITY)
     size = opts.get('max_group_size', _COLUMNS)
-    if any(type(n) is not int or not 1 <= n <= _CAPACITY for n in (capacity, size)):
-        raise ValueError('页容量与自动组大小须为 1–48 的整数')
+    reject_if(any(type(n) is not int or not 1 <= n <= _CAPACITY for n in (capacity, size)), '页容量与自动组大小须为 1–48 的整数')
     parts = ir['components']
     groups = opts.get('groups', [])
     near = opts.get('near', [])
     for rows in (groups, near):
-        if type(rows) is not list or any(
-                type(row) is not list or not row or
-                any(type(r) is not str or r not in parts for r in row) for row in rows):
-            raise ValueError('分组和近邻约束需使用已知位号列表')
+        reject_if(type(rows) is not list or any(
+                  type(row) is not list or not row or
+                  any(type(r) is not str or r not in parts for r in row) for row in rows), '分组和近邻约束需使用已知位号列表')
     fixed = [row[:] for row in groups]
     refs = [r for row in fixed for r in row]
-    if len(set(refs)) != len(refs):
-        raise ValueError('明确分组含重复位号')
+    reject_if(len(set(refs)) != len(refs), '明确分组含重复位号')
     named = defaultdict(list)
     for r, part in parts.items():
         if part.get('group'):
@@ -39,8 +37,7 @@ def _options(ir, options):
             fixed.append(members)
         elif not any(set(members) == set(row) for row in fixed):
             raise ValueError('不能拆分或合并已有明确分组')
-    if any(len(pair) != 2 or pair[0] == pair[1] for pair in near):
-        raise ValueError('每项近邻约束需要两个不同位号')
+    reject_if(any(len(pair) != 2 or pair[0] == pair[1] for pair in near), '每项近邻约束需要两个不同位号')
     return fixed, sorted({tuple(sorted(pair)) for pair in near}), capacity, size
 
 
@@ -53,8 +50,7 @@ def _connectivity(ir):
     for pin, net in sorted(pins.items()):
         if net:
             nets[net].append(pin)
-    if pins != ir['intent']['pins'] or nets != ir['nets']:
-        raise ValueError('引脚意图与器件或网络不一致，停止自动分组')
+    reject_if(pins != ir['intent']['pins'] or nets != ir['nets'], '引脚意图与器件或网络不一致，停止自动分组')
     return nets
 
 

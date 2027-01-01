@@ -1,9 +1,8 @@
 """Check version-bound stage evidence without modifying the project."""
-from hashlib import sha256
 from pathlib import Path
 import re
 from reda.core import security
-from reda.core.digest import policy_digest
+from reda.core.digest import file_sha, policy_digest, sha
 from reda.core.paths import linked
 
 REPORT = 'refs/refs.md'
@@ -45,7 +44,7 @@ def research_state(project,template_hash):
         return dict(row,status='blocked',requires=['请核对调研报告、文件权限和共享输入。报告应为 256 KiB 以内的非空 UTF-8 文本。'])
     if pending:
         return dict(row,status='blocked',requires=['请先复核调研引用的共享变更：'+'、'.join(pending)])
-    return dict(row,status='passed',template_sha256=template_hash,artifacts={REPORT:sha256(raw).hexdigest()},
+    return dict(row,status='passed',template_sha256=template_hash,artifacts={REPORT:sha(raw)},
                 input_versions=versions,evidence=dict(status='pass',handoff=True,approved=False))
 
 
@@ -61,7 +60,7 @@ def check_joint_review(project,review,parents,versions):
     if (not report or review.get('research_sha256')!=report or
             review.get('upstream_revision')!=upstream_revision(parents) or
             review.get('inputs_revision')!=policy_digest(versions) or
-            sha256(read_review_body(project,REPORT)[0]).hexdigest()!=report):
+            sha(read_review_body(project,REPORT)[0])!=report):
         raise ValueError('请在需求确认中一起核对当前调研报告和需求规格，并重新签认')
     return report
 
@@ -77,11 +76,7 @@ def _digest(project, name):
     path = security.safe_path(root, name)
     if path != root/name or linked(path) or not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError('工序文件不在项目内或不是独立文件')
-    h = sha256()
-    with path.open('rb') as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b''):
-            h.update(block)
-    return h.hexdigest()
+    return file_sha(path)
 
 
 def upstream_revision(rows):

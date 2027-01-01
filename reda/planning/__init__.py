@@ -1,4 +1,5 @@
 """Read-only task planning over H-01, H-02 and the project stage directory."""
+from reda.core.arguments import reject_if, require
 from reda.core.digest import plan_digest
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
@@ -40,14 +41,12 @@ def _directory(project):
         return [(key,f'P{i}',name,False) for i,(key,name) in enumerate(zip(catalog.BUILTINS,catalog.NAMES),1)]
     project = Path(project).resolve()
     root = project/'.pipeline'
-    if not (root/'P0.json').is_file():
-        raise ValueError('请选择已初始化的 Reda 项目')
+    require((root/'P0.json').is_file(), '请选择已初始化的 Reda 项目')
     result = []
     for number,(key,name) in catalog.directory(project).items():
         path = root/(key+'.json')
         state = load_json(path) if path.exists() or key in stages.IDS else {'id':key,'status':'pending'}
-        if state['id']!=key:
-            raise ValueError('项目工序记录不匹配')
+        reject_if(state['id']!=key, '项目工序记录不匹配')
         result.append((key,number,name,state['status']=='skipped'))
     return result
 
@@ -60,8 +59,7 @@ def plan_revision(project):
 def schedule(tasks):
     """Assign dependency layers, propagating only concrete blockers, not estimated completion."""
     by_id = {t['id']:t for t in tasks}
-    if len(by_id)!=len(tasks):
-        raise ValueError('重复任务编号')
+    reject_if(len(by_id)!=len(tasks), '重复任务编号')
     edges = {k:t['requires'] for k,t in by_id.items()}
     for key,deps in edges.items():
         if len(set(deps))!=len(deps) or not set(deps)<=by_id.keys():
@@ -89,11 +87,12 @@ def schedule(tasks):
 
 def build(requirements,criteria,*,project=None):
     expected = acceptance.build(requirements)
-    if _digest(expected)!=_digest(criteria):
-        raise ValueError('验收清单与需求版本或当前规则不一致，请重新生成 H2')
+    reject_if(_digest(expected)!=_digest(criteria), '验收清单与需求版本或当前规则不一致，请重新生成 H2')
     if project is not None:
         project = Path(project).resolve()
     directory = _directory(project)
+    cards = stages.card_snapshot(project) if project is not None else None
+    reject_if(cards is not None and list(cards)!=[row[0] for row in directory], '工序目录已变化，请重新规划')
     owners = {key:dict(stage_key=key,number=number,name=name) for key,number,name,_ in directory}
     owners['project'] = dict(stage_key='project',number='P0',name='项目主代理')
     tasks = []
@@ -150,12 +149,11 @@ def build(requirements,criteria,*,project=None):
                 outputs=[row['evidence_required']],criterion=row['id'],priority=row['priority'],
                 target=row['target'],method=row['method'],questions=direct)
             if row['priority']=='required': required.append(task_id)
-        card = stages.card_for(project,key)
+        card = cards[key] if cards is not None else stages.card_for(None,key)
         add('stage.'+key,WORK.get(key,'复核自定义工序：'+name),key,'stage',
             requires=previous+required,guards=guards,outputs=card['rule']['files'])
         previous = ['stage.'+key]
-    if project is not None and directory!=_directory(project):
-        raise ValueError('工序目录已变化，请重新规划')
+    reject_if(project is not None and directory!=_directory(project), '工序目录已变化，请重新规划')
     ordered,layers = schedule(tasks)
     ready = [t['id'] for t in ordered if t['status']=='ready']
     return dict(schema='reda.execution_plan.v1',mode='plan_only',requirements_sha256=criteria['requirements_sha256'],
@@ -173,14 +171,11 @@ def ready_task(project, folder: str, task_id: str) -> tuple[dict, str]:
     project = Path(project).resolve()
     def read(name):
         file = security.safe_path(project,Path(folder)/(name+'.json'))
-        if not folder or Path(folder).is_absolute() or file!=project/folder/(name+'.json'):
-            raise ValueError('计划路径无效')
+        reject_if(not folder or Path(folder).is_absolute() or file!=project/folder/(name+'.json'), '计划路径无效')
         return load_json(file)
     plan = read('execution_plan')
     validate(plan,read('requirements'),read('acceptance'),project=project)
-    if task_id not in plan['ready']:
-        raise ValueError('计划任务未就绪，请先核对依赖和审批')
+    require(task_id in plan['ready'], '计划任务未就绪，请先核对依赖和审批')
     task = next(item for item in plan['tasks'] if item['id']==task_id)
-    if task['owner']['stage_key']=='project' or task['kind']=='clarify':
-        raise ValueError('需要主代理或人工处理')
+    reject_if(task['owner']['stage_key']=='project' or task['kind']=='clarify', '需要主代理或人工处理')
     return task,plan_digest(plan)

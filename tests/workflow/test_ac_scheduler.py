@@ -43,6 +43,13 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(state['state'],expected,state['result'])
         return row['id']
 
+    def test_batch_resolves_all_providers_from_one_configuration(self):
+        with patch.object(providers,'settings',return_value=dict(active='mock',profiles={'mock':{}})) as load:
+            self.submit()
+        load.assert_called_once_with()
+        with closing(thread_store.connection(self.project)) as db:
+            self.assertEqual(list(map(tuple,db.execute('SELECT provider FROM stage_attempts'))),[('mock',)]*3)
+
     def test_full_chain_and_replay(self):
         tasks = dict(self.tasks,P2='需求',P5='逻辑')
         first = self.submit(json.dumps(tasks))

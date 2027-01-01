@@ -1,9 +1,10 @@
 """Re-read EDA output. Neither a tool receipt nor a BOM signature proves connectivity."""
 import csv
 import io
+from reda.core.arguments import reject_if
 from reda.checks import netlist,schematic
 from reda.ops import evidence
-from reda.core.digest import sha
+from reda.core.digest import file_sha
 from reda.core.jsonio import load_json, parse_json
 from reda.components import verify_device
 from reda.hardware_ir.document import Document
@@ -12,9 +13,8 @@ from . import review
 
 
 def verify_board(board,intent,parts):
-    if (not parts or set(board['components'])!=set(parts)
-            or sorted(p['ref'] for p in board['parts'])!=sorted(parts)):
-        raise ValueError('PCB 位号或数量不匹配')
+    reject_if(not parts or set(board['components'])!=set(parts)
+              or sorted(p['ref'] for p in board['parts'])!=sorted(parts), 'PCB 位号或数量不匹配')
     for row in board['parts']:
         ref=row['ref']
         for k in ('supplier_part','mpn','footprint','footprint_name','instance','device'):
@@ -125,8 +125,7 @@ def verify_net(ir, enet, intent, drc, devices=None, *, folder=None):
                 raise ValueError('物理引脚编号不符 '+ref+'.'+n)
             if (pin.get('name') or n)!=chosen['pins'][n]:
                 raise ValueError('引脚功能不符 '+ref+'.'+n)
-    if actual.keys()!=ir['components'].keys():
-        raise ValueError('器件缺失')
+    reject_if(actual.keys()!=ir['components'].keys(), '器件缺失')
     return actual
 
 
@@ -134,13 +133,11 @@ def native_parts(folder,ir,report,parts=None):
     """L2 is limited to persisted instances and their library pins, even if ENET failed."""
     sheets = load_json(folder/(folder.name+'.eprj3'))['profile']['sheets']
     pages = sorted((folder/'sch').rglob('*.esch2'))
-    if not pages or len(pages)!=len(sheets) or len(pages)!=len(report['pages']):
-        raise ValueError('原生图页缺失')
+    reject_if(not pages or len(pages)!=len(sheets) or len(pages)!=len(report['pages']), '原生图页缺失')
     refs,instances,seen = set(),set(),set()
     for path in pages:
         page, = evidence.parse(path)
-        if page['page'] in seen or sheets[page['page']]['title']!=path.stem:
-            raise ValueError('原生图页与清单不符')
+        reject_if(page['page'] in seen or sheets[page['page']]['title']!=path.stem, '原生图页与清单不符')
         seen.add(page['page'])
         doc = Document(path.read_bytes(),'SCH_PAGE')
         sources = library_sources([path])
@@ -164,19 +161,16 @@ def native_parts(folder,ir,report,parts=None):
                 raise ValueError('原理图器件来源或引脚不一致 '+ref)
             refs.add(ref)
             instances.add(item['instance'])
-    if refs!=ir['components'].keys():
-        raise ValueError('原理图与预选位号不一致')
+    reject_if(refs!=ir['components'].keys(), '原理图与预选位号不一致')
     return dict(level='L2',scope='native_candidate',pages=len(pages),parts=len(refs))
 
 
 def audit(folder,ir,intent):
-    if load_json(folder/'physical-ir.json')!=ir:
-        raise ValueError('器件或模块版本变化')
+    reject_if(load_json(folder/'physical-ir.json')!=ir, '器件或模块版本变化')
     enet=load_json(folder/'actual.json')
     report=load_json(folder/'report.json')
-    if report.get('reopen')!=dict(enet_sha256=sha((folder/'actual.json').read_bytes()),
-                                  intent_sha256=review.freeze(ir,intent)['intent_sha256']):
-        raise ValueError('缺少同版重开网表证据，请重新生成并检查')
+    reject_if(report.get('reopen')!=dict(enet_sha256=file_sha((folder/'actual.json')),
+              intent_sha256=review.freeze(ir,intent)['intent_sha256']), '缺少同版重开网表证据，请重新生成并检查')
     parts=verify_net(ir,enet,intent,report['drc'],report['devices'],folder=folder)
     native_parts(folder,ir,report,parts)
     pages=sorted((folder/'sch').rglob('*.esch2'))
@@ -184,12 +178,10 @@ def audit(folder,ir,intent):
         result=schematic.check(path)
         if result['status']!='pass':
             raise ValueError('原理图结构异常 '+str(result)[:300])
-    if report.get('drawing')!=review.review(folder,ir,intent,report):
-        raise ValueError('原理图独立复核缺失或变化')
+    reject_if(report.get('drawing')!=review.review(folder,ir,intent,report), '原理图独立复核缺失或变化')
     board=evidence.parse(folder/'pcb/PCB1.epcb2')
     count=verify_board(board,intent,parts)
-    if (folder/'parts.csv').read_bytes()!=manifest_csv(parts):
-        raise ValueError('BOM 与实际物料不一致')
+    reject_if((folder/'parts.csv').read_bytes()!=manifest_csv(parts), 'BOM 与实际物料不一致')
     from reda.hardware_ir import read
     model=read(folder.parent,folder.name+'/'+folder.name+'.eprj3')
     if model['baseline']['failures'] or any(x['status']!='matched' for x in model['links']):

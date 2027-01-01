@@ -1,6 +1,7 @@
 """One durable conversation per project and stage, with editable scoped memory."""
 from contextlib import closing
 from datetime import datetime, timezone
+from reda.core.arguments import reject_if
 from .thread_store import connection, finish
 import json
 from reda.core.digest import policy_digest
@@ -9,30 +10,15 @@ from . import action_claims, review_status, turn_history, turn_evidence
 
 from reda.model import providers, orchestrator, request_errors, request_recovery
 from reda.model.profiles import binding, assignment
-from reda.pipeline import stages
+from reda.pipeline import shared, stages
 
 SECTIONS = ('长期事实', '决定与理由', '踩过的坑', '未完成的事', '偏好与约束', '操作步骤')
 
 
 def snapshot(db, stage):
     segment = segments.current(db, stage)
-    turns = [dict(row) for row in db.execute('''SELECT t.*,u.data AS usage_json,s.data AS steps_json,o.data AS outcome_json
-             , g.tokens AS team_tokens,g.gap AS team_gap FROM turns t LEFT JOIN turn_usage u ON t.id=u.turn_id
-             LEFT JOIN team_turns tt ON tt.turn=t.id LEFT JOIN team_usage g ON g.id=tt.team
-             LEFT JOIN turn_outcomes o ON t.id=o.turn_id
-             LEFT JOIN turn_tools s ON t.id=s.turn_id WHERE t.stage=? AND t.id>? ORDER BY t.id''', (stage,segment['start_id']))]
+    turns = turn_history.transcript(db,stage,segment['start_id'])
     receipts = segments.receipts(db,stage,segment['number'])
-    for turn in turns:
-        usage = turn.pop('usage_json')
-        total,gap = turn.pop('team_tokens'),turn.pop('team_gap')
-        if usage:
-            turn['usage'] = json.loads(usage)
-            if total is not None:
-                turn['usage']['team_tokens'] = None if gap else total
-        steps = turn.pop('steps_json')
-        if steps: turn['steps'] = json.loads(steps)
-        outcome = turn.pop('outcome_json')
-        if outcome: turn['outcome'] = json.loads(outcome)
     _legacy_source(db, stage, turns)
     return _with_notes(db, stage, dict(turns=turns, segment=segment, receipts=receipts))
 
@@ -115,6 +101,9 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         else:
             previous = snapshot(db, stage)
         seg = previous['segment']
+        turns = previous['turns']
+        last_turn = turns[-1] if turns else None
+        last_id = last_turn['id'] if last_turn else seg['start_id']
         config = providers.settings()
         if action == 'agent':
             if payload.get('inherit_only') is True and not master:
@@ -140,34 +129,28 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                     previous['messages'] = [r for r in previous['messages'] if r['sender'] in allowed]
                     previous['active_jobs'] = [r for r in previous['active_jobs'] if r['target'] in allowed]
                 turn_history.annotate(previous, rows)
-                if source := action_claims.recovery_source(previous['turns']):
+                if source := action_claims.recovery_source(turns):
                     previous['restore_question_turn'] = source['id']
-                    last = previous['turns'][-1]
-                    if last is not source and last['provider']!='Reda':
-                        last['history_flag'] = 'no_retry'
-            if action=='thread' and previous['turns'] and previous['turns'][-1].get('outcome',{}).get('retry'):
-                last = previous['turns'][-1]['id']
-                if continuations.resumable(project,stage,last):
-                    previous['retry_turn'] = last
+                    if last_turn is not source and last_turn['provider']!='Reda':
+                        last_turn['history_flag'] = 'no_retry'
+                if (last_turn and last_turn.get('outcome',{}).get('retry') and
+                        continuations.resumable(project,stage,last_id)):
+                    previous['retry_turn'] = last_id
             if seg['handoff']:
-                from reda.pipeline import shared
                 versions=json.loads(seg['handoff'])['versions']
                 previous['updated_since']=[r['key'] for r in shared.operate(project,stage)['records'] if versions.get(r['key'])!=r['version']]
             return previous
         if action == 'memory':
             text = payload['text']
-            if not isinstance(text, str) or len(text) > 8000:
-                raise ValueError('工序记忆上限为 8000 字符')
+            reject_if(not isinstance(text, str) or len(text) > 8000, '工序记忆上限为 8000 字符')
             db.execute('BEGIN IMMEDIATE')
-            if snapshot(db, stage)['version'] != payload['version']:
-                raise ValueError('工序记忆已更新，请重新打开后编辑')
+            reject_if(_with_notes(db,stage,{})['version']!=payload['version'], '工序记忆已更新，请重新打开后编辑')
             db.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?)', (stage, text, payload['version']+1))
             return snapshot(db, stage)
-        if missing and 'once' not in payload:
-            raise ValueError('已绑定的模型配置不存在，请重新选择代理模型或明确选择继承')
+        reject_if(missing and 'once' not in payload, '已绑定的模型配置不存在，请重新选择代理模型或明确选择继承')
         history = []
         size = 0
-        replay = segments.replay(previous['turns'],seg['covered'])
+        replay = segments.replay(turns,seg['covered'])
         if not continuation and (len(replay)>8 or sum(len(t['question'])+len(t['answer']) for t in replay)>22400):
             db.execute('BEGIN IMMEDIATE')
             if segments.current(db,stage)['number'] != seg['number']:raise ValueError('对话已换段，请重试')
@@ -186,47 +169,32 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         context['_segment'] = seg['number']
         import os
         context['_stream_requested'] = bool(os.environ.get('REDA_STREAM_SCOPE'))
-        from reda.pipeline import shared
         from reda.model import recall, drawing_context
         question = payload['question']
         answering = continuation and continuation.get('answer_id')
         if continuation:
-            last = previous['turns'][-1]['id'] if previous['turns'] else seg['start_id']
-            if (not answering and continuation['last']!=last) or continuation['segment']!=seg['number']:
+            if (not answering and continuation['last']!=last_id) or continuation['segment']!=seg['number']:
                 raise ValueError('对话已更新，不能重放')
             # A user can leave a question open while adding new requirements.
             # Retain the live history in this case, subject to the normal data scope.
-            if not answering or last==continuation['last']:
+            if not answering or last_id==continuation['last']:
                 history = [dict(m,content=action_claims.history_text(m['content'])) if m['role']=='assistant'
                            else m for m in continuation['history']]
-            for path,digest in continuation['sources'].items():
-                snapshot_task.pin_input(path,digest)
-            for key,version in continuation.get('record_heads',{}).items():
-                snapshot_task.pin_record(key,version)
-            for target,(versions,pending) in continuation.get('dependencies',{}).items():
-                snapshot_task.dependencies.setdefault(target,(versions,pending))
-            for target,version in continuation.get('board_selections',{}).items():
-                snapshot_task.pin_selection(target,version)
-            if continuation['boards'] is not None:
-                if sorted(snapshot_task.board_files())!=continuation['boards']:
-                    raise ValueError('续跑板文件清单已变化')
-                snapshot_task.all_boards = True
-            snapshot_task.validate()
+            continuations.restore_snapshot(snapshot_task, continuation, '续跑板文件清单已变化')
         view = shared.operate(project, stage)
         snapshot_task.dependencies.setdefault(stage,shared.input_versions(view,stage))
-        versions_at_handoff = json.loads(seg['handoff'])['versions'] if seg['handoff'] else None
+        handoff = json.loads(seg['handoff']) if seg['handoff'] else None
+        versions_at_handoff = handoff.pop('versions') if handoff is not None else None
         context['shared'] = recall.brief(view,question,versions_at_handoff,snapshot=snapshot_task)
         through = max(seg['covered'], seg['start_id'])
         if through:
             context['history_hits'] = recall.history_hits(db, stage, question, through)
         if seg['checkpoint']:
             context['checkpoint'] = action_claims.history_text(seg['checkpoint'])
-        if seg['handoff']:
-            handoff = json.loads(seg['handoff'])
-            versions = handoff.pop('versions')
+        if handoff is not None:
             if handoff.get('summary'):
                 handoff['summary'] = action_claims.history_text(handoff['summary'])
-            handoff['updated_since'] = [r['key'] for r in view['records'] if versions.get(r['key']) != r['version']]
+            handoff['updated_since'] = [r['key'] for r in view['records'] if versions_at_handoff.get(r['key']) != r['version']]
             context['handoff'] = handoff
         selected_memory = recall.notes(previous['memory'], question)
         context['project'] = project.name
@@ -237,25 +205,23 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         instructions += '\n' + skills_for(project, stage)
         from . import assistance
         instructions += assistance.instructions(project,context,continuation)
-        if payload.get('provider', route) != route:
-            raise ValueError('代理模型配置已更改，请刷新后再发送')
+        reject_if(payload.get('provider', route) != route, '代理模型配置已更改，请刷新后再发送')
         if 'once' in payload:
             target = payload['once']
-            if job_id or not isinstance(target,str) or target not in config['profiles']:
-                raise ValueError('单次模型配置无效')
+            reject_if(job_id or not isinstance(target,str) or target not in config['profiles'], '单次模型配置无效')
             route = target
-        full = config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full'
-        show_documents = config.get('profiles',{}).get(route,{}).get('data_scope')!='question'
+        selected = config.get('profiles',{}).get(route,{})
+        full = selected.get('data_scope','full')=='full'
+        show_documents = selected.get('data_scope')!='question'
         if show_documents:
             documents = review_status.visible_documents(project,stage,full,rows)
             if documents:
                 context['review_documents'] = documents
-        if continuation and route!=continuation['route']:
-            raise ValueError('绑定模型已变化，请重新发起')
+        reject_if(continuation and route!=continuation['route'], '绑定模型已变化，请重新发起')
         context['_question_model'] = continuations._route_digest(route,config)
         from reda.core.security import denied_actions, ApprovalRequired
         track_drawing = (stage in ('project','P4','P5') and not job_id and
-                         config.get('profiles',{}).get(route,{}).get('data_scope')!='question' and
+                         show_documents and
                          not denied_actions(project,stage,{'read'},include_approval=True))
         if track_drawing:
             head = drawing_context.refresh(project,context)
@@ -280,8 +246,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         elif stage in stages.IDS and stages.card_for(project,stage)['rule']['kind']=='review':
             instructions += ('\n保存的文档只是草稿。仅当本工序文档 ready 且为 unsigned 时才引导用户点「人工评审」。'
                              '未就绪时先说明上游或实测缺口，不可代签或反复执行同一检查。')
-        if (config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full' and
-                not denied_actions(project,stage,{'read'},include_approval=True)):
+        if full and not denied_actions(project,stage,{'read'},include_approval=True):
             from reda.model.library import discover,preferences
             from reda.skill_engine.runtime import enabled
             disabled = preferences(project,stage)['disabled']
@@ -330,8 +295,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             def check_job():
                 if job_id:
                     row = db.execute('SELECT state FROM jobs WHERE id=?',(job_id,)).fetchone()
-                    if not row or row[0]!='running':
-                        raise ValueError('任务已停止')
+                    reject_if(not row or row[0]!='running', '任务已停止')
             check_job()
             # On resume the frame may contain a prior view. Never use it to
             # attest a new draft or sign-off after a worker has run.
@@ -360,7 +324,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                 reply=request_recovery.infer(
                     lambda: providers.ask(route,question,current,history,selected_memory,
                                           instructions + origin + '\n' + role + '\n' + guide),
-                    current,config.get('profiles',{}).get(route,{}),check_retry,
+                    current,selected,check_retry,
                     lambda detail: record(project,stage,'request_retry',detail))
             except ApprovalRequired:
                 # This was a local pause before sending, not a failed HTTP request.
@@ -391,68 +355,64 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         checkpoint()
         retrying = continuation and continuation.get('inference')
         def identity(last,created):
-            selected = config.get('profiles',{}).get(route,{})
             return policy_digest([last,created,previous['agent'],previous['memory'],instructions,seg['number'],
                                   selected,config.get('profiles',{}).get(selected.get('fallback'))])
         if answering:
             from . import dialogue, questions
-            source = next((t for t in previous['turns'] if t['id']==continuation['last']),None)
-            if not source or source['question']!=continuation.get('turn_question',question):
-                raise ValueError('原问题已变化，请重新核对')
+            source = next((t for t in turns if t['id']==continuation['last']),None)
+            reject_if(not source or source['question']!=continuation.get('turn_question',question), '原问题已变化，请重新核对')
             if not dialogue.claim(project,stage,continuation,identity(source['id'],source['created']),
                                   continuations._inputs(project,stage),continuations._route_digest(route)):
                 return dict(answer='已暂存第一组答复，请继续核对下一组。',awaiting_input=True,
                             reason='input_required',status='unverified')
         if retrying:
             from reda.engine.operations import record
-            last = previous['turns'][-1]
-            continuations.claim_interrupted(project,stage,continuation,identity(last['id'],last['created']))
-            record(project,stage,'model_resume',dict(turn=last['id'],steps=len(continuation['frame']['receipts'])))
+            continuations.claim_interrupted(project,stage,continuation,identity(last_id,last_turn['created']))
+            record(project,stage,'model_resume',dict(turn=last_id,steps=len(continuation['frame']['receipts'])))
 
         from .turn_guidance import explanation
-        local = (not (job_id or dispatch_id or continuation or payload.get('drawing') or payload.get('once'))
-                 and config.get('profiles',{}).get(route,{}).get('data_scope','full')=='full'
-                 and explanation(question,previous['turns'],stage,
+        direct = not (job_id or dispatch_id or continuation)
+        local_allowed = direct and not (payload.get('drawing') or payload.get('once'))
+        local = (local_allowed and full
+                 and explanation(question,turns,stage,
                      next((n for n,(key,_) in stages.catalog.directory(project).items() if key==stage),None)
                      if not master and 'p' in str(question).lower() else None))
-        if (master and not (job_id or dispatch_id or continuation or payload.get('drawing') or payload.get('once'))
+        if (master and local_allowed
                 and review_status.is_status_question(question) and context.get('review_documents')
                 and len(context['review_documents'])==sum('document' in r['engineering'] for r in rows)
                 and not denied_actions(project,stage,{'analysis','read'},include_approval=True)):
             local = review_status.local_progress(project,rows,mailbox.jobs(db,stage))
-        if local and previous['turns']:
+        if local and last_turn:
             # A checkpoint binds the last turn. Answer read-only questions
             # without appending a turn or changing the resume checks.
-            last = previous['turns'][-1]
-            outcome = last.get('outcome',{})
+            outcome = last_turn.get('outcome',{})
             if outcome.get('reason')=='approval_required':
                 from .inline_actions import pending
                 card = next((c for c in pending(project,stage,db) if c['kind']=='approval'
-                             and c['agent']==stage and c['turn']==last['id']),None)
+                             and c['agent']==stage and c['turn']==last_id),None)
                 if card:
                     if local['model']=='本地诊断' and card['state']=='pending':
                         local['answer'] += '\n'+card['policy']
-                    return dict(local,preserved_turn=last['id'])
-            if outcome.get('retry') and continuations.resumable(project,stage,last['id']):
-                return dict(local,preserved_turn=last['id'])
+                    return dict(local,preserved_turn=last_id)
+            if outcome.get('retry') and continuations.resumable(project,stage,last_id):
+                return dict(local,preserved_turn=last_id)
         previous_plan = None
-        if master and not (job_id or dispatch_id or continuation) and previous['turns']:
-            prior = previous['turns'][-1]
-            for step in reversed(prior.get('steps',[])):
+        if master and direct and last_turn:
+            for step in reversed(last_turn.get('steps',[])):
                 if step.get('tool')=='workflow_plan' and step.get('status')=='completed':
                     # Only the result can be cross-checked against the local observation.
-                    previous_plan = prior['id'], dict(tool='workflow_plan',status='completed',result=step['result'])
+                    previous_plan = last_id, dict(tool='workflow_plan',status='completed',result=step['result'])
                     break
-        inherited = len(continuation['frame'].get('receipts',())) if continuation else 0
-        with team_budget.scope(db,master,job_id,continuation['frame'] if continuation else {},
-                               config.get('profiles',{}).get(route,{})) as team:
+        frame = continuation['frame'] if continuation else {}
+        inherited = len(frame.get('receipts',()))
+        with team_budget.scope(db,master,job_id,frame,selected) as team:
             result = local or orchestrator.respond(project, stage, context, infer, wake, readonly=bool(job_id),
                                       previous_plan=previous_plan,
-                                      first_turn=(continuation['frame'].get('first_turn',False) if continuation else
+                                      first_turn=(frame.get('first_turn',False) if continuation else
                                                   not (history or seg['start_id'] or seg['covered'] or dispatch_id)),
                                       question=question,pause=paused,
                                       approval_resumed=bool(continuation and not (answering or retrying)),
-                                      resume=continuation['frame'] if continuation else None,
+                                      resume=frame if continuation else None,
                                       profile=config.get('profiles',{}).get(route),snapshot=snapshot_task)
         if team and paused.get('frame'):
             paused['frame']['team_id'] = team
@@ -476,7 +436,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         rotated = segments.current(db,stage)['number'] != seg['number']
         if rotated:
             result['answer'] = f"第 {seg['number']} 段发起的请求已完成。\n" + result['answer']
-        if not rotated and (latest or 0) != (previous['turns'][-1]['id'] if previous['turns'] else seg['start_id']):
+        if not rotated and (latest or 0) != last_id:
             raise ValueError('此工序已收到另一条回复，请刷新后继续')
         answer = result['answer']
         if result.get('steps'):
@@ -498,7 +458,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         elif continuation and not retrying and not job_id:
             outcome.update(approved_turn=continuation['last'])
         if retrying:
-            outcome.update(resumed_from=continuation['last'],prior_steps=len(last.get('steps',[])))
+            outcome.update(resumed_from=continuation['last'],prior_steps=len(last_turn.get('steps',[])))
             result.update(resumed_from=continuation['last'],prior_steps=outcome['prior_steps'])
         if result.get('steps'):
             db.execute('INSERT INTO turn_tools VALUES(?,?)',(turn.lastrowid,json.dumps(result['steps'])))
@@ -512,6 +472,10 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
             dispatch_id = continuation['dispatch']
             if result.get('reason') not in ('approval_required','input_required') and not paused.get('questions'):
                 segments.deliver_resumed(db,dispatch_id,stage,question,turn.lastrowid)
+        def append_hint(hint):
+            db.execute('UPDATE turns SET answer=? WHERE id=?',(answer+hint,turn.lastrowid))
+            result['answer'] = answer+hint+result['answer'][len(answer):]
+
         if paused and not rotated:
             import sqlite3
             try:
@@ -524,18 +488,14 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
                     elif paused['id'] is None:
                         outcome['retry'] = True
                         result['retry_turn'] = turn.lastrowid
-                        hint = '\n可在 30 分钟内点“从中断处继续”或输入“重试”，沿用已有回执。'
-                        db.execute('UPDATE turns SET answer=? WHERE id=?',(answer+hint,turn.lastrowid))
-                        result['answer'] = answer+hint+result['answer'][len(answer):]
+                        append_hint('\n可在 30 分钟内点“从中断处继续”或输入“重试”，沿用已有回执。')
                     else:
                         result['resumable'] = True
             except (OSError,ValueError,sqlite3.Error):
                 # The denial and all earlier receipts still belong in history.
                 result['resumable'] = False
         if paused.get('questions') and not result.get('awaiting_input'):
-            hint = '\n未能保存答复断点，请直接在对话里补充。\n'+'\n'.join(q['question'] for q in paused['questions'])
-            result['answer'] = answer+hint+result['answer'][len(answer):]
-            db.execute('UPDATE turns SET answer=? WHERE id=?',(answer+hint,turn.lastrowid))
+            append_hint('\n未能保存答复断点，请直接在对话里补充。\n'+'\n'.join(q['question'] for q in paused['questions']))
         if outcome:
             db.execute('INSERT INTO turn_outcomes VALUES(?,?)',(turn.lastrowid,json.dumps(outcome)))
         turn_evidence.index(db,turn.lastrowid,outcome,result.get('steps',[]))

@@ -5,15 +5,17 @@ import threading
 import subprocess
 import sys
 import time
-from contextlib import closing,contextmanager
+from contextlib import contextmanager
 from functools import partial
+from reda.core.arguments import reject_if, require
 from .job_inputs import INPUTS, input_path
+from .batches import read_inputs
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from uuid import uuid4
 
 from reda.model import continuations, scheduler, segments
-from .thread_store import WAITING, RETRYABLE, connection, finish, transition
+from .thread_store import WAITING, RETRYABLE, writer, finish, transition
 from reda import planning
 from reda.core import security
 from reda.core.locks import exclusive, Busy
@@ -25,25 +27,12 @@ ANALYSIS = dict(scope='analysis',authorized=False,verification='UNVERIFIED')
 @contextmanager
 def workspace(project,stage):
     """Each worker gets a private input snapshot. The shared board index remains read-only."""
-    from reda.model.stage_tools import catalog
-    from reda.core.paths import linked
     with TemporaryDirectory(prefix='reda-job-') as tmp:
         files = {}
-        total = 0
-        for i,key in enumerate(catalog(stage,project)['inputs']):
-            src = security.safe_path(project,key)
-            if not src.exists():
-                continue
-            if (src!=project.resolve()/key or linked(src) or not src.is_file()
-                    or src.stat().st_nlink!=1 or src.stat().st_size>32*1024**2-total):
-                raise ValueError('工序输入不可隔离或超过 32 MiB')
-            with src.open('rb') as f:
-                raw = f.read(32*1024**2-total+1)
-            total += len(raw)
-            if total>32*1024**2:
-                raise ValueError('工序输入超过上限')
-            files[key] = Path(tmp)/str(i)
-            files[key].write_bytes(raw)
+        for i,(key,data) in enumerate(read_inputs(project,stage,copying=True)):
+            if data is not None:
+                files[key] = Path(tmp)/str(i)
+                files[key].write_bytes(data)
         token = INPUTS.set((project.resolve(),stage,files))
         try:
             yield files
@@ -58,7 +47,7 @@ def parallel(project,tasks,directory,batch=None):
 
 def schedule_stages(project, tasks, directory, batch=None):
     """Project tool. Owns the dispatch guard, including for calls outside the agent."""
-    return scheduler.submit(project, tasks, directory, batch, provider=_provider,
+    return scheduler.submit(project, tasks, directory, batch,
                             reconcile=reconcile, queue=_queue, launch=_launch)
 
 
@@ -93,20 +82,17 @@ def _latest(db, identifier):
 def result_page(project,id,offset=0):
     from reda.core.pagination import page
     from reda.core.digest import sha
-    with closing(connection(project)) as db,db:
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project) as db:
         _sync_pauses(db,project,members=(id,))
         row = _latest(db,id)
-    if not row:
-        raise ValueError('任务不存在')
+    require(row, '任务不存在')
     raw = row['result'] or ''
     return dict(id=row['id'],target=row['target'],state=row['state'],**ANALYSIS,
                 **page(raw,sha(raw.encode()),offset))
 
 
 def worker_lock(project, task_id):
-    if len(task_id)!=32 or any(ch not in '0123456789abcdef' for ch in task_id):
-        raise ValueError('无效任务编号')
+    reject_if(len(task_id)!=32 or any(ch not in '0123456789abcdef' for ch in task_id), '无效任务编号')
     return exclusive(project/'.pipeline/locks'/f'{task_id}.lock')
 
 
@@ -143,7 +129,7 @@ def _sync_pauses(db, project, *, members=None):
         return
     path = security.key(project)
     with security.database() as local:
-        epoch,stopped = local.execute('SELECT epoch,stopped FROM control').fetchone()
+        epoch,stopped = security.control(local)
         for row in rows:
             identifier = row['id']
             if row['state']=='failed':
@@ -201,14 +187,12 @@ def reconcile(db, project, *, members=None):
 def recover(project):
     if not (project/'.pipeline/conversations.sqlite3').is_file():
         return
-    with closing(connection(project)) as db, db:
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project) as db:
         reconcile(db,project)
 
 
 def stop_all(project):
-    with closing(connection(project)) as db,db:
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project) as db:
         _sync_pauses(db,project)
         pending=db.execute('SELECT id FROM jobs JOIN dispatches USING(id) WHERE delivered IS NULL').fetchall()
         for row in pending:
@@ -217,8 +201,7 @@ def stop_all(project):
 
 def enqueue_plan(project, folder, task_id):
     active = security.ACTIVE.get()
-    if active and (security.key(active[0])!=security.key(project) or active[1]!='project'):
-        raise security.AccessDenied('只能由本项目主代理派工')
+    security.deny_if(active and (security.key(active[0])!=security.key(project) or active[1]!='project'), '只能由本项目主代理派工')
     with security.guard(project,'project','dispatch','plan_task',[folder,task_id]):
         item,digest = planning.ready_task(project,folder,task_id)
         task = json.dumps(item,ensure_ascii=False)
@@ -228,39 +211,24 @@ def enqueue_plan(project, folder, task_id):
 def _check_binding(project,target,binding):
     folder,task_id,digest = binding
     item,current = planning.ready_task(project,folder,task_id)
-    if current!=digest or item['owner']['stage_key']!=target:
-        raise ValueError('派工计划已变化，需重新规划')
-
-
-def _provider(project, target):
-    from reda.model.conversations import handle
-    if stages.read_stage(project,target)['status']=='skipped':
-        raise ValueError('已跳过的工序不能接单')
-    provider = handle(project,target,'thread',{})['agent']['effective']
-    if not provider:
-        raise ValueError('请先选择工序模型')
-    return provider
+    reject_if(current!=digest or item['owner']['stage_key']!=target, '派工计划已变化，需重新规划')
 
 
 def _require_retry(row, resume):
     if resume:
-        if row['state']!='ready_to_resume' or row['approval']!=resume[0]:
-            raise ValueError('续跑任务已取消、失效或审批不匹配')
+        reject_if(row['state']!='ready_to_resume' or row['approval']!=resume[0], '续跑任务已取消、失效或审批不匹配')
     elif row['state'] not in RETRYABLE:
         raise ValueError('该任务不能直接重试，请核对审批与续跑')
 
 
 def _queue(db, task_id, target, task, provider, epoch, retry_of=None, *, project, resume=None):
     """The caller holds BEGIN IMMEDIATE across the claim and capacity check."""
-    if resume and not retry_of:
-        raise ValueError('续跑缺少原任务')
+    reject_if(resume and not retry_of, '续跑缺少原任务')
     if retry_of:
-        if db.execute('SELECT 1 FROM jobs WHERE retry_of=?',(retry_of,)).fetchone():
-            raise ValueError('该任务已有后续尝试，请核对最新任务')
+        reject_if(db.execute('SELECT 1 FROM jobs WHERE retry_of=?',(retry_of,)).fetchone(), '该任务已有后续尝试，请核对最新任务')
         prior = db.execute('''SELECT state,target,task,approval FROM jobs JOIN dispatches USING(id)
                               LEFT JOIN job_pauses USING(id) WHERE id=?''',(retry_of,)).fetchone()
-        if not prior or (prior['target'],prior['task'])!=(target,task):
-            raise ValueError('重试任务不匹配')
+        reject_if(not prior or (prior['target'],prior['task'])!=(target,task), '重试任务不匹配')
         _require_retry(prior, resume)
     busy = db.execute("""SELECT id,target,state FROM dispatches JOIN jobs USING(id)
                          WHERE state IN ('queued','running','approval_required','ready_to_resume')""").fetchall()
@@ -284,8 +252,7 @@ def _queue(db, task_id, target, task, provider, epoch, retry_of=None, *, project
         # Segment numbers start at 1. Zero retires an undelivered pause
         # without placing a spurious terminal receipt in the parent thread.
         db.execute('UPDATE dispatches SET delivered=0 WHERE id=? AND delivered IS NULL',(retry_of,))
-        if not transition(db, retry_of, 'resumed'):
-            raise ValueError('续跑状态已变化')
+        require(transition(db, retry_of, 'resumed'), '续跑状态已变化')
         resume[1]()  # Claim only after dependency, capacity and epoch checks.
     return dict(id=task_id,state='queued',target=target,**ANALYSIS)
 
@@ -305,15 +272,14 @@ def _launch(db, project, task_id):
 
 
 def enqueue(project, target, task, retry_of=None, *, binding=None, claim=None, resume=None):
-    if not isinstance(task,str) or not 0 < len(task.strip()) <= 8000:
-        raise ValueError('任务描述无效')
+    require(isinstance(task,str) and 0 < len(task.strip()) <= 8000, '任务描述无效')
     security.checkpoint()
     epoch=security.control()[0]
     security.ensure(epoch)
-    provider = _provider(project,target)
+    reject_if(stages.read_stage(project,target)['status']=='skipped', '已跳过的工序不能接单')
     task_id = uuid4().hex
-    with closing(connection(project)) as db, db:
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project) as db:
+        provider = scheduler.job_routes(db,[target])[target]
         reconcile(db,project)
         if claim:
             prior = db.execute('''SELECT id,state FROM batch_members JOIN jobs USING(id)
@@ -349,8 +315,7 @@ def run(project, task_id):
 
 def _run(project, task_id):
     from reda.model.conversations import handle
-    with closing(connection(project)) as db, db:
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project) as db:
         if not transition(db, task_id, 'running'):
             return
         row=db.execute('SELECT target,task,provider FROM jobs JOIN dispatches USING(id) WHERE id=?',(task_id,)).fetchone()
@@ -396,8 +361,7 @@ def _run(project, task_id):
 
 
 def manage(project, action, task_id='', *, resume=None):
-    with closing(connection(project)) as db, db:
-        db.execute('BEGIN IMMEDIATE')
+    with writer(project) as db:
         reconcile(db,project,members=(task_id,) if action=='cancel_job' else None)
         if action=='jobs':
             return [dict(r,**ANALYSIS) for r in db.execute('''SELECT id,state,updated,origin,target,task,result,delivered,retry_of,provider,
@@ -412,8 +376,7 @@ def manage(project, action, task_id='', *, resume=None):
                 _end_pause(db,task_id,'cancelled','用户已取消等待审批的分析')
                 return {'cancelled':True}
             return {'cancelled':finish(db,task_id,'cancelled',{'answer':'已取消'})}
-        if action!='retry_job':
-            raise ValueError('该任务不能重试')
+        reject_if(action!='retry_job', '该任务不能重试')
         _require_retry(row, resume)
         if scheduler.scheduled(db,task_id):
             return scheduler.retry(db,project,row,partial(_queue,resume=resume),_launch)

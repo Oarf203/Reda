@@ -2,7 +2,7 @@
 from time import monotonic
 
 from reda.core.digest import fingerprint, encode
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 
 
 # Registry is closed at the application boundary: JSON cannot name import paths.

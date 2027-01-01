@@ -1,4 +1,5 @@
 """Closed hardware operation vocabulary, keyed by permanent pipeline IDs."""
+from reda.core.arguments import require
 import math
 import re
 from pathlib import PurePosixPath
@@ -19,11 +20,6 @@ LIMIT = 16
 
 def catalog():
     return {name:dict(stage=stage,params=fields.split()) for name,(stage,fields) in SKILLS.items()}
-
-
-def require(condition,message):
-    if not condition:
-        raise ValueError(message)
 
 
 def text(value):

@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
+from reda.core.contracts import reasons_for
 from reda.checks import datasheet, electrical, topology
 from reda.core import security
 from reda.core.jsonio import _unique_object
@@ -159,14 +160,12 @@ def evaluate(candidate, report, query, voltage):
     actual = facts.get('input_v')
     if voltage and actual and (voltage[0]<actual[0] or voltage[1]>actual[1]):
         conflicts.append(f'目标供电 {voltage} V 超出参考输入 {actual} V')
-    if voltage and not actual:
-        pending.append('缺少参考输入电压范围，不能将芯片电源轨当作整板输入')
-    if not checks:
-        pending.append('缺少可核实的芯片供电检查')
-    if not boards or not any(b.get('components') and b.get('nets') for b in boards):
-        pending.append('缺少可解析的 PCB 或网表')
-    if '呼吸灯' in matched and 'switched_led' in branches and 'ramp_led' not in branches:
-        pending.append('仅识别到开关驱动，未证实渐变')
+    pending.extend(reasons_for(
+        (voltage and not actual, '缺少参考输入电压范围，不能将芯片电源轨当作整板输入'),
+        (not checks, '缺少可核实的芯片供电检查'),
+        (not boards or not any(b.get('components') and b.get('nets') for b in boards), '缺少可解析的 PCB 或网表'),
+        ('呼吸灯' in matched and 'switched_led' in branches and 'ramp_led' not in branches, '仅识别到开关驱动，未证实渐变'),
+    ))
     pending.extend(report.get('warnings',candidate['warnings']))
     if not report:
         pending.append('尚未分析')
@@ -195,17 +194,13 @@ def evaluate(candidate, report, query, voltage):
         ok = entry and entry.get('status')=='pass'
         award(key,WEIGHTS[key] if ok else 0,
               f"{entry.get('status','unverified')} · {entry['source']} · {entry['result']}" if entry else '无来源记录')
-    gates = []
-    if candidate['policy']=='research_only':
-        gates.append('许可仅限研究')
-    if facts.get('safety',{}).get('status')!='pass':
-        gates.append('缺少安全检查通过记录')
-    if not matched:
-        gates.append('缺少功能匹配依据')
-    if facts.get('availability',{}).get('status')=='fail':
-        gates.append('器件不可采购，需先核对替代料')
-    if level!='pass':
-        gates.append('供电或工程证据未通过')
+    gates = reasons_for(
+        (candidate['policy']=='research_only', '许可仅限研究'),
+        (facts.get('safety',{}).get('status')!='pass', '缺少安全检查通过记录'),
+        (not matched, '缺少功能匹配依据'),
+        (facts.get('availability',{}).get('status')=='fail', '器件不可采购，需先核对替代料'),
+        (level!='pass', '供电或工程证据未通过'),
+    )
     return dict(id=candidate['id'],title=candidate['title'],source=candidate['source'],
                 license=candidate['license'],policy=candidate['policy'],status=level,
                 reuse='blocked' if gates else 'pending_review',gates=gates,

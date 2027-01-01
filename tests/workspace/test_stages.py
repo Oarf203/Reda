@@ -20,6 +20,88 @@ class StageTemplateTests(unittest.TestCase):
         self.project = root/'example'
         dashboard('create', 'example')
 
+    def test_legacy_catalog_snapshot_and_one_connection_for_the_library(self):
+        from reda.core import database
+        from reda.model import library
+        path = self.project/'.pipeline/catalog.sqlite3'
+        with database.session(path) as db:
+            db.execute('CREATE TABLE IF NOT EXISTS stages(number INTEGER PRIMARY KEY,card TEXT NOT NULL)')
+            db.execute('INSERT INTO stages VALUES (?,?)',(17,json.dumps(dict(id='P17',name='旧工序',anchor='P3',side='after'))))
+        with patch.object(database,'connect',wraps=database.connect) as connect:
+            rows = library._stage_list(self.project)
+        self.assertEqual(connect.call_count,1)
+        self.assertEqual([r['id'] for r in rows[1:]],list(catalog.ids(self.project)))
+        self.assertEqual(next(r for r in rows if r['id']=='P17')['label'],'P5 旧工序')
+        self.assertEqual(stages.card_snapshot(self.project)['P17']['requires'],['P3'])
+        self.assertEqual(catalog.add(self.project,'新工序')['id'],'P18')
+        self.assertEqual(catalog.update(self.project,'P17',name='已改名')['template'],templates.DEFAULT)
+
+    def test_recent_stage_audit_ignores_invalid_lines_within_window(self):
+        path = self.project/'.pipeline/stage-audit.jsonl'
+        path.write_text('{"action":"old"}\n{\n[]\n{"action":"new"}\n',encoding='utf8')
+        self.assertEqual(catalog.audit(self.project,3),[{'action':'new'}])
+        self.assertEqual(catalog.audit(self.project,4),[{'action':'new'},{'action':'old'}])
+
+    def test_bulk_defaults_are_scoped_atomic_and_leave_existing_choices_untouched(self):
+        from reda.model import library
+        other = self.root/'other'
+        stages.init(other)
+        legacy = dict(skills=['spec'],disabled=['check_review'])
+        prefs = other/'.pipeline/extensions.json'
+        prefs.write_text(json.dumps({'P3':legacy}),encoding='utf8')
+        with patch.object(library,'skills',wraps=library.skills) as scan, \
+                patch.object(library,'store',wraps=library.store) as save:
+            applied = library.apply_defaults(other)
+            self.assertEqual(set(applied),set(stages.IDS)-{'P3'})
+            self.assertEqual(scan.call_count,1)
+            self.assertEqual(save.call_count,1)
+            self.assertEqual(library.apply_defaults(other),{})
+            self.assertEqual(save.call_count,1)
+        self.assertEqual(preferences(other,'P3'),legacy)
+        audit = library.inspect_library(other,'project',dict(action='audit'))['project']
+        self.assertEqual([r['stage'] for r in reversed(audit)],list(applied))
+        before = prefs.read_bytes()
+        with patch.object(library,'_copy_prefs',side_effect=ValueError('incomplete')), \
+                self.assertRaisesRegex(ValueError,'incomplete'):
+            library.manage(other,'P3',dict(action='set',skills=[],disabled=[],targets=['P8']))
+        self.assertEqual(prefs.read_bytes(),before)
+        self.assertEqual(library.inspect_library(other,'project',dict(action='audit'))['project'],audit)
+
+    def test_template_edits_lock_before_loading_and_do_not_save_failed_updates(self):
+        from reda.core.locks import Busy, exclusive
+        spec = dict(name='复核',rule=dict(kind='review',files=['result.md']))
+        templates.save_user('first',spec)
+        path = templates._config()
+        before = path.read_bytes()
+        with exclusive(path.with_suffix('.lock')), patch.object(templates,'user_templates',side_effect=AssertionError):
+            with self.assertRaises(Busy):
+                templates.save_user('second',spec)
+            with self.assertRaises(Busy):
+                templates.delete_user('first')
+        with self.assertRaises(ValueError):
+            templates.delete_user('unknown')
+        self.assertEqual(path.read_bytes(),before)
+        templates.save_user('second',spec)
+        templates.delete_user('first')
+        self.assertEqual(set(templates.user_templates()),{'second'})
+
+    def test_bulk_preferences_read_one_project_directory_and_keep_custom_tags(self):
+        from reda.core import database
+        from reda.model import library
+        templates.save_user('bringup',dict(name='上电检查',tags=['lab'],skills=['review'],
+                                           rule=dict(kind='review',files=['check.md'])))
+        keys = [catalog.add(self.project, name, template='bringup')['id'] for name in ('板一','板二')]
+        with patch.object(database,'connect',wraps=database.connect) as connect:
+            applied = library.apply_defaults(self.project)
+        self.assertEqual([Path(c.args[0]).name for c in connect.call_args_list].count('catalog.sqlite3'),1)
+        self.assertTrue(all(applied[key]['skills']==['review'] for key in keys))
+        self.assertEqual(catalog.tags(keys[0],self.project),['bringup','lab'])
+        with patch.object(database,'connect',wraps=database.connect) as connect:
+            view = library.manage(self.project,keys[0],dict(action='set',skills=['spec'],disabled=[],targets=keys[1:]))
+        self.assertEqual([Path(c.args[0]).name for c in connect.call_args_list].count('catalog.sqlite3'),1)
+        self.assertEqual(view['template'],'bringup')
+        self.assertEqual(preferences(self.project,keys[1])['skills'],['spec'])
+
     def test_builtin_templates_and_default_capabilities(self):
         names = {t['id']: t for t in templates.list_all()}
         for key in catalog.BUILTINS:

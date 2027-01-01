@@ -3,6 +3,8 @@ import base64
 from io import BytesIO
 import json
 import os
+from reda.core.config import config_home
+from reda.core.arguments import reject_if, require
 from reda.integrations import lceda
 from pathlib import Path
 import re
@@ -19,10 +21,9 @@ from reda.ops import driver, workspace
 
 
 def _home(project):
-    config = Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda').resolve()
+    config = config_home().resolve()
     home = config/'canvas'/fingerprint(security.key(project))
-    if home.resolve()!=home or home.is_relative_to(project):
-        raise ValueError('画布状态目录无效')
+    reject_if(home.resolve()!=home or home.is_relative_to(project), '画布状态目录无效')
     home.mkdir(parents=True,exist_ok=True)
     return home
 
@@ -33,13 +34,11 @@ def _binding(project,board_file,snapshot):
     if not snapshot or info['snapshot']!=snapshot:
         raise workspace.SnapshotChanged()
     manifest = info['manifest']
-    if not manifest or Path(manifest).parts[0] not in ('engineering','candidates'):
-        raise ValueError('仅支持已导入工程或候选副本')
+    reject_if(not manifest or Path(manifest).parts[0] not in ('engineering','candidates'), '仅支持已导入工程或候选副本')
     docs = [(board.get('pcb_id'),'pcb',board['parts'])]
     docs.extend((p['page'],'sch',p['parts']) for p in pages)
-    if (not all(d[0] for d in docs) or len({d[0] for d in docs})!=len(docs)
-            or len(docs)>128):
-        raise ValueError('画布文档标识缺失、冲突或数量超过上限')
+    reject_if(not all(d[0] for d in docs) or len({d[0] for d in docs})!=len(docs)
+              or len(docs)>128, '画布文档标识缺失、冲突或数量超过上限')
     index.validate()
     return index,manifest,{key:dict(kind=kind,parts=parts) for key,kind,parts in docs}
 
@@ -66,8 +65,7 @@ def _transparent(raw):
                 if check.count(0)!=len(check):
                     return False
                 total += len(block)
-                if total>stride*height:
-                    raise ValueError('无效的原生截图长度')
+                reject_if(total>stride*height, '无效的原生截图长度')
         offset += size+12
     return decoder.eof and total==stride*height
 
@@ -77,14 +75,12 @@ def _single_page(raw):
         return raw
     with ZipFile(BytesIO(raw)) as archive:
         pages = [p for p in archive.infolist() if p.filename.lower().endswith('.png')]
-        if len(pages)!=1 or pages[0].file_size>9*1024**2:
-            raise ValueError('原理图整页无法唯一匹配或超过大小限制')
+        reject_if(len(pages)!=1 or pages[0].file_size>9*1024**2, '原理图整页无法唯一匹配或超过大小限制')
         return archive.read(pages[0])
 
 
 def _frame(record,docs,document='',primitive='',*,export_page='',preview=False):
-    if document and document not in docs:
-        raise ValueError('当前板没有此文档')
+    reject_if(document and document not in docs, '当前板没有此文档')
     if primitive and (not document or sum(p['object']==primitive for p in docs[document]['parts'])!=1):
         raise ValueError('图元未绑定到目标文档')
     data = dict(document=document,primitive=primitive,documents=[dict(id=k,kind=v['kind']) for k,v in docs.items()],
@@ -99,25 +95,21 @@ def _frame(record,docs,document='',primitive='',*,export_page='',preview=False):
         raise ValueError('编辑器工程已变化')
     record['editorProject'] = result['project']
     if preview:
-        if result.get('preview') is not True:
-            raise ValueError('立创未确认 3D 预览')
+        require(result.get('preview') is True, '立创未确认 3D 预览')
         return dict(preview=True,authorized=False)
     image = result.get('png')
-    if not isinstance(image,str) or len(image)>12*1024**2:
-        raise ValueError('画布图像无效或过大')
+    reject_if(not isinstance(image,str) or len(image)>12*1024**2, '画布图像无效或过大')
     raw = base64.b64decode(image,validate=True)
     if export_page:
         raw = _single_page(raw)
         image = base64.b64encode(raw).decode('ascii')
-    if len(raw)<24 or raw[:8]!=b'\x89PNG\r\n\x1a\n' or not all(
-            0<int.from_bytes(raw[i:i+4],'big')<=8192 for i in (16,20)):
-        raise ValueError('未收到有效的 PNG 画布')
+    reject_if(len(raw)<24 or raw[:8]!=b'\x89PNG\r\n\x1a\n' or not all(
+              0<int.from_bytes(raw[i:i+4],'big')<=8192 for i in (16,20)), '未收到有效的 PNG 画布')
     selected = result.get('selected')
     if not isinstance(selected,list) or len(selected)>512 or not all(isinstance(v,str) for v in selected):
         raise ValueError('选区无效或过大')
     known = {p['object'] for p in docs[current]['parts']}
-    if primitive and primitive not in selected:
-        raise ValueError('立创未确认选中目标图元')
+    reject_if(primitive and primitive not in selected, '立创未确认选中目标图元')
     if (not export_page and docs[current]['kind']=='sch' and
             sum(doc['kind']=='sch' for doc in docs.values())==1 and _transparent(raw)):
         frame = _frame(record,docs,export_page=current)
@@ -132,8 +124,7 @@ def _unchanged(record):
     path = Path(record['path'])
     for name,digest in record['files'].items():
         file = path.parent/name
-        if file.resolve()!=file or not file.is_file() or driver.sha(file)!=digest:
-            raise ValueError('临时画布副本已变化，请断开并重新连接')
+        reject_if(file.resolve()!=file or not file.is_file() or driver.sha(file)!=digest, '临时画布副本已变化，请断开并重新连接')
 
 
 def _release(record):
@@ -170,8 +161,7 @@ def _close_view(record):
 
 def _connect(project, actor, epoch, home, board_file, snapshot, document):
     index,manifest,docs = _binding(project,board_file,snapshot)
-    if document not in docs:
-        raise ValueError('当前板没有此文档')
+    require(document in docs, '当前板没有此文档')
     token = uuid4().hex
     scratch = Path(tempfile.mkdtemp(prefix='reda-view-')).resolve()
     folder = scratch/Path(manifest).stem
@@ -224,8 +214,7 @@ def _connect(project, actor, epoch, home, board_file, snapshot, document):
 def run(project, actor, epoch, action, args):
     home = _home(project)
     if action=='canvas_connect':
-        if set(args)!={'board_file','snapshot','document'}:
-            raise ValueError('连接参数无效')
+        reject_if(set(args)!={'board_file','snapshot','document'}, '连接参数无效')
         with exclusive(home/'sync.lock'):
             return _connect(project,actor,epoch,home,**args)
     if action=='canvas_sessions' and not args:
@@ -243,15 +232,12 @@ def run(project, actor, epoch, action, args):
     fields = {'canvas_sync':{'connection'},'canvas_3d':{'connection'},'canvas_locate':{'connection','document','primitive'},
               'canvas_disconnect':{'connection'}}
     token = args.get('connection','')
-    if fields.get(action)!=set(args) or not re.fullmatch('[0-9a-f]{32}',token):
-        raise ValueError('画布操作无效')
+    reject_if(fields.get(action)!=set(args) or not re.fullmatch('[0-9a-f]{32}',token), '画布操作无效')
     file = home/(token+'.json')
     with exclusive(home/'sync.lock'):
-        if not file.is_file() or file.resolve()!=file:
-            raise ValueError('画布连接已关闭或不属于本项目')
+        reject_if(not file.is_file() or file.resolve()!=file, '画布连接已关闭或不属于本项目')
         record = load_json(file)
-        if actor!=record['actor']:
-            raise security.AccessDenied('画布连接不属于本工序')
+        security.deny_if(actor!=record['actor'], '画布连接不属于本工序')
         if action=='canvas_disconnect':
             retained = _close_view(record)
             file.unlink()
@@ -274,7 +260,7 @@ def close_owned(owner):
     """Called on shell destruction. Distinct app instances never share this identifier."""
     if not re.fullmatch(r'\d+-\d+',owner):
         return
-    root = Path(os.environ.get('REDA_CONFIG_HOME') or Path.home()/'.reda').resolve()/'canvas'
+    root = config_home().resolve()/'canvas'
     for path in root.glob('*/*.json'):
         if (path.resolve()!=path or not re.fullmatch('[0-9a-f]{32}',path.stem)
                 or not re.fullmatch('[0-9a-f]{64}',path.parent.name)):

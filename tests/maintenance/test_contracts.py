@@ -19,6 +19,36 @@ class Contracts(unittest.TestCase):
         (self.project/'.pipeline').mkdir()
         self.enterContext(patch.dict(os.environ, REDA_CONFIG_HOME=tmp.name))
 
+    def test_validation_preserves_inputs_limits_and_diagnostics(self):
+        from reda.core.arguments import bounded, identifier, interval, reject_if, require
+        number = lambda v: bounded(v, 0, 3, message='number')
+        self.assertEqual(identifier('电源',2,message='name'),'电源')
+        for name in ('', None, ' A', 'A ', 'A\n', 'ABC'):
+            with self.assertRaisesRegex(ValueError, '^name$'):
+                identifier(name,2,message='name')
+        self.assertEqual(interval(0,number,message='range'),(0,0))
+        self.assertEqual(interval([0,3],number,message='range'),(0,3))
+        for v in (True, False, None, float('nan'), float('inf'), -1, 4, (1,2)):
+            with self.assertRaisesRegex(ValueError, '^number$'):
+                interval(v,number,message='range')
+        for v in ([], [1], [2,1], [1,2,3]):
+            with self.assertRaisesRegex(ValueError, '^range$'):
+                interval(v,number,message='range')
+        for check, valid, invalid in ((require, [1], []), (reject_if, [], [1])):
+            check(valid,'reason')
+            with self.assertRaisesRegex(ValueError, '^reason$'):
+                check(invalid,'reason')
+
+    def test_tool_params_keep_simulation_errors_distinct(self):
+        from reda.core.arguments import InvalidArguments
+        from reda.model.agent_tools import _params
+        self.assertEqual(_params(dict(params='{"x":2}')),{'x':2})
+        for simulated in (True,False):
+            with self.assertRaisesRegex(InvalidArguments,'无重复键'):
+                _params(dict(params='{"x":1,"x":2}'),simulation=simulated)
+            with self.assertRaisesRegex(InvalidArguments,'为 JSON 对象$' if simulated else '无重复键'):
+                _params(dict(params='[]'),simulation=simulated)
+
     def test_existing_digest_formats(self):
         value = dict(z='灯', a=1)
         self.assertEqual(planning._digest(value), hashlib.sha256('{"a":1,"z":"灯"}'.encode()).hexdigest())

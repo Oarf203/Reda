@@ -238,6 +238,7 @@ class ProjectGrants(unittest.TestCase):
 class GrantForm(unittest.TestCase):
     def test_opt_in_scope_reset_and_submit(self):
         script = Path(__file__).resolve().parents[2]/'ui/workspace/security.js'
+        controls = (script.parents[1]/'controls.js').read_text(encoding='utf8')
         harness = r"""
 const assert=require('node:assert/strict');
 const manager={open:true},window={addEventListener(){}},folders=new Map();
@@ -245,7 +246,7 @@ let selectedProject='trial',selectedStage='P0',body;
 const displayStage=(_,id)=>id;
 function el(tag,textContent,parentElement){
   const node={tag,textContent,parentElement,children:[],style:{},isConnected:true,
-    classList:{toggle(){}},before(){},setAttribute(){},replaceChildren(){this.children=[];}};
+    classList:{toggle(){}},before(){},setAttribute(k,v){if(k==='aria-label')this.ariaLabel=v;},replaceChildren(){this.children=[];}};
   if(parentElement)parentElement.children.push(node);
   return node;
 }
@@ -300,6 +301,6 @@ async function check(){
 }
 check().catch(e=>{console.error(e);process.exitCode=1;});
 """
-        result = subprocess.run(['node','-'],input=harness+script.read_text(encoding='utf8')+checks,
+        result = subprocess.run(['node','-'],input=harness+controls+script.read_text(encoding='utf8')+checks,
                                 encoding='utf8',capture_output=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stderr)

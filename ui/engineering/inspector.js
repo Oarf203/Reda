@@ -28,7 +28,7 @@ const inspector=(()=>{
   function material(body,model,board){
     el('p',`${Object.keys(model.bom).length} 个器件 · ${model.baseline.status}`,body);
     listing(body,Object.entries(model.bom),([ref,item],list)=>{
-      const row=el('div','',list);row.className='bom-line';
+      const row=container(list,'bom-line');
       el('button',ref,row).onclick=()=>drawingTools.locate(ref,board);
       for(const field of ['mpn','value','package'])el('span',item[field]||'未标注',row);
     });
@@ -48,11 +48,10 @@ const inspector=(()=>{
       el('span',`${c.status} · ${c.reason||''}`,row);
     }
     listing(body,nets,([name,pins],list)=>{
-      const row=el('details','',list);
-      el('summary',`${name} · ${pins.length} 引脚 ${model.rails[name]?JSON.stringify(model.rails[name])+' V':''}`,row);
+      const row=detailBox(list,`${name} · ${pins.length} 引脚 ${model.rails[name]?JSON.stringify(model.rails[name])+' V':''}`);
       row.ontoggle=()=>{
         if(!row.open||row.childElementCount>1)return;
-        const tree=el('div','',row);tree.className='net-tree';
+        const tree=container(row,'net-tree');
         for(const pin of pins.slice(0,500))el('button',pin,tree).onclick=()=>drawingTools.locate(pin,board);
         if(pins.length>500)el('small','前 500 个引脚',tree);
       };
@@ -98,7 +97,7 @@ const inspector=(()=>{
     const license=el('select','',section);
     for(const l of ['unknown','owned','MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','CC0-1.0'])license.add(new Option(l,l));
     license.title='模块许可';
-    const details=el('details','',section);el('summary','端口和验证记录',details);
+    const details=detailBox(section,'端口和验证记录');
     const ports=el('textarea','',details),records=el('textarea','',details);
     ports.placeholder='{"VCC":{"direction":"in","type":"DC","voltage":[3,5],"ma":20}}';
     records.placeholder='[{"status":"PASS","evidence":"报告路径","sha256":"文件摘要"}]';
@@ -107,8 +106,7 @@ const inspector=(()=>{
       records:JSON.parse(records.value||'[]').map(r=>({...r,snapshot:ir.snapshot}))});
   }
   function assembly(body,project,stage,board,a){
-    const panel=el('details','',body);panel.className='assembly';
-    el('summary','模块库与自动组合',panel);
+    const panel=detailBox(body,'模块库与自动组合','assembly');
     const invokeTool=(name,params)=>call(name,project,stage,params);
     const list=el('div','',panel),form=el('div','',panel);
     const labels=[];
@@ -128,14 +126,10 @@ const inspector=(()=>{
     const preview=el('button','比较组合方案',panel);
     const output=el('div','',panel);
     panel.oninput=()=>output.replaceChildren();
-    async function refresh(){
-      try{
-        const rows=await invokeTool('module_list',{});
-        list.replaceChildren();
-        el('p',rows.length?rows.map(m=>m.name).join(' · '):'当前项目暂无模块',list);
-      }catch(e){list.textContent=String(e);}
-    }
-    panel.ontoggle=()=>{if(panel.open)refresh();};
+    const refresh=loadPanel(panel,()=>invokeTool('module_list',{}),rows=>{
+      list.replaceChildren();
+      el('p',rows.length?rows.map(m=>m.name).join(' · '):'当前项目暂无模块',list);
+    },{failure:e=>{list.textContent=String(e);}});
     preview.onclick=async()=>{
       output.replaceChildren();
       const target=el('div','',output);
@@ -158,29 +152,22 @@ const inspector=(()=>{
         const best=r.candidate;
         el('p','优选方案 '+best.choice.iteration+' · '+best.verification.pins+' 个引脚 · 采购 '+best.materials.status,target);
         const save=el('button','保存候选网表',target);
-        save.onclick=async()=>{
-          save.disabled=true;
-          try{
-            const receipt=await invokeTool('synthesis_publish',{...args,plan_id:r.plan_id});
-            el('p',receipt.source+' · 工程基线 '+receipt.baseline.status,target);
-          }catch(e){el('p',String(e),target);save.disabled=false;}
-        };
+        save.onclick=buttonAction(save,async()=>{
+          const receipt=await invokeTool('synthesis_publish',{...args,plan_id:r.plan_id});
+          el('p',receipt.source+' · 工程基线 '+receipt.baseline.status,target);
+        },e=>el('p',String(e),target),{once:true});
       }catch(e){target.textContent=String(e);}finally{preview.disabled=false;}
     };
-    const reg=el('details','',panel);
-    el('summary','从当前板提取模块',reg);
-    const pair=el('div','',reg);pair.className='board-pair';
+    const reg=detailBox(panel,'从当前板提取模块');
+    const pair=container(reg,'board-pair');
     const selection=overview(pair,project,a,new Set());
     const name=el('input','',reg);name.placeholder='模块名称';
     const save=el('button','保存到模块库',reg),status=el('p','',reg);
-    save.onclick=async()=>{
-      save.disabled=true;
-      try{
-        const item=await invokeTool('module_register',{board:spec(board),version:a.snapshot,name:name.value,selection:selection()});
-        status.textContent=item.name+' · '+item.id+(item.undeclared.length?' · 未声明 '+item.undeclared.join('、'):'');
-        await refresh();
-      }catch(e){status.textContent=String(e);}finally{save.disabled=false;}
-    };
+    save.onclick=buttonAction(save,async()=>{
+      const item=await invokeTool('module_register',{board:spec(board),version:a.snapshot,name:name.value,selection:selection()});
+      status.textContent=item.name+' · '+item.id+(item.undeclared.length?' · 未声明 '+item.undeclared.join('、'):'');
+      await refresh();
+    },e=>{status.textContent=String(e);});
   }
   function compare(body,project,stage,board,a){
     const choose=el('select','',body),file=el('select','',body),result=el('div','',body);
@@ -219,7 +206,7 @@ const inspector=(()=>{
           }
         }
         el('p',`${diff.length} 项差异 · 橙色为不同器件 · 白色为模块选区`,result);
-        const pair=el('div','',result);pair.className='board-pair';
+        const pair=container(result,'board-pair');
         const left=overview(pair,`目标 · ${project}`,a,changed),right=overview(pair,`参考 · ${name}`,b,changed);
         const connections=el('input','',result);
         connections.placeholder='接口连接，例如 source.VOUT → target.VCC';
@@ -239,18 +226,14 @@ const inspector=(()=>{
             for(const reason of [...c.failures,...c.blocked,...c.unknown])el('p',reason,output);
             for(const step of plan.tasks)el('small',step,output);
             const save=el('button','保存复用计划',output);
-            save.onclick=async()=>{
-              save.disabled=true;
-              try{
-                const r=await call('reuse_save',project,stage,{...inputs,id:plan.id});
-                el('p',r.file,output);
-              }catch(e){el('p',String(e),output);save.disabled=false;}
-            };
+            save.onclick=buttonAction(save,async()=>{
+              const r=await call('reuse_save',project,stage,{...inputs,id:plan.id});
+              el('p',r.file,output);
+            },e=>el('p',String(e),output),{once:true});
           }catch(e){el('p',String(e),output);}
         };
         listing(result,diff,([type,key,l,r],list)=>{
-          const d=el('details','',list);
-          el('summary',`${type} · ${key} · ${l===null?'仅参考':r===null?'仅目标':'内容不同'}`,d);
+          const d=detailBox(list,`${type} · ${key} · ${l===null?'仅参考':r===null?'仅目标':'内容不同'}`);
           d.ontoggle=()=>{if(d.open&&d.childElementCount===1)el('pre',JSON.stringify({目标:l,参考:r},null,2),d);};
         });
       }catch(e){if(seq===version)result.textContent=String(e);}
@@ -270,28 +253,21 @@ const inspector=(()=>{
         const audit=el('button','核对物料与替代料',body),output=el('div','',body);
         const assemble=el('button','交互式装配图',body);assemble.className='bom-ibom';
         body.insertBefore(assemble,output);
-        assemble.onclick=async()=>{
-          assemble.disabled=true;
-          try{
-            const r=await call('pcb_ibom',project,actor,{board:spec(data.board),options:{}});
-            if(!output.isConnected)return;
-            output.replaceChildren();
-            boardInsight.ibom(output,r,{project});
-          }catch(e){output.textContent=String(e);}finally{assemble.disabled=false;}
-        };
-        audit.onclick=async()=>{
-          audit.disabled=true;
-          try{
-            const r=await call('parts_review',project,actor,{board:spec(data.board),version:model.snapshot});
-            output.replaceChildren();
-            el('p',r.status+' · '+r.scope,output);
-            listing(output,Object.entries(r.lines),([ref,item],parent)=>{
-              const d=el('details','',parent);
-              el('summary',ref+' · '+item.mpn+' · '+item.status,d);
-              el('pre',JSON.stringify(item,null,2),d);
-            });
-          }catch(e){output.textContent=String(e);}finally{audit.disabled=false;}
-        };
+        assemble.onclick=buttonAction(assemble,async()=>{
+          const r=await call('pcb_ibom',project,actor,{board:spec(data.board),options:{}});
+          if(!output.isConnected)return;
+          output.replaceChildren();
+          boardInsight.ibom(output,r,{project});
+        },e=>{output.textContent=String(e);});
+        audit.onclick=buttonAction(audit,async()=>{
+          const r=await call('parts_review',project,actor,{board:spec(data.board),version:model.snapshot});
+          output.replaceChildren();
+          el('p',r.status+' · '+r.scope,output);
+          listing(output,Object.entries(r.lines),([ref,item],parent)=>{
+            const d=detailBox(parent,ref+' · '+item.mpn+' · '+item.status);
+            el('pre',JSON.stringify(item,null,2),d);
+          });
+        },e=>{output.textContent=String(e);});
         material(body,model,data.board);
       }
       else topology(body,model,data.board);

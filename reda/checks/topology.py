@@ -1,7 +1,9 @@
 """Read-only logical connectivity. A pin assignment is not proof of routed copper."""
-from collections import defaultdict, deque
+from collections import defaultdict
 import re
 
+from reda.core.graph import path_to, predecessors
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import load_json, mapping
 from reda.checks import electrical
 
@@ -56,8 +58,7 @@ class Circuit:
                     self.edges[y].append((x, ref, b, a))
         profile = {} if profile is None else profile
         rails, values, rules = electrical.profile_for(parts, profile)
-        if rails.keys() - self.nets.keys():
-            raise ValueError('配置中存在本板没有的电源网络')
+        reject_if(rails.keys() - self.nets.keys(), '配置中存在本板没有的电源网络')
         self.profile_source = profile.get('source','')
         self.grounds = {n for n in self.nets if GROUND.fullmatch(n)}
         self.voltages = {n:[0,0] for n in self.grounds}
@@ -197,30 +198,16 @@ class Circuit:
 
     def _route(self, start, end):
         # Shortest resistor path. Shared supplies must never connect unrelated branches.
-        queue, prev = deque([start]), {start: None}
-        while queue:
-            net = queue.popleft()
-            if net == end:
-                path = []
-                while net != start:
-                    parent, ref, a, b = prev[net]
-                    path.append((net,ref,a,b))
-                    net = parent
-                return path[::-1]
-            for other, ref, a, b in self.edges.get(net, []):
-                if other not in prev and (other == end or other not in self.rails):
-                    prev[other] = net, ref, a, b
-                    queue.append(other)
-        return None
+        def outgoing(net):
+            return (edge for edge in self.edges.get(net,()) if edge[0]==end or edge[0] not in self.rails)
+        return path_to(predecessors([start],outgoing,target=end),end)
 
     def _endpoint(self, name):
         ref, _, pin = name.rpartition('.')
         matches = [pins[pin] for r,pins in self.pins.items()
                    if r.casefold()==ref.casefold() and pin in pins]
         matches += [n for n in self.nets if n.casefold()==name.casefold()]
-        if len(matches)!=1 or not matches[0]:
-            return None
-        return matches[0]
+        return None if len(matches)!=1 or not matches[0] else matches[0]
 
     def describe(self, query=''):
         query = query.strip().casefold()
@@ -263,8 +250,7 @@ class Circuit:
 def board_topology(board, query):
     try:
         parts = {part['ref']:part for part in board['parts']}
-        if len(parts) != len(board['parts']) or any(not r.strip() for r in parts):
-            raise ValueError('PCB 位号为空或重复')
+        reject_if(len(parts) != len(board['parts']) or any(not r.strip() for r in parts), 'PCB 位号为空或重复')
         return Circuit(parts, ((p['ref'],p['pin'],p['net']) for p in board['pads']),
                        board.get('topology_profile')).describe(query)
     except ValueError as exc:
@@ -276,8 +262,7 @@ def from_netlist(document, profile=None):
     for record in mapping(mapping(document,'enet').get('components'),'components').values():
         props = mapping(mapping(record,'component').get('props'),'props')
         ref = props.get('Designator')
-        if not isinstance(ref,str) or not ref.strip() or ref.strip() in parts:
-            raise ValueError('网表位号为空或重复')
+        reject_if(not isinstance(ref,str) or not ref.strip() or ref.strip() in parts, '网表位号为空或重复')
         ref = ref.strip()
         pins = mapping(record.get('pinInfoMap'),ref)
         names = {}
@@ -291,8 +276,7 @@ def from_netlist(document, profile=None):
                 raise ValueError(f'{ref} 引脚编号无效或重复')
             names[number.strip()] = _text(info.get('name')).upper()
             pads.append((ref,number,info.get('net')))
-    if not pads:
-        raise ValueError('网表中没有引脚')
+    require(pads, '网表中没有引脚')
     return Circuit(parts,pads,profile)
 
 

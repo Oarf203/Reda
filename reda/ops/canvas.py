@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 
+from reda.core.arguments import reject_if, require
 from reda.checks import schematic
 from reda.core import security
 from reda.ops import driver, evidence, workspace
@@ -46,8 +47,7 @@ def drawing(project, board_file='', snapshot='', document='', *, stage='project'
     documents += [dict(id=p['page'],kind='sch',file=p['file'],title=p['title'] or Path(p['file']).stem)
                   for p in pages if p['page']]
     ids = [d['id'] for d in documents]
-    if len(ids)!=len(set(ids)) or (document and document not in ids):
-        raise ValueError('文档未绑定到当前板或标识重复')
+    reject_if(len(ids)!=len(set(ids)) or (document and document not in ids), '文档未绑定到当前板或标识重复')
     active = documents[ids.index(document)] if document else documents[0]
     parts = []
     if active['kind']=='pcb':
@@ -77,8 +77,7 @@ def drawing(project, board_file='', snapshot='', document='', *, stage='project'
             if part['status']=='matched':
                 part.update(peer=documents[0]['id'],peerObject=link['pcb']['object'])
             parts.append(part)
-    if len(parts)>10000 or len(board['pads'])>100000:
-        raise ValueError('超出交互视图容量，请使用工程索引分页查询')
+    reject_if(len(parts)>10000 or len(board['pads'])>100000, '超出交互视图容量，请使用工程索引分页查询')
     index.validate()
     native = bool(info['manifest'] and Path(info['manifest']).parts[0] in ('engineering','candidates')
                   and all(ids) and driver.cli_path())
@@ -87,13 +86,11 @@ def drawing(project, board_file='', snapshot='', document='', *, stage='project'
 
 
 def handle(project, actor, action, args):
-    if not isinstance(args,dict) or not all(isinstance(s,str) and len(s)<=1024 for s in args.values()):
-        raise ValueError('视图参数无效')
+    require(isinstance(args,dict) and all(isinstance(s,str) and len(s)<=1024 for s in args.values()), '视图参数无效')
     if not (project/'.pipeline/P0.json').is_file() or (project/'.pipeline').resolve()!=project/'.pipeline':
         raise ValueError('请选择已初始化项目')
     active = security.ACTIVE.get()
-    if active and (security.key(active[0])!=security.key(project) or active[1]!=actor):
-        raise security.AccessDenied('视图不可跨项目或工序')
+    security.deny_if(active and (security.key(active[0])!=security.key(project) or active[1]!=actor), '视图不可跨项目或工序')
     with security.session(project,actor) as epoch:
         if action=='canvas_progress' and not args:
             import time
@@ -109,8 +106,7 @@ def handle(project, actor, action, args):
                 result['reason'] = info['reason'][:480]
             return result
         if action=='canvas_view':
-            if set(args)-{'board_file','snapshot','document'}:
-                raise ValueError('未知工程视图参数')
+            reject_if(set(args)-{'board_file','snapshot','document'}, '未知工程视图参数')
             return drawing(project,stage=actor,**args)
         from reda.ops import canvas_bridge
         return canvas_bridge.run(project,actor,epoch,action,args)

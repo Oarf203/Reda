@@ -1,4 +1,5 @@
 """X-18/19: constrained comparison and one advisory next step, never approval."""
+from reda.core.arguments import reject_if
 from .rules import number, text
 
 STATES = ('refuted','conflict','unknown','conditional','advice')
@@ -8,12 +9,10 @@ LEVELS = ('hard','conditional','objective','experience','verification','decision
 
 def pareto(spec, findings):
     """Only compare options with complete, equally scoped objectives (minimise)."""
-    if not isinstance(spec,dict) or spec.keys()!={'objectives','options'}:
-        raise ValueError('方案比较需要 objectives 和 options')
+    reject_if(not isinstance(spec,dict) or spec.keys()!={'objectives','options'}, '方案比较需要 objectives 和 options')
     axes, options = spec['objectives'], spec['options']
-    if (not isinstance(axes,dict) or not 1<=len(axes)<=8
-            or not isinstance(options,list) or not 1<=len(options)<=32):
-        raise ValueError('请声明 1–8 项同口径目标和 1–32 个方案')
+    reject_if(not isinstance(axes,dict) or not 1<=len(axes)<=8
+              or not isinstance(options,list) or not 1<=len(options)<=32, '请声明 1–8 项同口径目标和 1–32 个方案')
     for name, unit in axes.items():
         text(name)
         text(unit,24)
@@ -24,9 +23,8 @@ def pareto(spec, findings):
             raise ValueError('仅可填写方案编号、依据、目标数值和前置判据')
         key, data = text(opt['id']), opt.get('values',{})
         required = opt.get('requires',[])
-        if (key in report or not isinstance(data,dict) or data.keys()-axes.keys()
-                or not isinstance(required,list) or len(required)>64):
-            raise ValueError('方案重复、目标不一致或前置条件无效')
+        reject_if(key in report or not isinstance(data,dict) or data.keys()-axes.keys()
+                  or not isinstance(required,list) or len(required)>64, '方案重复、目标不一致或前置条件无效')
         for value in data.values():
             number(value)
         gates = [by_id.get(text(k),'unknown') for k in required]
@@ -52,18 +50,15 @@ def pareto(spec, findings):
 
 
 def prioritize(rows, graph, max_cost):
-    if type(max_cost) is not int or not 0<=max_cost<=6:
-        raise ValueError('max_cost 应为 0–6 的整数，0 表示只列风险')
+    reject_if(type(max_cost) is not int or not 0<=max_cost<=6, 'max_cost 应为 0–6 的整数，0 表示只列风险')
     changed = set(graph['impacted']) if not graph['full'] else set()
     seen = set()
     for row in rows:
-        if (row['id'] in seen or row['status'] not in STATES or row['level'] not in LEVELS
-                or row['risk'] not in RISKS or not isinstance(row['subjects'],list)):
-            raise ValueError('预审卡编号重复或类别无效')
+        reject_if(row['id'] in seen or row['status'] not in STATES or row['level'] not in LEVELS
+                  or row['risk'] not in RISKS or not isinstance(row['subjects'],list), '预审卡编号重复或类别无效')
         seen.add(row['id'])
         cost = row.setdefault('cost',2)
-        if type(cost) is not int or not 1<=cost<=6:
-            raise ValueError('未知预审成本档位')
+        reject_if(type(cost) is not int or not 1<=cost<=6, '未知预审成本档位')
         row['impacted'] = bool(changed.intersection(row['subjects']))
         row['deferred'] = cost>max_cost
         row['blocking'] = (row['status'] in ('refuted','conflict') or

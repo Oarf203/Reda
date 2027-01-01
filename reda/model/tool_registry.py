@@ -5,8 +5,8 @@ from reda.core.contracts.operations import SKILL_TOOLS
 
 from reda.checks import engineering
 from reda.core import security
-from reda.core.arguments import (REFERENCE_FIELDS, InvalidArguments, reference_schema, validate_fields,
-                                 RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT)
+from reda.core.arguments import (REFERENCE_FIELDS, InvalidArguments, field_schema, invalid_if, reject_if,
+                                 require, reference_schema, validate_fields, RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT)
 from reda.model import decide_args, questions, search_args
 
 
@@ -89,11 +89,9 @@ MAX_BATCH = 4
 def stage_names(stage,kind):
     names = [n for n,t in TOOLS.items() if t.supports(stage) and t.group!='pcb']
     names.extend(n for n,t in TOOLS.items() if t.group=='pcb' and t.supports(stage))
-    if kind=='handoff' and stage!='P1':
-        raise ValueError('仅调研工序支持报告交接')
+    reject_if(kind=='handoff' and stage!='P1', '仅调研工序支持报告交接')
     check = 'check_'+kind
-    if check not in TOOLS or TOOLS[check].group!='check':
-        raise ValueError('工序检查未注册')
+    reject_if(check not in TOOLS or TOOLS[check].group!='check', '工序检查未注册')
     return [check,*names]
 
 
@@ -121,85 +119,69 @@ def available(project,stage,names,scope,readonly):
     return [n for n in eligible if TOOLS[n].action not in denied]
 
 
+_SCHEMAS = {questions.NAME: questions, 'engineering_decide': decide_args, 'engineering_search': search_args}
+_CHOICES = {
+    ('memory_search', 'kind'): ('records', 'changes', 'notes', 'turns'),
+    ('draw_draft', 'level'): ('auto', 'L0', 'L1'),
+    ('pcb_quality', 'constraints'): ('board-constraints.json',),
+    ('engineering_progress', 'mode'): ('research', 'engineering', 'manufacturing'),
+    ('draw_native', 'mode'): ('source', 'canvas'),
+}
+_MAX_TEXT = {'query_detail': 64, 'find_devices': 4096, 'generate_schematic': 32000}
+_AGENT_LIMITS = dict(params=64000, text=64000, steps=64000, tasks=36000, candidate=64000, code=2048, path=240)
+
+
 def parameters(name,inputs=None):
-    if name==questions.NAME:
-        return questions.parameters()
-    if name=='engineering_decide':
-        return decide_args.parameters()
-    if name=='engineering_search':
-        return search_args.parameters()
+    if name in _SCHEMAS:
+        return _SCHEMAS[name].parameters()
     if name in REFERENCE_FIELDS:
         return reference_schema(name)
-    if name not in TOOLS:
-        raise ValueError('未注册的工具')
-    properties,required = {},[]
-    for token in TOOLS[name].fields.split():
-        key = token.rstrip('?')
-        if not token.endswith('?'):
-            required.append(key)
+    require(name in TOOLS, '未注册的工具')
+    spec = TOOLS[name]
+
+    def describe(key, optional):
         if key in ('x','y'):
-            field = dict(type='number')
-        elif key in ('version','offset') or (key=='id' and name=='memory_search'):
-            field = dict(type='integer',minimum=0 if key=='offset' else 1,maximum=2**63-1)
-        else:
-            field = dict(type='string')
-            if key!='query' and not token.endswith('?'):
-                field['minLength'] = 1
-            if key=='kind':
-                field['enum'] = ['records','changes','notes','turns']
-            if key=='file' and inputs and name=='read_input':
-                field['enum'] = list(inputs)
-            if key=='cursor':
-                field.update(minLength=16,maxLength=16)
-            if name=='pcb_quality' and key=='constraints':
-                field['enum']=['board-constraints.json']
-            if name=='pcb_build' and key=='plan_id':
-                field.update(minLength=64,maxLength=64)
-            if name=='query_detail':
-                field['maxLength']=64
-            elif name=='find_devices':
-                field['maxLength']=4096
-            elif name=='draw_draft' and key=='level':
-                field['enum']=['auto','L0','L1']
-            elif TOOLS[name].group=='search' or key=='data' and name in ('record_intent','prepare_design','draw_draft'):
-                field['maxLength']=64000
-            elif key=='mode' and name=='engineering_progress':
-                field['enum']=['research','engineering','manufacturing']
-            elif key=='mode' and name=='draw_native':
-                field['enum']=['source','canvas']
-            elif name=='generate_schematic':
-                field['maxLength']=32000
-            elif name in ('send_message','followup_task'):
-                field['maxLength']={'stage':16,'id':32,'revision':16}.get(key,400)
-                field['minLength']=1
-            elif key=='task':
-                field['maxLength'] = 8000
-            elif TOOLS[name].handler in ('skill','agent'):
-                field['maxLength'] = {'params':64000,'text':64000,'steps':64000,'tasks':36000,'candidate':64000,
-                                      'code':2048,'path':240}.get(key,200)
-                field['minLength'] = 1
-            elif name in SHARED or name=='save_lesson':
-                field['maxLength'] = {'key':80, 'value':RECORD_VALUE_LIMIT}.get(key,RECORD_NOTE_LIMIT)
-                if name=='publish_record' and key=='key':
-                    field.update(description='记录编号，不能填目录或文件路径。工序自动决定输出文件。')
-        properties[key] = field
-    return dict(type='object',properties=properties,required=required,additionalProperties=False)
+            return dict(type='number')
+        if key in ('version','offset') or (key=='id' and name=='memory_search'):
+            return dict(type='integer',minimum=0 if key=='offset' else 1,maximum=2**63-1)
+        field = dict(type='string')
+        if key!='query' and not optional:
+            field['minLength'] = 1
+        if (name,key) in _CHOICES:
+            field['enum'] = list(_CHOICES[name,key])
+        elif name=='read_input' and key=='file' and inputs:
+            field['enum'] = list(inputs)
+        elif key=='cursor' or (name,key)==('pcb_build','plan_id'):
+            size = 16 if key=='cursor' else 64
+            field.update(minLength=size,maxLength=size)
+        elif name in _MAX_TEXT:
+            field['maxLength'] = _MAX_TEXT[name]
+        elif spec.group=='search' or key=='data' and name in ('record_intent','prepare_design','draw_draft'):
+            field['maxLength'] = 64000
+        elif name in ('send_message','followup_task'):
+            field.update(maxLength={'stage':16,'id':32,'revision':16}.get(key,400),minLength=1)
+        elif key=='task':
+            field['maxLength'] = 8000
+        elif spec.handler in ('skill','agent'):
+            field.update(maxLength=_AGENT_LIMITS.get(key,200),minLength=1)
+        elif name in SHARED or name=='save_lesson':
+            field['maxLength'] = {'key':80, 'value':RECORD_VALUE_LIMIT}.get(key,RECORD_NOTE_LIMIT)
+            if name=='publish_record' and key=='key':
+                field['description'] = '记录编号，不能填目录或文件路径。工序自动决定输出文件。'
+        return field
+
+    return field_schema(spec.fields, describe)
 
 
 def validate(name,args,schema=None):
     """Return the validated execution arguments without changing the model's input."""
     if name==questions.NAME:
         return questions.validate(args,omit_invalid_recommendation=True)
-    if name=='engineering_decide':
-        # The decision validator checks the selected mode, then encodes the
-        # executor's private envelope. It is not a model-facing field.
-        return decide_args.normalize(args)
-    if name=='engineering_search':
-        return search_args.normalize(args)
+    if name in _SCHEMAS:
+        return _SCHEMAS[name].normalize(args)
     spec = schema if schema is not None else parameters(name)
     validate_fields(name,args,spec,TOOLS[name].fields)
     if name=='lookup_record' and args.get('offset') and 'version' not in args:
         raise InvalidArguments('续读共享记录时请提供首页的 version 和 next_offset 对应的 offset')
-    if name=='memory_search' and 'id' in args and args['kind']!='turns':
-        raise InvalidArguments('只有 turns 可指定消息 id')
+    invalid_if(name=='memory_search' and 'id' in args and args['kind']!='turns', '只有 turns 可指定消息 id')
     return args

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import json
 import re
 
+from reda.core.arguments import reject_if, require
 from reda.core.digest import fingerprint
 
 
@@ -19,26 +20,21 @@ class Pack:
 def scalar(value):
     if value.startswith('"'):
         result = json.loads(value)
-        if not isinstance(result,str):
-            raise ValueError('需要字符串')
+        require(isinstance(result,str), '需要字符串')
         return result
     if value.startswith("'"):
-        if not value.endswith("'"):
-            raise ValueError('未闭合单引号')
+        require(value.endswith("'"), '未闭合单引号')
         return value[1:-1].replace("''","'")
-    if value.startswith(('!','*','&','{','[')):
-        raise ValueError('不支持 YAML 标签、别名或行内复合类型')
+    reject_if(value.startswith(('!','*','&','{','[')), '不支持 YAML 标签、别名或行内复合类型')
     return re.split(r'\s+#',value,maxsplit=1)[0].strip()
 
 
 def header(raw):
     """Strict YAML subset for manifests. Never instantiate YAML objects."""
     lines = raw.splitlines()
-    if not lines or lines[0].strip()!='---' or '---' not in lines[1:]:
-        raise ValueError('缺少 SKILL.md 元数据')
+    reject_if(not lines or lines[0].strip()!='---' or '---' not in lines[1:], '缺少 SKILL.md 元数据')
     stop = lines.index('---',1)
-    if stop>100:
-        raise ValueError('元数据过长')
+    reject_if(stop>100, '元数据过长')
     fields = {}
     i = 1
     while i<stop:
@@ -65,8 +61,6 @@ def header(raw):
         else:
             fields[key] = scalar(value)
     body = '\n'.join(lines[stop+1:]).strip()
-    if not body or not 1<=len(fields.get('description','').strip())<=2048:
-        raise ValueError('正文或说明无效')
-    if fields.get('disable-model-invocation','false').lower() not in ('false','true'):
-        raise ValueError('手动调用标记无效')
+    require(body and 1<=len(fields.get('description','').strip())<=2048, '正文或说明无效')
+    require(fields.get('disable-model-invocation','false').lower() in ('false','true'), '手动调用标记无效')
     return fields,body

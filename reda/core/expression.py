@@ -1,5 +1,8 @@
 """Bounded numeric expressions shared by drafts and skill resources."""
 import ast
+from dataclasses import dataclass
+from functools import cached_property
+import keyword
 import math
 import operator
 
@@ -10,7 +13,18 @@ FUNCS = {k:getattr(math,k) for k in ('sqrt','sin','cos','log','log10','exp','hyp
 FUNCS.update(abs=abs,min=min,max=max)
 
 
-def calculate(code):
+@dataclass(frozen=True)
+class Formula:
+    """Parse once per sweep. Neither bindings nor results are retained between cases."""
+    text: str
+
+    @cached_property
+    def parsed(self):
+        tree = ast.parse(self.text)
+        return tree.body, sum(1 for _ in ast.walk(tree))
+
+
+def calculate(code, *, variables=None):
     """Interpret numeric AST nodes only. Never compile or eval project code."""
     env = dict(pi=math.pi,e=math.e)
 
@@ -33,15 +47,28 @@ def calculate(code):
         return value
 
     try:
-        if len(code)>2048:
+        program = code if isinstance(code, Formula) else Formula(code)
+        size, assignments = len(program.text), 0
+        for key, value in (variables or {}).items():
+            if not isinstance(key, str) or not key.isascii() or not key.isidentifier() or keyword.iskeyword(key):
+                raise ValueError('无效的数值表达式')
+            if type(value) is not float or not math.isfinite(value):
+                raise ValueError('仅支持数值运算')
+            # Count the same "name=value\n" prefix as a literal assignment.
+            # A signed float also consumes UnaryOp and USub, including -0.0.
+            literal = repr(value)
+            size += len(key) + len(literal) + 2
+            assignments += 6 if literal.startswith('-') else 4
+            env[key] = value
+        if size>2048:
             raise ValueError('计算式过长')
-        tree = ast.parse(code)
-        if not tree.body or sum(1 for _ in ast.walk(tree))>256 or not isinstance(tree.body[-1],ast.Expr):
+        body, nodes = program.parsed
+        if not body or nodes+assignments>256 or not isinstance(body[-1],ast.Expr):
             raise ValueError('需要以数值表达式结束，最多 256 个语法节点')
-        for line in tree.body[:-1]:
+        for line in body[:-1]:
             if not isinstance(line,ast.Assign) or len(line.targets)!=1 or not isinstance(line.targets[0],ast.Name):
                 raise ValueError('仅支持变量赋值')
             env[line.targets[0].id] = number(line.value)
-        return dict(value=number(tree.body[-1].value))
+        return dict(value=number(body[-1].value))
     except (SyntaxError,ArithmeticError,TypeError,RecursionError) as exc:
         raise ValueError('无效的数值表达式') from exc

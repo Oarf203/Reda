@@ -1,6 +1,7 @@
 """Resolve dated local offers against physical pin functions and explicit SI bounds."""
 import math
 import re
+from reda.core.arguments import reject_if, require
 from reda.core.jsonio import mapping
 
 
@@ -14,15 +15,12 @@ def number(v):
 
 def select(spec):
     pins = mapping(spec.get('pins'), 'physical pin names')
-    if any(not matches(k, r'[A-Za-z0-9_+-]{1,16}') or not isinstance(v,str) or not v.strip()
-           for k,v in pins.items()):
-        raise ValueError('引脚功能缺失')
+    reject_if(any(not matches(k, r'[A-Za-z0-9_+-]{1,16}') or not isinstance(v,str) or not v.strip()
+              for k,v in pins.items()), '引脚功能缺失')
     options = spec.get('candidates', [])
-    if not isinstance(options,list) or not 1 <= len(options) <= 50:
-        raise ValueError('需要 1–50 个物料候选')
+    require(isinstance(options,list) and 1 <= len(options) <= 50, '需要 1–50 个物料候选')
     limits = spec.get('limits', {})
-    if not isinstance(limits,dict):
-        raise ValueError('参数范围无效')
+    require(isinstance(limits,dict), '参数范围无效')
     for k, pair in limits.items():
         if not isinstance(pair,list) or len(pair)!=2 or not all(map(number,pair)) or pair[0]>pair[1]:
             raise ValueError('参数范围无效 '+k)
@@ -66,5 +64,4 @@ def verify_device(expected, actual):
     for k in ('code','mpn','package','pins'):
         if expected[k]!=actual.get(k):
             raise ValueError(f"{expected['code']} 器件库 {k} 与预选不符")
-    if not all(actual.get(k) for k in ('device','symbol','footprint','library','box')):
-        raise ValueError('器件库缺少符号、封装或几何')
+    require(all(actual.get(k) for k in ('device','symbol','footprint','library','box')), '器件库缺少符号、封装或几何')

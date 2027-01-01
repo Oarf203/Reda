@@ -10,7 +10,7 @@ from reda.core.digest import fingerprint
 from reda.core.jsonio import store,load_json
 from reda.core.locks import writer
 from reda.hardware_ir import inventory,read
-from reda.hardware_ir.edit import require
+from reda.core.arguments import require
 from reda.ops import driver,workspace,evidence
 
 

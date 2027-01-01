@@ -1,16 +1,15 @@
 """Semantic page packing and bounded orthogonal routing in native editor coordinates."""
 from collections import Counter, defaultdict
 from math import ceil
+from reda.core.arguments import reject_if
 from reda.components import number, verify_device
 from .semantics import kinds, natural, topology
 
 
 def groups(ir, capacity=20):
-    if type(capacity)!=int or not 1<=capacity<=36:
-        raise ValueError('每页器件数须为 1–36')
+    reject_if(type(capacity)!=int or not 1<=capacity<=36, '每页器件数须为 1–36')
     components = ir['components']
-    if sum(len(c['pins']) for c in components.values())>8192:
-        raise ValueError('原理图引脚超过规划预算')
+    reject_if(sum(len(c['pins']) for c in components.values())>8192, '原理图引脚超过规划预算')
     roles, anchors, edges = topology(ir)
     graph = defaultdict(Counter)
     types = kinds(ir)
@@ -45,8 +44,7 @@ def groups(ir, capacity=20):
             current.remove(ref)
             ordered.append(ref)
         pages.append(ordered)
-        if len(pages)>32:
-            raise ValueError('超过 32 页')
+        reject_if(len(pages)>32, '超过 32 页')
     return pages
 
 
@@ -241,8 +239,7 @@ def label_box(pt, text):
 
 
 def route(ir,geometry,boxes,stubs=False,*,prefer_short=False,native_labels=False):
-    if not geometry or set(geometry)!=set(boxes):
-        raise ValueError('放置后位号不全')
+    reject_if(not geometry or set(geometry)!=set(boxes), '放置后位号不全')
     ends, nc, points = defaultdict(list), [], {}
     types = kinds(ir)
     for ref,item in geometry.items():
@@ -265,8 +262,7 @@ def route(ir,geometry,boxes,stubs=False,*,prefer_short=False,native_labels=False
                 nc.append([item['primitiveId'],p['pinId']])
                 continue
             ends[net].append((ref,[x,y],[x+30*side[0],y+30*side[1]]))
-    if len(points)>768:
-        raise ValueError('单页引脚超过布线预算')
+    reject_if(len(points)>768, '单页引脚超过布线预算')
     routes, tracks, texts = [], [], []
     def clear(line,net,owners):
         for a,b in zip(line,line[1:]):

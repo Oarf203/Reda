@@ -1,6 +1,7 @@
 """New citations must be acyclic. Historical cycles require an audited user decision."""
 import json
 import sqlite3
+from unittest.mock import patch
 
 from reda.core import security
 from reda.core.database import session
@@ -37,6 +38,22 @@ class Cycles(fixtures.ProjectCase):
 
     def resolve(self,params):
         return dashboard('resolve_cycle',self.project.name,'project',json.dumps(params))
+
+    def test_parallel_citations_share_search_only_within_one_view(self):
+        from reda.pipeline import shared_graph as graph
+        heads = {str(i):dict(owner='P3') for i in range(30)}
+        heads['REQ'] = dict(owner='P0')
+        refs = [dict(stage='P0',key=str(i)) for i in range(30)]
+        refs.insert(1,dict(stage='P3',key='REQ'))
+        with session(shared_drafts.database_path(self.project)) as db, \
+                patch.object(graph,'predecessors',wraps=graph.predecessors) as paths:
+            view = graph.overview(db,heads,refs,[])
+            self.assertEqual(paths.call_count,2)
+            self.assertEqual([r['key'] for r in view['reference_cycles']],[r['key'] for r in refs])
+            self.assertEqual(view['reference_cycles'][-1]['path'],'P0 —[29]→ P3 —[REQ]→ P0')
+            del refs[1]
+            self.assertNotIn('reference_cycles',graph.overview(db,heads,refs,[]))
+            self.assertEqual(paths.call_count,3)
 
     def test_direct_and_indirect_cycles_report_path_without_writes(self):
         with self.assertRaisesRegex(ValueError,'自己的输出'):

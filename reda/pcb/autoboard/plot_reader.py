@@ -10,7 +10,7 @@ from collections import defaultdict
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 
 # The flash calculation below is only valid for this generator's macro
 # and an axis-aligned pair of adjacent corners.

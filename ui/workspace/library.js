@@ -21,13 +21,15 @@ const toolNames = {
 $('#manager-close').onclick=()=>manager.close();
 function resetSheet(){manager.classList.remove('sheet');manager.removeAttribute('style');}
 manager.addEventListener('close',()=>{if(!manager.open)resetSheet();});
-function modal(title){
-  if(manager.open&&manager.classList.contains('sheet'))manager.close();
-  resetSheet();
+function modal(title,asSheet=false){
+  if(manager.open&&manager.classList.contains('sheet')!==asSheet)manager.close();
+  if(asSheet)manager.classList.add('sheet');
+  else resetSheet();
   $('#manager-title').textContent=title;
   $('#manager-error').textContent='';
   const body=$('#manager-body');body.replaceChildren();
-  if(!manager.open)manager.showModal();
+  if(!manager.open)asSheet?manager.show():manager.showModal();
+  if(asSheet)placeSheet();
   return el('section','',body);
 }
 // While the drawing is docked, analysis opens as a non-modal sheet over the chat column,
@@ -43,15 +45,7 @@ function placeSheet(){
   }
 }
 function sheet(title){
-  if(!(document.body.classList.contains('docked')&&$('#drawing').open))return modal(title);
-  if(manager.open&&!manager.classList.contains('sheet'))manager.close();
-  manager.classList.add('sheet');
-  $('#manager-title').textContent=title;
-  $('#manager-error').textContent='';
-  const body=$('#manager-body');body.replaceChildren();
-  if(!manager.open)manager.show();
-  placeSheet();
-  return el('section','',body);
+  return modal(title,document.body.classList.contains('docked')&&$('#drawing').open);
 }
 window.addEventListener('resize',placeSheet);
 new ResizeObserver(placeSheet).observe(document.querySelector('body > main'));
@@ -64,91 +58,81 @@ function reportError(e){$('#manager-error').textContent=String(e);}
 const KIND_LABELS={builtin:'内置指令',custom:'自定义',extension:'文件扩展',pack:'技能包'};
 const STATUS_LABELS={new:'新技能',update:'可更新',same:'已导入'};
 function stamp(seconds){return seconds?new Date(seconds*1000).toLocaleString():'';}
-function textTime(seconds){return seconds?new Date(seconds*1000).toLocaleString():'';}
 function badges(parent,items){
   for(const [text,tone] of items){
     if(!text)continue;
     const span=el('span',text,parent);span.className='cap-badge'+(tone?' '+tone:'');
   }
 }
-function showPreview(row,entry,read){
-  const button=el('button','查看',row);
-  button.onclick=async()=>{
-    const panel=row.querySelector('.skill-preview');
-    if(panel){panel.remove();button.textContent='查看';return;}
-    button.disabled=true;
-    try{
-      const body=el('div','',row);body.className='skill-preview';
-      button.textContent='收起';
-      if(entry.kind!=='pack'){
-        el('small',KIND_LABELS[entry.kind]+' · '+(entry.source||''),body);
-        el('pre',entry.body||'',body);
-        return;
-      }
-      const data=await read({action:'preview',id:entry.id});
-      el('small',[data.chain.join(' → '),data.source||'',data.meta.version?('v'+data.meta.version):'','SHA-256 '+data.digest].filter(Boolean).join('\n'),body);
-      const risk=data.risk||{};
-      if(risk.warnings&&risk.warnings.length)el('p','提示：'+risk.warnings.join('；'),body);
-      if(risk.suspicious&&risk.suspicious.length){
-        const warn=el('details','',body);el('summary','需要人工确认的指令式文本 ('+risk.suspicious.length+')',warn);
-        for(const item of risk.suspicious)el('small',item.file+':'+item.line+' · '+item.text,warn);
-      }
-      if(data.blocked&&data.blocked.length)el('p','已隔离 '+data.blocked.join('、'),body);
-      const files=el('select','',body);files.setAttribute('aria-label','技能文件');
-      for(const file of data.files)el('option',file,files).value=file;
-      files.value='SKILL.md';
-      const text=el('pre',data.text,body);
-      const test=el('button','运行自测',body);const testOut=el('pre','',body);testOut.hidden=true;
-      files.onchange=async()=>{
-        files.disabled=true;
-        try{text.textContent=(await read({action:'preview',id:entry.id,file:files.value})).text;}
-        catch(e){text.textContent='读取失败';reportError(e);}
-        finally{files.disabled=false;}
-      };
-      test.onclick=async()=>{
-        test.disabled=true;testOut.hidden=false;testOut.textContent='正在运行…';
-        try{
-          const result=await read({action:'test',name:data.meta.name,digest:data.digest});
-          testOut.textContent=result.status+' · '+(result.reason||'')+'\n'+(result.cases||[]).map(c=>
-            `${c.case||''} ${c.status} ${c.file||''} ${c.reason||('期望 '+c.expected+' 实际 '+c.actual)}`).join('\n');
-        }catch(e){testOut.textContent='自测失败';reportError(e);}
-        finally{test.disabled=false;}
-      };
-    }catch(e){reportError(e);}finally{button.disabled=false;}
+function libraryFailure(parent,clear){
+  return e=>{
+    if(!parent.isConnected||!manager.open)return;
+    if(clear)clear.textContent='读取失败';
+    reportError(e);
   };
 }
+function packTest(parent,read,name,digest,preview=false){
+  const test=el('button',preview?'运行自测':'自测',parent);
+  const panel=preview?el('pre','',parent):null;
+  if(panel)panel.hidden=true;
+  test.onclick=buttonAction(test,async()=>{
+    if(panel){panel.hidden=false;panel.textContent='正在运行…';}
+    const result=await read({action:'test',name,digest});
+    const cases=(result.cases||[]).map(c=>preview?
+      `${c.case||''} ${c.status} ${c.file||''} ${c.reason||('期望 '+c.expected+' 实际 '+c.actual)}`:
+      `${c.case} ${c.status} ${c.reason||''}`);
+    const out=panel||el('pre','',parent);
+    out.textContent=result.status+' · '+(result.reason||'')+'\n'+cases.join('\n');
+  },e=>{if(panel)panel.textContent='自测失败';libraryFailure(parent)(e);});
+}
+function showPreview(row,entry,read){
+  const button=actionButton(row,'查看',async()=>{
+    const panel=row.querySelector('.skill-preview');
+    if(panel){panel.remove();button.textContent='查看';return;}
+    const body=container(row,'skill-preview');
+    button.textContent='收起';
+    const preview=file=>read({action:'preview',id:entry.id,file});
+    const data=await preview();
+    if(!body.isConnected||!manager.open)return;
+    el('small',[data.chain.join(' → '),data.source||'',data.meta.version?('v'+data.meta.version):'','SHA-256 '+data.digest].filter(Boolean).join('\n'),body);
+    const risk=data.risk||{};
+    if(risk.warnings?.length)el('p','提示：'+risk.warnings.join('；'),body);
+    if(risk.suspicious?.length){
+      const warn=detailBox(body,'需要人工确认的指令式文本 ('+risk.suspicious.length+')');
+      for(const item of risk.suspicious)el('small',item.file+':'+item.line+' · '+item.text,warn);
+    }
+    if(data.blocked?.length)el('p','已隔离 '+data.blocked.join('、'),body);
+    const files=formField(body,'技能文件',{choices:data.files.map(file=>[file,file]),value:'SKILL.md'});
+    const text=el('pre',data.text,body);
+    files.onchange=buttonAction(files,async()=>{
+      text.textContent=(await preview(files.value)).text;
+    },libraryFailure(body,text));
+    packTest(body,read,data.meta.name,data.digest,true);
+  },{failure:libraryFailure(row)});
+}
 function skillFeedback(box,read,save){
-  const section=el('details','',box);el('summary','技能调用记录与反馈',section);
+  const section=detailBox(box,'技能调用记录与反馈');
   const body=el('div','',section);
-  section.ontoggle=async()=>{
-    if(!section.open)return;
-    body.textContent='正在读取…';
-    try{
-      const data=await read({action:'report'});
-      body.replaceChildren();
-      if(!data.runs.length){el('p','当前代理暂无技能调用记录。',body);return;}
-      el('small','显示最近 100 次调用。读取或计算成功只代表工具运行完成。',body);
-      for(const item of data.runs){
-        const row=el('details','',body);
-        el('summary',item.name+' · '+item.status+' · '+stamp(item.at),row);
-        el('small',item.action+' · '+item.digest.slice(0,12),row);
-        const form=el('form','',row),rating=el('select','',form);
-        rating.setAttribute('aria-label','技能效果');
-        for(const [key,label] of [['','请选择评价'],['useful','有帮助'],['needs_work','需改进'],['incorrect','有错误']])
-          el('option',label,rating).value=key;
-        rating.required=true;rating.value=item.feedback||'';
-        const note=el('textarea','',form);note.required=true;note.maxLength=1000;note.value=item.note||'';
-        note.placeholder='说明适用条件、问题或待补充的反例';
-        const submit=el('button','保存反馈',form);
-        form.onsubmit=async e=>{
-          e.preventDefault();submit.disabled=true;
-          try{await save({action:'feedback',run:item.id,outcome:rating.value,note:note.value});submit.textContent='已保存';}
-          catch(err){reportError(err);}finally{submit.disabled=false;}
-        };
-        form.oninput=()=>{submit.textContent='保存反馈';};
-      }
-    }catch(e){body.textContent='读取失败';reportError(e);}
-  };
+  loadPanel(section,()=>read({action:'report'}),data=>{
+    body.replaceChildren();
+    if(!data.runs.length){el('p','当前代理暂无技能调用记录。',body);return;}
+    el('small','显示最近 100 次调用。读取或计算成功只代表工具运行完成。',body);
+    for(const item of data.runs){
+      const row=detailBox(body,item.name+' · '+item.status+' · '+stamp(item.at));
+      el('small',item.action+' · '+item.digest.slice(0,12),row);
+      const form=el('form','',row);
+      const rating=formField(form,'技能效果',{required:true,value:item.feedback||'',
+        choices:{'':'请选择评价',useful:'有帮助',needs_work:'需改进',incorrect:'有错误'}});
+      const note=formField(form,'说明适用条件、问题或待补充的反例',{
+        tag:'textarea',required:true,maxLength:1000,value:item.note||'',placeholder:'说明适用条件、问题或待补充的反例'});
+      const submit=el('button','保存反馈',form);
+      form.onsubmit=buttonAction(submit,async()=>{
+        await save({action:'feedback',run:item.id,outcome:rating.value,note:note.value});
+        submit.textContent='已保存';
+      },libraryFailure(form));
+      form.oninput=()=>{submit.textContent='保存反馈';};
+    }
+  },{active:()=>manager.open,reset:open=>{if(open)body.textContent='正在读取…';},failure:libraryFailure(section,body)});
 }
 async function openLibrary(project,stage,tab){
   const scope=stage||'project';
@@ -156,40 +140,80 @@ async function openLibrary(project,stage,tab){
   const read=args=>invoke('library',project,scope,JSON.stringify(args));
   const request=args=>invoke('library_save',project,scope,JSON.stringify(args));
   let view, selected, disabled, targets=new Set(), active=tab==='plugins'?'plugins':'skills';
-  const content=el('div','',box);content.className='cap-content';
-  const tabs=el('nav','',box);tabs.className='cap-tabs';tabs.setAttribute('aria-label','能力管理分类');
+  const content=container(box,'cap-content');
+  const tabs=container(box,'cap-tabs','nav');tabs.setAttribute('aria-label','能力管理分类');
   const tabDefs=[['skills','技能'],['plugins','插件'],['presets','预设'],['records','记录']];
   const tabButtons={};
   for(const [id,label] of tabDefs){
     const button=el('button',label,tabs);button.type='button';tabButtons[id]=button;
     button.onclick=()=>{active=id;render();};
   }
-  function sync(){
+  const requests=panelRequests(box,()=>manager.open), pages=panelRequests(content,()=>manager.open);
+  async function reload(){
+    const current=requests.begin();
+    const data=await invoke('library',project,scope);
+    if(!current())return;
+    view=data;
     selected=new Set(view.prefs.skills.filter(id=>Object.hasOwn(view.skills,id)));
     disabled=new Set(view.prefs.disabled);
+    render();
   }
-  async function reload(){
-    view=await invoke('library',project,scope);
-    sync();render();
+  function update(parent,label,params,{confirm=false,after=reload}={}){
+    const button=el('button',label,parent);
+    if(confirm)button.className='danger';
+    button.onclick=buttonAction(button,async()=>{
+      if(confirm&&button.textContent===label){button.textContent='确认'+label;return;}
+      await request(typeof params==='function'?params():params);
+      if(box.isConnected&&manager.open)await after();
+    },libraryFailure(box));
+    return button;
   }
-  async function saveConfig(){
-    return request({action:'set',skills:[...selected].filter(id=>Object.hasOwn(view.skills,id)),
-      disabled:[...disabled],targets:[...targets]});
-  }
-  function render(){for(const [id,button] of Object.entries(tabButtons))button.setAttribute('aria-pressed',String(id===active));
+  function render(){
+    const current=pages.begin();
+    for(const [id,button] of Object.entries(tabButtons))button.setAttribute('aria-pressed',String(id===active));
     content.replaceChildren();
-    if(active==='skills')renderSkills();else if(active==='plugins')renderPlugins();
-    else if(active==='presets')renderPresets().catch(reportError);else renderRecords().catch(reportError);}
-  function searchBox(parent,placeholder,onInput){
-    const input=el('input','',parent);input.type='search';input.placeholder=placeholder;
-    input.setAttribute('aria-label',placeholder);input.oninput=()=>onInput(input.value.trim().toLowerCase());
-    return input;
+    if(active==='skills'||active==='plugins'){
+      if(active==='skills')renderSkills();else renderPlugins();
+      const footer=el('footer','',content);
+      update(footer,'保存到当前代理',()=>({action:'set',skills:[...selected].filter(id=>Object.hasOwn(view.skills,id)),
+        disabled:[...disabled],targets:[...targets]}),{after:()=>manager.close()}).className='primary';
+    }else{
+      const page=active==='presets'?renderPresets:renderRecords;
+      page(current).catch(error=>{if(current())reportError(error);});
+    }
+  }
+  function searchable(placeholder){
+    const filter=container(content,'cap-filter');
+    const search=formField(filter,placeholder,{type:'search',placeholder});
+    const rows=container(content,'cap-list');
+    search.oninput=()=>{
+      const query=search.value.trim().toLowerCase();
+      for(const row of rows.querySelectorAll('.cap-row'))
+        row.style.display=row.dataset.search.includes(query)?'':'none';
+    };
+    return {filter,rows};
+  }
+  function choice(parent,set,id,inverted=false){
+    const label=el('label','',parent),check=el('input','',label);
+    check.type='checkbox';check.checked=set.has(id)!==inverted;
+    check.onchange=()=>{if(check.checked!==inverted)set.add(id);else set.delete(id);};
+    return el('span','',label);
+  }
+  function capability(parent,set,id,name,description,tags,search){
+    const row=container(parent,'cap-row','article');
+    const title=choice(row,set,id,set===disabled);
+    el('strong',name,title);
+    const badgeRow=container(title,'cap-badges','span');
+    badges(badgeRow,tags);
+    el('small',description,title);
+    row.dataset.search=search.join(' ').toLowerCase();
+    return row;
   }
   function renderSkills(){
     const note=el('p','每个代理最多启用 4 项。技能包按版本绑定，更新后需重新勾选。仅手动技能以 /技能名 开始提问。',content);
     note.className='cap-note';
     if(view.stale.length){
-      const stale=el('div','',content);stale.className='cap-stale';
+      const stale=container(content,'cap-stale');
       el('strong','部分技能包或依赖版本已变化，原选择已失效：',stale);
       for(const item of view.stale){
         const row=el('div','',stale);
@@ -201,272 +225,219 @@ async function openLibrary(project,stage,tab){
       }
     }
     skillFeedback(content,read,request);
-    const filterBox=el('div','',content);filterBox.className='cap-filter';
-    const search=searchBox(filterBox,'搜索名称、说明或来源','');
-    const rows=el('div','',content);rows.className='cap-list';
+    const {rows}=searchable('搜索名称、说明或来源');
     for(const entry of view.entries){
-      const row=el('article','',rows);row.className='cap-row';
-      const label=el('label','',row),check=el('input','',label);
-      check.type='checkbox';check.checked=selected.has(entry.id);
-      check.onchange=()=>{if(check.checked)selected.add(entry.id);else selected.delete(entry.id);};
-      const title=el('span','',label);
-      el('strong',entry.title,title);
-      const badgeRow=el('span','',title);badgeRow.className='cap-badges';
-      badges(badgeRow,[[KIND_LABELS[entry.kind]||entry.kind,entry.kind==='pack'?'pack':''],
+      const row=capability(rows,selected,entry.id,entry.title,entry.description||entry.body||'',[
+        [KIND_LABELS[entry.kind]||entry.kind,entry.kind==='pack'?'pack':''],
         [entry.version?'v'+entry.version:'', ''], [entry.manual?'仅手动 /'+entry.slug:'','warn'],
-        [entry.selected?'当前已选':'','']]);
-      el('small',entry.description||entry.body||'',title);
-      const meta=el('span','',row);meta.className='cap-meta';
+        [entry.selected?'当前已选':'','']],
+        [entry.title,entry.description,entry.body,entry.source,entry.license,entry.slug]);
+      const meta=container(row,'cap-meta','span');
       const parts=[entry.kind==='pack'?entry.slug:'',entry.source,entry.license,entry.deps.length?'依赖 '+entry.deps.join(' → '):'',
         entry.stages.length?'工序 '+entry.stages.join(','):'',entry.blocked.length?'隔离 '+entry.blocked.length+' 个附件':''].filter(Boolean);
       if(parts.length)el('small',parts.join(' · '),meta);
       if(entry.risk&&entry.risk.warnings&&entry.risk.warnings.length)el('small','提示：'+entry.risk.warnings.join('；'),meta);
       if(entry.kind==='pack')showPreview(row,entry,read);
-      if(entry.kind==='custom'||entry.kind==='extension'){
-        const del=el('button','删除',row);del.className='danger';
-        del.onclick=async()=>{
-          if(del.textContent==='删除'){del.textContent='确认删除';return;}
-          try{await request({action:'remove',id:entry.id});selected.delete(entry.id);await reload();}
-          catch(e){reportError(e);}
-        };
-      }
-      row.dataset.search=[entry.title,entry.description,entry.body,entry.source,entry.license,entry.slug].join(' ').toLowerCase();
+      if(entry.kind==='custom'||entry.kind==='extension')
+        update(row,'删除',{action:'remove',id:entry.id},{confirm:true});
     }
-    search.oninput=()=>{const q=search.value.trim().toLowerCase();
-      for(const row of rows.children)row.style.display=!q||row.dataset.search.includes(q)?'':'none';};
     renderInstalled(content);
     renderImport(content);
-    const add=el('details','',content);el('summary','＋ 新建技能',add);
-    const form=el('form','',add),name=el('input','',form),body=el('textarea','',form);
-    name.placeholder='技能名称';name.maxLength=60;name.required=true;
-    body.placeholder='技能指令';body.maxLength=1500;body.required=true;
+    const add=detailBox(content,'＋ 新建技能');
+    const form=el('form','',add);
+    const name=formField(form,'技能名称',{placeholder:'技能名称',maxLength:60,required:true});
+    const body=formField(form,'技能指令',{tag:'textarea',placeholder:'技能指令',maxLength:1500,required:true});
     const create=el('button','添加到技能库',form);
-    form.onsubmit=async e=>{
-      e.preventDefault();create.disabled=true;
-      try{await request({action:'add',name:name.value,body:body.value});await reload();}
-      catch(err){reportError(err);}finally{create.disabled=false;}
-    };
-    const footer=el('footer','',content),save=el('button','保存到当前代理',footer);save.className='primary';
-    save.onclick=async()=>{save.disabled=true;
-      try{await request({action:'set',skills:[...selected].filter(id=>Object.hasOwn(view.skills,id)),
-        disabled:[...disabled],targets:[...targets]});manager.close();}
-      catch(e){reportError(e);save.disabled=false;}};
+    form.onsubmit=buttonAction(create,async()=>{
+      await request({action:'add',name:name.value,body:body.value});
+      await reload();
+    },libraryFailure(form));
   }
   function renderInstalled(parent){
     const external=view.installed_packs||[];
     if(!external.length)return;
-    const section=el('details','',parent);section.className='cap-installed';
-    el('summary','已导入技能包 ('+external.length+')',section);
+    const section=detailBox(parent,'已导入技能包 ('+external.length+')','cap-installed');
     for(const pack of external){
-      const row=el('article','',section);row.className='cap-row';
-      const head=el('div','',row);head.className='cap-pack-head';
+      const row=container(section,'cap-row','article');
+      const head=container(row,'cap-pack-head');
       el('strong',pack.title||pack.name,head);
       badges(head,[[pack.active?'已激活 v'+(pack.versions.find(v=>v.digest===pack.active)||{}).version:'未激活',pack.active?'':'warn'],
         ['版本 '+pack.versions.length,'']]);
       if(pack.description)el('small',pack.description,row);
-      const actions=el('div','',row);actions.className='cap-actions';
-      const versionsBox=el('div','',row);versionsBox.className='skill-preview';versionsBox.hidden=true;
+      const actions=container(row,'cap-actions');
+      const versionsBox=container(row,'skill-preview');versionsBox.hidden=true;
       const toggle=el('button','版本与回滚',actions);
+      const versions=panelRequests(versionsBox,()=>manager.open&&!versionsBox.hidden);
       toggle.onclick=async()=>{
+        const current=versions.begin();
         if(!versionsBox.hidden){versionsBox.hidden=true;return;}
         versionsBox.hidden=false;versionsBox.textContent='正在读取…';
         try{
           const data=await read({action:'versions',name:pack.name});
+          if(!current())return;
           versionsBox.replaceChildren();
           el('small','当前：'+(data.active?data.active.slice(0,12):'未激活'),versionsBox);
           for(const version of data.versions){
-            const line=el('div','',versionsBox);line.className='cap-version';
+            const line=container(versionsBox,'cap-version');
             const activeVersion=data.active===version.digest;
             el('span',(version.version||'')+' · '+version.digest.slice(0,12)+' · '+(activeVersion?'当前激活':'未激活'),line);
             if(!activeVersion){
-              const act=el('button','激活',line);
-              act.onclick=async()=>{try{await request({action:'activate',digest:version.digest});await reload();}catch(e){reportError(e);}};
+              update(line,'激活',{action:'activate',digest:version.digest});
               if(data.active){
-                const compare=el('button','与当前对比',line);
-                compare.onclick=async()=>{
-                  try{const diff=await read({action:'diff',name:pack.name,old:data.active,new:version.digest});
-                    const out=el('pre','',line);
-                    const metaKeys=Object.keys(diff.meta);
-                    out.textContent=[metaKeys.length?'元数据变化：'+metaKeys.join('、'):'',
-                      '新增文件：'+(diff.files.added.join('、')||'无'),'删除文件：'+(diff.files.removed.join('、')||'无'),
-                      '修改文件：'+(diff.files.changed.join('、')||'无'),
-                      ...Object.entries(diff.diff).map(([f,t])=>'--- '+f+'\n'+t)].filter(Boolean).join('\n');
-                  }catch(e){reportError(e);}
-                };
+                actionButton(line,'与当前对比',async()=>{
+                  const diff=await read({action:'diff',name:pack.name,old:data.active,new:version.digest});
+                  if(!current())return;
+                  const out=el('pre','',line);
+                  const metaKeys=Object.keys(diff.meta);
+                  out.textContent=[metaKeys.length?'元数据变化：'+metaKeys.join('、'):'',
+                    '新增文件：'+(diff.files.added.join('、')||'无'),'删除文件：'+(diff.files.removed.join('、')||'无'),
+                    '修改文件：'+(diff.files.changed.join('、')||'无'),
+                    ...Object.entries(diff.diff).map(([f,t])=>'--- '+f+'\n'+t)].filter(Boolean).join('\n');
+                },{failure:libraryFailure(line)});
               }
-              const del=el('button','卸载',line);del.className='danger';
-              del.onclick=async()=>{
-                if(del.textContent==='卸载'){del.textContent='确认卸载';return;}
-                try{await request({action:'uninstall',name:pack.name,digest:version.digest});await reload();}catch(e){reportError(e);}
-              };
+              update(line,'卸载',{action:'uninstall',name:pack.name,digest:version.digest},{confirm:true});
             }
-            const test=el('button','自测',line);
-            test.onclick=async()=>{try{const result=await read({action:'test',name:pack.name,digest:version.digest});
-              el('pre',result.status+' · '+(result.reason||'')+'\n'+(result.cases||[]).map(c=>`${c.case} ${c.status} ${c.reason||''}`).join('\n'),line);
-            }catch(e){reportError(e);}};
+            packTest(line,read,pack.name,version.digest);
           }
-        }catch(e){versionsBox.textContent='读取失败';reportError(e);}
+        }catch(e){if(current())libraryFailure(versionsBox,versionsBox)(e);}
       };
-      if(pack.active){
-        const rb=el('button','回滚上一版',actions);
-        rb.onclick=async()=>{try{await request({action:'rollback',name:pack.name});await reload();}catch(e){reportError(e);}};
-      }
+      if(pack.active)update(actions,'回滚上一版',{action:'rollback',name:pack.name});
     }
   }
   function renderImport(parent){
-    const section=el('details','',parent);el('summary','＋ 导入技能包目录',section);
-    const form=el('form','',section),input=el('input','',form);
-    input.placeholder='技能库根目录路径';input.required=true;input.setAttribute('aria-label','技能库根目录路径');
-    const scan=el('button','扫描',form);const result=el('div','',section);
-    form.onsubmit=async e=>{
-      e.preventDefault();scan.disabled=true;result.textContent='正在扫描…';
+    const section=detailBox(parent,'＋ 导入技能包目录');
+    const form=el('form','',section);
+    const input=formField(form,'技能库根目录路径',{placeholder:'技能库根目录路径',required:true});
+    const scan=el('button','扫描',form),result=el('div','',section);
+    const scans=panelRequests(result,()=>manager.open);
+    input.oninput=()=>{scans.invalidate();result.replaceChildren();};
+    form.onsubmit=buttonAction(scan,async()=>{
+      const root=input.value.trim(),current=scans.begin(()=>input.value.trim()===root);
+      result.textContent='正在扫描…';
       try{
-        const report=await read({action:'scan',root:input.value.trim()});
+        const report=await read({action:'scan',root});
+        if(!current())return;
         result.replaceChildren();
-        const checks=[];
+        const picked=new Set(report.items.filter(item=>item.status!=='same'));
         for(const item of report.items){
-          const row=el('article','',result);row.className='cap-row';
-          const label=el('label','',row),check=el('input','',label);check.type='checkbox';
-          check.checked=item.status!=='same';checks.push([item.name,check]);
-          const title=el('span','',label);el('strong',item.title||item.name,title);
-          const badgeRow=el('span','',title);badgeRow.className='cap-badges';
-          badges(badgeRow,[[STATUS_LABELS[item.status]||item.status,item.status==='same'?'':'warn'],
-            [item.version?'v'+item.version:'',''], [item.active?'当前激活':'','']]);
-          el('small',item.name+' · '+item.license,title);
+          capability(result,picked,item,item.title||item.name,item.name+' · '+item.license,[
+            [STATUS_LABELS[item.status]||item.status,item.status==='same'?'':'warn'],
+            [item.version?'v'+item.version:'',''],[item.active?'当前激活':'','']],[]);
         }
-        for(const error of report.errors||[]){
-          const row=el('p','✗ '+error.name+' · '+error.error,result);row.className='danger';
-        }
-        if(report.items.length){
-          const apply=el('button','导入所选',result);apply.className='primary';
-          apply.onclick=async()=>{
-            apply.disabled=true;
-            const names=checks.filter(([,c])=>c.checked).map(([name])=>name);
-            try{
-              const done=await request({action:'import',root:input.value.trim(),names});
-              el('p','已导入 '+done.count+' 个技能包'+(done.errors.length?'，另有 '+done.errors.length+' 个问题':''),result);
-              await reload();
-            }catch(e){reportError(e);apply.disabled=false;}
-          };
-        }
-      }catch(e){result.textContent='扫描失败';reportError(e);}
-      finally{scan.disabled=false;}
-    };
+        for(const e of report.errors||[])el('p','✗ '+e.name+' · '+e.error,result).className='danger';
+        if(report.items.length)actionButton(result,'导入所选',async()=>{
+          if(!current())return;
+          const names=report.items.filter(item=>picked.has(item)).map(item=>item.name);
+          const done=await request({action:'import',root,names});
+          if(!current())return;
+          el('p','已导入 '+done.count+' 个技能包'+(done.errors.length?'，另有 '+done.errors.length+' 个问题':''),result);
+          await reload();
+        },{once:true,failure:libraryFailure(result)}).className='primary';
+      }catch(e){if(current()){result.textContent='扫描失败';reportError(e);}}
+    },libraryFailure(form));
   }
   function renderPlugins(){
     const note=el('p','勾选表示允许当前代理使用。停用只影响当前代理；检查类工具被停用会阻止对应复核。',content);
     note.className='cap-note';
-    const filterBox=el('div','',content);filterBox.className='cap-filter';
-    const search=searchBox(filterBox,'搜索工具名称或说明','');
-    const reset=el('button','恢复默认',filterBox);
-    const groups=[];
-    const rows=el('div','',content);rows.className='cap-list';
-    const order=['read','write','check','flow'];
+    const {filter,rows}=searchable('搜索工具名称或说明');
+    el('button','恢复默认',filter).onclick=()=>{disabled.clear();render();};
     const labels={read:'只读',write:'写入',check:'检查',flow:'流程'};
-    for(const category of order){
+    for(const category of Object.keys(labels)){
       const names=view.tools.filter(id=>((view.tool_info[id]||{}).category||'write')===category);
       if(!names.length)continue;
-      const section=el('section','',rows);section.className='cap-group';
+      const section=container(rows,'cap-group','section');
       const head=el('h3',(labels[category]||category)+' ('+names.length+')',section);head.className='cap-group-title';
       for(const id of names){
         const info=view.tool_info[id]||{name:id,label:toolNames[id]||id,description:'',category:category,
           category_label:labels[category]||category,readonly:false,group_label:''};
-        const row=el('article','',section);row.className='cap-row';
-        const label=el('label','',row),check=el('input','',label);
-        check.type='checkbox';check.checked=!disabled.has(id);
-        check.onchange=()=>{if(check.checked)disabled.delete(id);else disabled.add(id);};
-        const title=el('span','',label);el('strong',info.label,title);
-        const badgeRow=el('span','',title);badgeRow.className='cap-badges';
-        badges(badgeRow,[[info.category_label,info.readonly?'':'warn'],[info.group_label,''],
-          [info.batch?'可批量读取':'','']]);
-        el('small',info.description||id,title);
+        const row=capability(section,disabled,id,info.label,info.description||id,[
+          [info.category_label,info.readonly?'':'warn'],[info.group_label,''],[info.batch?'可批量读取':'','']],
+          [id,info.label,info.description,info.group_label]);
         el('small',id,row);
-        row.dataset.search=[id,info.label,info.description,info.group_label].join(' ').toLowerCase();
       }
     }
-    reset.onclick=()=>{disabled.clear();render();};
-    search.oninput=()=>{const q=search.value.trim().toLowerCase();
-      for(const group of rows.children)for(const row of group.querySelectorAll('.cap-row'))
-        row.style.display=!q||row.dataset.search.includes(q)?'':'none';};
-    const targetsBox=el('details','',content);targetsBox.className='cap-targets';
-    el('summary','同时应用到其他代理',targetsBox);
+    const targetsBox=detailBox(content,'同时应用到其他代理','cap-targets');
     for(const agent of view.agents){
-      if(agent.id===scope)continue;
-      const label=el('label','',targetsBox),check=el('input','',label);
-      check.type='checkbox';check.checked=targets.has(agent.id);
-      check.onchange=()=>{if(check.checked)targets.add(agent.id);else targets.delete(agent.id);};
-      el('span',agent.label,label);
+      if(agent.id!==scope)choice(targetsBox,targets,agent.id).textContent=agent.label;
     }
-    const footer=el('footer','',content),save=el('button','保存到当前代理',footer);save.className='primary';
-    save.onclick=async()=>{save.disabled=true;
-      try{await saveConfig();manager.close();}catch(e){reportError(e);save.disabled=false;}};
   }
-  async function renderPresets(){
+  async function renderPresets(current){
     const note=el('p','预设保存一组代理的技能与插件开关，可应用到当前项目。全局默认用于之后新建的项目。',content);
     note.className='cap-note';
-    const saveBox=el('form','',content);saveBox.className='cap-inline';
-    const nameInput=el('input','',saveBox);nameInput.placeholder='预设名称';nameInput.maxLength=60;nameInput.required=true;
+    const saveBox=container(content,'cap-inline','form');
+    const nameInput=formField(saveBox,'预设名称',{placeholder:'预设名称',maxLength:60,required:true});
     const saveBtn=el('button','保存当前代理为预设',saveBox);
-    saveBox.onsubmit=async e=>{
-      e.preventDefault();saveBtn.disabled=true;
-      try{await request({action:'preset_save',name:nameInput.value,
-        stages:{[scope]:{skills:[...selected],disabled:[...disabled]}}});await renderPresets();}
-      catch(err){reportError(err);}finally{saveBtn.disabled=false;}
-    };
-    const defaults=el('div','',content);defaults.className='cap-inline';
+    const prefs=()=>({skills:[...selected],disabled:[...disabled]});
+    saveBox.onsubmit=buttonAction(saveBtn,async()=>{
+      await request({action:'preset_save',name:nameInput.value,stages:{[scope]:prefs()}});
+      if(current())render();
+    },libraryFailure(saveBox));
+    const defaults=container(content,'cap-inline');
     const dprefs=view.defaults||{skills:[],disabled:[]};
     el('span','当前工序全局默认：'+(dprefs.skills.length?dprefs.skills.length+' 个技能':'未设置')+'，停用 '+(dprefs.disabled||[]).length+' 个插件',defaults);
-    const setDefault=el('button','设为新项目默认',defaults);
-    setDefault.onclick=async()=>{try{await request({action:'defaults_set',skills:[...selected],disabled:[...disabled]});await reload();}catch(e){reportError(e);}};
-    if(scope!=='project'){
-      const resetDefault=el('button','恢复模板默认',defaults);
-      resetDefault.onclick=async()=>{try{await request({action:'defaults_reset'});await reload();}catch(e){reportError(e);}};
-    }
+    update(defaults,'设为新项目默认',()=>({action:'defaults_set',...prefs()}));
+    if(scope!=='project')update(defaults,'恢复模板默认',{action:'defaults_reset'});
     const presets=await read({action:'presets'});
+    if(!current())return;
     const names=Object.keys(presets);
     if(!names.length)el('p','暂无预设。',content);
     for(const name of names){
       const preset=presets[name]||{};
-      const row=el('article','',content);row.className='cap-row';
+      const row=container(content,'cap-row','article');
       const info=el('div','',row);
-      el('strong',name,info);el('small','代理：'+Object.keys(preset.stages||{}).join('、')+(preset.created?' · '+textTime(preset.created):''),info);
-      const apply=el('button','应用到当前项目',row);
-      apply.onclick=async()=>{apply.disabled=true;try{await request({action:'preset_apply',name});await reload();}catch(e){reportError(e);apply.disabled=false;}};
-      const del=el('button','删除',row);del.className='danger';
-      del.onclick=async()=>{if(del.textContent==='删除'){del.textContent='确认删除';return;}
-        try{await request({action:'preset_delete',name});await renderPresets();}catch(e){reportError(e);}};
+      el('strong',name,info);el('small','代理：'+Object.keys(preset.stages||{}).join('、')+(preset.created?' · '+stamp(preset.created):''),info);
+      update(row,'应用到当前项目',{action:'preset_apply',name});
+      update(row,'删除',{action:'preset_delete',name},{confirm:true,after:()=>{if(current())render();}});
     }
   }
-  async function renderRecords(){
-    const report=await read({action:'report'});
-    const summary=await read({action:'summary'});
-    const audit=await read({action:'audit'});
+  async function renderRecords(current){
+    const [summary,audit]=await Promise.all(['summary','audit'].map(action=>read({action})));
+    if(!current())return;
     const totals=summary.totals||{};
     el('p',`当前代理调用 ${totals.calls||0} 次，完成 ${totals.completed||0} 次，人工评价 ${totals.rated||0} 条（有帮助 ${totals.useful||0}，需改进 ${totals.needs_work||0}，有错误 ${totals.incorrect||0}）。`,content);
-    const versions=el('details','',content);el('summary','按技能与版本汇总',versions);
+    const versions=detailBox(content,'按技能与版本汇总');
     if(!(summary.versions||[]).length)el('p','暂无汇总数据。',versions);
     for(const item of summary.versions||[]){
-      const row=el('article','',versions);row.className='cap-row';
+      const row=container(versions,'cap-row','article');
       el('strong',item.name,row);
       el('small',`${item.digest.slice(0,12)} · 调用 ${item.calls} · 完成 ${item.completed} · 有帮助 ${item.useful} / 需改进 ${item.needs_work} / 有错误 ${item.incorrect}`+(item.flagged?' · 待复核':''),row);
     }
-    const log=el('details','',content);el('summary','管理变更记录',log);
+    const log=detailBox(content,'管理变更记录');
     const entries=[...(audit.project||[]).map(item=>({...item,source:'项目'})),
       ...((audit.global_||[]).map(item=>({...item,source:'全局'})))].sort((a,b)=>(b.at||0)-(a.at||0));
     if(!entries.length)el('p','暂无变更记录。',log);
     for(const item of entries.slice(0,80)){
-      const row=el('article','',log);row.className='cap-row';
+      const row=container(log,'cap-row','article');
       el('strong',(item.action||'')+' '+(item.name||item.stage||''),row);
       el('small',`${item.source} · ${stamp(item.at)} · ${typeof item.detail==='string'?item.detail:JSON.stringify(item.detail||{})}`,row);
     }
     skillFeedback(content,read,request);
   }
-  try{
-    view=await invoke('library',project,scope);
-    if(!box.isConnected)return;
-    sync();render();
-  }catch(e){reportError(e);}
+  await reload().catch(libraryFailure(box));
 }
+function stageFields(form,templates,stages,current){
+  const disabled=!!current&&!current.custom;
+  const name=formField(form,'工序名称',{value:current?.name||'',required:true,maxLength:80,disabled});
+  const choices=(templates||[]).filter(t=>!t.builtin).map(t=>[t.id,t.name]);
+  const template=formField(form,'工序模板',{choices,disabled});
+  if(current)template.value=current.template||'review';
+  else{
+    name.placeholder='工序名称';
+    if(choices.some(([key])=>key==='review'))template.value='review';
+    const hint=container(form,'stage-template-hint','small');
+    template.onchange=()=>{
+      const t=templates?.find(item=>item.id===template.value);
+      hint.textContent=t?'默认技能：'+((t.skills||[]).join('、')||'无')+'；默认停用插件：'+((t.disabled||[]).join('、')||'无'):'';
+    };
+    template.onchange();
+  }
+  const anchors=stages.filter(s=>s.id!==current?.id).map(s=>[s.id,s.number+' '+s.name]);
+  if(current)anchors.unshift(['','排在最后']);
+  const anchor=formField(form,'参考工序',{choices:anchors,value:current?current.anchor||'':stages.at(-1).id});
+  const side=formField(form,'插入位置',{choices:{after:'在该工序后面',before:'在该工序前面'},value:current?.side||'after'});
+  return {name,template,anchor,side};
+}
+
 async function editStage(project,stage){
   const folder=folders.get(project),data=folder?.data;
   const s=data?.stages.find(item=>item.id===stage);
@@ -474,51 +445,34 @@ async function editStage(project,stage){
   const templates=folder.templates||await invoke('stage_templates',project);
   const builtin=!s.custom;
   const box=modal(`编辑工序 · ${s.number} ${s.name}`);
-  const form=el('form','',box);form.className='stage-edit';
-  const name=el('input','',form);name.value=s.name;name.required=true;name.maxLength=80;name.disabled=builtin;
-  name.setAttribute('aria-label','工序名称');
-  const template=el('select','',form);template.setAttribute('aria-label','工序模板');template.disabled=builtin;
-  for(const t of templates.filter(item=>!item.builtin))el('option',t.name,template).value=t.id;
-  template.value=s.template||'review';
-  const anchor=el('select','',form);anchor.setAttribute('aria-label','参考工序');
-  el('option','排在最后',anchor).value='';
-  for(const item of data.stages)if(item.id!==stage)el('option',`${item.number} ${item.name}`,anchor).value=item.id;
-  anchor.value=s.anchor||'';
-  const side=el('select','',form);side.setAttribute('aria-label','插入位置');
-  el('option','在该工序后面',side).value='after';el('option','在该工序前面',side).value='before';
-  side.value=s.side||'after';
-  const reset=el('label','',form);reset.className='stage-reset';
-  const resetCheck=el('input','',reset);resetCheck.type='checkbox';
-  el('span','恢复模板默认技能与插件',reset);
+  const form=container(box,'stage-edit','form');
+  const {name,template,anchor,side}=stageFields(form,templates,data.stages,s);
+  const reset=consentField(form,'恢复模板默认技能与插件',{className:'stage-reset'});
   const save=el('button','保存修改',form);save.className='primary';
-  form.onsubmit=async e=>{
-    e.preventDefault();save.disabled=true;
-    const options=builtin?{anchor:anchor.value||null,side:side.value}
-      :{name:name.value,template:template.value,anchor:anchor.value||null,side:side.value,reset_defaults:resetCheck.checked};
-    try{await invoke('edit_stage',project,stage,JSON.stringify(options));await load(project);manager.close();}
-    catch(err){reportError(err);save.disabled=false;}
-  };
+  form.onsubmit=buttonAction(save,async()=>{
+    const options={anchor:anchor.value||null,side:side.value};
+    if(!builtin)Object.assign(options,{name:name.value,template:template.value,reset_defaults:reset.checked});
+    await invoke('edit_stage',project,stage,JSON.stringify(options));
+    await load(project);
+    if(box.isConnected)manager.close();
+  },reportError,{once:true});
   const del=el('button',builtin?'停用内置工序':'删除工序',box);del.className='danger';
   del.onclick=()=>{manager.close();confirmArchive(project,stage,`${s.number} ${s.name}`,builtin);};
 }
 function confirmArchive(project,stage,name,builtin=false){
   const body=modal(builtin?'停用内置工序':'移入回收站');
   el('p',builtin?`确认停用「${name}」？检查记录与输出会保留，可从回收站恢复。`:`确认移除「${name}」？工程文件、对话和记忆将保留。`,body);
-  const btn=el('button',builtin?'停用':'移入回收站',body);btn.className='danger';
-  btn.onclick=async()=>{
-    btn.disabled=true;
-    try{
-      if([...pendingThreads].some(k=>JSON.parse(k)[0]===project))throw Error('请等待对话完成');
-      if ($('#drawing').open && $('#dv-connect').dataset.linked==='true') throw Error('请先在工程视图断开立创查看副本');
-      await invoke('archive_item',project,stage,builtin?JSON.stringify({confirm:true}):'');
-      if(stage){if(selectedStage===stage)select(project);await load(project);}
-      else{folders.get(project).node.remove();folders.delete(project);const next=folders.keys().next().value||'';select(next);if(next)folders.get(project).node.open=true;}
-      manager.close();
-    }catch(e){reportError(e);btn.disabled=false;}
-  };
+  actionButton(body,builtin?'停用':'移入回收站',async()=>{
+    if([...pendingThreads].some(k=>JSON.parse(k)[0]===project))throw Error('请等待对话完成');
+    if ($('#drawing').open && $('#dv-connect').dataset.linked==='true') throw Error('请先在工程视图断开立创查看副本');
+    await invoke('archive_item',project,stage,builtin?JSON.stringify({confirm:true}):'');
+    if(stage){if(selectedStage===stage)select(project);await load(project);}
+    else{folders.get(project).node.remove();folders.delete(project);const next=folders.keys().next().value||'';select(next);if(next)folders.get(project).node.open=true;}
+    if(body.isConnected)manager.close();
+  },{once:true,failure:libraryFailure(body)}).className='danger';
 }
 function recyclePath(parent,path){
-  const line=el('div','',parent);line.className='recycle-path';
+  const line=container(parent,'recycle-path');
   el('code',path,line);
   const copy=el('button','复制路径',line);
   copy.onclick=async()=>{
@@ -551,10 +505,10 @@ $('#trash').onclick=async()=>{
     const projects=eligible.filter(item=>!item.stage).length;
     const count=[projects&&projects+' 个项目',eligible.length>projects&&(eligible.length-projects)+' 道自定义工序'].filter(Boolean).join('、');
     const kept=items.length-eligible.length;
-    const bar=el('div','',box);bar.className='recycle-bar';
+    const bar=container(box,'recycle-bar');
     el('strong',confirming?'确认永久删除？':items.length?'共 '+items.length+' 项':'回收站为空',bar);
     if(confirming){
-      const warning=el('div','',box);warning.className='recycle-warning';
+      const warning=container(box,'recycle-warning');
       el('strong','将永久删除下列 '+count+'，此操作不可恢复。',warning);
       if(projects)el('div','整个项目目录都会被删除，包括其中的工程文件、对话、快照和其他文件。不会移入系统回收站。',warning);
       const controls=el('footer','',warning);
@@ -581,39 +535,43 @@ $('#trash').onclick=async()=>{
       const empty=el('button','清空回收站',bar);empty.id='empty-trash';empty.className='danger';
       empty.disabled=!eligible.length;
       empty.onclick=()=>renderItems(view,'',[],true);
-      if(message)el('p',message,box).setAttribute('role','status');
+      if(message)statusLine(box,message);
       if(errors.length)el('p','未能清空，请核对后重试：\n'+errors.join('\n'),box).className='danger';
       el('small','项目根目录 · 移入回收站不会移动文件，以下均为原路径。',box);
       recyclePath(box,root);
     }
     if(kept)el('p','有 '+kept+' 项受保护，清空时将保留。',box);
-    const list=el('div','',box);list.className='recycle-list';
+    const list=container(box,'recycle-list');
     for(const {project,stage,name,kind,evidence,path,retained} of items){
       if(confirming&&retained)continue;
       const row=el('article','',list);
-      const info=el('div','',row);info.className='recycle-info';
+      const info=container(row,'recycle-info');
       el('strong',stage?[project,name].join(' / '):project,info);
       if(stage)el('small',(kind==='builtin'?'内置工序':'自定义工序')+(evidence?' · 有历史证据':''),info);
       recyclePath(info,path);
       if(retained)el('small','保留 · '+retained,info);
       if(confirming)continue;
-      const actions=el('div','',row);actions.className='recycle-actions';
-      const restore=el('button','恢复',actions);
-      restore.onclick=async()=>{
-        restore.disabled=true;
-        try{await invoke('restore_item',project,stage);const folder=folders.get(project)||addFolder(project);
-          if(folder.node.open){await load(project);select(project,stage);}
-          else {folder.resume=stage;folder.node.open=true;}
-          if(active())manager.close();
-        }catch(e){if(active())reportError(e);restore.disabled=false;}
-      };
+      const actions=container(row,'recycle-actions');
+      const lock=()=>box.querySelectorAll('button');
+      actionButton(actions,'恢复',async()=>{
+        if(!active()||!actions.isConnected)return;
+        await invoke('restore_item',project,stage);
+        const folder=folders.get(project)||addFolder(project);
+        if(folder.node.open){await load(project);select(project,stage);}
+        else {folder.resume=stage;folder.node.open=true;}
+        if(active())manager.close();
+      },{lock,once:true,failure:libraryFailure(actions)});
       if(kind==='custom'&&!retained){
         const purge=el('button','彻底删除',actions);purge.className='danger';
-        purge.onclick=async()=>{
-          if(purge.textContent==='彻底删除'){purge.textContent='确认彻底删除';return;}
-          purge.disabled=true;
-          try{await invoke('purge_stage',project,stage);if(folders.has(project))await load(project);if(active())await refresh();}
-          catch(e){if(active())reportError(e);purge.textContent='彻底删除';purge.disabled=false;}
+        const confirm=buttonAction(purge,async()=>{
+          await invoke('purge_stage',project,stage);
+          if(folders.has(project))await load(project);
+          if(active())await refresh();
+        },e=>{purge.textContent='彻底删除';if(active())reportError(e);},{lock,once:true});
+        purge.onclick=()=>{
+          if(purge.disabled||!active()||!actions.isConnected)return;
+          if(purge.textContent==='彻底删除')purge.textContent='确认彻底删除';
+          else return confirm();
         };
       }
     }

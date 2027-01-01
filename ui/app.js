@@ -35,11 +35,11 @@ function badge(parent,text,status,source=''){
   return node;
 }
 function menu(parent,label,items,title=''){
-  const wrap=el('div','',parent);wrap.className='toolbar-menu';
+  const wrap=container(parent,'toolbar-menu');
   const toggle=el('button',label,wrap);
   if(title){toggle.title=title;toggle.setAttribute('aria-label',title);}
   toggle.setAttribute('aria-haspopup','menu');toggle.setAttribute('aria-expanded','false');
-  const list=el('div','',wrap);list.className='toolbar-menu-list';list.hidden=true;list.setAttribute('role','menu');
+  const list=container(wrap,'toolbar-menu-list');list.hidden=true;list.setAttribute('role','menu');
   const show=open=>{list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
   for(const [text,action,danger] of items){
     const item=el('button',text,list);item.setAttribute('role','menuitem');
@@ -113,6 +113,11 @@ function fileShortcut(parent,item){
     switchPanel('files');browse(item.path).catch(error);
   };
 }
+function stageStatus(button,s){
+  button.querySelector('i').className=s.status;
+  button.title=s.name+' · '+(s.engineering?.document?.handoff_to?documentLabel(s.engineering.document):labels[s.status]);
+  button.setAttribute('aria-label',s.number+' '+button.title);
+}
 async function refreshDeliverables(project,reply){
   if(project!==selectedProject)return;
   if(reply.reason==='approval_required'&&!reply.resumable)error('有操作等待审批，请核对对话中的审批卡片或打开安全中心。');
@@ -136,10 +141,7 @@ async function refreshDeliverables(project,reply){
   const states=new Map(view.stages.map(s=>[s.id,s]));
   for(const button of buttons){
     const s=states.get(button.dataset.stage);
-    if(!s)continue;
-    button.querySelector('i').className=s.status;
-    button.title=s.name+' · '+(s.engineering?.document?.handoff_to?documentLabel(s.engineering.document):labels[s.status]);
-    button.setAttribute('aria-label',`${s.number} ${button.title}`);
+    if(s)stageStatus(button,s);
   }
   $('#progress').textContent=`${view.stages.filter(s=>s.status==='passed').length} / ${view.stages.length} 通过`;
   // A just-prepared design may now be drawable. Do not remount the composer
@@ -223,8 +225,7 @@ async function resolveApproval(row,project,item,payload){
   const busy={};
   activeChatActions.set(owner,busy);
   for(const control of row.querySelectorAll('button,input'))control.disabled=true;
-  const status=el('p',payload.choice==='rejected'?'正在拒绝操作…':'正在核对版本并继续任务…',row);
-  status.setAttribute('role','status');
+  statusLine(row,payload.choice==='rejected'?'正在拒绝操作…':'正在核对版本并继续任务…');
   let message;
   try{
     const result=await invoke('chat_respond',project,item.agent,JSON.stringify({id:item.id,...payload}));
@@ -289,12 +290,8 @@ async function load(project) {
   const [data,templates]=await Promise.all([invoke('view',project),invoke('stage_templates',project)]);
   if(folder.generation!==generation||folder!==folders.get(project))return;
   if(folder.fileRevision>ticket){
-    data.files=folder.data.files;
-    data.board_selection=folder.data.board_selection;
-    data.assistance=folder.data.assistance;
-    data.deliverables=folder.data.deliverables;
-    data.stages=folder.data.stages;
-    data.stage_revision=folder.data.stage_revision;
+    for(const key of ['files','board_selection','assistance','deliverables','stages','stage_revision'])
+      data[key]=folder.data[key];
   }
   const firstLoad=!folder.data;
   folder.data=data;folder.templates=templates;
@@ -303,41 +300,28 @@ async function load(project) {
   lead.className='lead-row'; lead.dataset.stage=''; lead.onclick=()=>select(project);
   lead.setAttribute('aria-current',String(project===selectedProject&&!selectedStage));
   lead.oncontextmenu=e=>{e.preventDefault();confirmArchive(project,'',project);};
-  for(const [i,s] of data.stages.entries()) {
+  for(const s of data.stages) {
     const button=el('button','',folder.children);
     button.dataset.stage=s.id;button.className=s.custom?'custom-row':'builtin-row';
     el('small',s.number,button);el('span',s.name+(s.scope==='logical_draft'?' · 草案':''),button);
     if(s.custom)el('em','自定义',button);
-    const dot=el('i','',button);dot.className=s.status;dot.setAttribute('aria-hidden','true');
-    button.title=s.name+' · '+(s.engineering?.document?.handoff_to?documentLabel(s.engineering.document):labels[s.status]);
-    button.setAttribute('aria-label',`${s.number} ${button.title}`);
+    el('i','',button).setAttribute('aria-hidden','true');
+    stageStatus(button,s);
     button.setAttribute('aria-current',String(project===selectedProject&&s.id===selectedStage));
     button.onclick=()=>select(project,s.id);
     button.oncontextmenu=e=>{e.preventDefault();editStage(project,s.id);};
   }
-  const add=el('details','',folder.children);el('summary','＋ 新建工序',add);
-  const form=el('form','',add), input=el('input','',form);
-  input.placeholder='工序名称';input.required=true;input.maxLength=80;input.setAttribute('aria-label','工序名称');
-  form.className='stage-add';
-  const template=el('select','',form);template.setAttribute('aria-label','工序模板');
-  const choices=(templates||[]).filter(t=>!t.builtin);
-  for(const t of choices)el('option',t.name,template).value=t.id;
-  if(choices.some(t=>t.id==='review'))template.value='review';
-  const hint=el('small','',form);hint.className='stage-template-hint';
-  const describeTemplate=()=>{const t=(templates||[]).find(item=>item.id===template.value);
-    hint.textContent=t?`默认技能：${(t.skills||[]).join('、')||'无'}；默认停用插件：${(t.disabled||[]).join('、')||'无'}`:'';};
-  describeTemplate();template.onchange=describeTemplate;
-  const anchor=el('select','',form);anchor.setAttribute('aria-label','参考工序');
-  for(const s of data.stages)el('option',`${s.number} ${s.name}`,anchor).value=s.id;
-  anchor.value=(selectedProject===project && selectedStage) || data.stages.at(-1).id;
-  const side=el('select','',form);side.setAttribute('aria-label','插入位置');
-  el('option','在该工序后面',side).value='after';el('option','在该工序前面',side).value='before';
+  const add=detailBox(folder.children,'＋ 新建工序');
+  const form=container(add,'stage-add','form');
+  const {name,template,anchor,side}=stageFields(form,templates,data.stages);
+  if(selectedProject===project&&selectedStage)anchor.value=selectedStage;
   const submit=el('button','添加',form);
-  form.onsubmit=async e=>{
-    e.preventDefault();submit.disabled=true;
-    try {const card=await invoke('add_stage',project,JSON.stringify({anchor:anchor.value,side:side.value,template:template.value}),input.value);await load(project);select(project,card.id);}
-    catch(e){error(e);submit.disabled=false;}
-  };
+  form.onsubmit=buttonAction(submit,async()=>{
+    const options={anchor:anchor.value,side:side.value,template:template.value};
+    const card=await invoke('add_stage',project,JSON.stringify(options),name.value);
+    await load(project);
+    if(folder===folders.get(project))select(project,card.id);
+  },error,{once:true});
   if(project===selectedProject){
     if(firstLoad)revealProject(folder);
     if(listedDirectory?.project===project){
@@ -397,22 +381,18 @@ function showDecisions(data){
   const rows=el('section','',body), more=el('button','加载更早记录',body);
   const note=el('p','',body);
   let cursor='';
-  more.onclick=async()=>{
-    more.disabled=true;
+  more.onclick=buttonAction(more,async()=>{
     note.textContent='正在读取…';
-    try{
-      const page=await invoke('decision_page',project,'',cursor);
-      if(!body.isConnected||project!==selectedProject)return;
-      for(const d of page.rows){
-        const row=el('article','',rows);
-        el('span',`${displayStage(data,d.stage)} · ${d.kind} · ${d.owner}\n${d.reason}`,row);
-      }
-      cursor=page.next;
-      more.hidden=!cursor;
-      note.textContent=rows.childElementCount?'':'暂无记录';
-    }catch(e){note.textContent=String(e);}
-    finally{more.disabled=false;}
-  };
+    const page=await invoke('decision_page',project,'',cursor);
+    if(!body.isConnected||project!==selectedProject)return;
+    for(const d of page.rows){
+      const row=el('article','',rows);
+      el('span',`${displayStage(data,d.stage)} · ${d.kind} · ${d.owner}\n${d.reason}`,row);
+    }
+    cursor=page.next;
+    more.hidden=!cursor;
+    note.textContent=rows.childElementCount?'':'暂无记录';
+  },e=>{note.textContent=String(e);});
   more.click();
 }
 async function schematicPreview(project,stage){
@@ -448,25 +428,20 @@ async function schematicPreview(project,stage){
       img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(draft.svg);
     }
     el('small','草图不替代独立意图或网表。原生检查也不等于完成 PCB、签核或投板。',body);
-    const save=el('button','从当前输入生成预审草图',body);
-    save.onclick=async()=>{
-      save.disabled=true;
-      try{
-        const result=await invoke('draw_draft',project,stage,'{}');
-        if(!body.isConnected||selectedProject!==project)return;
-        if(!result.file)throw Error((result.missing||[]).join('；'));
-        await refreshDeliverables(project,result);
-        if(!body.isConnected||selectedProject!==project)return;
-        await schematicPreview(project,stage);
-      }catch(e){reportError(e);save.disabled=false;}
-    };
+    actionButton(body,'从当前输入生成预审草图',async()=>{
+      const result=await invoke('draw_draft',project,stage,'{}');
+      if(!body.isConnected||selectedProject!==project)return;
+      if(!result.file)throw Error((result.missing||[]).join('；'));
+      await refreshDeliverables(project,result);
+      if(!body.isConnected||selectedProject!==project)return;
+      await schematicPreview(project,stage);
+    },{failure:e=>{if(body.isConnected&&manager.open)reportError(e);},once:true});
   }catch(e){if(body.isConnected)reportError(e);}
 }
 async function reviewDocument(project,stage){
   const box=modal((stage==='P0'?'核对调研和需求':'人工评审')+' · '+project);
   const current=()=>box.isConnected&&manager.open&&selectedProject===project;
-  const message=el('p','正在核对工序、版本与依赖…',box);
-  message.setAttribute('role','status');
+  const message=statusLine(box,'正在核对工序、版本与依赖…');
   try{
     const view=await invoke('review_preview',project,stage);
     if(!current())return;
@@ -474,31 +449,24 @@ async function reviewDocument(project,stage){
     if(stage==='P0'&&!joint)throw Error('缺少调研报告，请刷新项目后重新核对。');
     message.textContent=joint?'对照调研结论与需求规格。一次签认对当前两份文档有效，任一文档修改后需重新核对。':
       view.number+' · '+view.file+' · 本次只签认下面的文档，不批准制板。';
-    const pair=el('div','',box);pair.className=joint?'review-pair':'review-single';
+    const pair=container(box,joint?'review-pair':'review-single');
     function showDocument(title,file,digest,text){
       const pane=el('section','',pair);
       if(joint)el('h3',title,pane);
       const content=el('pre',text,pane);content.tabIndex=0;content.setAttribute('aria-label',title);
-      const version=el('details','',pane);
-      el('summary',file+' · 查看版本',version);
+      const version=detailBox(pane,file+' · 查看版本');
       el('small','SHA-256 · '+digest,version);
     }
     if(joint)showDocument(view.research.number+' 调研和可行性分析',view.research.file,view.research.sha256,view.research.content);
     showDocument(view.number+(joint?' 需求规格':' '+view.file),view.file,view.artifact_sha256,view.content);
     if(view.previous)el('p','已有签认将单独留档，本次只对当前版本有效。',box);
-    const reviewer=el('input','',box);
-    reviewer.placeholder='评审人姓名';reviewer.maxLength=80;reviewer.autocomplete='off';
-    reviewer.setAttribute('aria-label','评审人姓名');
-    const row=el('label','',el('p','',box));row.className='review-consent';
-    const consent=el('input','',row);
-    consent.type='checkbox';consent.autocomplete='off';consent.checked=false;
-    el('span',joint?'我已核对两份全文和依据，同意签认当前调研报告与需求规格。此操作不批准制板。':
-      '我已独立核对全文及依据，同意签认此版本并运行工序检查',row);
+    const reviewer=formField(box,'评审人姓名',{placeholder:'评审人姓名',maxLength:80,autocomplete:'off'});
+    const consent=consentField(el('p','',box),joint?
+      '我已核对两份全文和依据，同意签认当前调研报告与需求规格。此操作不批准制板。':
+      '我已独立核对全文及依据，同意签认此版本并运行工序检查',{className:'review-consent'});
     const submit=el('button',joint?'一次签认两份文档':'签认并检查',box);submit.className='primary review-submit';
-    submit.disabled=true;
-    const result=el('p','',box);result.setAttribute('role','status');
-    reviewer.oninput=()=>{consent.checked=false;submit.disabled=true;};
-    consent.onchange=()=>{submit.disabled=!consent.checked||!reviewer.value.trim();};
+    const result=statusLine(box);
+    requireConsent(reviewer,consent,submit);
     submit.onclick=async()=>{
       if(!current()||submit.disabled||!consent.checked||!reviewer.value.trim())return;
       submit.disabled=reviewer.disabled=consent.disabled=true;
@@ -538,7 +506,7 @@ function nextStage(head,project,stages){
   if(!target){
     const missing=stages.find(item=>item.engineering?.blocked_by&&!stages.some(s=>s.id===item.engineering.blocked_by));
     if(missing){
-      const section=el('div','',head);section.className='stage-next';
+      const section=container(head,'stage-next');
       el('b','下一步',section);
       el('span',missing.engineering.reasons[0],section);
       el('button','打开回收站',section).onclick=()=>$('#trash').click();
@@ -547,7 +515,7 @@ function nextStage(head,project,stages){
   }
   const {next_action:action,document:doc}=target.engineering;
   const review=action.action==='human_review';
-  const section=el('div','',head);section.className='stage-next';
+  const section=container(head,'stage-next');
   el('b','下一步',section);
   const content=el('span','',section);
   el('span',target.number+' '+target.name,content);
@@ -628,8 +596,8 @@ function bindCheck(run,project,stage,s){
 }
 
 function stageHead(center,project,stage,data,s){
-  const head=el('section','',center);head.className='stage-head';
-  const row=el('div','',head);row.className='stage-row';
+  const head=container(center,'stage-head','section');
+  const row=container(head,'stage-row');
   const title=el('h1',s?displayStage(data,stage):project,row);
   title.id='title';title.title=s?project+' / '+title.textContent:project;
   if(!s){
@@ -638,7 +606,7 @@ function stageHead(center,project,stage,data,s){
     const meter=el('meter','',row);meter.max=data.stages.length;meter.value=passed;
     meter.setAttribute('aria-label','工序进度');
     el('span',`${passed} / ${data.stages.length} 道工序通过`,row).className='stage-progress';
-    const tools=el('div','',row);tools.className='stage-nav';
+    const tools=container(row,'stage-nav');
     const assistance=el('button','协作与授权',tools);
     assistance.id='assistance-open';
     describeAssistance(assistance,data.assistance||'standard');
@@ -656,7 +624,7 @@ function stageHead(center,project,stage,data,s){
   const previous=data.stages.slice(0,index).reverse().find(item=>item.status!=='skipped');
   const next=data.stages.slice(index+1).find(item=>item.status!=='skipped');
   const handoff=doc?.status==='handed_off'&&data.stages.find(item=>item.id===doc.handoff_to&&item.engineering?.next_action);
-  const nav=el('div','',row);nav.className='stage-nav';
+  const nav=container(row,'stage-nav');
   for(const [label,target,back] of [['上一工序',previous,true],['下一工序',next,false]]){
     if(!target||(!back&&target===handoff))continue;
     const button=el('button',back?'‹ '+target.number:target.number,nav);
@@ -694,8 +662,8 @@ function stageHead(center,project,stage,data,s){
   }
   menu(row,'⋯',[['编辑工序',()=>editStage(project,stage)],
     [s.custom?'删除工序':'停用内置工序',()=>confirmArchive(project,stage,displayStage(data,stage),!s.custom),true]],'更多工序操作');
-  const info=el('div','',head);info.className='stage-info';
-  const meta=el('div','',info);meta.className='stage-meta';
+  const info=container(head,'stage-info');
+  const meta=container(info,'stage-meta');
   const check=s.engineering;
   if(check){
     const proof={PASS:'同版通过',FAIL:'检查失败',BLOCKED:'受阻',UNVERIFIED:'未核验'}[check.verification];
@@ -703,8 +671,7 @@ function stageHead(center,project,stage,data,s){
     if(!intake)el('span',[proof,approval].filter(Boolean).join(' · '),meta);
     const preparing=intake&&s.status==='pending'&&check.next_action&&!doc.hint;
     if(check.reasons.length&&!preparing&&s.id!=='P4'&&s.status!=='skipped'){
-      const detail=el('details','',info);detail.className='stage-reason';
-      el('summary',check.reasons[0],detail);
+      const detail=detailBox(info,check.reasons[0],'stage-reason');
       for(const reason of check.reasons.slice(1))el('p',reason,detail);
       if(check.blocked_by){
         if(data.stages.some(item=>item.id===check.blocked_by))
@@ -734,8 +701,7 @@ function stageHead(center,project,stage,data,s){
     const gaps=s.drawing.missing;
     draw.title=s.can_draw?'用可见嘉立创画布绘制新副本，保留现有工程':gaps.join('\n');
     if(!s.can_draw){
-      const details=el('details','',info);details.className='stage-reason';
-      el('summary',`原生绘图受阻 · ${gaps.length} 项待处理`,details);
+      const details=detailBox(info,`原生绘图受阻 · ${gaps.length} 项待处理`,'stage-reason');
       gaps.forEach((gap,i)=>{
         const action=s.drawing.actions[i];
         const button=el('button',action?.number||'项目',details);
@@ -782,8 +748,7 @@ function stageHead(center,project,stage,data,s){
   else if(intake)el('span','请先核对上游工序。',meta);
   else if(doc)el('span','正文 '+doc.file+' · 签认记录由系统生成',meta);
   else if(s.rule.files.length){
-    const inputs=el('details','',meta);
-    el('summary','检查输入 · '+s.rule.files.length,inputs);
+    const inputs=detailBox(meta,'检查输入 · '+s.rule.files.length);
     for(const path of s.rule.files)el('code',path,inputs);
   }else el('span','检查输入 无',meta);
   if(s.evidence||Object.keys(s.artifacts||{}).length){
@@ -792,100 +757,83 @@ function stageHead(center,project,stage,data,s){
   }
 }
 function engineeringProgress(parent, project, stage) {
-  const panel=el('details','',parent);
-  panel.className='engineering-progress';
-  el('summary','工程状态与证据复核',panel);
-  const controls=el('div','',panel);
-  controls.className='record-tools';
-  const mode=el('select','',controls);
-  mode.setAttribute('aria-label','复核范围');
-  for(const [value,label] of [['engineering','工程'],['research','预研'],['manufacturing','制造']]){
-    el('option',label,mode).value=value;
-  }
+  const panel=detailBox(parent,'工程状态与证据复核','engineering-progress');
+  const controls=container(panel,'record-tools');
+  const mode=formField(controls,'复核范围',{choices:{engineering:'工程',research:'预研',manufacturing:'制造'}});
   const refresh=el('button','重新核对',controls);
   const body=el('div','',panel);
   const text={...labels,completed:'已执行',paused:'暂停',not_required:'无需签认',approved:'已签认',
     current:'证据有效',missing:'文件缺失',stale:'需复验',not_checked:'未核实',
     BLOCKED:'阻断',UNVERIFIED:'未验证',PASS:'通过',FAIL:'未通过',PENDING_REVIEW:'待人工审查'};
-  let request=0;
-  async function update(){
-    const ticket=++request;
-    if(!panel.open)return;
-    body.textContent='正在核对工程文件…';
-    try{
-      const view=await invoke('engineering_progress',project,'',mode.value);
-      if(ticket!==request||!panel.isConnected)return;
-      body.replaceChildren();
-      el('small','刷新只核对证据，不改变审批或放行状态 · '+view.revision.slice(0,10),body);
-      const d=view.current_draft;
-      if(d?.sha256){
-        const count=d.level==='L1'?d.pins+' 个引脚 / '+d.nets+' 个网络':d.blocks+' 个功能块';
-        el('p','当前草图 '+d.level+' · '+count+' · '+d.sha256.slice(0,12)+' · 未验证',body);
-      }else if(d?.reason)el('p',d.reason,body);
-      const summary=el('p','',body);
-      for(const [label,value] of [['试制审查',view.trial_review],['首件记录',view.sample],['生产审查',view.production]]){
-        badge(summary,text[value],value,label);
+  const update=loadPanel(panel,()=>invoke('engineering_progress',project,'',mode.value),view=>{
+    body.replaceChildren();
+    el('small','刷新只核对证据，不改变审批或放行状态 · '+view.revision.slice(0,10),body);
+    const d=view.current_draft;
+    if(d?.sha256){
+      const count=d.level==='L1'?d.pins+' 个引脚 / '+d.nets+' 个网络':d.blocks+' 个功能块';
+      el('p','当前草图 '+d.level+' · '+count+' · '+d.sha256.slice(0,12)+' · 未验证',body);
+    }else if(d?.reason)el('p',d.reason,body);
+    const summary=el('p','',body);
+    for(const [label,value] of [['试制审查',view.trial_review],['首件记录',view.sample],['生产审查',view.production]]){
+      badge(summary,text[value],value,label);
+    }
+    for(const warning of view.review_warnings)el('p',warning,body);
+    if(view.next_check)el('p','下一项检查 · '+view.next_check,body);
+    if(view.next_action?.action==='recheck'&&view.next_action.hint)el('p',view.next_action.hint,body);
+    if(view.next_action?.action==='human_review'){
+      const owner=view.stages.find(s=>s.number===view.next_action.stage);
+      if(owner)el('button',owner.number+(view.next_action.joint_file?' 核对调研和需求':' 人工评审 · '+view.next_action.file),body)
+        .onclick=()=>reviewDocument(project,owner.key);
+    }
+    const byKey=new Map(view.stages.map(item=>[item.key,item]));
+    for(const item of view.stages){
+      if(stage && item.key!==stage)continue;
+      const row=el('details','',body);
+      row.open=!!stage || item.number===view.next_check;
+      const title=el('summary',item.number+' '+item.name+' ',row);
+      badge(title,text[item.verification],item.verification,'工序复核');
+      const approval=documentLabel(item.document)||(item.approval==='pending'?'待签认':text[item.approval]);
+      const doc=item.document;
+      const evidence=doc?.status==='unsigned'&&item.evidence==='missing'?
+        (doc.ready?'签认后核验':'暂未核验'):doc?.status==='blocked'?'等待上游':text[item.evidence];
+      el('p',[text[item.execution],approval,evidence].join(' · '),row);
+      if(item.revision)el('small',item.scope+' · '+item.revision.slice(0,10),row);
+      const upstream=byKey.get(item.blocked_by);
+      if(upstream)el('p','前置未通过 · '+upstream.number+' '+upstream.name,row);
+      if(doc?.hint)el('p',doc.hint,row);
+      if(item.explore)el('p','可在副本上预研，仍需单独授权',row);
+      const inputs=values=>values.filter(path=>path!==item.document?.signoff);
+      const requires=inputs(item.requires).filter(key=>!upstream||key!==upstream.key).map(key=>{
+        const parent=byKey.get(key);
+        return parent?parent.number+' '+parent.name:key;
+      });
+      if(item.document?.status==='unsigned'&&item.document.ready)
+        el('p','请由评审人核对全文，签认记录将自动生成。',row);
+      for(const [label,values] of [['缺失',inputs(item.missing)],['变化',item.changed],['依赖',requires]]){
+        if(values.length)el('p',label+' · '+values.join('、'),row);
       }
-      for(const warning of view.review_warnings)el('p',warning,body);
-      if(view.next_check)el('p','下一项检查 · '+view.next_check,body);
-      if(view.next_action?.action==='recheck'&&view.next_action.hint)el('p',view.next_action.hint,body);
-      if(view.next_action?.action==='human_review'){
-        const owner=view.stages.find(s=>s.number===view.next_action.stage);
-        if(owner)el('button',owner.number+(view.next_action.joint_file?' 核对调研和需求':' 人工评审 · '+view.next_action.file),body)
-          .onclick=()=>reviewDocument(project,owner.key);
-      }
-      for(const item of view.stages){
-        if(stage && item.key!==stage)continue;
-        const row=el('details','',body);
-        row.open=!!stage || item.number===view.next_check;
-        const title=el('summary',item.number+' '+item.name+' ',row);
-        badge(title,text[item.verification],item.verification,'工序复核');
-        const approval=documentLabel(item.document)||(item.approval==='pending'?'待签认':text[item.approval]);
-        const doc=item.document;
-        const evidence=doc?.status==='unsigned'&&item.evidence==='missing'?
-          (doc.ready?'签认后核验':'暂未核验'):doc?.status==='blocked'?'等待上游':text[item.evidence];
-        el('p',[text[item.execution],approval,evidence].join(' · '),row);
-        if(item.revision)el('small',item.scope+' · '+item.revision.slice(0,10),row);
-        const upstream=view.stages.find(s=>s.key===item.blocked_by);
-        if(upstream)el('p','前置未通过 · '+upstream.number+' '+upstream.name,row);
-        if(doc?.hint)el('p',doc.hint,row);
-        if(item.explore)el('p','可在副本上预研，仍需单独授权',row);
-        const inputs=values=>values.filter(path=>path!==item.document?.signoff);
-        const requires=inputs(item.requires).filter(key=>!upstream||key!==upstream.key).map(key=>{
-          const parent=view.stages.find(s=>s.key===key);
-          return parent?parent.number+' '+parent.name:key;
-        });
-        if(item.document?.status==='unsigned'&&item.document.ready)
-          el('p','请由评审人核对全文，签认记录将自动生成。',row);
-        for(const [label,values] of [['缺失',inputs(item.missing)],['变化',item.changed],['依赖',requires]]){
-          if(values.length)el('p',label+' · '+values.join('、'),row);
-        }
-      }
-    }catch(e){if(ticket===request&&panel.isConnected)body.textContent=String(e);}
-  }
-  panel.ontoggle=update;
+    }
+  },{reset:open=>{if(open)body.textContent='正在核对工程文件…';},failure:e=>{body.textContent=String(e);}});
   mode.onchange=update;
   refresh.onclick=update;
 }
 
 function searchHistory(project,stage){
   const box=modal('搜索当前代理的全部对话');
-  const folder=folders.get(project),active=()=>box.isConnected&&folders.get(project)===folder&&
-    workbench.scope()===threadKey(project,stage);
-  const form=el('form','',box),field=el('input','',form);
-  field.maxLength=100;field.required=true;field.placeholder='输入关键词，包含历次归档';
-  field.setAttribute('aria-label','对话关键词');
+  const folder=folders.get(project);
+  const requests=panelRequests(box,()=>folders.get(project)===folder&&workbench.scope()===threadKey(project,stage));
+  const form=el('form','',box);
+  const field=formField(form,'对话关键词',{maxLength:100,required:true,placeholder:'输入关键词，包含历次归档'});
   el('button','搜索',form);
   const results=el('div','',box),more=el('button','更早的匹配',box);
   more.hidden=true;
-  let request=0;
   async function find(query,before,history_id){
-    const ticket=++request;
+    const active=requests.begin();
     more.hidden=true;
     if(!before)results.replaceChildren();
     try{
       const page=await invoke('turn_page',project,stage,JSON.stringify({query,before,history_id}));
-      if(ticket!==request||!active())return;
+      if(!active())return;
       for(const turn of page.turns){
         el('h3','第 '+turn.segment+' 段 · #'+turn.id,results);
         showChatTurn(results,turn,{project,stage,number:turn.segment,history_id:page.history_id,active});
@@ -893,7 +841,7 @@ function searchHistory(project,stage){
       if(!page.turns.length)el('p','没有匹配的对话。',results);
       more.hidden=!page.before;
       more.onclick=()=>find(query,page.before,page.history_id);
-    }catch(e){if(ticket===request&&active())reportError(e);}
+    }catch(e){if(active())reportError(e);}
   }
   form.onsubmit=e=>{e.preventDefault();find(field.value.trim());};
   field.focus();
@@ -905,21 +853,17 @@ function renderReferenceCycles(parent,project,data,view,refresh){
     el('p','请核对依赖方向，只解除不再成立的引用。解除会重算待复核项，保留原始证据。变更仍由发起工序恢复。',parent);
   }
   for(const ref of view.reference_cycles||[]){
-    const row=el('details','',parent);
-    el('summary',displayStage(data,ref.stage)+' 引用 '+ref.key+' v'+ref.version,row);
+    const row=detailBox(parent,displayStage(data,ref.stage)+' 引用 '+ref.key+' v'+ref.version);
     el('p',ref.path,row);
     el('p','原引用依据　'+ref.evidence,row);
     for(const item of ref.impact){
       el('p',item.key+' 变更 '+item.id+' 将移出复核范围的引用　'+list(item.removed),row);
       el('p','仍待复核　'+list(item.pending),row);
     }
-    const why=el('input','',row);
-    why.placeholder='填写解除理由';why.maxLength=3000;why.setAttribute('aria-label','解除引用的理由');
-    const label=el('label','',row),consent=el('input','',label);
-    consent.type='checkbox';el('span','已核对上述影响，确认解除这条引用',label);
-    const save=el('button','解除循环引用',row);save.disabled=true;
-    why.oninput=()=>{consent.checked=false;save.disabled=true;};
-    consent.onchange=()=>{save.disabled=!consent.checked||!why.value.trim();};
+    const why=formField(row,'解除引用的理由',{placeholder:'填写解除理由',maxLength:3000});
+    const consent=consentField(row,'已核对上述影响，确认解除这条引用');
+    const save=el('button','解除循环引用',row);
+    requireConsent(why,consent,save);
     save.onclick=async()=>{
       if(save.disabled||!row.isConnected||!why.value.trim()||!consent.checked)return;
       save.disabled=why.disabled=consent.disabled=true;
@@ -931,8 +875,7 @@ function renderReferenceCycles(parent,project,data,view,refresh){
     };
   }
   for(const item of view.resolved_cycles||[]){
-    const row=el('details','',parent);
-    el('summary','已解除 '+displayStage(data,item.reference.stage)+' 对 '+item.reference.key+' v'+item.reference.version+' 的引用',row);
+    const row=detailBox(parent,'已解除 '+displayStage(data,item.reference.stage)+' 对 '+item.reference.key+' v'+item.reference.version+' 的引用');
     el('p',item.path,row);
     el('p','原引用依据　'+item.reference.evidence,row);
     el('p','解除理由　'+item.reason,row);
@@ -949,7 +892,7 @@ function render() {
     el('h1',project||'项目工作区',center).id='title';
     if(project)el('p','正在读取项目…',center);
     else{
-      const intro=el('section','',center);intro.className='workspace-start';
+      const intro=container(center,'workspace-start','section');
       el('p',folders.size?'从左侧选择项目，也可以继续学习。':'在左侧新建第一个项目，也可以先动手做个实验。',intro);
       hardwareStudy.welcome(intro);
     }
@@ -958,13 +901,13 @@ function render() {
   const s=stage?data.stages.find(item=>item.id===stage):null;
   if(stage&&!s){select(project);return;}
   stageHead(center,project,stage,data,s);
-  const bar=el('div','',center);bar.className='chat-toolbar';
+  const bar=container(center,'chat-toolbar');
   el('strong',stage?'工序代理':'项目主代理',bar);
   el('button','搜索对话',bar).onclick=()=>searchHistory(project,stage||'project');
   menu(bar,'技能与插件',[['能力管理',()=>openLibrary(project,stage,'skills')]]);
   const toggle=el('button','代理',bar);toggle.title='代理模型、职责、记忆与会话分段';toggle.setAttribute('aria-expanded','false');
   toggle.className='agent-toggle';
-  const box=el('section','',center);box.className='chat-options';box.hidden=true;
+  const box=container(center,'chat-options','section');box.hidden=true;
   toggle.onclick=()=>{
     box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));
     box.style.top=(bar.offsetTop+bar.offsetHeight+4)+'px';
@@ -973,20 +916,13 @@ function render() {
   {
     engineeringDecisions($('#tasks'),project);
     engineeringProgress($('#tasks'),project,stage);
-    const tasks=el('details','',$('#tasks'));
-    tasks.className='auto';
-    el('summary','后台任务',tasks);
+    const tasks=detailBox($('#tasks'),'后台任务','auto');
     const jobs=el('div','',tasks);
     let timer;
-    async function updateJobs(){
-      clearTimeout(timer);
-      if(!tasks.isConnected || !tasks.open)return;
-      const rows=(await invoke('jobs',project)).filter(job=>!stage||job.target===stage);
-      if(!tasks.isConnected || !tasks.open)return;
+    const updateJobs=loadPanel(tasks,()=>invoke('jobs',project),all=>{
+      const rows=all.filter(job=>!stage||job.target===stage);
       const expanded=new Set([...jobs.querySelectorAll('details[open]')].map(row=>row.dataset.id));
       jobs.replaceChildren();
-      const states={queued:'排队中',running:'运行中',failed:'分析失败',done:'分析结束 · 非工序通过',interrupted:'已中断',
-        cancelled:'已取消',approval_required:'等待审批',ready_to_resume:'已批准 · 待续跑',rejected:'审批已拒绝',expired:'审批已失效'};
       if(!rows.length)el('p','暂无后台任务',jobs);
       for(const job of rows){
         const item=el('details','',jobs);
@@ -995,7 +931,7 @@ function render() {
         const result=job.result?chatRecord(job.result):null;
         const legacy=job.state==='failed'&&result?.reason==='approval_required';
         const waiting=legacy||['approval_required','ready_to_resume'].includes(job.state);
-        badge(el('summary',displayStage(data,job.target),item),legacy?'等待审批':states[job.state]||job.state,
+        badge(el('summary',displayStage(data,job.target),item),legacy?'等待审批':job.state==='done'?'分析结束 · 非工序通过':jobLabels[job.state]||job.state,
               waiting?'approval_required':job.state,'后台任务');
         el('small',`${job.provider} · ${job.id.slice(0,8)}`,item);
         el('p',job.task,item);
@@ -1004,71 +940,53 @@ function render() {
           el('button','核对审批与续跑',item).onclick=()=>securityCenter('审批');
           el('small','在审批页继续原分析，不要重复派工。若无有效断点，请先取消并核对回执。',item);
         }
-        if(['done','rejected','expired'].includes(job.state))continue;
-        const cancel=waiting||['queued','running'].includes(job.state);
-        const btn=el('button',cancel?'取消任务':'重试',item);
-        btn.onclick=async()=>{
-          btn.disabled=true;
-          try{await invoke(cancel?'cancel_job':'retry_job',project,'',job.id);await updateJobs();}
-          catch(e){error(e);btn.disabled=false;}
-        };
+        jobButton(item,job,project,waiting,updateJobs,()=>tasks.open,error,'取消任务');
       }
       if(rows.some(j=>['queued','running','approval_required','ready_to_resume'].includes(j.state)))
-        timer=setTimeout(()=>updateJobs().catch(error),2500);
-    }
-    tasks.ontoggle=()=>updateJobs().catch(error);
-    const changes=el('details','',$('#changes'));changes.className='auto';
-    el('summary','共享需求与变更',changes);
+        timer=setTimeout(updateJobs,2500);
+    },{reset:()=>clearTimeout(timer)});
+    const changes=detailBox($('#changes'),'共享需求与变更','auto');
     const body=el('div','',changes);
-    async function showChanges(){
-      const view=await invoke('shared_status',project,stage||'project');body.replaceChildren();
+    const showChanges=loadPanel(changes,()=>invoke('shared_status',project,stage||'project'),view=>{
+      body.replaceChildren();
       if(!stage)renderReferenceCycles(body,project,data,view,showChanges);
       for(const record of view.records)el('p',`${record.key}@${record.version} · ${displayStage(data,record.owner)}　${record.value}`,body);
       for(const change of view.changes){
         el('p',`${displayStage(data,change.origin)} 提议修改 ${change.key}@${change.base} → ${change.value}。${change.reason}　证据：${change.evidence}`,body);
         el('small',`${change.status} · 待复核 ${change.pending.map(([s,k])=>displayStage(data,s)+'/'+k).join('、')||'无'} · 返回 ${displayStage(data,change.origin)}`,body);
         if(!stage && change.status==='proposed'){
-          const why=el('input','',body);why.placeholder='决定理由';
-          for(const [label,accept] of [['采纳','true'],['驳回','false']]){
-            const button=el('button',label,body);
-            button.onclick=async()=>{
-              button.disabled=true;
-              try{
-                const result=await invoke('decide_change',project,'project',JSON.stringify({id:change.id,accept:accept==='true',reason:why.value}));
-                await Promise.all([showChanges(),refreshDeliverables(project,result)]);
-              }catch(e){error(e);button.disabled=false;}
-            };
+          const why=formField(body,'决定理由',{placeholder:'决定理由'});
+          const choices=[why];
+          for(const [label,accept] of [['采纳',true],['驳回',false]]){
+            choices.push(actionButton(body,label,async()=>{
+              if(!why.isConnected||!changes.open)return;
+              const request={id:change.id,accept,reason:why.value};
+              const result=await invoke('decide_change',project,'project',JSON.stringify(request));
+              await Promise.all([showChanges(),refreshDeliverables(project,result)]);
+            },{once:true,lock:choices}));
           }
         }
       }
       if(!view.records.length)el('p','暂无共享记录',body);
       if(view.changes.length && view.untracked_stages.length)el('p','尚无依赖登记，影响待判定：'+view.untracked_stages.map(s=>displayStage(data,s)).join('、'),body);
-    }
-    changes.ontoggle=()=>{if(changes.open)showChanges().catch(error);};
-    const records=el('details','',$('#records'));records.className='auto';
-    el('summary','运行记录',records);
-    const recordTools=el('div','',records);recordTools.className='record-tools';
+    });
+    const records=detailBox($('#records'),'运行记录','auto');
+    const recordTools=container(records,'record-tools');
     el('button','完整时间线',recordTools).onclick=()=>openOperations('timeline');
     el('button','审批与安全',recordTools).onclick=()=>securityCenter();
     const recordRows=el('div','',records);
-    records.ontoggle=async()=>{
-      if(!records.open)return;
-      recordRows.textContent='读取中…';
-      try{
-        const {events}=await invoke('timeline',project,stage||'project');
-        if(!records.isConnected)return;
-        recordRows.replaceChildren();
-        if(!events.length)el('p','暂无执行记录',recordRows);
-        for(const event of events.slice(0,15)){
-          const d=event.detail,row=el('article','',recordRows);
-          el('small',`${event.time} UTC · ${displayStage(data,event.stage)}`,row);
-          const line=el('p',timelineAuditLabel(event)||toolNames[d.name]||d.name||d.model||event.kind,row);
-          if(d.status)badge(line,d.status,d.status);
-        }
-      }catch(e){recordRows.textContent=String(e);}
-    };
+    loadPanel(records,()=>invoke('timeline',project,stage||'project'),({events})=>{
+      recordRows.replaceChildren();
+      if(!events.length)el('p','暂无执行记录',recordRows);
+      for(const event of events.slice(0,15)){
+        const d=event.detail,row=el('article','',recordRows);
+        el('small',`${event.time} UTC · ${displayStage(data,event.stage)}`,row);
+        const line=el('p',timelineAuditLabel(event)||toolNames[d.name]||d.name||d.model||event.kind,row);
+        if(d.status)badge(line,d.status,d.status);
+      }
+    },{reset:open=>{if(open)recordRows.textContent='读取中…';},failure:e=>{recordRows.textContent=String(e);}});
     const proof=$('#proof');
-    const files=el('details','',proof);files.className='proof-files';
+    const files=container(proof,'proof-files','details');
     files.id='deliverables';showDeliverables(data,stage);
     for(const item of data.stages.filter(s=>stage?s.id===stage:s.evidence||s.requires)){
       const entry=el('details','',proof);
@@ -1091,15 +1009,13 @@ function render() {
               el('p',`实测 ${+v.minDistance.toFixed(4)} · 要求 ${+v.clearance.toFixed(4)}`,entry);
           }
         }
-        const raw=el('details','',entry);el('summary','原始报告',raw);
+        const raw=detailBox(entry,'原始报告');
         el('pre',JSON.stringify(ev,null,2),raw);
       }
       for(const file of Object.keys(item.artifacts||{})){
-        const show=el('button',file,entry), preview=el('pre','',entry);
-        show.onclick=async()=>{
-          try{preview.textContent=await invoke('evidence',project,item.id,file);}
-          catch(e){preview.textContent=String(e);}
-        };
+        actionButton(entry,file,async()=>{preview.textContent=await invoke('evidence',project,item.id,file);},
+                     {failure:e=>{preview.textContent=String(e);}});
+        const preview=el('pre','',entry);
       }
       if(!item.evidence&&!item.requires)el('p','暂无检查结果',entry);
       if(!stage)el('button','进入工序',entry).onclick=()=>select(project,item.id);

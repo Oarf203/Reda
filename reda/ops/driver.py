@@ -1,8 +1,9 @@
 """Bounded calls to the LCEDA Pro CLI. Each edit operates on a fresh project copy."""
-import hashlib
 import json
 import math
 import os
+from reda.core.arguments import reject_if, require
+from reda.core.digest import file_sha as sha
 from reda.integrations import lceda
 from pathlib import Path
 import shutil
@@ -35,8 +36,7 @@ def cli_path():
 
 def call(*args, timeout=45):
     executable = cli_path()
-    if not executable:
-        raise ValueError('未找到 lceda-pro，请安装嘉立创 EDA 专业版并检查 PATH')
+    require(executable, '未找到 lceda-pro，请安装嘉立创 EDA 专业版并检查 PATH')
     try:
         env = os.environ.copy()
         env.pop('REDA_GATEWAY_TOKEN', None)
@@ -64,11 +64,6 @@ def validate(path):
     if not isinstance(result, dict) or result.get('ok') is not True:
         raise ValueError(f'format validation failed: {str(result)[:500]}')
     return result
-
-
-def sha(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream,'sha256').hexdigest()
 
 
 def move_copy(project, ref, x, y, *, publish=None):
@@ -100,8 +95,7 @@ def _move_copy(project, ref, x, y, intent):
     if project.suffix.lower() != '.eprj3' or not all(math.isfinite(v) for v in (x, y)):
         raise ValueError('expected .eprj3 project and finite coordinates')
     boards = list((project.parent / 'pcb').glob('*.epcb2'))
-    if len(boards) != 1:
-        raise ValueError('move-copy requires exactly one PCB')
+    reject_if(len(boards) != 1, 'move-copy requires exactly one PCB')
     source = boards[0]
     baseline = read_pcb(source)
     before = baseline['components']
@@ -114,8 +108,7 @@ def _move_copy(project, ref, x, y, intent):
     backup = work / 'recovery' / project.stem
     dest = work / 'candidate' / project.stem
     shutil.copytree(project.parent, backup, ignore=shutil.ignore_patterns('.pipeline', '.git'))
-    if sha(backup/'pcb'/source.name) != original_hash:
-        raise ValueError('source changed during backup')
+    reject_if(sha(backup/'pcb'/source.name) != original_hash, 'source changed during backup')
     shutil.copytree(backup, dest)
     try:
         result = _edit(project, ref, x, y, dest, source, baseline, original_hash, intent, backup)
@@ -137,8 +130,7 @@ def _move_copy(project, ref, x, y, intent):
 def _edit(project, ref, x, y, dest, source, baseline, original_hash, intent, backup):
     before = baseline['components']
     changed = dest / 'pcb' / source.name
-    if sha(changed) != original_hash:
-        raise ValueError('source changed during copy')
+    reject_if(sha(changed) != original_hash, 'source changed during copy')
     with lceda.headless(call, dest / project.name) as sid:
         from reda.core.security import checkpoint as check_permission
         check_permission()
@@ -162,8 +154,7 @@ def _edit(project, ref, x, y, dest, source, baseline, original_hash, intent, bac
     updated = read_pcb(changed)
     after = updated['components']
     delta = compare(baseline,updated)
-    if delta['connections'] or delta['added'] or delta['removed']:
-        raise ValueError('unexpected component or network change')
+    reject_if(delta['connections'] or delta['added'] or delta['removed'], 'unexpected component or network change')
     if after != expected or sha(changed) == original_hash or sha(source) != original_hash:
         raise ValueError('post-close verification failed')
     return dict(status='pass', project=str(dest/project.name), ref=ref, components=len(before), changes=delta,

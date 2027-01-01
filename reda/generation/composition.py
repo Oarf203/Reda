@@ -1,15 +1,15 @@
 """Bounded composition of already scoped alternatives. No execution or global history."""
 from fractions import Fraction
+from reda.core.arguments import reject_if, require
 
 
 _RESOURCES = {'compute', 'minutes', 'money', 'delay_s', 'tokens'}
 
 
 def _cost(row, *, option=False):
-    if (type(row) is not dict or row.keys() - _RESOURCES
-            or any(type(v) not in (int, float) or not 0 <= v <= 1e12 for v in row.values())
-            or (option and not row.get('compute'))):
-        raise ValueError('invalid_cost')
+    reject_if(type(row) is not dict or row.keys() - _RESOURCES
+              or any(type(v) not in (int, float) or not 0 <= v <= 1e12 for v in row.values())
+              or (option and not row.get('compute')), 'invalid_cost')
     # Compare decimal JSON amounts exactly, including 0.1 + 0.2 at a 0.3 limit.
     return {key: Fraction(str(value)) for key, value in row.items()}
 
@@ -19,32 +19,27 @@ def _name(value):
 
 
 def _options(groups):
-    if type(groups) is not dict or len(groups) > 32:
-        raise ValueError('invalid_groups')
+    reject_if(type(groups) is not dict or len(groups) > 32, 'invalid_groups')
     options, duplicates = {}, 0
     for name, rows in groups.items():
-        if not _name(name) or type(rows) is not list or len(rows) > 256:
-            raise ValueError('invalid_group')
+        reject_if(not _name(name) or type(rows) is not list or len(rows) > 256, 'invalid_group')
         pool = options[name] = {}
         for row in rows:
-            if (type(row) is not dict or row.keys() - {'id', 'cost', 'requires'}
-                    or not _name(row.get('id'))):
-                raise ValueError('invalid_option')
+            reject_if(type(row) is not dict or row.keys() - {'id', 'cost', 'requires'}
+                      or not _name(row.get('id')), 'invalid_option')
             key = row['id']
             item = (_cost(row.get('cost'), option=True), row.get('requires', {}))
             if key in pool:
-                if pool[key] != item:
-                    raise ValueError('ambiguous_option')
+                reject_if(pool[key] != item, 'ambiguous_option')
                 duplicates += 1
             pool[key] = item
     return options, duplicates
 
 
 def _check_choices(choices, options):
-    if (type(choices) is not dict
-            or any(k not in options or not _name(v) or v not in options[k]
-                   for k, v in choices.items())):
-        raise ValueError('invalid_constraint')
+    reject_if(type(choices) is not dict
+              or any(k not in options or not _name(v) or v not in options[k]
+                     for k, v in choices.items()), 'invalid_constraint')
 
 
 def compose(groups, *, forbidden=(), budget=None, limit=3, max_expansions=512):
@@ -58,21 +53,18 @@ def compose(groups, *, forbidden=(), budget=None, limit=3, max_expansions=512):
     compute. Every attempted prefix counts, even if rejected immediately.
     A cut-off says nothing about feasibility or optimality.
     """
-    if (type(limit) is not int or not 0 <= limit <= 256
-            or type(max_expansions) is not int or not 0 <= max_expansions <= 65536):
-        raise ValueError('invalid_limits')
+    reject_if(type(limit) is not int or not 0 <= limit <= 256
+              or type(max_expansions) is not int or not 0 <= max_expansions <= 65536, 'invalid_limits')
     options, duplicates = _options(groups)
     names = list(options)
     for pool in options.values():
         for _, requires in pool.values():
             _check_choices(requires, options)
-    if not isinstance(forbidden, (list, tuple)) or len(forbidden) > 1024:
-        raise ValueError('invalid_forbidden')
+    reject_if(not isinstance(forbidden, (list, tuple)) or len(forbidden) > 1024, 'invalid_forbidden')
     bans = {}
     for rule in forbidden:
         _check_choices(rule, options)
-        if not rule:
-            raise ValueError('empty_forbidden')
+        require(rule, 'empty_forbidden')
         # Consult a rule only when its last slot is assigned.
         last = max(rule, key=names.index)
         bans.setdefault((last, rule[last]), set()).add(frozenset(rule.items()))

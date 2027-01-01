@@ -1,4 +1,5 @@
 """G-13. Shared, guarded H-05/H-06 adapter. No model prompts or project scripts."""
+from functools import partial
 from pathlib import Path
 
 from reda.core import security
@@ -10,8 +11,7 @@ from .system import assess, impact
 from . import diff, edit, matching, modules, parameters, parts, read, synthesis
 
 
-def inspect_hardware(project,source):
-    return read(project,source)
+inspect_hardware = read
 
 
 def analyze_modules(project,source):
@@ -99,9 +99,16 @@ def preview(project,source,snapshot,steps):
                 expected_components=rev.expected,authorized=False)
 
 
-def pcb_plan(project,source,snapshot,options=None):
+def _pcb(action,project,source,snapshot,options=None):
     from reda.pcb import run
-    return run('pcb_plan',project,source=source,snapshot=snapshot,options=options)
+    return run(action,project,source=source,snapshot=snapshot,options=options)
+
+
+# Preserve the exposed argument lists. The agent derives tool descriptions from signatures.
+pcb_plan = partial(_pcb, 'pcb_plan')
+pcb_export = partial(_pcb, 'pcb_export')
+pcb_ibom = partial(_pcb, 'pcb_ibom')
+pcb_dfm = partial(_pcb, 'pcb_dfm')
 
 
 def pcb_apply(project,source,snapshot,plan_id,options=None):
@@ -115,24 +122,9 @@ def pcb_compare(project,source,snapshot,other,options=None,drc_reports=None):
                drc_reports=drc_reports)
 
 
-def pcb_export(project,source,snapshot,options=None):
-    from reda.pcb import run
-    return run('pcb_export',project,source=source,snapshot=snapshot,options=options)
-
-
 def pcb_drc(project,source,snapshot):
     from reda.pcb.native import check
     return check(project,source,snapshot)
-
-
-def pcb_ibom(project,source,snapshot,options=None):
-    from reda.pcb import run
-    return run('pcb_ibom',project,source=source,snapshot=snapshot,options=options)
-
-
-def pcb_dfm(project,source,snapshot,options=None):
-    from reda.pcb import run
-    return run('pcb_dfm',project,source=source,snapshot=snapshot,options=options)
 
 
 def schematic_plan(project,source,snapshot,groups):
@@ -146,14 +138,13 @@ def schematic_apply(project,source,snapshot,groups,plan_id):
     return run(project,source,snapshot,groups,plan_id)
 
 
-def engineering_check(project,source,snapshot,options=None,simulation=None,system=None,inverter=None):
+def _engineering(native,project,source,snapshot,options=None,simulation=None,system=None,inverter=None):
     from reda.pcb.joint import verify
-    return verify(project,source,snapshot,options,simulation,False,system=system,inverter=inverter)
+    return verify(project,source,snapshot,options,simulation,native,system=system,inverter=inverter)
 
 
-def engineering_native(project,source,snapshot,options=None,simulation=None,system=None,inverter=None):
-    from reda.pcb.joint import verify
-    return verify(project,source,snapshot,options,simulation,True,system=system,inverter=inverter)
+engineering_check = partial(_engineering, False)
+engineering_native = partial(_engineering, True)
 
 
 _HANDLERS = {
@@ -206,8 +197,7 @@ def execute(project,name,params,*,actor='project'):
         raise ValueError('需要已初始化的 Reda 项目')
     active = security.ACTIVE.get()
     if active:
-        if Path(active[0]).resolve()!=project:
-            raise security.AccessDenied('不能跨项目操作')
+        security.deny_if(Path(active[0]).resolve()!=project, '不能跨项目操作')
         actor = active[1]
     action,handler = TOOLS[name]
     scope = 'hardware.'+name

@@ -38,6 +38,27 @@ def fixture(parts,extra=()):
 
 @unittest.skipUnless(find_spec('shapely'),'requires requirements-pcb.txt')
 class PCB(unittest.TestCase):
+    def test_bounds_and_locks_follow_current_pad_geometry(self):
+        from shapely import Point, box
+        from shapely.ops import unary_union
+        from reda.pcb.geometry import Board, Copper, track
+        from reda.pcb.rules import fixed_components
+
+        pads = [Copper('pad',net,layers,shape,ref=ref,center=tuple(shape.centroid.coords[0]))
+                for ref,net,layers,shape in [
+                    ('U1','S',(1,),box(-3,0,1,2)),('U1','T',(1,),box(-1,1,2,3)),
+                    ('U1','N',(1,),Point(17,2).buffer(4)),('A','Q',(1,2),box(0,0,1,1)),
+                    ('B','G',(1,),box(0,1,1,2)),('C','W',(1,),box(0,2,1,3))]]
+        board = Board(parts={'U1':(0,0)},copper=pads+[track('W',1,(2,2),(8,4),1)],
+                      locked={'J'},locked_nets={'G'})
+        rules = dict(fixed=['D'],strategy={'roles':{'F':'connector','U1':'critical'}})
+        self.assertEqual(fixed_components(board,rules),{'A','B','C','D','F','J'})
+        for dx,dy in [(0,0),(11,-2)]:
+            board.move('U1',dx,dy)
+            expected = unary_union([p.shape for p in board.pads() if p.ref=='U1']).envelope
+            self.assertEqual(board.bounds()['U1'].wkb,expected.wkb)
+            self.assertEqual(board.bounds()['U1'].bounds,(-3+dx,-2+dy,21+dx,6+dy))
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -58,6 +79,27 @@ class PCB(unittest.TestCase):
 
     def call(self,action='pcb_plan',**kw):
         return execute(self.project,action,dict(self.base,**kw))
+
+    def test_reroute_keeps_request_order_and_original_copper(self):
+        from reda.pcb.geometry import Board, track
+        from reda.pcb.strategy_trials import optimize
+
+        original = [track(net,1,(0,y),(5,y),3) for y,net in enumerate('ABBCA')]
+        board = Board(copper=original[:])
+        rules = dict(iterations=1,engine='astar',budget=40,reroute=['B','A'],zones={})
+        baseline = dict(failures=[],open=[],unknown=[],status='PASS',score=10,vias=0,length_mil=5,hpwl=0)
+        with patch('reda.pcb.strategy_trials.placement',return_value=[]), \
+             patch('reda.pcb.strategy_trials.route',return_value=([],[])), \
+             patch('reda.pcb.strategy_trials.tune'),patch('reda.pcb.strategy_trials.audit',return_value=baseline) as audit:
+            out = optimize(board,rules,{},baseline)
+        self.assertEqual(out['steps'],[dict(op='remove_routes',net=n) for n in 'BA'])
+        self.assertEqual(audit.call_args.args[0].copper,[original[3]])
+        self.assertEqual(board.copper,original)
+        board.locked_nets.add('A')
+        for nets,reason in [(['B','A','X'],'锁定'),(['B','X','A'],'没有可拆走线')]:
+            with self.assertRaisesRegex(ValueError,reason):
+                optimize(board,dict(rules,reroute=nets),{},baseline)
+            self.assertEqual(board.copper,original)
 
     def test_route_publish_compare_and_restore(self):
         original=self.pcb.read_bytes()

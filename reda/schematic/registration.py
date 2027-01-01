@@ -1,7 +1,10 @@
 """Read the desktop check state and validate a bound request under the stage writer lock."""
+from reda.core import security
+from reda.core.arguments import reject_if
+
+
 def describe(directory,state,*,proof=None):
     """Describe a possible next check, without entering the editor or writing a stage."""
-    from reda.core import security
     from reda.core.preferences import preferences
     from reda.schematic import draft, workflow
     revision = state['current_revision']
@@ -27,17 +30,14 @@ def describe(directory,state,*,proof=None):
 
 
 def require(project,stage,tool,expected_native_revision):
-    from reda.core import security
     from reda.schematic import workflow, draft
     from reda.pipeline.progress import reviewed_states
-    if (stage!='P4' or tool!='check_netlist' or not expected_native_revision
-            or security.denied_actions(project,stage,{'read'},include_approval=True)):
-        raise ValueError('请在原理图工序核对当前版本和读取权限')
+    reject_if(stage!='P4' or tool!='check_netlist' or not expected_native_revision
+              or security.denied_actions(project,stage,{'read'},include_approval=True), '请在原理图工序核对当前版本和读取权限')
     current = reviewed_states(project,through=stage)[-1]
-    if current['status'] in ('skipped','running','checking'):
-        raise ValueError('工序已停用或正在检查')
-    if current['status']=='passed' and current.get('native_revision')==expected_native_revision:
-        raise ValueError('同版网表已登记，请刷新工序')
+    reject_if(current['status'] in ('skipped','running','checking'), '工序已停用或正在检查')
+    reject_if(current['status']=='passed' and current.get('native_revision')==expected_native_revision,
+              '同版网表已登记，请刷新工序')
     try:
         proof = workflow.inspect(project)
         if (proof['artifacts'][workflow.POINTER]!=expected_native_revision

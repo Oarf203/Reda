@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import sqlite3
+from reda.core.arguments import reject_if, require
 from reda.core.database import session as db_session
 import sys
 
@@ -207,10 +208,8 @@ def resume(project):
 
 
 def perform(project, stage, action, arg=''):
-    if not (project/'.pipeline/P0.json').is_file():
-        raise ValueError('请先初始化 Reda 项目')
-    if stage != 'project' and stage not in stages.catalog.ids(project):
-        raise ValueError('工序不存在')
+    require((project/'.pipeline/P0.json').is_file(), '请先初始化 Reda 项目')
+    reject_if(stage != 'project' and stage not in stages.catalog.ids(project), '工序不存在')
     if action.startswith('reference_'):
         from reda.references.service import run
         if action=='reference_search' and isinstance(arg,str):
@@ -232,8 +231,7 @@ def perform(project, stage, action, arg=''):
             from reda.core.jsonio import _unique_object
             arg = json.loads(arg[6:],object_pairs_hook=_unique_object)
         if isinstance(arg,dict):
-            if set(arg) != {'query','board_file'}:
-                raise ValueError('工程查询需要 query 和 board_file')
+            reject_if(set(arg) != {'query','board_file'}, '工程查询需要 query 和 board_file')
             return workspace.index(project, arg['query'], arg['board_file'])
         return workspace.index(project,arg)
     if action == 'resume_checks':

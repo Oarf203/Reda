@@ -17,9 +17,11 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from hashlib import sha256
-from math import isfinite
+from functools import partial
 import re
 
+from reda.core.graph import reachable
+from reda.core.arguments import bounded, identifier, interval, require
 from reda.requirements import LABELS, parse
 from . import relations
 
@@ -57,9 +59,11 @@ def example():
     }
 
 
-def _check(ok):
-    if not ok:
-        raise ValueError('invalid_design_input')
+_INVALID = 'invalid_design_input'
+_check = partial(require, message=_INVALID)
+_name = partial(identifier, limit=80, message=_INVALID)
+_number = partial(bounded, minimum=-10**9, maximum=10**9, message=_INVALID)
+_window = partial(interval, check=_number, message=_INVALID)
 
 
 def _obj(value, limit=64):
@@ -69,12 +73,6 @@ def _obj(value, limit=64):
 
 def _list(value, limit):
     _check(type(value) is list and len(value) <= limit)
-    return value
-
-
-def _name(value):
-    _check(type(value) is str and 0 < len(value) <= 80 and value == value.strip()
-           and value.isprintable())
     return value
 
 
@@ -98,18 +96,6 @@ def _key(*names):
 def _brief(names):
     items = sorted(names)
     return '、'.join(items[:4]) + (f' 等{len(items)}项' if len(items) > 4 else '')
-
-
-def _number(v):
-    _check(type(v) in (int, float) and abs(v) <= 10**9 and isfinite(v))
-    return v
-
-
-def _window(v):
-    if type(v) is not list:
-        v = [v, v]
-    _check(len(v) == 2 and _number(v[0]) <= _number(v[1]))
-    return tuple(v)
 
 
 def _row(key, title, rules, status, level, reason, follow, subjects,
@@ -152,9 +138,7 @@ def _difference(field, need, actual):
             return None
         witness = need[0] if need[0] < actual[0] else need[1]
         return f'{_LABEL[field]} {witness}{_UNITS[field]} 不在 {actual[0]}～{actual[1]}{_UNITS[field]} 内'
-    if need != actual:
-        return f'{_LABEL[field]}要求 {need}，申报 {actual}'
-    return None
+    return f'{_LABEL[field]}要求 {need}，申报 {actual}' if need != actual else None
 
 
 def _separates(field, a, b):
@@ -297,7 +281,8 @@ def _blocks(items):
     # cycle: only mutually reachable prerequisites form a startup deadlock.
     remaining, layers = set(blocks), []
     while remaining:
-        ready = {n for n in remaining if dependencies[n] <= blocks.keys() - remaining}
+        completed = blocks.keys() - remaining
+        ready = {n for n in remaining if dependencies[n] <= completed}
         if not ready:
             break
         layers.append(ready)
@@ -308,15 +293,9 @@ def _blocks(items):
                    f'按前置关系分 {len(layers)} 批：{flow}。仅为逻辑顺序，不含电压建立时间。',
                    '按器件时序表核对各批电源稳定、复位释放和时钟有效窗口。',
                    blocks, 'medium', action='select_topology')
-    reach = {}
-    for n in remaining:
-        seen, todo = set(), [n]
-        while todo:
-            step = todo.pop()
-            new = (dependencies[step] & remaining) - seen
-            seen.update(new)
-            todo.extend(new)
-        reach[n] = seen
+    pending = {n:dependencies[n] & remaining for n in remaining}
+    # Seed with direct prerequisites. A node reaches itself only through a real cycle.
+    reach = {n:reachable(pending, deps) for n,deps in pending.items()}
     for n in sorted(remaining):
         if n not in reach[n]:
             continue
@@ -390,9 +369,7 @@ def _rail_question(ref, rail):
 def _fit_value(key, value):
     if key == 'pins':
         return {_name(pin): _name(role) for pin, role in _obj(value, 256).items()}
-    if key == 'pads':
-        return sorted(_names(value, 256))
-    return _name(value)
+    return sorted(_names(value, 256)) if key == 'pads' else _name(value)
 
 
 def _application(part):

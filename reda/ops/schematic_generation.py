@@ -7,6 +7,7 @@ import re
 import time
 from uuid import uuid4
 
+from reda.core.arguments import reject_if, require
 from reda.checks import schematic
 from reda.core.jsonio import load_json, parse_json, store
 from reda.core.locks import writer
@@ -20,27 +21,23 @@ def ident():
 
 
 def parse(parts, wiring):
-    if not isinstance(parts,list) or not 1 <= len(parts) <= 200:
-        raise ValueError('需要 1–200 个逻辑器件')
+    require(isinstance(parts,list) and 1 <= len(parts) <= 200, '需要 1–200 个逻辑器件')
     specs = {}
     for row in parts:
-        if not isinstance(row,list) or len(row)!=6:
-            raise ValueError('器件格式应为 [位号,符号,标注,x,y,引脚名]')
+        reject_if(not isinstance(row,list) or len(row)!=6, '器件格式应为 [位号,符号,标注,x,y,引脚名]')
         ref,shape,title,x,y,pins=row
-        if (not isinstance(ref,str) or not re.fullmatch('[A-Z]{1,5}[1-9][0-9]{0,4}',ref)
-                or ref in specs or shape not in ('R','RV','L','F','C','Q','IC')
-                or not isinstance(title,str) or not re.fullmatch(r'[\w .+/%()-]{1,48}',title)
-                or not all(type(v) is int and 0<v<10000 for v in (x,y))
-                or not isinstance(pins,str)):
-            raise ValueError('无效或重复器件')
+        reject_if(not isinstance(ref,str) or not re.fullmatch('[A-Z]{1,5}[1-9][0-9]{0,4}',ref)
+                  or ref in specs or shape not in ('R','RV','L','F','C','Q','IC')
+                  or not isinstance(title,str) or not re.fullmatch(r'[\w .+/%()-]{1,48}',title)
+                  or not all(type(v) is int and 0<v<10000 for v in (x,y))
+                  or not isinstance(pins,str), '无效或重复器件')
         labels=pins.split()
         if (not 2<=len(labels)<=32 or any(not re.fullmatch(r'[A-Za-z0-9_+-]{1,12}',s) for s in labels)
                 or (shape!='IC' and len(labels)!=(3 if shape=='Q' else 2))):
             raise ValueError('引脚定义无效 '+ref)
         specs[ref]=(shape,title,x,y,labels)
     wires={}
-    if not isinstance(wiring,str) or len(wiring)>32000:
-        raise ValueError('连线过长')
+    reject_if(not isinstance(wiring,str) or len(wiring)>32000, '连线过长')
     for line in wiring.splitlines():
         if not line.strip():
             continue
@@ -250,8 +247,7 @@ def generate(project,wiring):
         evidence=root/'schematic-source.json'
         base=root/'engineering'
         for path in (base,plan,intent,dest,evidence):
-            if security.safe_path(root,path)!=path:
-                raise ValueError('禁止链接路径')
+            reject_if(security.safe_path(root,path)!=path, '禁止链接路径')
         missing=['旧逻辑草案缺 '+p.name for p in (plan,intent) if not p.is_file()]
         if missing:
             return _blocked(root,missing)
@@ -261,22 +257,19 @@ def generate(project,wiring):
             raise
         except (ValueError,OSError) as exc:
             return _blocked(root,['请先验收上游工序 · '+str(exc)[:160]])
-        if dest.exists() or evidence.exists():
-            raise ValueError('已存在网表或来源记录，请在新设计副本中绘制')
+        reject_if(dest.exists() or evidence.exists(), '已存在网表或来源记录，请在新设计副本中绘制')
         initial={p.name:driver.sha(p) for p in (plan,intent)}
         parts=load_json(plan)
         folder=base/('P5-'+ident())
         manifest=draw(folder,parts,wiring)
         source=folder/'sch'/'Schematic1'/'P5.esch2'
         report=schematic.check(source)
-        if report['status']!='pass':
-            raise ValueError('原理图结构检查未通过')
+        reject_if(report['status']!='pass', '原理图结构检查未通过')
         driver.validate(source)
         native=export_native(manifest,report['page'])
         security.checkpoint()
-        if (parents!=upstream(root) or driver.sha(source)!=report['sha256']
-                or any(driver.sha(root/f)!=digest for f,digest in initial.items())):
-            raise ValueError('原理图或输入在导出期间改变，请复核副本')
+        reject_if(parents!=upstream(root) or driver.sha(source)!=report['sha256']
+                  or any(driver.sha(root/f)!=digest for f,digest in initial.items()), '原理图或输入在导出期间改变，请复核副本')
         candidate=folder/'export.net'
         candidate.write_bytes(native['enet'].encode('utf8'))
         check=netlist.compare(parse_json(native['enet']),load_json(intent))
@@ -287,8 +280,7 @@ def generate(project,wiring):
         if check['status']!='pass':
             return receipt(info,check)
         files={**initial,**{f:driver.sha(root/f) for f in paths.values()}}
-        if evidence.exists() or dest.exists():
-            raise ValueError('已有其他导出，保留候选')
+        reject_if(evidence.exists() or dest.exists(), '已有其他导出，保留候选')
         with evidence.open('x',encoding='utf8') as f:
             json.dump(dict(**info,files=files),f,indent=2)
         with dest.open('xb') as f:

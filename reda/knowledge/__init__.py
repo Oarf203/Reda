@@ -1,4 +1,5 @@
 """X engineering preflight. Input data are declarations, never trusted receipts."""
+from reda.core.arguments import reject_if, require
 from reda.core.digest import fingerprint
 from . import priorities, relations, rules
 
@@ -79,10 +80,8 @@ def _domain(name, data, scope):
 def evaluate(params, *, project=None, snapshot=None, adaptive=None):
     domains = ('design','power','production','experience')
     fields = {*domains,'board','snapshot','graph','changed','checks','facts','review','comparison','max_cost'}
-    if not isinstance(params,dict) or params.keys()-fields:
-        raise ValueError('预审仅接受分领域数据、工程版本、规则、依赖及预算')
-    if not any(k in params for k in (*domains,'board','comparison','graph','checks','review')):
-        raise ValueError('请提供预审资料，或载入示例')
+    reject_if(not isinstance(params,dict) or params.keys()-fields, '预审仅接受分领域数据、工程版本、规则、依赖及预算')
+    require(any(k in params for k in (*domains,'board','comparison','graph','checks','review')), '请提供预审资料，或载入示例')
     rows, info, inferred, hits = [], None, {}, 0
     if 'board' in params:
         from .board import inspect
@@ -91,16 +90,13 @@ def evaluate(params, *, project=None, snapshot=None, adaptive=None):
     if current is not None:
         rules.text(current)
     if info:
-        if current is not None and current!=info['snapshot']:
-            raise ValueError('工程与预审快照不一致')
+        reject_if(current is not None and current!=info['snapshot'], '工程与预审快照不一致')
         current = info['snapshot']
     graph = params.get('graph',inferred)
-    if (not isinstance(graph,dict) or graph.keys()-{'edges','complete'}
-            or not isinstance(graph.get('edges',[]),list) or len(graph.get('edges',[]))>1024):
-        raise ValueError('工程关系图限 1024 条有向边')
+    reject_if(not isinstance(graph,dict) or graph.keys()-{'edges','complete'}
+              or not isinstance(graph.get('edges',[]),list) or len(graph.get('edges',[]))>1024, '工程关系图限 1024 条有向边')
     changes = params.get('changed',[])
-    if not isinstance(changes,list) or len(changes)>256:
-        raise ValueError('请按节点列表指定变更，最多 256 个')
+    reject_if(not isinstance(changes,list) or len(changes)>256, '请按节点列表指定变更，最多 256 个')
     impact = relations.analyze(graph,changes)
     checked,skipped = rules.compare(params.get('checks',[]),params.get('facts',{}),current)
     rows.extend(checked)
@@ -115,8 +111,7 @@ def evaluate(params, *, project=None, snapshot=None, adaptive=None):
             continue
         data = params[name]
         if name=='experience' and current and isinstance(data,dict):
-            if data.get('snapshot',current)!=current:
-                raise ValueError('案例复核与当前工程快照不一致')
+            reject_if(data.get('snapshot',current)!=current, '案例复核与当前工程快照不一致')
             data = dict(data,snapshot=current)
         if plan:
             rows.extend(plan.evaluate(name,data,_domain))

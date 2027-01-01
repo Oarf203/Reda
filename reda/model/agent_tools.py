@@ -6,7 +6,7 @@ from reda.core import security
 from reda.core.contracts.operations import TOOLS as BASE_TOOLS, WORKFLOWS, SKILL_TOOLS
 
 TOOLS = dict(BASE_TOOLS)
-from reda.core.arguments import InvalidArguments
+from reda.core.arguments import InvalidArguments, invalid_if
 from reda.model import agent_workspace as workspace
 
 
@@ -44,32 +44,34 @@ def register_hardware():
         '复核项到 {refs,nets,after,stage_key,evidence}，用于换件影响分析。', False)
 
 
+def _params(args, *, simulation=False):
+    malformed = 'params 必须为无重复键的 JSON 对象字符串'
+    try:
+        params = workspace.parse_json(args['params']) if 'params' in args else args
+    except ValueError as exc:
+        raise InvalidArguments(malformed) from exc
+    if not isinstance(params,dict):
+        raise InvalidArguments('params 必须为 JSON 对象' if simulation else malformed)
+    return params
+
+
 def execute(project,actor,name,args,snapshot,directory):
-    if actor!='project':
-        raise security.AccessDenied('需要项目主代理')
+    security.deny_if(actor!='project', '需要项目主代理')
     active = security.ACTIVE.get()
-    if active and (security.key(active[0])!=security.key(project) or active[1]!=actor):
-        raise security.AccessDenied('代理身份不匹配')
+    security.deny_if(active and (security.key(active[0])!=security.key(project) or active[1]!=actor), '代理身份不匹配')
     with security.session(project,actor):
         if name=='schedule_stages':
             from reda.model.jobs import schedule_stages
             return schedule_stages(project,args['tasks'],directory,args.get('batch'))
         if name.startswith(('workflow_','hardware_')):
-            try:
-                params = workspace.parse_json(args['params']) if 'params' in args else args
-                if not isinstance(params,dict):
-                    raise ValueError
-            except ValueError as exc:
-                raise InvalidArguments('params 必须为无重复键的 JSON 对象字符串') from exc
+            params = _params(args)
             if name=='workflow_materialize':
                 from reda.model.agent_tasks import materialize
-                if set(params)!={'evidence_id'} or not isinstance(params['evidence_id'],str):
-                    raise InvalidArguments('需要原始证据编号')
+                invalid_if(set(params)!={'evidence_id'} or not isinstance(params['evidence_id'],str), '需要原始证据编号')
                 return materialize(project,actor,**params)
             if name=='workflow_verify' and 'receipt_id' in params:
                 from reda.model.agent_tasks import previous
-                if 'receipt' in params or not isinstance(params['receipt_id'],str):
-                    raise InvalidArguments('需要唯一的回执')
+                invalid_if('receipt' in params or not isinstance(params['receipt_id'],str), '需要唯一的回执')
                 _,params['receipt'] = previous(project,actor,params.pop('receipt_id'),{'workflow_apply'})
             if name.startswith('hardware_'):
                 from reda.hardware_ir.service import execute as hardware
@@ -128,21 +130,5 @@ def execute(project,actor,name,args,snapshot,directory):
                 return workspace.calculate(args['code'])
             if name in ('sim_plan','sim_run','sim_status','sim_read'):
                 from reda.simulation import report
-                try:
-                    params = workspace.parse_json(args['params']) if 'params' in args else dict(args)
-                except ValueError as exc:
-                    raise InvalidArguments('params 必须为无重复键的 JSON 对象字符串') from exc
-                if not isinstance(params,dict):
-                    raise InvalidArguments('params 必须为 JSON 对象')
-                if name=='sim_plan':
-                    return report.plan(project,actor,params)
-                if name=='sim_run':
-                    return report.execute(project,actor,params)
-                if name=='sim_status':
-                    if params.get('run_id'):
-                        return report.check(project,actor,params['run_id'])
-                    return report.list_runs(project,actor)
-                if not params.get('run_id'):
-                    raise InvalidArguments('缺少仿真记录编号')
-                return report.read(project,actor,params['run_id'],params.get('file','result.json'))
+                return report.dispatch(project, actor, name, _params(args, simulation=True))
             raise InvalidArguments('未注册的工程能力')

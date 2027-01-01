@@ -3,6 +3,7 @@
 from copy import deepcopy
 import math
 
+from reda.core.arguments import reject_if
 from reda.checks import electrical, netlist, topology
 from reda.knowledge import design, power
 
@@ -119,22 +120,19 @@ def build_fixture(revision='B', *, case='E01'):
 
 
 def _number(value):
-    if type(value) not in (float, int) or not math.isfinite(value):
-        raise ValueError('expected finite number')
+    reject_if(type(value) not in (float, int) or not math.isfinite(value), 'expected finite number')
     return value
 
 
 def _pair(values):
     lo, hi = map(_number, values)
-    if lo > hi:
-        raise ValueError('reversed interval')
+    reject_if(lo > hi, 'reversed interval')
     return lo, hi
 
 
 def _resistance(graph, ref, tolerance):
     value = electrical.passive(graph.parts[ref]['value'], 'resistor')
-    if value is None or not 0 <= _number(tolerance) < 1:
-        raise ValueError('invalid resistance or tolerance')
+    reject_if(value is None or not 0 <= _number(tolerance) < 1, 'invalid resistance or tolerance')
     return value*(1-tolerance), value*(1+tolerance)
 
 
@@ -143,9 +141,7 @@ def _window(lo, hi, minimum, maximum):
     _pair([minimum, maximum])
     if hi < minimum or lo > maximum:
         return 'refuted'
-    if minimum <= lo <= hi <= maximum:
-        return 'conditional'
-    return 'unknown'
+    return 'conditional' if minimum <= lo <= hi <= maximum else 'unknown'
 
 
 def _combine(states):
@@ -169,9 +165,8 @@ def _tach(graph, limits):
     # is checked against the entire pull current range for 0 <= VOL <= VOLmax.
     leak = _number(limits['leakage_ua']) * 1e-6
     vol = _number(limits['vol_max_v'])
-    if (leak < 0 or not 0 <= vol < vmin or not 0 <= _number(limits['vil_v']) < _number(limits['vih_v'])
-            or _number(limits['sink_ma']) <= 0):
-        raise ValueError('invalid TACH limits')
+    reject_if(leak < 0 or not 0 <= vol < vmin or not 0 <= _number(limits['vil_v']) < _number(limits['vih_v'])
+              or _number(limits['sink_ma']) <= 0, 'invalid TACH limits')
     high = [vmin - leak*rmax, vmax + leak*rmax]
     current = [1000*((vmin-vol)/rmax - leak), 1000*(vmax/rmin + leak)]
     checks = dict(high=_window(*high, limits['vih_v'], limits['abs_max_v']),
@@ -202,8 +197,7 @@ def _divider(graph, limits, name, upper, lower):
     from itertools import product
     maximum = _number(limits['adc_abs_max_v'])
     ref_min, ref_max = graph.voltages['3V3']
-    if ref_min <= 0 or maximum <= 0:
-        raise ValueError('invalid ADC voltage limits')
+    reject_if(ref_min <= 0 or maximum <= 0, 'invalid ADC voltage limits')
     corners = []
     for temp, beta, r25, fixed, voltage in product(
             temps, beta_range, _resistance(graph, lower, limits['ntc_tol']),
@@ -251,9 +245,8 @@ def _pcb(data):
 
 def evaluate(data):
     """Check a fixture without editing it. Only the frozen geometry depends on revision."""
-    if (data.get('schema') != 'reda.rvp02.fixture.v1' or data.get('revision') not in ('A', 'B')
-            or data.get('board_unit') != 'mil'):
-        raise ValueError('expected an RVP-02 fixture, revision A or B')
+    reject_if(data.get('schema') != 'reda.rvp02.fixture.v1' or data.get('revision') not in ('A', 'B')
+              or data.get('board_unit') != 'mil', 'expected an RVP-02 fixture, revision A or B')
     document = data['enet']
     expected = intent()
     wiring = netlist.compare(document, expected)

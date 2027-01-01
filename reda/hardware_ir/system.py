@@ -1,6 +1,7 @@
 """Versioned, declared system interfaces over observed Hardware IR pin assignments."""
 from graphlib import CycleError, TopologicalSorter
 
+from reda.core.contracts import check_status
 from reda.checks.electrical import _interval
 from reda.core.digest import fingerprint
 from reda.core.jsonio import mapping
@@ -111,7 +112,7 @@ def assess(model, system):
                 revision=fingerprint(system),declaration=system,links=links,
                 power_domains=[n for n,v in links.items() if v['kind']=='power'],
                 baseline=model['baseline'],failures=failures,unknown=unknown,
-                status='FAIL' if failures else 'UNVERIFIED' if unknown else 'PASS',
+                status=check_status(failures, unknown),
                 scope='仅核对声明的模块、引脚、同网关系与电压，不证明驱动方向或实物性能',
                 authorized=False)
 

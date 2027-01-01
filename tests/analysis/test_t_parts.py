@@ -48,6 +48,28 @@ class Selection(unittest.TestCase):
     def scenario(self, status='PASS'):
         return self.evaluate(status)['scenarios'][0]
 
+    def test_footprint_catalog_handles_unnamed_empty_and_repeated_pads(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = root/'sample.pcb'
+        def write(*rows):
+            path.write_text(''.join(json.dumps(head)+'||'+json.dumps(body)+'|\n' for head,body in rows),encoding='utf8')
+
+        head = dict(type='DOCHEAD')
+        pcb = head,dict(docType='PCB')
+        pad = dict(type='PAD',id='1'),dict(num=1)
+        named = head,dict(docType='FOOTPRINT',uuid='sample')
+        write(pcb,(head,dict(docType='FOOTPRINT')),pad)
+        self.assertEqual(selection._pad_library(path),{})
+        with self.assertRaisesRegex(ValueError,'uuid'):
+            selection._pad_library(path,require_uuid=True)
+        write(named,pcb,pad)
+        self.assertEqual(selection._pad_library(path,require_uuid=True),{'sample':{}})
+        self.assertEqual(selection._pad_library(path),{})
+        write(named,pad,pcb,pad,named,pad)
+        for strict in (False,True):
+            with self.assertRaisesRegex(ValueError,'重复封装焊盘'):
+                selection._pad_library(path,require_uuid=strict)
+
     def test_manual_and_cost_example(self):
         result = self.evaluate()
         evidence = result['checks']['U1']['U']['manual']['evidence']['supply_v']

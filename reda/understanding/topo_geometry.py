@@ -2,6 +2,8 @@
 from collections import defaultdict
 from fractions import Fraction
 from math import gcd, isfinite
+from reda.core.graph import Partition
+from reda.core.arguments import reject_if
 
 
 SCALE = 10**9
@@ -12,58 +14,22 @@ MAX_EVENTS = 4096
 
 def point(pair):
     """接受十进制坐标，最多九位小数。拒绝超精度输入，禁止舍入吸附。"""
-    if type(pair) is not list or len(pair) != 2:
-        raise ValueError('需要坐标 [x,y]')
+    reject_if(type(pair) is not list or len(pair) != 2, '需要坐标 [x,y]')
     out = []
     for value in pair:
-        if (type(value) not in (int, float) or not -10**9 <= value <= 10**9
-                or not isfinite(value)):
-            raise ValueError('坐标无效或越界')
+        reject_if(type(value) not in (int, float) or not -10**9 <= value <= 10**9
+                  or not isfinite(value), '坐标无效或越界')
         if type(value) is int:
             out.append(value * SCALE)
         else:
             scaled = Fraction(str(value)) * SCALE
-            if scaled.denominator != 1:
-                raise ValueError('坐标精度超过九位小数')
+            reject_if(scaled.denominator != 1, '坐标精度超过九位小数')
             out.append(scaled.numerator)
     return tuple(out)
 
 
 def display(p):
     return [x // SCALE if x % SCALE == 0 else x / SCALE for x in p]
-
-
-class Partition:
-    """并查集按大小合并，导出按原始线段下标排序，与内部代表元无关。"""
-    def __init__(self, ids):
-        self.parent = {i: i for i in ids}
-        self.size = dict.fromkeys(self.parent, 1)
-
-    def root(self, i):
-        while self.parent[i] != i:
-            self.parent[i] = self.parent[self.parent[i]]
-            i = self.parent[i]
-        return i
-
-    def join(self, ids):
-        it = iter(ids)
-        first = next(it, None)
-        if first is None:
-            return
-        a = self.root(first)
-        for i in it:
-            b = self.root(i)
-            if a != b:
-                if self.size[a] < self.size[b]:
-                    a, b = b, a
-                self.parent[b] = a
-                self.size[a] += self.size[b]
-
-    def groups(self):
-        groups = defaultdict(list)
-        for i in sorted(self.parent):
-            groups[self.root(i)].append(i)
-        return list(groups.values())
 
 
 def _side(a, b, p):
@@ -99,8 +65,7 @@ def scan(wires, anchors, dots):
         active = {}
         for x, query, key in sorted(rows):
             work += len(active)
-            if work > MAX_WORK:
-                raise ValueError('LIMIT 几何候选检查超限')
+            reject_if(work > MAX_WORK, 'LIMIT 几何候选检查超限')
             if query:
                 lo = hi = key[1]
             else:
@@ -117,14 +82,12 @@ def scan(wires, anchors, dots):
                 if query:
                     if _side(c, d, key) == 0:
                         contacts += 1
-                        if contacts > MAX_CONTACTS:
-                            raise ValueError('LIMIT 点线命中超限')
+                        reject_if(contacts > MAX_CONTACTS, 'LIMIT 点线命中超限')
                         hits[page, key].append(i)
                 else:
                     event = _intersection(a, b, c, d, page, dots)
                     if event:
-                        if len(pairs) >= MAX_EVENTS:
-                            raise ValueError('LIMIT 交叉或重叠过多')
+                        reject_if(len(pairs) >= MAX_EVENTS, 'LIMIT 交叉或重叠过多')
                         pairs.append((event[0], page, event[1], [i, key]))
             for i in expired:
                 del active[i]

@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 from sqlite3 import Error as DatabaseError
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import sha
 from reda.core.jsonio import mapping, parse_json, store
@@ -20,9 +21,8 @@ ERRORS = (ValueError,OSError,TypeError,KeyError,IndexError,AttributeError,Overfl
 
 
 def _label(value):
-    if (not isinstance(value,str) or not 1<=len(value)<=72 or value!=value.strip()
-            or not value.isprintable()):
-        raise ValueError('功能块和连接名称需为 1–72 字可见文本')
+    reject_if(not isinstance(value,str) or not 1<=len(value)<=72 or value!=value.strip()
+              or not value.isprintable(), '功能块和连接名称需为 1–72 字可见文本')
     return value
 
 
@@ -30,26 +30,21 @@ def _functional(blocks, links):
     if not isinstance(blocks,list) or not 1<=len(blocks)<=64 or not isinstance(links,list) or len(links)>128:
         raise ValueError('需要 1–64 个功能块 blocks 和至多 128 条连接 links')
     names = list(map(_label,blocks))
-    if len(set(names))!=len(names):
-        raise ValueError('功能块名称重复')
+    reject_if(len(set(names))!=len(names), '功能块名称重复')
     edges = []
     for link in links:
-        if not isinstance(link,list) or len(link) not in (2,3):
-            raise ValueError('连接应为 [起点,终点,可选名称]')
+        reject_if(not isinstance(link,list) or len(link) not in (2,3), '连接应为 [起点,终点,可选名称]')
         a,b = map(_label,link[:2])
-        if a not in names or b not in names or a==b:
-            raise ValueError('功能连接需要两个不同的已知端点')
+        reject_if(a not in names or b not in names or a==b, '功能连接需要两个不同的已知端点')
         edges.append([a,b,_label(link[2]) if len(link)==3 else '功能连接'])
-    if len(set(map(tuple,edges)))!=len(edges):
-        raise ValueError('功能连接重复')
+    reject_if(len(set(map(tuple,edges)))!=len(edges), '功能连接重复')
     return dict(blocks=names,links=sorted(edges))
 
 
 def _from_text(text):
     """Only explicit arrows imply edges. Unordered features have no inferred wires."""
     from reda.requirements import LABELS, parse
-    if not isinstance(text,str) or not text.strip() or len(text)>64000:
-        raise ValueError('请提供功能说明 text 或功能块 blocks')
+    reject_if(not isinstance(text,str) or not text.strip() or len(text)>64000, '请提供功能说明 text 或功能块 blocks')
     blocks,links = {},[]
     # Shared drafts include evidence and headings. Only the declared values
     # are design input. A source citation must not turn into a functional block.
@@ -72,12 +67,10 @@ def _from_text(text):
 
 def _logical(pins):
     pins = mapping(pins,'pins')
-    if len(pins)>8192:
-        raise ValueError('逻辑草稿超过 8192 个引脚')
+    reject_if(len(pins)>8192, '逻辑草稿超过 8192 个引脚')
     for pin,net in pins.items():
-        if (not re.fullmatch(r'[A-Z]{1,6}[1-9][0-9]{0,5}\.[A-Za-z0-9_+-]{1,16}',pin)
-                or not isinstance(net,str)):
-            raise ValueError('请用 位号.引脚 映射到网络名，空串为明确 NC')
+        reject_if(not re.fullmatch(r'[A-Z]{1,6}[1-9][0-9]{0,5}\.[A-Za-z0-9_+-]{1,16}',pin)
+                  or not isinstance(net,str), '请用 位号.引脚 映射到网络名，空串为明确 NC')
         if net:
             _label(net)
     return dict(pins=dict(sorted(pins.items())))
@@ -124,11 +117,9 @@ def _source(root, name):
 
 
 def _select(root, level, data):
-    if level not in ('auto','L0','L1'):
-        raise ValueError('草稿仅支持 auto、L0 或 L1')
+    require(level in ('auto','L0','L1'), '草稿仅支持 auto、L0 或 L1')
     if data is not None:
-        if not isinstance(data,str) or len(data)>64000:
-            raise ValueError('data 需要至多 64000 字的 JSON 字符串')
+        reject_if(not isinstance(data,str) or len(data)>64000, 'data 需要至多 64000 字的 JSON 字符串')
         return _graph(parse_json(data)), 'data', '', []
     missing = []
     for name in SOURCES:
@@ -171,8 +162,7 @@ def _result(graph,source,issues):
 
 def _marker(root):
     marker = root/MARKER
-    if marker.resolve()!=marker:
-        raise ValueError('草稿索引路径无效')
+    reject_if(marker.resolve()!=marker, '草稿索引路径无效')
     return marker
 
 
@@ -181,14 +171,12 @@ def current(root):
     marker = _marker(root)
     if not marker.exists():
         return None
-    if marker.stat().st_size>2**21:
-        raise ValueError('草稿索引过大')
+    reject_if(marker.stat().st_size>2**21, '草稿索引过大')
     row = parse_json(marker.read_text(encoding='utf8'))
     source = row['source']
     graph = _graph(row['graph'])
     if source!='data':
-        if source not in SOURCES or _source(root,source)!=(graph,row['input_sha256']):
-            raise ValueError('草稿来源已变化，请重新绘制')
+        reject_if(source not in SOURCES or _source(root,source)!=(graph,row['input_sha256']), '草稿来源已变化，请重新绘制')
     result = _result(graph,source,[])
     if row['sha256']!=result['sha256'] or _input(root,result['file'],8*2**20)!=result['svg'].encode():
         raise ValueError('草图内容已变化，请重新绘制')
@@ -230,19 +218,16 @@ def draw(project, level='auto', data=None):
     root = Path(project).resolve(strict=True)
     marker = _marker(root)
     lock = root/'.pipeline/locks/write.lock'
-    if lock.resolve()!=lock:
-        raise ValueError('绘图锁路径无效')
+    reject_if(lock.resolve()!=lock, '绘图锁路径无效')
     with writer(root):
         graph,source,digest,issues = _select(root,level,data)
-        if graph and level=='L0' and 'pins' in graph:
-            raise ValueError('L0 需要功能块或功能说明')
+        reject_if(graph and level=='L0' and 'pins' in graph, 'L0 需要功能块或功能说明')
         if level=='L1' and (not graph or 'pins' not in graph):
             issues.append('缺少 L1 逐脚逻辑连接')
         result = _result(graph,source,issues)
         if graph:
             path = root/result['file']
-            if security.safe_path(root,result['file'])!=path:
-                raise ValueError('草图路径无效')
+            reject_if(security.safe_path(root,result['file'])!=path, '草图路径无效')
             security.checkpoint()
             path.parent.mkdir(exist_ok=True)
             svg = result.pop('svg').encode()

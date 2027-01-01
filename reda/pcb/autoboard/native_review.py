@@ -9,7 +9,7 @@ from reda.checks import drc, netlist
 from reda.core import security
 from reda.core.digest import fingerprint
 from reda.core.jsonio import load_json, parse_json, store
-from reda.hardware_ir.document import require
+from reda.core.arguments import require
 from reda.integrations import lceda
 from reda.ops import driver
 from reda.pcb.coordinates import MM

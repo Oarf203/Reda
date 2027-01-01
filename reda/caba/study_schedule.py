@@ -2,6 +2,7 @@
 import hmac
 import secrets
 
+from reda.core.arguments import reject_if, require
 from reda.core import security
 from reda.core.digest import encode, sha
 from reda.core.jsonio import parse_json
@@ -17,8 +18,7 @@ class Schedule:
     """Only this process can issue a valid prefix of the deterministic sweep."""
 
     def __init__(self, options, snapshot, count, resume, batch_limit=None):
-        if type(options) is not dict:
-            raise ValueError('调度选项应为 JSON 对象')
+        require(type(options) is dict, '调度选项应为 JSON 对象')
         # The dispatcher has already normalized absent focus to None.
         self.options = adaptive.parse({k: v for k, v in options.items()
                                        if k != 'focus' or v is not None}, 'study')
@@ -83,11 +83,9 @@ class Schedule:
 
 def replay(archive, options, resume):
     """Accept parsed JSON only. The pinned digest fixes units, row order and assumptions."""
-    if type(archive) is not dict:
-        raise ValueError('请传入 R10 system.json 对象，不接受路径')
+    require(type(archive) is dict, '请传入 R10 system.json 对象，不接受路径')
     raw = encode(archive).encode()
-    if len(raw) > 512*1024 or sha(raw) != R10:
-        raise ValueError('R10 归档内容与冻结版本不符')
+    reject_if(len(raw) > 512*1024 or sha(raw) != R10, 'R10 归档内容与冻结版本不符')
     data = parse_json(raw)
     rows = data['grid']
     plan = Schedule(options, R10, len(rows), resume)

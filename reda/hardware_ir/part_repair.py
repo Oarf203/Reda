@@ -1,51 +1,15 @@
 """W-09. Read-only supply counterexamples for the installed part, scoped to one T revision."""
+from reda.core.arguments import require as _require
 from pathlib import Path
 
-from reda.checks import datasheet, topology
+from reda.checks import datasheet
 from reda.core import security
-from reda.core.digest import fingerprint, sha
-from reda.core.jsonio import load_json
-from reda.ops.parse_eprj3 import read_pcb
-from . import checked, parts, read, read_scope, selection
+from reda.core.digest import fingerprint
+from . import parts, read, read_scope, selection
 
 
 _INVALID = (ValueError, KeyError, TypeError, IndexError, AttributeError, ArithmeticError,
             OSError, ImportError, RecursionError)
-
-
-def _require(condition, reason):
-    if not condition:
-        raise ValueError(reason)
-
-
-def _context(root, ir):
-    # T stops before constructing its selection context on ANY baseline failure.
-    # Keep that failure intact. Bind only the files needed for a supply review.
-    def bound(name):
-        path = checked(root, (Path(ir['source']).parent / name).as_posix())
-        _require(sha(path.read_bytes()) == ir['files'][name], '工程文件已变更')
-        return path
-
-    enet = topology.from_netlist(load_json(bound(ir['enet'])))
-    return dict(ir=ir, bound=bound, reports={}, names=enet.parts)
-
-
-def _load_screen_inputs(ctx, root):
-    """T's native pad reader needs the footprint library, even on a blocked baseline."""
-    library = {}
-    pads = None
-
-    def collect(head, body, number):
-        nonlocal pads
-        if head['type'] == 'DOCHEAD':
-            pads = library.setdefault(body['uuid'], {}) if body['docType'] == 'FOOTPRINT' else None
-        elif pads is not None and head['type'] == 'PAD':
-            _require(head['id'] not in pads, '重复封装焊盘')
-            pads[head['id']] = body
-
-    read_pcb(ctx['bound'](ctx['ir']['pcb']), collect=collect)
-    table, digest = parts.catalog(root)
-    ctx.update(library=library, table=table, digest=digest)
 
 
 def _counterexample(ctx, line, cards, check, as_of):
@@ -102,7 +66,9 @@ def _screen(ctx, root, line, params, report):
         security.checkpoint()
         try:
             if 'library' not in ctx:
-                _load_screen_inputs(ctx, root)
+                library = selection._pad_library(ctx['bound'](ctx['ir']['pcb']), require_uuid=True)
+                table, digest = parts.catalog(root)
+                ctx.update(library=library, table=table, digest=digest)
             if native is None:
                 native = selection._native(ctx, line)
             manual = selection._manual(card, line, selection._date(params['as_of']))
@@ -151,7 +117,7 @@ def _review(params, result, project, report):
     lines = {line['ref']: line for line in params['bom']}
     _require(lines.keys() == ir['bom'].keys() and all(line['per_board'] == 1 for line in lines.values()),
              '请核对工程 BOM 覆盖范围及用量')
-    ctx = _context(root, ir)
+    ctx = selection._evidence_context(root, ir, '工程文件已变更')
     for check in failures:
         security.checkpoint()
         ref = check['ref']

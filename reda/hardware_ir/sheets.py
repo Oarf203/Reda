@@ -3,6 +3,7 @@ from collections import defaultdict
 import json
 from pathlib import Path
 
+from reda.core.contracts import check_status
 from reda.checks.schematic import on_segment
 from reda.core.digest import fingerprint, sha
 from . import read,inventory,edit
@@ -34,7 +35,7 @@ def check(folder,model):
                 if pin not in expected or expected[pin]!=net:problems.append(pin+' 分网不符')
     missing.extend(sorted(expected.keys()-found.keys()))
     if not found:missing.append('缺少原理图引脚')
-    return dict(status='FAIL' if problems else 'UNVERIFIED' if missing else 'PASS',issues=problems,
+    return dict(status=check_status(problems, missing),issues=problems,
                 unknown=missing,pins=len(found),cross_page={k:sorted(v) for k,v in pages.items() if len(v)>1},
                 scope='符号引脚与直接相连的网络标签',authorized=False)
 

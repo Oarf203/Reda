@@ -1,6 +1,7 @@
 """Local Git snapshots with a private index, scoped to a single Reda project."""
 from pathlib import Path
 import tempfile
+from reda.core.arguments import reject_if
 from reda.core.database import session as db_session
 from reda.integrations import git as snapshots
 
@@ -27,11 +28,9 @@ def manage(project, action, args):
 
 def _manage(project, action, args):
     state = project / '.pipeline'
-    if not (state / 'P0.json').is_file() or state.resolve().parent != project:
-        raise ValueError('请选择已初始化的项目')
+    reject_if(not (state / 'P0.json').is_file() or state.resolve().parent != project, '请选择已初始化的项目')
     repo = state / 'versions.git'
-    if repo.resolve().parent != state:
-        raise ValueError('版本库路径无效')
+    reject_if(repo.resolve().parent != state, '版本库路径无效')
 
 
     git = snapshots.bind(project, repo)
@@ -73,15 +72,13 @@ def _manage(project, action, args):
             entries=git('ls-tree','-rz',oid).split(b'\0'); blobs={}
             for entry in filter(None,entries):
                 meta,name=entry.split(b'\t',1); _,kind,blob=meta.split()
-                if action=='version_restore' and meta.split()[0] not in (b'100644',b'100755'):
-                    raise ValueError('恢复仅支持普通工程文件')
+                reject_if(action=='version_restore' and meta.split()[0] not in (b'100644',b'100755'), '恢复仅支持普通工程文件')
                 if kind==b'blob':blobs[name.decode('utf8')]=blob.decode('ascii')
             if action=='version_restore':
                 output=Path(tempfile.mkdtemp(prefix='reda-restore-'+oid[:7]+'-')).resolve()
                 for name,blob in blobs.items():
                     dest=(output/name).resolve()
-                    if not dest.is_relative_to(output) or ':' in name or '\\' in name:
-                        raise ValueError('无效快照路径')
+                    reject_if(not dest.is_relative_to(output) or ':' in name or '\\' in name, '无效快照路径')
                     dest.parent.mkdir(parents=True,exist_ok=True)
                     with dest.open('xb') as stream:
                         stream.write(git('cat-file','blob',blob))

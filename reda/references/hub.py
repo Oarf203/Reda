@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from reda.core.arguments import reject_if
 from reda.core import security
 from reda.core.jsonio import parse_json
 from reda.hardware_ir import modules, parts, read_scope
@@ -52,11 +53,9 @@ def _scope(project, actor):
     """The stage guard owns analysis authorization. Keep its actor and stop epoch."""
     project = Path(project).resolve()
     active = security.ACTIVE.get()
-    if active and security.key(active[0])!=security.key(project):
-        raise security.AccessDenied('不能跨项目检索')
+    security.deny_if(active and security.key(active[0])!=security.key(project), '不能跨项目检索')
     state = project/'.pipeline/P0.json'
-    if state.resolve()!=state or not state.is_file():
-        raise ValueError('请选择已初始化的 Reda 项目')
+    reject_if(state.resolve()!=state or not state.is_file(), '请选择已初始化的 Reda 项目')
     with security.session(project,actor):
         yield project
         security.checkpoint()
@@ -145,14 +144,11 @@ def engineering_search(project, actor, query, *, kind='all', voltage='', limit=8
                        external='', public_query=''):
     """Only an explicit, separately supplied public term may leave the local search."""
     terms = expand_keywords(query)
-    if kind not in _KINDS or type(limit) is not int or not 1<=limit<=20:
-        raise ValueError('检索类型无效或条数不在 1–20 内')
-    if not isinstance(voltage,str) or len(voltage)>32:
-        raise ValueError('请输入电压范围')
+    reject_if(kind not in _KINDS or type(limit) is not int or not 1<=limit<=20, '检索类型无效或条数不在 1–20 内')
+    reject_if(not isinstance(voltage,str) or len(voltage)>32, '请输入电压范围')
     service.parse_voltage(voltage)
-    if (external not in ('','auto','crossref','brave','github') or not isinstance(public_query,str)
-            or bool(external)!=bool(public_query)):
-        raise ValueError('外部降级需同时指定来源和独立公开检索词')
+    reject_if(external not in ('','auto','crossref','brave','github') or not isinstance(public_query,str)
+              or bool(external)!=bool(public_query), '外部降级需同时指定来源和独立公开检索词')
     if external:
         public_query = public_term(public_query)
         if external=='github':
@@ -194,8 +190,7 @@ def execute(project, actor, name, params):
     """Adapter for the registry's single JSON-string params field."""
     handlers = {'engineering_search':engineering_search,'verify_part_evidence':verify_part_evidence}
     if isinstance(params,str):
-        if len(params)>64000:
-            raise ValueError('检索参数过长')
+        reject_if(len(params)>64000, '检索参数过长')
         params = parse_json(params)
     if name not in handlers or not isinstance(params,dict) or {'project','actor'} & params.keys():
         raise ValueError('检索操作或参数无效')

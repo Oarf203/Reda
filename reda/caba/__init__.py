@@ -1,5 +1,6 @@
 """Bounded, advisory engineering decisions. Never authorizes writes or release."""
 from pathlib import Path
+from reda.core.arguments import reject_if
 from reda.core.digest import encode, fingerprint
 
 
@@ -36,8 +37,7 @@ def _board(module, params, project, snapshot, **kwargs):
                 if not row.get('source') or not row.get('snapshot'):
                     continue
                 ir = read(project, row['source'])
-                if ir['snapshot'] != row['snapshot']:
-                    raise ValueError('工程已变化，需重新复核')
+                reject_if(ir['snapshot'] != row['snapshot'], '工程已变化，需重新复核')
                 folder = Path(row['source']).parent
                 for name, digest in ir['files'].items():
                     snapshot.pin_input((folder/name).as_posix(),digest)
@@ -47,8 +47,7 @@ def _board(module, params, project, snapshot, **kwargs):
 def evaluate(params, *, project=None, actor='project', snapshot=None):
     """One entry point for the guarded desktop command and the agent tool."""
     try:
-        if not isinstance(params,dict) or len(encode(params).encode()) > 512*1024:
-            raise ValueError('需要 512 KiB 内的 JSON 对象')
+        reject_if(not isinstance(params,dict) or len(encode(params).encode()) > 512*1024, '需要 512 KiB 内的 JSON 对象')
         body = dict(params)
         mode = body.pop('mode', 'project')
         token = fingerprint(params)
@@ -77,8 +76,7 @@ def evaluate(params, *, project=None, actor='project', snapshot=None):
             if kwargs:
                 adaptive.receipt(result, kwargs['adaptive'])
         response = dict(result, mode=mode, input_digest=token, authorized=False)
-        if len(encode(response).encode())>2*1024*1024:
-            raise ValueError('回执超过 2 MiB，请减少候选、搜索预算或拆分工况')
+        reject_if(len(encode(response).encode())>2*1024*1024, '回执超过 2 MiB，请减少候选、搜索预算或拆分工况')
         return response
     except ImportError as exc:
         raise ValueError('缺少所选分析依赖，请检查本地安装：'+str(exc)[:160]) from exc

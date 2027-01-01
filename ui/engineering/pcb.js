@@ -8,20 +8,16 @@ function pcbWorkbench(project,actor,data,openCandidate){
   const alive=()=>body.isConnected&&manager.open&&workbench.scope()===scope;
   const call=(action,args)=>invoke(action,project,actor,JSON.stringify(args));
   el('small','当前板 · '+current.file+' · '+current.snapshot.slice(0,10),body);
-  const bar=el('div','',body);bar.className='pcb-bar';
+  const bar=container(body,'pcb-bar');
   const group=label=>{
-    const g=el('div','',bar);g.className='pcb-group';
+    const g=container(bar,'pcb-group');
     el('span',label,g).className='pcb-group-label';
-    const row=el('div','',g);row.className='pcb-group-row';
-    return row;
+    return container(g,'pcb-group-row');
   };
   const analysis=group('分析'),inspect=group('联合检查'),output=group('输出与副本');
-  const rules=el('details','',body);
-  el('summary','布线约束和 FreeCAD 回传',rules);
+  const rules=detailBox(body,'布线约束和 FreeCAD 回传');
   el('label','布线规则 · mil',rules);
-  const input=el('textarea','',rules);
-  input.setAttribute('aria-label','PCB 设计约束');
-  input.rows=7;
+  const input=formField(rules,'PCB 设计约束',{tag:'textarea',rows:7});
   input.value=JSON.stringify({width:6,grid:10,iterations:3,signal_layers:[],movable:[],route:[],pairs:[],groups:[],electrical:[]},null,2);
   el('small','electrical 支持隔离区 isolation、中心回路 loop 和采样网络 sense，每条规则须注明 source。',rules);
   el('small','分级求解只生成候选。可在 solver 中填写 near、groups、cases 等软建议；不得用建议更改锁定或检查规则。',rules);
@@ -34,46 +30,35 @@ function pcbWorkbench(project,actor,data,openCandidate){
     {kind:'sense',net:'SENSE',max_mil:200,source:'示例采样路径'}
   ]);
   el('label','FreeCAD 回传 · mm',rules);
-  const change=el('textarea','',rules);change.placeholder='可选 · reda.mechanical.changes.v1';
-  const engines=el('select','',analysis);engines.setAttribute('aria-label','布线引擎');
-  engines.add(new Option('按规则 · 默认 A*',''));
-  engines.add(new Option('正交通道','channel'));
-  engines.add(new Option('对比 A* 与正交通道','both'));
-  const profile=el('select','',analysis);profile.setAttribute('aria-label','求解档位');
-  for(const [key,label] of [['','按当前规则 · 默认原策略'],['auto','分级求解 · 自动'],['light','轻量求解'],
-                          ['standard','标准求解'],['full','完整求解']])profile.add(new Option(label,key));
+  const change=formField(rules,'FreeCAD 回传 · mm',{tag:'textarea',placeholder:'可选 · reda.mechanical.changes.v1'});
+  const engines=formField(analysis,'布线引擎',{choices:{'':'按规则 · 默认 A*',channel:'正交通道',both:'对比 A* 与正交通道'}});
+  const profile=formField(analysis,'求解档位',{choices:{'':'按当前规则 · 默认原策略',auto:'分级求解 · 自动',
+    light:'轻量求解',standard:'标准求解',full:'完整求解'}});
   const engineName=k=>({astar:'A*',channel:'正交通道'})[k]||k;
   const calc=el('button','重新计算',analysis);calc.className='pcb-recalculate';
   const auto=el('button','四层自动布局布线',analysis);auto.className='pcb-auto';
-  const brief=el('details','',body);
-  el('summary','四层同步空板约束 · mm',brief);
+  const brief=detailBox(body,'四层同步空板约束 · mm');
   el('small','默认读取项目根目录 board-constraints.json。也可直接粘贴 reda.autoboard.v1 约束。只处理尚未画板框和布线的双层同步 PCB。',brief);
-  const autoInput=el('textarea','',brief);autoInput.rows=6;
-  autoInput.setAttribute('aria-label','四层自动布局布线约束');
-  autoInput.placeholder='board-constraints.json';
+  const autoInput=formField(brief,'四层自动布局布线约束',{tag:'textarea',rows:6,placeholder:'board-constraints.json'});
   const verify=el('button','离线联合检查',inspect);verify.className='pcb-check';
   const native=el('button','立创联合复验',inspect);
   const schematic=el('button','预览原理图重排',output);
-  const groups=el('textarea','',rules);groups.rows=2;groups.value='[]';
-  groups.setAttribute('aria-label','原理图位号分组');
-  groups.placeholder='[["U1","R1"],["U2","R2"]]';
-  const sim=el('textarea','',rules);sim.rows=2;sim.setAttribute('aria-label','RC 仿真');
-  sim.placeholder='{"r_ohm":1000,"c_f":0.000001,"voltage":5,"time_s":0.001,"min_v":3}';
-  const peer=el('select','',analysis);peer.setAttribute('aria-label','比较另一版 PCB');
-  peer.add(new Option('选择比较版本',''));
-  for(const file of data.files)if(file!==current.file)peer.add(new Option(file,file));
+  const groups=formField(rules,'原理图位号分组',{tag:'textarea',rows:2,value:'[]',placeholder:'[["U1","R1"],["U2","R2"]]'});
+  const sim=formField(rules,'RC 仿真',{tag:'textarea',rows:2,
+    placeholder:'{"r_ohm":1000,"c_f":0.000001,"voltage":5,"time_s":0.001,"min_v":3}'});
+  const peer=formField(analysis,'比较另一版 PCB',{choices:[
+    ['','选择比较版本'],...data.files.filter(file=>file!==current.file).map(file=>[file,file])]});
   const compare=el('button','比较',analysis);
   const ibom=el('button','交互式装配图',analysis);ibom.className='pcb-ibom';
   const drc=el('button','当前板原生 DRC',inspect);
   const dfm=el('button','DFM 预检',inspect);dfm.className='pcb-dfm';
-  const copper=el('select','',inspect);copper.setAttribute('aria-label','DFM 铜厚');
-  copper.add(new Option('1 oz','1'));copper.add(new Option('2 oz','2'));
+  const copper=formField(inspect,'DFM 铜厚',{choices:{1:'1 oz',2:'2 oz'}});
   const cad=el('button','导出 FreeCAD 数据',output);
-  const message=el('p','',body);message.setAttribute('role','status');
+  const message=statusLine(body);
   const results=el('div','',body);
   let busy=false;
   function details(parent,title,items){
-    const d=el('details','',parent);el('summary',title,d);
+    const d=detailBox(parent,title);
     d.ontoggle=()=>{if(d.open&&d.childElementCount===1)el('pre',JSON.stringify(items,null,2),d);};
   }
   function metric(q){
@@ -83,9 +68,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
     const g=plan.geometry;
     const surface=el('canvas','',results);surface.width=1200;surface.height=480;
     const ctx=surface.getContext('2d');
-    const select=el('select','',results);select.setAttribute('aria-label','走线图层');
-    select.add(new Option('全部图层',''));
-    for(const k of plan.stackup.actual_layers)select.add(new Option('层 '+k,k));
+    const select=formField(results,'走线图层',{choices:[['','全部图层'],...plan.stackup.actual_layers.map(k=>[k,'层 '+k])]});
     const label=el('label',' 新增走线与移动 ',results);
     const overlay=el('input','',label);overlay.type='checkbox';overlay.checked=true;
     const points=g.outline.length?g.outline:Object.values(g.parts);
@@ -130,7 +113,7 @@ function pcbWorkbench(project,actor,data,openCandidate){
       }
     };
     select.onchange=overlay.onchange=draw;draw();
-    const legend=el('div','',results);legend.className='pcb-legend';
+    const legend=container(results,'pcb-legend');
     for(const [color,name] of [['#f58e83','顶层'],['#68a8ff','其他层'],['#55efd1','候选'],['#ebc26f','焊盘范围']]){
       el('span',name,legend).style.setProperty('--swatch',color);
     }

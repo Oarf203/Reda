@@ -191,9 +191,7 @@ def _drawing_summary(project,steps,inherited):
                 and not state['engineering']['blocked_by'])
     if state['status'] in ('blocked','failed') and not replaced:
         return summary+'网表检查未通过，请查看工序提示并核对前置条件。'
-    if reg['state']!='ready':
-        return retry
-    return summary+'请继续网表核对并登记工序，无需重新绘图。'
+    return retry if reg['state']!='ready' else summary+'请继续网表核对并登记工序，无需重新绘图。'
 
 
 def fallback(result,steps,*,project=None,stage=None,inherited=0):

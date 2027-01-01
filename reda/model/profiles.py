@@ -6,9 +6,9 @@ import re
 from urllib import parse
 from uuid import uuid4
 
+from reda.core.arguments import reject_if, require
 from reda.core.config import settings_path
-from reda.core.jsonio import store
-from reda.core.locks import exclusive
+from reda.core.jsonio import edit
 from .adapters import endpoint, official_deepseek
 
 
@@ -56,13 +56,21 @@ def binding_names(config):
     return {binding(config, name): name for name in config.get('profiles', {})}
 
 
-def assignment(config,refs,stage):
+def assignment(config,refs,stage,*,names=None):
     """Resolve saved bindings identically for the chat, preview and resume."""
-    names = binding_names(config)
+    if names is None:
+        names = binding_names(config)
     own = refs.get(stage,'')
     ref = own or refs.get('project','')
     effective = names.get(ref,'') if ref else config['active']
     return names.get(own,''),effective,bool(ref and not effective)
+
+
+def stage_routes(db, config, stages):
+    """Resolve the requested agents from one set of bindings, without opening their threads."""
+    refs = dict(db.execute('SELECT scope,profile FROM agents'))
+    names = binding_names(config)
+    return {key:assignment(config,refs,key,names=names)[1] for key in stages}
 
 
 def credential(name, profile):
@@ -89,13 +97,11 @@ def profile_fields(profile):
     base = profile['base_url'].strip().rstrip('/')
     url = parse.urlsplit(base)
     local = url.hostname in ('localhost', '127.0.0.1', '::1')
-    if not url.hostname or url.username or url.password or url.query or url.fragment or not (
-            url.scheme == 'https' or (local and url.scheme == 'http')):
-        raise ValueError('API 地址须为 HTTPS 或本机 HTTP 基址')
+    reject_if(not url.hostname or url.username or url.password or url.query or url.fragment or not (
+              url.scheme == 'https' or (local and url.scheme == 'http')), 'API 地址须为 HTTPS 或本机 HTTP 基址')
     model = profile['model'].strip()
     source = profile.get('key_source', 'env')
-    if source not in ('env', 'local') or not model:
-        raise ValueError('请填写模型 ID 并选择密钥来源')
+    reject_if(source not in ('env', 'local') or not model, '请填写模型 ID 并选择密钥来源')
     env = profile.get('key_env', '').strip() if source == 'env' else ''
     if source == 'env' and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', env):
         raise ValueError('请填写环境变量名；直接输入 API Key 请先切换密钥来源')
@@ -116,27 +122,21 @@ def profile_fields(profile):
         raw = profile.get(field)
         if raw in ('',None): continue
         value = float(raw)
-        if not math.isfinite(value) or value < 0:
-            raise ValueError('费用与单价必须为非负数')
+        reject_if(not math.isfinite(value) or value < 0, '费用与单价必须为非负数')
         limits[field] = value
-    if limits.get('max_cost') and not {'input_price','output_price'} <= limits.keys():
-        raise ValueError('启用费用上限须填写输入和输出单价')
+    reject_if(limits.get('max_cost') and not {'input_price','output_price'} <= limits.keys(), '启用费用上限须填写输入和输出单价')
     protocol=profile.get('protocol','chat')
     if protocol not in ('chat','responses','messages'):raise ValueError('未知模型协议')
     endpoint(base,protocol)
     if scope=='question':mode='text'
     if not isinstance(profile.get('fallback',''),str):raise ValueError('备用模型配置无效')
     strategy = profile.get('route_policy','fallback')
-    if strategy not in ('fallback','background','review'):
-        raise ValueError('未知的模型路由策略')
-    if strategy!='fallback' and not profile.get('fallback'):
-        raise ValueError('按任务路由需先选择备用模型')
+    require(strategy in ('fallback','background','review'), '未知的模型路由策略')
+    reject_if(strategy!='fallback' and not profile.get('fallback'), '按任务路由需先选择备用模型')
     stream = profile.get('stream',True)
-    if type(stream) is not bool:
-        raise ValueError('流式配置无效')
+    require(type(stream) is bool, '流式配置无效')
     batch = profile.get('batch_reads',False)
-    if type(batch) is not bool:
-        raise ValueError('只读批量调用配置无效')
+    require(type(batch) is bool, '只读批量调用配置无效')
     return dict(base_url=base, model=model, key_source=source, key_env=env, window=window, data_scope=scope,
                 tool_mode=mode, batch_reads=batch and mode=='native', protocol=protocol,
                 stream=stream, fallback=profile.get('fallback',''), route_policy=strategy, **limits)
@@ -147,11 +147,9 @@ def _prepare(fields, previous):
     if official_deepseek(result) and fields.get('tool_mode')=='text' and result['data_scope']!='question':
         result['tool_mode_explicit'] = True
     key = fields.get('api_key', '')
-    if not isinstance(key, str):
-        raise ValueError('请输入有效的 API Key')
+    require(isinstance(key, str), '请输入有效的 API Key')
     if result['key_source'] == 'env':
-        if key:
-            raise ValueError('请先切换到直接输入 API Key')
+        reject_if(key, '请先切换到直接输入 API Key')
     elif key:
         from .local_key import protect
         if len(key) > 8192 or not key.isascii() or not key.isprintable() or any(c.isspace() for c in key):
@@ -161,8 +159,7 @@ def _prepare(fields, previous):
         except (RuntimeError, ValueError, OSError):
             raise ValueError('无法使用 Windows 当前用户加密保存，请检查本机环境或改用环境变量') from None
     elif previous.get('key_source') == 'local' and previous.get('key_cipher'):
-        if result['base_url'] != previous['base_url']:
-            raise ValueError('更换 API 基址须重新输入 API Key')
+        reject_if(result['base_url'] != previous['base_url'], '更换 API 基址须重新输入 API Key')
         result['key_cipher'] = previous['key_cipher']
     else:
         raise ValueError('请先输入 API Key')
@@ -183,16 +180,12 @@ def activate(name, profile=None, *, set_active=True, original=None):
     """original='' creates, a name edits, None retains the configure API's upsert."""
     if not isinstance(name, str) or not name.strip() or len(name) > 80 or not name.isprintable():
         raise ValueError('供应商配置名称无效')
-    path = settings_path()
-    with exclusive(path.with_suffix('.lock')):
-        config = _read()
+    with edit(settings_path(),load=_read) as config:
         profiles = config['profiles']
         if profile is not None:
             old = original if original is not None else (name if name in profiles else '')
-            if old and old not in profiles:
-                raise ValueError('原配置不存在，请重新打开模型设置')
-            if old != name and name in profiles:
-                raise ValueError('已有同名配置，请换一个名称')
+            reject_if(old and old not in profiles, '原配置不存在，请重新打开模型设置')
+            reject_if(old != name and name in profiles, '已有同名配置，请换一个名称')
             saved = _prepare(profile, profiles.get(old, {}))
             if saved['fallback'] and (saved['fallback'] in (old, name) or saved['fallback'] not in profiles):
                 raise ValueError('请选择其他有效的备用配置')
@@ -202,23 +195,17 @@ def activate(name, profile=None, *, set_active=True, original=None):
                 del profiles[old]
                 _retarget(config, old, name)
             profiles[name] = saved
-        if name not in profiles:
-            raise ValueError('找不到供应商配置')
+        require(name in profiles, '找不到供应商配置')
         if set_active:
             config['active'] = name
-        store(path, config)
-        return _public(config)
+    # Redact the response only after the original settings have been stored.
+    return _public(config)
 
 
 def delete(name, confirm):
-    if confirm is not True:
-        raise ValueError('请确认删除模型配置')
-    path = settings_path()
-    with exclusive(path.with_suffix('.lock')):
-        config = _read()
-        if name not in config['profiles']:
-            raise ValueError('找不到供应商配置')
+    require(confirm is True, '请确认删除模型配置')
+    with edit(settings_path(),load=_read) as config:
+        require(name in config['profiles'], '找不到供应商配置')
         del config['profiles'][name]
         _retarget(config, name, '')
-        store(path, config)
-        return _public(config)
+    return _public(config)

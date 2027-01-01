@@ -84,9 +84,7 @@ def _proposal_goal(text, key, base):
     if base:
         return f'基版 {key} v{base}'
     # AE receipts without a preceding lookup do not attest to a version.
-    if requested:
-        return f'指定基版 {key} v{requested}（回执未列基版）'
-    return None
+    return f'指定基版 {key} v{requested}（回执未列基版）' if requested else None
 
 
 def _version(value):
@@ -111,9 +109,7 @@ def _proposal(text, steps, key):
     if versions and not all(_version(v) and v == versions[0] for v in versions):
         return None
     basis = _proposal_goal(text, key, versions[0] if versions else None)
-    if basis:
-        return f'提案编号 {identifier}，{basis}。待审批，尚未生效，未签认。'
-    return None
+    return f'提案编号 {identifier}，{basis}。待审批，尚未生效，未签认。' if basis else None
 
 
 _DEFER = re.compile(

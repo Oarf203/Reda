@@ -1,20 +1,32 @@
 // Historical pages are immutable. Only the visible tail receives live updates.
 function chatHistory(messages,archives,project,stage,session,active){
   const pageSize=20;
-  const controls=el('div','',messages), earlier=el('button','查看更早消息',controls);
-  const info=el('small','',controls), list=el('div','',messages);
-  controls.className='chat-history';controls.hidden=true;
-  info.setAttribute('role','status');
+  const controls=container(messages,'chat-history'), earlier=el('button','查看更早消息',controls);
+  const info=statusLine(controls,'','small'), list=el('div','',messages);
+  controls.hidden=true;
   let first,current;
 
+  function pageButton(button,notice,load,prepend){
+    const current=()=>active()&&button.isConnected;
+    button.onclick=async()=>{
+      if(!current()||button.disabled||button.hidden)return;
+      notice.textContent='';
+      button.disabled=true;
+      try{
+        // Old archives already have all turns. Page those synchronously.
+        const request=load();
+        const page=request?await request:null;
+        if(current())prepend(page);
+      }catch(e){if(current())notice.textContent=String(e);}
+      finally{button.disabled=false;}
+    };
+  }
   function opening(parent,segment,data){
     parent.replaceChildren();
     const lines=[];
     for(const note of data.messages||[]){
-      const item=el('details','',parent);
-      item.className='chat-receipt';
       const from=note.sender==='project'?'主代理':displayStage(folders.get(project)?.data,note.sender);
-      el('summary',`来自 ${from} · ${note.received?'已送入 #'+note.received:note.missed?'原任务已结束，未送达':'待接收'}`,item);
+      const item=detailBox(parent,`来自 ${from} · ${note.received?'已送入 #'+note.received:note.missed?'原任务已结束，未送达':'待接收'}`,'chat-receipt');
       el('pre',note.body,item);
     }
     if(segment.handoff){
@@ -30,8 +42,7 @@ function chatHistory(messages,archives,project,stage,session,active){
     const box=el('div','',parent);
     const scope=scopeFor(data.history_id,number);
     function receipt(r,box){
-      const item=el('section','',box), result=chatRecord(r.result);
-      item.className='chat-receipt';
+      const item=container(box,'chat-receipt','section'), result=chatRecord(r.result);
       el('b',`第 ${r.origin} 段派单 ${r.id} · ${displayStage(folders.get(project)?.data,r.target)}${r.resumed?' · 续跑回执':''}`,item);
       if(r.task)el('pre',r.task,item);
       workbench.answer(el('pre','',item),result,false);
@@ -43,21 +54,15 @@ function chatHistory(messages,archives,project,stage,session,active){
     const more=el('button','查看更早回执',parent),notice=el('small','',parent);
     parent.insertBefore(more,box);
     let cursor=data.receipt_before;
-    more.onclick=async()=>{
-      if(more.disabled||!cursor||!active())return;
-      more.disabled=true;notice.textContent='';
-      try{
-        const page=await fetchPage(number,{receipt_before:cursor},data.history_id);
-        if(!more.isConnected||!active())return;
-        const older=document.createDocumentFragment();
-        for(const r of page.receipts)receipt(r,older);
-        const top=messages.scrollTop,height=messages.scrollHeight;
-        box.prepend(older);
-        cursor=page.receipt_before;more.hidden=!cursor;
-        messages.scrollTop=top+Math.max(0,messages.scrollHeight-height);
-      }catch(e){if(active()&&more.isConnected)notice.textContent=String(e);}
-      finally{more.disabled=false;}
-    };
+    pageButton(more,notice,()=>fetchPage(number,{receipt_before:cursor},data.history_id),page=>{
+      const older=document.createDocumentFragment();
+      for(const r of page.receipts)receipt(r,older);
+      const top=messages.scrollTop,height=messages.scrollHeight;
+      box.prepend(older);
+      cursor=page.receipt_before;
+      more.hidden=!cursor;
+      messages.scrollTop=top+Math.max(0,messages.scrollHeight-height);
+    });
   }
   function scopeFor(history_id,number){
     return history_id?{project,stage,number,history_id,active:()=>active()&&current?.history_id===history_id}:null;
@@ -132,8 +137,7 @@ function chatHistory(messages,archives,project,stage,session,active){
   function archiveIndex(number){
     archives.replaceChildren();
     for(let n=number-1;n>0;n--){
-      const group=el('details','',archives);
-      el('summary','归档第 '+n+' 段',group);
+      const group=detailBox(archives,'归档第 '+n+' 段');
       const history=el('div','',group);
       group.ontoggle=async()=>{
         if(!group.open||!active()||group.loaded)return;
@@ -146,16 +150,10 @@ function chatHistory(messages,archives,project,stage,session,active){
           const more=el('button','查看更早消息',history);
           history.prepend(more);more.hidden=!hasMore(view);
           const status=el('small','',history);
-          more.onclick=async()=>{
-            if(more.disabled||!active())return;
-            more.disabled=true;status.textContent='';
-            try{
-              const page=view.before?await olderPage(view):null;
-              if(!active()||!more.isConnected)return;
-              prependPage(view,page);more.hidden=!hasMore(view);
-            }catch(e){if(active())status.textContent=String(e);}
-            finally{more.disabled=false;}
-          };
+          pageButton(more,status,()=>view.before?olderPage(view):null,page=>{
+            prependPage(view,page);
+            more.hidden=!hasMore(view);
+          });
         }catch(e){group.loaded=false;history.textContent='读取失败，重新展开可重试。'+String(e);}
       };
     }

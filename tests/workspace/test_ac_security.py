@@ -69,6 +69,22 @@ class ProjectSecurity(unittest.TestCase):
         with self.assertRaises(sec.AccessDenied):
             sec.authorize(*args,{'one':1,'two':2},task='job')
 
+    def test_previews_read_each_callers_policy_once_per_transaction(self):
+        self.policy('custom','agent','project',dict(read='allow',analysis='allow',check='deny'))
+        self.policy('auto','agent','P4')
+        actions = {'read','analysis','check','cloud','project','copy'}
+        with sec.session(self.a,'project'), sec.session(self.a,'P4'), sec.session(self.a,'P4'):
+            with patch.object(sec,'_policies',wraps=sec._policies) as reads:
+                self.assertEqual(sec.denied_actions(self.a,'P4',actions),{'check'})
+                self.assertEqual(reads.call_count,2)
+            self.assertEqual(sec.denied_actions(self.a,'P4',actions,include_approval=True),
+                             {'check','cloud','project','copy'})
+            with self.assertRaises(sec.AccessDenied):
+                sec.authorize(self.a,'P4','check','run')
+            self.policy('read','agent','P4')
+            self.assertEqual(sec.denied_actions(self.a,'P4',actions),actions)
+        self.assertEqual(self.view()['approvals'],[])
+
     def test_default_and_equivalent_policy_are_noops(self):
         ident = self.pending(self.a,'P3','cloud','model')
         with sec.session(self.a,'P3'):

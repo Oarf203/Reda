@@ -1,9 +1,12 @@
 """飞针锚点和原生板数据。坐标统一为从顶面观察的 PCB 绝对 mm，底面不再镜像。"""
+from functools import partial
 import json
 import math
 import re
 from collections import Counter, defaultdict
 
+from reda.core.arguments import reject_if, require
+from reda.core.jsonio import unique_object
 from .fab_io import MB, MAX_ROWS
 from .fab_tables import SCALE, label, number, ref_name, side
 
@@ -13,13 +16,7 @@ PLACEMENT_EPS = .001
 MAX_PINS = 50000
 
 
-def _unique(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError('飞针 JSON 键重复')
-        result[key] = value
-    return result
+_unique = partial(unique_object, message='飞针 JSON 键重复')
 
 
 def _rows(data, name, defaults):
@@ -33,8 +30,7 @@ def _rows(data, name, defaults):
         fields = [label(f, '飞针列名').upper() for f in fields]
         if len(set(fields)) != len(fields):
             raise ValueError(f'飞针 {name} 列重复')
-    if len(section['rows']) > (MAX_ROWS if name == 'components' else MAX_PINS):
-        raise ValueError('飞针行数超限')
+    reject_if(len(section['rows']) > (MAX_ROWS if name == 'components' else MAX_PINS), '飞针行数超限')
     for line, row in enumerate(section['rows'], 1):
         if (not isinstance(row, list) or len(row) > 64 or
                 (len(row) != len(fields) if fields is not None else len(row) < len(defaults))):
@@ -43,19 +39,16 @@ def _rows(data, name, defaults):
 
 
 def parse_probe(raw, board_refs):
-    if (len(raw) > 8 * MB or raw.count(b'[') + raw.count(b'{') > 80000
-            or raw.count(b',') > 1000000):
-        raise ValueError('飞针 JSON 数据超限')
+    reject_if(len(raw) > 8 * MB or raw.count(b'[') + raw.count(b'{') > 80000
+              or raw.count(b',') > 1000000, '飞针 JSON 数据超限')
     try:
         data = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=_unique, parse_constant=number,
                           parse_float=lambda v: number(float(v)))
     except (json.JSONDecodeError, RecursionError) as exc:
         raise ValueError('飞针 JSON 格式错误或嵌套过深') from exc
-    if not isinstance(data, dict):
-        raise ValueError('飞针顶层必须是对象')
+    require(isinstance(data, dict), '飞针顶层必须是对象')
     unit = label(data.get('lengthUnit'), '飞针单位').casefold()
-    if unit not in SCALE:
-        raise ValueError('飞针单位未知')
+    require(unit in SCALE, '飞针单位未知')
     scale = SCALE[unit]
     comps, anchors, seen = {}, {}, set()
     known = {ref.casefold() for ref in board_refs}
@@ -103,8 +96,7 @@ def parse_probe(raw, board_refs):
             continue
         anchors[key] = dict(ref=ref, pin=pin, net=net, x=x, y=y, layer=layer, line=line,
                             shape=shape, hole=hole)
-    if not anchors:
-        raise ValueError('飞针没有有效锚点')
+    require(anchors, '飞针没有有效锚点')
     stats = dict(unit=unit, components=len(comps), rows=len(data['pins']['rows']), anchors=len(anchors),
                  duplicates=duplicates, ignored_pads=ignored, ignored_components=ignored_components,
                  component_rows=len(data['components']['rows']), placed_rows=len(anchors) + duplicates)
@@ -113,8 +105,7 @@ def parse_probe(raw, board_refs):
 
 def native(rows, *, pins=False):
     """只复制核对所需字段。x/y 默认 mm，若提供 unit 必须明确可转换。"""
-    if not isinstance(rows, list) or len(rows) > (MAX_PINS if pins else MAX_ROWS):
-        raise ValueError('原生数据类型错误或数量超限')
+    reject_if(not isinstance(rows, list) or len(rows) > (MAX_PINS if pins else MAX_ROWS), '原生数据类型错误或数量超限')
     result, seen = [], set()
     for line, item in enumerate(rows, 1):
         if not isinstance(item, dict):
@@ -162,8 +153,7 @@ def _index(rows, limit):
     cells = defaultdict(list)
     for key, x, y, row in rows:
         bucket = cells[key, _cell(x, y)]
-        if len(bucket) >= limit:
-            raise ValueError('同一区域锚点过密，不能唯一匹配')
+        reject_if(len(bucket) >= limit, '同一区域锚点过密，不能唯一匹配')
         bucket.append((x, y, row))
     return cells
 
@@ -184,8 +174,7 @@ def _explicit_nc(pins, intent):
         name = '.'.join(key)
         if names.setdefault(name, key) != key:
             raise ValueError('引脚意图名称有歧义 '+name)
-    if not isinstance(intent, dict) or not intent or names.keys() != intent.keys():
-        raise ValueError('独立接线意图未完整覆盖原生引脚')
+    reject_if(not isinstance(intent, dict) or not intent or names.keys() != intent.keys(), '独立接线意图未完整覆盖原生引脚')
     for p in pins:
         name = p['ref']+'.'+p['pin']
         if intent[name] != p['net']:

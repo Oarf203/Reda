@@ -2,23 +2,21 @@
 import json
 import os
 
+from reda.core.arguments import reject_if, require
 from reda.core.paths import engineering_files, linked
 from reda.pipeline import stages
 
 
 def decision_page(project, cursor):
     path = project/'.pipeline/ledger.jsonl'
-    if path.resolve()!=path or linked(path):
-        raise ValueError('台账路径无效')
+    reject_if(path.resolve()!=path or linked(path), '台账路径无效')
     with path.open('rb') as stream:
         end = stream.seek(0, os.SEEK_END)
         if cursor:
-            if not cursor.isascii() or not cursor.isdecimal() or not 0 < int(cursor) <= end:
-                raise ValueError('请重新打开决策台账')
+            require(cursor.isascii() and cursor.isdecimal() and 0 < int(cursor) <= end, '请重新打开决策台账')
             end = int(cursor)
             stream.seek(end-1)
-            if stream.read(1)!=b'\n':
-                raise ValueError('台账已变化，请重新打开')
+            reject_if(stream.read(1)!=b'\n', '台账已变化，请重新打开')
         # Byte boundaries stay stable when new decisions are appended between pages.
         rows, suffix, pos = [], b'', end
         while pos:
