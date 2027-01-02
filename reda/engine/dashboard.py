@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from reda.core.arguments import reject_if, require
+from reda.core.contracts.operations import REUSE_ACTIONS
 from reda.core.jsonio import parse_json, unique_object
 from reda.core.locks import writer
 from reda.pipeline import stages
@@ -110,6 +111,19 @@ def dashboard(action, project='', stage='', artifact=''):
     if action=='import_board':
         resource=action+': '+Path(artifact).name
     permission = security.classify(action)
+    if action in REUSE_ACTIONS:
+        security.deny_if(security.ACTIVE.get() is not None, '仅桌面用户可以操作跨项目复用和参考候选')
+    if action=='module_share':
+        args = parse_json(artifact)
+        require(isinstance(args,dict) and set(args)=={'key','package'}, '请先预览待共享模块')
+        resource = '共享模块到本机工作区 · '+str(args['package'])[:64]
+        try:
+            with security.guard(directory,actor,permission,resource,[stage,args]):
+                return _dashboard(action,project,stage,artifact)
+        except security.ApprovalRequired as exc:
+            if not exc.approval_id:
+                raise
+            return dict(status='PENDING',approval=dict(id=exc.approval_id,resource=resource),authorized=False)
     if action == 'engineering_session':
         data = parse_json(artifact)
         if isinstance(data,dict) and data.get('op') in ('get','recent'):
@@ -173,8 +187,8 @@ def _dashboard(action, project='', stage='', artifact=''):
             return human_review.preview(directory,stage)
         with security.guard(directory,stage,'project',action,artifact):
             return human_review.submit(directory,stage,parse_json(artifact))
-    if action.startswith('canvas_') or action in ('design_model','reuse_plan','reuse_save','workbench_status',
-                  'module_register','module_list','parts_review','synthesis_plan','synthesis_publish',
+    if action.startswith('canvas_') or action in REUSE_ACTIONS or action in ('design_model','reuse_plan','reuse_save','workbench_status',
+                  'module_list','parts_review','synthesis_plan',
                   'engineering_check','engineering_native','schematic_plan','schematic_apply',
                   'pcb_plan','pcb_apply','pcb_compare','pcb_export','pcb_drc','pcb_ibom','pcb_dfm'):
         reject_if(stage and stage!='project' and stage not in stages.catalog.ids(directory), '工序不存在')
@@ -339,7 +353,11 @@ def _dashboard(action, project='', stage='', artifact=''):
 def main():
     try:
         args = sys.argv[1:]
-        if len(args)==4 and args[0] in ('gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate','sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export','security_grant','review_submit','chat_respond','ask','continue_run') and args[-1]=='--stdin':
+        if len(args)==4 and args[-1]=='--stdin' and (args[0] in REUSE_ACTIONS or args[0] in (
+                'module_list','reuse_plan','reuse_save','synthesis_plan',
+                'gateway','understand','engineering_decide','engineering_session','engineering_apply_candidate',
+                'sim_plan','sim_run','sim_import_model','save_profile','configure','archify_preview','archify_export',
+                'security_grant','review_submit','chat_respond','ask','continue_run')):
             data = sys.stdin.buffer.read(524289)
             reject_if(len(data)>524288, '请求输入超过 512 KiB')
             args[-1] = data.decode('utf-8')

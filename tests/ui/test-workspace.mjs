@@ -458,3 +458,176 @@ test('同一回收站不能同时恢复和删除，恢复失败后可重试，�
   await purge.onclick();await restore.onclick();
   assert.deepEqual(calls,[['restore_item','A','P22']]);
 });
+
+function moduleFixture(reply){
+  const root=new Element('root'),sent=[];
+  const code=['controls.js','engineering/module-fields.js','engineering/module-library.js'].map(file=>
+    readFileSync(new URL('../../ui/'+file,import.meta.url),'utf8')).join('\n');
+  const context={el:(...args)=>{
+    const node=new Element(...args);
+    node.value='';
+    node.dispatchEvent=event=>{for(let n=node;n;n=n.parent)n['on'+event.type]?.(event);};
+    Object.defineProperty(node,'valueAsNumber',{get:()=>node.value===''?NaN:Number(node.value)});
+    return node;
+  },error:e=>{throw e;},Event,setTimeout,clearTimeout,invoke:async(action,p,s,raw)=>{
+    const args=JSON.parse(raw);
+    assert.equal(p,'Demo');assert.equal(s,'P1');
+    sent.push([action,args]);
+    return reply(action,args);
+  }};
+  const lib=runInNewContext(code+'\n;({moduleLibrary,moduleFields})',context);
+  const button=text=>root.querySelectorAll('button').find(b=>b.text===text);
+  const field=(label,tag='input')=>root.querySelectorAll(tag).find(i=>i.attrs['aria-label']===label);
+  return {root,...lib,sent,button,field};
+}
+
+test('选区区分内部与边界网络，报告只读路径，过期版本不能自动换成新版',async()=>{
+  const {moduleFields:api,root,button,field}=moduleFixture();
+  const nets=api.boundary({V:['J1.1','U1.8'],X:['R1.1','U1.1'],Y:['J1.2']},['U1','R1']);
+  assert.deepEqual([...nets.names],['V','X']);
+  assert.deepEqual([...nets.external],['V']);
+  const editor=api.ports(root,'new');
+  editor.set(nets);
+  field('端口网络','select').value='V';
+  field('端口方向','select').value='in';
+  field('类型，如 power').value='power';
+  field('最低 V').value='3';
+  field('最高 V').value='4';
+  await button('记录端口').onclick();
+  assert.match(root.textContent,/请核对方向/);
+  field('电流 mA').value='20';
+  await button('记录端口').onclick();
+  field('接口报告','textarea').value='checks/power.json';
+  assert.deepEqual(JSON.parse(JSON.stringify(editor.read())),{
+    ports:{V:{direction:'in',type:'power',voltage:[3,4],ma:20}},records:['checks/power.json']});
+  field('接口报告','textarea').value='[{"snapshot":"old","evidence":"checks/v1.json"}]';
+  assert.equal(editor.read().records[0].snapshot,'old');
+  await button('移除端口').onclick();
+  assert.equal(Object.keys(editor.read().ports).length,0);
+});
+
+test('组合位置按钮在上下限禁用，切换页签不会触发上一次筛选',async()=>{
+  const {root,moduleLibrary,button,field,sent}=moduleFixture(()=>[]);
+  const refresh=moduleLibrary.mount(root,'Demo','P1');
+  await refresh();
+  const more=button('增加模块'),less=button('移除末位');
+  assert.equal(less.disabled,true);
+  for(let i=0;i<10;i++)await more.onclick();
+  assert.ok(field('M12 固定版本','select'));
+  assert.equal(more.disabled,true);
+  for(let i=0;i<10;i++)await less.onclick();
+  assert.equal(less.disabled,true);
+  assert.equal(more.disabled,false);
+  assert.equal(field('M3 固定版本','select'),undefined);
+  field('按模块名筛选').oninput();
+  await button('工作区共享').onclick();
+  const count=sent.length;
+  await new Promise(resolve=>setTimeout(resolve,240));
+  assert.equal(sent.length,count);
+});
+
+test('重新核对已登记参考会预填原端口和报告，仍需重新核验许可',async()=>{
+  const ports={V:{type:'power',direction:'in',voltage:[3,4],ma:10}};
+  const draft={name:'demo',draft_id:'draft',origin:{provider:'local',license:'MIT'},
+    refs:['J1'],nets:['V'],boundary:['V'],registered:{id:'abc',ports,records:['checks/io test.json'],review:'checks/ap.json'}};
+  const {root,moduleLibrary,field,button}=moduleFixture((action,args)=>args.registered?[draft]:[]);
+  const refresh=moduleLibrary.mount(root,'Demo','P1');
+  await refresh('','module_drafts');
+  await button('重新核对已登记参考').onclick();
+  assert.deepEqual(JSON.parse(field('端口 JSON','textarea').value),ports);
+  assert.deepEqual(JSON.parse(field('接口报告','textarea').value),draft.registered.records);
+  assert.equal(field('本地补充复核文件').value,'checks/ap.json');
+  assert.equal(button('登记为项目模块'),undefined);
+  await button('返回待核列表').onclick();
+  assert.equal(field('端口 JSON','textarea'),undefined);
+});
+
+test('组合失败仅转入本地检索，保留原位号和版本，未触发下载或联网',async()=>{
+  const found=[],state={};
+  const {root,moduleLibrary,sent,button,field}=moduleFixture((name,args)=>{
+    if(name==='module_list')return [{id:'pin',name:'负载'}];
+    if(name==='synthesis_plan')return {status:'FAIL',attempts:[],gaps:[
+      {slot:'M1',port:'OUT',code:'capacity',capacity_ma:5,load_ma:20}]};
+    throw new Error('非预期 '+name);
+  });
+  const refresh=moduleLibrary.mount(root,'Demo','P1',{state,search:(...x)=>found.push(x)});
+  await refresh();
+  field('模块名称关键词').value='电源';
+  field('M2 固定版本','select').value='pin';
+  await button('比较组合方案').onclick();
+  assert.deepEqual(sent.at(-1),['synthesis_plan',{budget:24,slots:{M1:'电源',M2:['pin']}}]);
+  assert.equal(state.slots[1].id,'pin');
+  await button('查找参考方案').onclick();
+  assert.deepEqual(found,[['电源','M1.OUT 负载 20 mA，输出能力 5 mA']]);
+  assert.ok(sent.every(([action])=>['module_list','synthesis_plan'].includes(action)));
+});
+
+test('共享审批绑定模块包，重复点击只提交一次，切换页签后旧结果不覆盖新页',async()=>{
+  const wait=delay();
+  let accepted=false;
+  const {root,moduleLibrary,sent,button}=moduleFixture((action,args)=>{
+    if(action==='module_list')return [{name:'test',id:'abc'}];
+    if(action==='module_inspect')return {shareable:true,status:'PASS',license:'MIT'};
+    if(action==='module_share_preview')return {contents:{},package:'pkg'};
+    if(action==='module_share')return accepted?{package:'pkg'}:{approval:{id:'once',resource:'pkg'}};
+    if(action==='security_decide'){accepted=true;return wait.waiting;}
+    if(action==='module_library')return [];
+    throw new Error(action);
+  });
+  const refresh=moduleLibrary.mount(root,'Demo','P1');
+  await refresh();
+  const item=root.querySelector('details');item.open=true;await item.ontoggle();
+  await button('预览共享范围').onclick();await button('申请本机共享').onclick();
+  assert.equal(accepted,false);
+  const approve=button('仅允许本次共享');
+  const active=approve.onclick();await approve.onclick();
+  assert.equal(sent.filter(([a])=>a==='security_decide').length,1);
+  wait.resolve({});await active;
+  assert.deepEqual(sent.filter(([a])=>a==='module_share').map(([,args])=>args),
+    [{key:'abc',package:'pkg'},{key:'abc',package:'pkg'}]);
+  assert.match(root.textContent,/已共享 test/);
+  await button('工作区共享').onclick();
+  assert.match(root.textContent,/没有匹配的共享模块/);
+});
+
+test('补入新版本前保留原组合，用户点击后只更新缺口位置并复算',async()=>{
+  const state={slots:[{name:'旧电源',id:'old'},{name:'',id:'load'}],budget:5,cost:400,
+    gap:{slot:'M1',issue:'M1 输出能力不足'}};
+  const {root,moduleLibrary,button,sent}=moduleFixture((action,args)=>{
+    if(action==='module_list')return [{name:'新版',id:'new'},{name:'旧电源',id:'old'},{name:'传感器',id:'load'}];
+    if(action==='module_library')return [{name:'新版',package:'pkg',project:'Source',refs:['J1']}];
+    if(action==='module_import')return {name:'新版',id:'new'};
+    if(action==='synthesis_plan')return {status:'PASS',attempts:[],gaps:[]};
+    throw new Error(action);
+  });
+  const refresh=moduleLibrary.mount(root,'Demo','P1',{state});
+  await refresh('','module_library');
+  await button('导入本项目').onclick();
+  assert.equal(state.slots[0].id,'old');
+  assert.equal(sent.some(([op])=>op==='synthesis_plan'),false);
+  await button('填入 M1 并重新比较').onclick();
+  assert.deepEqual(sent.at(-1),['synthesis_plan',{budget:5,max_fen:400,slots:{M1:['new'],M2:['load']}}]);
+  assert.equal(state.slots[0].id,'new');
+  assert.equal(button('填入 M1 并重新比较'),undefined);
+  assert.equal(sent.some(([op])=>op==='synthesis_publish'),false);
+});
+
+test('参考复核要确认许可才能登记，修改端口后旧按钮立即失效',async()=>{
+  const requests=[];
+  const {root,moduleFields:api,button,field}=moduleFixture();
+  api.review(root,async(action,args)=>{
+    requests.push([action,args]);
+    return {status:'PASS',eligible:true,origin:{license:'MIT'},review_id:'check',snapshot:'new'};
+  },{name:'timer',origin:{provider:'github',license:'MIT'},draft_id:'ref1',binding:{},refs:['U1'],
+     nets:['VCC'],boundary:[]},()=>{});
+  await button('核对参考与接口').onclick();
+  const old=button('登记为项目模块');
+  assert.equal(old.disabled,true);
+  const consent=root.querySelectorAll('input').find(i=>i.type==='checkbox');
+  consent.checked=true;consent.onchange();
+  assert.equal(old.disabled,false);
+  field('端口 JSON','textarea').dispatchEvent(new Event('input'));
+  assert.equal(button('登记为项目模块'),undefined);
+  await old.onclick();
+  assert.equal(requests.length,1);
+});

@@ -10,7 +10,8 @@ from .document import require
 
 
 def plan(project,key,values):
-    module = modules.load(project,key)
+    models = {}
+    module = modules.resolve(project,key,models)
     spec = module['rules'].get('parameters')
     require(isinstance(spec,dict) and set(spec)=={'bounds','values'},'缺少参数范围或标称值公式')
     require(module['license'] in modules.REUSABLE,'模块许可未确认')
@@ -20,8 +21,8 @@ def plan(project,key,values):
     require(records and all(modules._verified(project,module,r) for r in records),
             '模块参数或接口验证记录失效')
     source = module['source']
-    model = read(project,source)
-    require(model['snapshot']==module['snapshot'] and model['pcb'] and
+    model = models[source]
+    require(model['snapshot']==module['snapshot'] and model.get('pcb') and
             Path(source).parts[0] in ('engineering','candidates'),'来源已变化或缺少导入的 PCB 工程')
     declarations = spec['values']
     require(isinstance(declarations,dict) and 1<=len(declarations)<=32,'需要 1–32 个阻容公式')

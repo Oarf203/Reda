@@ -19,7 +19,7 @@ function boardInventoryLabels({file,inventory:f}) {
 
 // Keep the project and permanent stage key fixed for the lifetime of the dialog.
 // Tools are grouped by purpose: design work, records, and diagnostics.
-function openOperations(initial = 'workflow') {
+function openOperations(initial = 'workflow', moduleContext = {}) {
   const project = selectedProject, stage = selectedStage || 'project';
   if (!project) return error('请先选择项目');
   const data = folders.get(project).data;
@@ -34,7 +34,8 @@ function openOperations(initial = 'workflow') {
   const content = el('section','',body);
   content.setAttribute('aria-live','polite');
   const actions = {timeline:'时间线',workflow:'设计流程',project_index:'工程索引',reference_search:'参考检索',resume_checks:'断点检查',doctor:'环境体检',evaluate:'离线评测',sim_status:'仿真记录',sim_models:'模型库',sim_run:'运行仿真',sim_read:'仿真详情'};
-  const groups = [['设计',['workflow','reference_search','project_index']],['仿真',['sim_status','sim_models']],['记录',['timeline']],['诊断',['resume_checks','doctor','evaluate']]];
+  actions.modules='模块库';
+  const groups = [['设计',['workflow','reference_search','modules','project_index']],['仿真',['sim_status','sim_models']],['记录',['timeline']],['诊断',['resume_checks','doctor','evaluate']]];
   const states = {pass:'通过',fail:'未通过',unverified:'缺少有效证据',error:'失败',completed:'完成'};
   const requests=panelRequests(body);
   function insertForm(className) {
@@ -218,24 +219,39 @@ function openOperations(initial = 'workflow') {
     external.placeholder = external.ariaLabel = source.value==='auto'?'单独填写公开型号或关键词':
       source.value==='github'?'GitHub 公开关键词':'TI 官方 PDF 链接';
     external.title=source.value==='auto'?'仅发送这里填写的公开词，按授权顺序查找，找到线索即停止':'';
-    if(results?.approval)renderRefs();
+    if(pendingReference)renderRefs();
   };
   el('button','搜索',refs).type = 'submit';
-  let results, comparison, notice = '', busy = false;
+  let results, comparison, pendingReference, notice = '', busy = false;
+  const moduleState=moduleContext.state||{};
+  function findReference(query,issue){
+    results=comparison=pendingReference=null;
+    queryRef.value=query;voltage.value='';
+    source.value='offline';source.onchange();
+    notice=issue+'。先查本地参考，需要联网时另填公开词。';
+    return run('reference_search');
+  }
   const reasons = new Map();
   async function reference(action,args) {
     if (busy) return;
     busy = true;
+    pendingReference=null;
+    const fields=JSON.stringify(searchFields());
     const current=requests.begin();
     statusLine(content,`${toolNames[action]}中…`);
     const unlock=lockControls(body.querySelectorAll('input,select,button'));
     try {
-      const response = await invoke(action,project,stage,JSON.stringify(args));
+      const inline=action==='reference_fetch'||(action==='reference_search'&&!!args.github);
+      const response = await invoke(action,project,stage,JSON.stringify(inline?{...args,inline_approval:true}:args));
       if (!current()) return;
       notice = '';
+      if(response.approval){
+        if(action==='reference_search')results=comparison=null;
+        pendingReference={action,args,fields,approval:response.approval};
+        return;
+      }
       if (action==='reference_search') {
         results = response;
-        if(results.approval)results.submitted={...args};
         comparison = null;
       } else if (action==='reference_compare') {
         comparison = response;
@@ -268,7 +284,7 @@ function openOperations(initial = 'workflow') {
     return args;
   }
   refs.oninput=()=>{
-    if(results?.approval&&!busy)renderRefs();
+    if(pendingReference&&!busy)renderRefs();
   };
   refs.onsubmit = event => {
     event.preventDefault();
@@ -277,35 +293,39 @@ function openOperations(initial = 'workflow') {
   function renderRefs() {
     content.replaceChildren();
     if (notice) el('p',notice,content).className = 'scope-note';
-    if (!results) return;
-    if(results.approval){
-      const {approval,submitted}=results;
-      const changed=JSON.stringify(submitted)!==JSON.stringify(searchFields());
-      el('strong',changed?'检索条件已修改，请重新搜索。以下为上次请求。':'本地未匹配，允许用以下公开词联网检索吗？',content);
+    if(pendingReference){
+      const {approval,action,args,fields}=pendingReference;
+      const download=action==='reference_fetch';
+      const changed=fields!==JSON.stringify(searchFields());
+      const prompt=download?'允许下载以下固定版本的参考资料吗？':args.github?'允许用以下公开词检索 GitHub 吗？':
+        '本地未匹配，允许用以下公开词联网检索吗？';
+      el('strong',changed?'检索条件已修改，请重新搜索。以下为上次请求。':prompt,content);
       el('p',approval.resource,content);
-      el('p','按上面列出的顺序查找，找到后停止。不会发送本地需求或工程文件。',content).className='scope-note';
+      el('p',download?'只缓存本次选定的资料。导入和复用另行核对。':
+        '按上面列出的顺序查找，找到后停止。不会发送本地需求或工程文件。',content).className='scope-note';
       const bar=container(content,'reference-row');
-      for(const [label,choice] of [['仅允许本次并检索','once'],['拒绝','rejected']]){
+      for(const [label,choice] of [[download?'仅允许本次并下载':'仅允许本次并检索','once'],['拒绝','rejected']]){
         const button=el('button',label,bar);
         button.disabled=changed&&choice==='once';
         button.onclick=async()=>{
-          if(busy||!body.isConnected||approval!==results?.approval)return;
-          if(choice==='once'&&JSON.stringify(submitted)!==JSON.stringify(searchFields()))return renderRefs();
+          if(busy||!bar.isConnected||approval!==pendingReference?.approval)return;
+          if(choice==='once'&&fields!==JSON.stringify(searchFields()))return renderRefs();
           busy=true;
           const unlock=lockControls(body.querySelectorAll('button,input,select'));
           try{
             await invoke('security_decide',project,stage,JSON.stringify({id:approval.id,choice}));
-            if(!body.isConnected||approval!==results?.approval)return;
-            results=null;
-            notice=choice==='once'?'已允许本次公开词检索。':'已拒绝，未发送检索请求。';
-          }catch(e){notice=String(e);results=null;renderRefs();return;}
+            if(!bar.isConnected||approval!==pendingReference?.approval)return;
+            pendingReference=null;
+            notice=choice==='once'?'已允许本次操作。':download?'已拒绝，未下载参考资料。':'已拒绝，未发送检索请求。';
+          }catch(e){notice=String(e);pendingReference=null;renderRefs();return;}
           finally{busy=false;unlock();}
           renderRefs();
-          if(choice==='once')await reference('reference_search',submitted);
+          if(choice==='once')await reference(action,args);
         };
       }
       return;
     }
+    if (!results) return;
     if(results.external_status)el('strong',searchLabel(results),content);
     if(results.skipped?.some(a=>a.code==='missing_key'))el('p','Brave 未配置，已自动跳过。',content).className='scope-note';
     if(results.skipped?.some(a=>a.code==='unsupported_term'))el('p','GitHub 不支持这个检索词，已跳过。可改用公开型号或简短关键词。',content).className='scope-note';
@@ -360,6 +380,10 @@ function openOperations(initial = 'workflow') {
       button('查看来源','reference_inspect');
       if (!c.cached) button(c.source==='local'?'缓存':'下载','reference_fetch');
       if (c.cached || c.source==='local') button('分析','reference_analyze');
+      if(row.analyzed&&row.status!=='fail'&&!weak&&c.policy==='review_required'){
+        moduleFields.reference(group,(action,params)=>invoke(action,project,stage,JSON.stringify(params)),
+          c,comparison.comparison,registered=>run('modules',registered?'module_registered':'module_drafts'));
+      }
       if (row.analyzed && row.status!=='fail' && !weak) {
         const reason = refField(bar,'拟选理由',600);
         reason.value = reasons.get(c.id)||'';
@@ -449,7 +473,7 @@ function openOperations(initial = 'workflow') {
           voltage.value = lookup.voltage||'';
           source.value = 'offline';
           source.onchange();
-          results = comparison = null;
+            results = comparison = pendingReference = null;
           notice = '';
           run('reference_search');
         };
@@ -515,6 +539,11 @@ function openOperations(initial = 'workflow') {
     search.hidden = form.hidden = !indexing;
     refs.hidden = action!=='reference_search';
     workflow.hidden = action!=='workflow';
+    if(action==='modules'){
+      content.replaceChildren();
+      moduleLibrary.mount(content,project,stage,{state:moduleState,search:findReference,tab:arg||'module_list'});
+      return;
+    }
     if (!workflow.hidden || !refs.hidden) {
       for (const btn of controls.querySelectorAll('button')) btn.disabled = false;
       if (!refs.hidden) {
@@ -555,7 +584,8 @@ function openOperations(initial = 'workflow') {
   el('button','查询',search).onclick = query;
   el('button','导入副本',form).onclick = () => run('import_board',path.value.trim());
   field.onkeydown = e => {if (e.key==='Enter' && !e.isComposing) query();};
-  run(initial);
+  if(initial==='reference_search'&&moduleContext.issue)findReference(moduleContext.query,moduleContext.issue);
+  else run(initial);
 }
 $('#workbench-tools').onclick = () => openOperations('workflow');
 $('#diagnostics').onclick = () => openOperations('doctor');

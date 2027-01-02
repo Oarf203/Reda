@@ -464,7 +464,7 @@ def _brief(step):
             return preview(value,value['query_id'],_BRIEF_LIMIT)
         return dict(abridged=True,**{k:value[k] for k in ('query_id','status','partial','reason','untrusted',
                     'snapshot','revision','sha256','next_offset','authorized','unique','timed_out','external_status',
-                    'external_attempted','external_source','attempts','skipped','counts','release','production',
+                    'external_attempted','external_source','attempts','skipped','search','candidate_ids','counts','release','production',
                     'unresolved','detail_limited') if k in value})
     if indexed and size>_BRIEF_LIMIT:
         keys = ('evidence_id','status','state','snapshot','revision','sha256','request','authorized','next_offset',

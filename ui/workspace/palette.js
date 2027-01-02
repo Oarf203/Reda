@@ -26,7 +26,7 @@ const palette=(()=>{
           add(option.textContent,'分析',()=>{const more=$('#dv-more');more.value=option.value;more.dispatchEvent(new Event('change'));});
         }
       }
-      for(const [id,label] of [['workflow','设计流程'],['reference_search','参考检索'],['project_index','工程索引']])
+      for(const [id,label] of [['workflow','设计流程'],['reference_search','参考检索'],['modules','模块库'],['project_index','工程索引']])
         add(label,'设计工具',()=>openOperations(id));
       add('时间线','记录',()=>openOperations('timeline'));
       for(const [id,label] of [['resume_checks','断点检查'],['doctor','环境体检'],['evaluate','离线评测']])

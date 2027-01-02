@@ -130,8 +130,20 @@ HARDWARE_ACTIONS = {
 
 SKILL_TOOLS = frozenset(k for k in TOOLS if k.startswith('skill_'))
 
+# Desktop reuse operations. Model calls use the guarded hardware service separately.
+REUSE_ACTIONS = {
+    'module_register':'project', 'synthesis_publish':'copy',
+    'module_inspect':'analysis', 'module_library':'read', 'module_share_preview':'analysis',
+    'module_share':'share', 'module_import':'copy', 'module_withdraw':'archive',
+    'reuse_list':'read', 'reuse_preview':'analysis', 'reuse_apply':'copy',
+    'module_reference_preview':'analysis', 'module_reference_stage':'project', 'module_drafts':'read',
+    'module_review':'analysis', 'module_promote':'project',
+}
+
 
 def action_for(name):
+    if name in REUSE_ACTIONS:
+        return REUSE_ACTIONS[name]
     if name=='query_detail':
         return 'read'
     if name in TOOLS:

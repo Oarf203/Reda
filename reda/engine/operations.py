@@ -212,10 +212,20 @@ def perform(project, stage, action, arg=''):
     reject_if(stage != 'project' and stage not in stages.catalog.ids(project), '工序不存在')
     if action.startswith('reference_'):
         from reda.references.service import run
-        if action=='reference_search' and isinstance(arg,str):
+        if action in ('reference_search','reference_fetch') and isinstance(arg,str):
             from reda.core.jsonio import parse_json
             arg = parse_json(arg)
-        if action=='reference_search' and isinstance(arg,dict) and 'auto' in arg:
+        if action in ('reference_search','reference_fetch') and isinstance(arg,dict) and arg.get('inline_approval') is True:
+            security.deny_if(security.ACTIVE.get() is not None, '资料授权卡仅限桌面用户')
+            require(action=='reference_fetch' or 'github' in arg, '仅支持公开检索词或固定版本下载')
+            try:
+                result = run(project,stage,action,{k:v for k,v in arg.items() if k!='inline_approval'})
+            except security.ApprovalRequired as exc:
+                if not exc.approval_id:
+                    raise
+                result = dict(external_status='pending',external_attempted=False,authorized=False,
+                              approval=dict(id=exc.approval_id,resource=str(exc).removeprefix('待审批：cloud · ')))
+        elif action=='reference_search' and isinstance(arg,dict) and 'auto' in arg:
             from reda.references.external_search import desktop
             result = desktop(project,stage,arg)
         else:

@@ -114,6 +114,8 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None,revision
         return operation(parse_json(args['params']))
     if registry.TOOLS[name].group=='search':
         from reda.references import hub
+        if name=='engineering_search' and 'module_query' in parse_json(args['params']):
+            security.deny_if('module_preview' not in spec['tools'], '此工序未启用模块组合预览')
         return hub.execute(project,stage,name,args['params'])
     if name=='find_devices':
         from reda.schematic.native import find_devices
@@ -134,12 +136,14 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None,revision
         from reda.references.service import agent
         return agent(project,stage,name,args)
     if name=='module_preview':
+        from reda.hardware_ir import matching
         from reda.hardware_ir.service import execute as hardware
-        terms = args['query'].replace('，',',').split(',')
-        slots = {'M'+str(i):term.strip() for i,term in enumerate(terms,1)}
+        slots = matching.named_slots(args['query'])
         plan = hardware(project,'synthesis_plan',dict(slots=slots,budget=12),actor=stage)
         best = plan['candidate'] or {}
+        gaps, incomplete = matching.search_gaps(plan,slots)
         return dict(status=plan['status'],scope=plan['scope'],missing=plan['missing'],
+                    gaps=gaps,search_limited=plan['search_limited'],incomplete=incomplete,
                     attempts=len(plan['attempts']),choice=best.get('choice'),authorized=False,
                     issues=[(r['failures']+r['unknown']+r['blocked'])[:3] for r in plan['attempts'][:3]])
     if name=='pcb_build' or name=='pcb_quality' and 'constraints' in args:

@@ -23,7 +23,7 @@ def generate(design,selected,models):
         records[new] = dict(props=props,pinInfoMap={p:dict(net=n,name=names.get(p,''))
                             for p,n in part['pins'].items()})
     for alias,m in selected.items():
-        ir = models[m['source']]
+        ir = models[alias]
         for net in m['nets']:
             local = alias+'.'+net
             dest = targets.get(local,local)

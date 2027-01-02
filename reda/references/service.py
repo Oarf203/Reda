@@ -80,6 +80,12 @@ def local_search(project,index):
     return lookup
 
 
+def rank_repositories(project,index,results,query,voltage,warnings):
+    """Bind the returned repository IDs to a local comparison without repeating the lookup."""
+    pool = [index.get('candidate',r['id']) for r in results]
+    return _rank_pool(project,index,pool,query,voltage,warnings,{},'','',{c['id'] for c in pool})
+
+
 def _rank_pool(project,index,pool,query,voltage,warnings,anchor,similar,link,online,features=None):
     unique, seen, hits = {}, set(), {}
     for candidate in pool:

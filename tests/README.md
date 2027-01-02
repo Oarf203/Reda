@@ -6,6 +6,7 @@
 
 | 想检查什么 | 命令 |
 |---|---|
+| [AP 项目复用、固定模块包、接线与检索](../docs/versions/AP-MODULES.md) | `python -B scripts/isolated_regression.py test_ap_library test_ap_matching test_ap_reuse test_ap_references` |
 | [AO 新手选型、改稿、工具额度和续读](../docs/versions/AO-SELECTION.md) | `python -B scripts/isolated_regression.py test_ao_selection test_ao_advice test_ao_changes test_ao_turns` |
 | [AN 分压、选料、工具和交接](../docs/versions/AN-ENGINEERING.md) | `python -B scripts/isolated_regression.py test_an_divider test_an_passives test_an_recovery test_ac_devices test_ad_parts test_an_labels test_an_handoff` |
 | 一个模块 | `python -B scripts/isolated_regression.py test_ak_trace` |

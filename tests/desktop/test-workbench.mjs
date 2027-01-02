@@ -1,6 +1,6 @@
 // Windows, Node 22+. Drive only the WebView2 instance created for this test.
 import {spawn, execFileSync} from 'node:child_process';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {dirname, join, resolve} from 'node:path';
@@ -805,16 +805,26 @@ async function exerciseWorkbench(){
   await wait('参考工程选择',()=>run(`!!document.querySelector('.inspector select')`));
   await click('.assembly > summary');
   await expect('当前项目暂无模块');
-  await run(`document.querySelectorAll('.assembly > div input').forEach(i=>i.value='fixture')`);
-  await click('.assembly > button:nth-of-type(2)');
-  await expect('未找到模块 M1、M2');
+  await run(`document.querySelectorAll('.assembly [aria-label=模块名称关键词]').forEach(i=>i.value='fixture')`);
+  await run(`[...document.querySelectorAll('.assembly button')].find(b=>b.textContent==='比较组合方案').click()`);
+  await expect('M1 未找到模块');
+  await expect('M2 未找到模块');
+  await click('.assembly > details > summary');
+  const pickCanvas='.assembly .board-pair canvas';
+  const bounds=await run(`(()=>{const canvas=document.querySelector('${pickCanvas}');canvas.scrollIntoView({block:'center'});
+    const {x,y,width,height}=canvas.getBoundingClientRect();return {x:x+width/2,y:y+height/2};})()`);
+  for(const [type,offset,buttons] of [['mousePressed',-25,1],['mouseMoved',25,1],['mouseReleased',25,0]]){
+    await send('Input.dispatchMouseEvent',{type,x:bounds.x+offset,y:bounds.y+offset,buttons,button:'left',clickCount:1});
+  }
+  await wait('框选 U2',()=>run(`document.querySelector('.assembly .board-pair input').value==='U2'`));
+  assert.deepEqual(await run(`Array.from(document.querySelectorAll('.assembly [aria-label=端口网络] option'),n=>n.value).sort()`),['GND','VCC']);
   await click('.assembly > summary');
   await run(`(()=>{const s=document.querySelector('.inspector select');s.value='另一个项目';s.dispatchEvent(new Event('change'));})()`);
   await wait('跨项目位置差异',()=>run(`document.querySelector('.inspector')?.innerText.includes('器件 · U2 · 内容不同')`));
-  await run(`document.querySelectorAll('.board-pair input').forEach(i=>{i.value='U2';i.dispatchEvent(new Event('input',{bubbles:true}));})`);
+  await run(`document.querySelectorAll('.board-pair [aria-label^=模块位号]').forEach(i=>{i.value='U2';i.dispatchEvent(new Event('input',{bubbles:true}));})`);
   await click('.board-pair ~ button');
   await expect('BLOCKED');
-  await click('.inspector section button');
+  await run(`[...document.querySelectorAll('.inspector section button')].find(b=>b.textContent==='保存复用计划').click()`);
   await expect('reuse/');
   assert.equal(existsSync(join(second,'reuse')),false);
   await click('#manager-close');
@@ -871,6 +881,14 @@ async function exerciseWorkbench(){
   assert.equal(await run("document.querySelector('.operations section .reference-row button').disabled"),true);
   await click('.operations section .reference-row button:last-child');
   await expect('已拒绝，未发送检索请求。');
+  await run(`(()=>{const s=document.querySelector('[aria-label=参考来源]');s.value='github';s.onchange();
+    document.querySelector('[aria-label="GitHub 公开关键词"]').value='AP TEST';
+    document.querySelector('.reference-form').requestSubmit();})()`);
+  await expect('允许用以下公开词检索 GitHub 吗？');
+  await expect('GitHub · AP TEST');
+  assert.doesNotMatch(await run("document.querySelector('.operations section').innerText"),/LOCALPRIVATE4321/);
+  await click('.operations section .reference-row button:last-child');
+  await expect('已拒绝，未发送检索请求。');
   await run(`(()=>{const source=document.querySelector('[aria-label=参考来源]');source.value='offline';source.onchange();})()`);
   console.log('PASS: explicit public word and provider order, no outgoing request before consent');
   await run(`document.querySelector('[aria-label=需求或型号]').value='fixture';document.querySelector('.reference-form').requestSubmit()`);
@@ -894,6 +912,7 @@ async function exerciseWorkbench(){
   await expect('复用候选前三 · 待复核');
   assert.deepEqual(await run(`Array.from(document.querySelectorAll('.reference-item'),n=>n.innerText.includes('复用候选前三'))`),[true,true,true,false]);
   await expect('供电符合');
+  await checkReferenceModule();
   await click('[data-id=resume_checks]');
   await expect('checks/voltage.json');
   await click('[data-id=doctor]');
@@ -1671,6 +1690,155 @@ finally:
       await wait('关闭联动窗口',()=>run(`!document.querySelector('#drawing').open`));
     }
   }
+}
+
+async function checkReferenceModule(){
+  const project=join(env.REDA_PROJECTS,'临时验证');
+  const before=probes.length;
+  const button=async(root,label)=>{
+    const select=`[...document.querySelectorAll('${root} button')].find(b=>b.innerText===${JSON.stringify(label)}&&!b.disabled)`;
+    await wait(label,()=>run(`!!${select}`));
+    await run(`${select}.click()`);
+  };
+  const type=async(label,text)=>run(`(()=>{const input=document.querySelector('[aria-label="${label}"]');
+    input.value=${JSON.stringify(text)};input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await click('.reference-item .module-extract');
+  await button('.module-reference','预览选区');
+  await expect('仅保存到待核区');
+  await button('.module-reference','存入待核区');
+  await button('.module-reference','去复核');
+  await wait('参考待核',()=>run("!!document.querySelector('.module-review summary')"));
+  await click('.module-review summary');
+  const ports={VCC:{direction:'in',type:'power',voltage:[5,5],ma:10},
+               GND:{direction:'in',type:'ground',voltage:[0,0],ma:10}};
+  await type('端口 JSON',JSON.stringify(ports));
+  await button('.module-review','核对参考与接口');
+  await expect('本次接口报告快照');
+  const snapshot=await run("document.querySelector('.module-review').innerText.match(/本次接口报告快照 · ([0-9a-f]{64})/)[1]");
+  assert.equal(await run("!!document.querySelector('.module-review input[type=checkbox]')"),false);
+  mkdirSync(join(project,'checks'),{recursive:true});
+  writeFileSync(join(project,'checks','ap-port.json'),JSON.stringify({
+    status:'PASS',snapshot,refs:['U1'],ports,test:'Synthetic port limits',result:'Fixture only'}));
+  await type('接口报告','checks/ap-port.json');
+  await button('.module-review','核对参考与接口');
+  await expect('可以登记逻辑模块');
+  await click('.module-review input[type=checkbox]');
+  await button('.module-review','登记为项目模块');
+  await expect('已入库 · 仅通过逻辑接口核验');
+  await wait('项目模块',()=>run("!!document.querySelector('.module-entries summary')"));
+  assert.ok(await run("document.querySelector('.module-library input[type=search]').getBoundingClientRect().width>100"));
+  await type('按模块名筛选','not-recorded');
+  await expect('暂无匹配模块');
+  await type('按模块名筛选','RedaRank');
+  await wait('筛选已登记模块',()=>run("!!document.querySelector('.module-entries summary')"));
+  await click('.module-entries summary');
+  await expect('PASS · L2 · MIT · local');
+  assert.equal(await run("document.querySelector('.module-entries').innerText.includes('申请本机共享')"),false);
+  await type('模块名称关键词','APFixtureSupply');
+  await run(`(()=>{const s=document.querySelector('[aria-label="M2 固定版本"]');
+    s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await button('.module-library','比较组合方案');
+  await expect('M1 未找到模块');
+  if(process.env.REDA_AP_SCREENSHOT)writeFileSync(process.env.REDA_AP_SCREENSHOT,Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+  await button('.module-library','查找参考方案');
+  await expect('先查本地参考');
+  assert.equal(await run("document.querySelector('[aria-label=需求或型号]').value"),'APFixtureSupply');
+  assert.equal(await run("document.querySelector('[aria-label=参考来源]').value"),'offline');
+  await click('[data-id=modules]');
+  await wait('保留选择',()=>run("document.querySelector('[aria-label=\"M2 固定版本\"]')?.value?.length===64"));
+  assert.equal(await run("document.querySelector('[aria-label=模块名称关键词]').value"),'APFixtureSupply');
+  await button('.module-library','参考待核');
+  await button('.module-library','重新核对已登记参考');
+  await wait('登记后可重新检查',()=>run("!!document.querySelector('.module-review summary')"));
+  await click('.module-review summary');
+  assert.deepEqual(JSON.parse(await run("document.querySelector('.module-review [aria-label=接口报告]').value")),['checks/ap-port.json']);
+  await button('.module-review','核对参考与接口');
+  await expect('可以登记逻辑模块');
+  assert.equal(await run("document.querySelector('.module-review input[type=checkbox]').checked"),false);
+  await checkModuleTransfer(button);
+  assert.equal(probes.length,before);
+  console.log('PASS AP: stage, verify, promote, keep pins, open local-only gap search without model calls');
+}
+
+async function checkModuleTransfer(button){
+  const source=join(env.REDA_PROJECTS,'另一个项目');
+  const target=join(env.REDA_PROJECTS,'临时验证');
+  const folder=join(source,'engineering','supply');
+  mkdirSync(join(folder,'pcb'),{recursive:true});
+  writeFileSync(join(folder,'supply.eprj3'),JSON.stringify({format:'folder'}));
+  const data=original.replace('"U2"','"J1"');
+  writeFileSync(join(folder,'pcb','supply.epcb2'),data);
+  await click('#manager-close');
+  await run("workbench.go('另一个项目')");
+  await wait('进入共享来源',()=>run("selectedProject==='另一个项目' && !!document.querySelector('.chat-panel')"));
+  await run("openProjectView('engineering/supply/pcb/supply.epcb2')");
+  await wait('来源电路就绪',()=>run("document.querySelector('#dv-board').value.endsWith('supply.epcb2') && !document.querySelector('#dv-more').disabled"));
+  await run("(()=>{const more=document.querySelector('#dv-more');more.value='compare';more.dispatchEvent(new Event('change'));})()");
+  await wait('提取模块',()=>run("!!document.querySelector('.assembly > summary')"));
+  await click('.assembly > summary');
+  await click('.assembly > details > summary');
+  await click('.assembly .board-pair summary');
+  const snapshot=await run("document.querySelector('.assembly .module-fields').innerText.match(/[0-9a-f]{64}/)[0]");
+  const ports={VCC:{direction:'out',type:'power',voltage:[5,5],ma:100},
+               GND:{direction:'out',type:'ground',voltage:[0,0],ma:100}};
+  mkdirSync(join(source,'checks'),{recursive:true});
+  writeFileSync(join(source,'checks','ap-source.json'),JSON.stringify({
+    status:'PASS',snapshot,refs:['J1'],ports,test:'Synthetic source',result:'Fixture only'}));
+  await run(`(()=>{for(const [selector,value] of Object.entries(${JSON.stringify({
+    '[aria-label^=模块位号]':'J1','[title=模块许可]':'owned','[placeholder=模块名称]':'APFixtureSupply',
+    '[aria-label="端口 JSON"]':JSON.stringify(ports),'[aria-label=接口报告]':'checks/ap-source.json'
+  })})){const node=document.querySelector('.assembly '+selector);
+    node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
+  await button('.assembly','保存到模块库');
+  await wait('提取并保存项目模块',()=>run("document.querySelector('.assembly .module-entries summary')?.innerText.includes('APFixtureSupply')"));
+  await click('.assembly .module-entries summary');
+  await expect('PASS · L2 · owned');
+  await button('.assembly','预览共享范围');
+  await button('.assembly','申请本机共享');
+  await button('.assembly','仅允许本次共享');
+  await expect('已共享 APFixtureSupply');
+  await click('#manager-close');
+  await click('#dv-close');
+  await wait('退出来源电路',()=>run("!document.querySelector('#drawing').open"));
+  await run("workbench.go('临时验证')");
+  await wait('进入目标项目',()=>run("selectedProject==='临时验证' && !!document.querySelector('.chat-panel')"));
+  await click('#workbench-tools');
+  await click('[data-id=modules]');
+  await wait('目标项目参考模块',()=>run("document.querySelector('[aria-label=\"M2 固定版本\"]')?.options.length===2"));
+  const pinned=await run(`(()=>{document.querySelector('[aria-label=模块名称关键词]').value='APFixtureSupply';
+    const s=document.querySelector('[aria-label="M2 固定版本"]');s.selectedIndex=1;
+    s.dispatchEvent(new Event('change',{bubbles:true}));return s.value;})()`);
+  await button('.module-library','比较组合方案');
+  await expect('M1 未找到模块');
+  await button('.module-library','查找参考方案');
+  await expect('先查本地参考');
+  await click('[data-id=modules]');
+  await button('.module-library','工作区共享');
+  await wait('共享版本',()=>run("document.querySelector('.module-entries summary')?.innerText.includes('APFixtureSupply')"));
+  await click('.module-entries summary');
+  await button('.module-library','导入本项目');
+  await expect('已导入 APFixtureSupply');
+  await wait('两个模块可选',()=>run("document.querySelector('[aria-label=\"M1 固定版本\"]')?.options.length===3"));
+  assert.equal(await run("document.querySelector('[aria-label=\"M1 固定版本\"]').value"),'');
+  await button('.module-library','填入 M1 并重新比较');
+  await expect('优选方案');
+  assert.equal(await run("document.querySelector('[aria-label=\"M2 固定版本\"]').value"),pinned);
+  await button('.module-library','保存候选网表');
+  await expect('candidates/design-');
+  const candidates=join(target,'candidates');
+  const dirs=readdirSync(candidates).filter(n=>n.startsWith('design-'));
+  assert.equal(dirs.length,1);
+  const dest=join(candidates,dirs[0]);
+  assert.deepEqual(readdirSync(dest).sort(),['bom.json','design.enet.json','design.topology.json','review.json']);
+  const review=JSON.parse(readFileSync(join(dest,'review.json'),'utf8'));
+  assert.equal(review.authorized,false);
+  assert.equal(review.candidate.sources.M1.origin.project,'另一个项目');
+  assert.equal(review.candidate.sources.M2.origin.kind,'reference');
+  assert.equal(review.candidate.sources.M2.id,pinned);
+  assert.equal(review.candidate.verification.pins,4);
+  assert.equal(readFileSync(join(folder,'pcb','supply.epcb2'),'utf8'),data);
+  assert.equal(existsSync(join(target,'checks','ap-source.json')),false);
+  console.log('PASS AP desktop: select → register → consent → import → compare → publish and verify files');
 }
 
 try {

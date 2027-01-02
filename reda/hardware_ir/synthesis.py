@@ -34,13 +34,15 @@ def evaluate(row,selected,design,models,table,max_fen):
     return dict(netlist=document,profile=profile,refs=refs,verification=check,materials=materials,
                 bom={refs[k]:v for k,v in design['bom'].items()},
                 sources={a:dict(source=m['source'],snapshot=m['snapshot'],id=m['id'],license=m['license'],
-                                records=m['records']) for a,m in selected.items()})
+                                records=m['records'],**({'origin':m['origin']} if 'origin' in m else {}))
+                         for a,m in selected.items()})
 
 
 def plan(project,slots,fixed=None,budget=24,max_fen=None):
     reject_if(type(budget)!=int or not 1<=budget<=100, '尝试次数范围为 1 至 100')
     reject_if(max_fen is not None and (type(max_fen)!=int or max_fen<0), '物料预算单位为分，需为非负整数')
-    options = matching.choices(project,slots)
+    truncated = []
+    options = matching.choices(project,slots,truncated)
     table,digest = parts.catalog(project)
     models,attempts,issues = {},[],{}
     best,rank = None,None
@@ -49,7 +51,8 @@ def plan(project,slots,fixed=None,budget=24,max_fen=None):
         attempts.append(row)
         if design:
             try:
-                candidate = evaluate(row,selected,design,models,table,max_fen)
+                by_alias = {alias:models[m['source']] for alias,m in selected.items()}
+                candidate = evaluate(row,selected,design,by_alias,table,max_fen)
                 if candidate:
                     cost = row['total_fen']
                     score = (-row['score'],cost is None,cost or 0,row['iteration'])
@@ -64,12 +67,36 @@ def plan(project,slots,fixed=None,budget=24,max_fen=None):
             issues.setdefault(cause,row['iteration'])
         if len(attempts)>=budget:
             break
-    missing = [a for a,keys in options.items() if not keys]
     status = min((r['status'] for r in attempts),key=matching.ORDER.index,default='BLOCKED')
     report = dict(schema='reda.synthesis.v1',status=status,attempts=attempts,candidate=best,
-                  missing=missing,authorized=False,catalog=digest,budget=budget,max_fen=max_fen,
-                  budget_reached=len(attempts)==budget,scope='逻辑组合与网表回读，不含 PCB、原生 ERC/DRC 或实测')
+                  **matching.diagnostics(options,attempts,budget,truncated),
+                  authorized=False,catalog=digest,budget=budget,max_fen=max_fen,
+                  scope='逻辑组合与网表回读，不含 PCB、原生 ERC/DRC 或实测')
     return dict(report,plan_id=fingerprint(report))
+
+
+def from_reuse(project, report, by_alias, file_digest):
+    """Use the two projects' own evidence roots even when both manifests have the same path."""
+    selected = {alias:report[alias] for alias in ('source','target')}
+    table,digest = parts.catalog(project)
+    row = dict(report['check'], connections=report['inputs']['connections'], iteration=1,
+               instances={alias:item['id'] for alias,item in selected.items()})
+    design = row.pop('design',None)
+    candidate = None
+    if design and row['status']=='PASS':
+        try:
+            candidate = evaluate(row,selected,design,by_alias,table,None)
+        except ValueError as exc:
+            row['status'] = 'FAIL'
+            row['failures'].append(str(exc))
+        if candidate:
+            candidate['choice'] = row
+            candidate['sources']['source']['project'] = report['inputs']['project']
+            candidate['sources']['target']['project'] = project.name
+    result = dict(schema='reda.synthesis.v1',reuse_id=report['id'],reuse_sha256=file_digest,
+                  catalog=digest,status=row['status'],attempts=[row],candidate=candidate,
+                  scope='仅复用两个选区的逻辑网表与物料，未合并整板或进行原生验证',authorized=False)
+    return dict(result,plan_id=fingerprint(result)), selected
 
 
 def _check_files(folder,files):
@@ -81,8 +108,17 @@ def _check_files(folder,files):
 
 
 def publish(project,plan_id,**params):
-    with writer(project):
+    def rebuild():
         result = plan(project,**params)
+        best = result['candidate']
+        selected = {a:modules.load(project,k) for a,k in best['choice']['instances'].items()} if best else {}
+        return result, selected
+    return publish_checked(project,plan_id,rebuild)
+
+
+def publish_checked(project,plan_id,rebuild):
+    with writer(project):
+        result,selected = rebuild()
         reject_if(not result['candidate'] or result['plan_id']!=plan_id, '组合方案未通过或来源、报价、证据发生变化，请重新预览')
         best = result['candidate']
         choice = best['choice']
@@ -98,12 +134,11 @@ def publish(project,plan_id,**params):
             for name,obj in files.items():
                 store(stage/name,obj)
             _check_files(stage,files)
-            selected = {a:modules.load(project,k) for a,k in choice['instances'].items()}
             check = netlist.verify(load_json(stage/'design.enet.json'),load_json(stage/'design.topology.json'),
                                    best['refs'],selected,choice['connections'])
             ir = read(project,(stage/'design.enet.json').relative_to(project).as_posix())
             reject_if(ir['baseline']['failures'] or check!=best['verification'], '候选独立回读失败')
-            reject_if(plan(project,**params)['plan_id']!=plan_id, '发布期间证据变化')
+            reject_if(rebuild()[0]['plan_id']!=plan_id, '发布期间证据变化')
             security.checkpoint()
             if dest.exists():
                 _check_files(dest,files)

@@ -21,6 +21,8 @@ python -B -m reda.hardware_ir analyze_modules --project $p --source $src
 
 ## G-03 至 G-05 模块库
 
+[AP 跨项目复用](../versions/AP-MODULES.md)支持本项目选区、固定共享包和已核验的参考来源。手动组合、自动匹配和参数预览使用同一版本解析入口。桌面表单可直接填写本项目 `checks/` 下的 JSON 报告路径，由本机读取状态、快照和文件摘要。参考草稿独立保存，登记前不会进入自动组合。
+
 `analyze_modules` 按已识别支路返回器件集合、公式及依据。`extract_module` 可指定多个位号提取片段。`save_module` 以内容摘要在当前项目的独立索引中保存版本。`search_modules` 接受 `query`，`get_module` 接受 `key`。`save_module` 和 `extract_module` 共用以下参数形式。
 
 ```json

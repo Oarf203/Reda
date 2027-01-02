@@ -66,7 +66,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | 用户配置 | `skills.json`、`skills/*.json` | 界面新建的短指令和用户手动放入的旧版 JSON 技能。 |
 | 用户配置 | `skill-engine.sqlite3` | 外部技能快照、激活版本、切换历史、管理变更审计、读取与计算记录、人工反馈。内置硬件技能随源码提供。 |
 | 用户配置 | `agent.sqlite3` | 按项目、代理和任务隔离的虚拟草稿、工具证据和分析计划。 |
-| 用户配置 | `references/<项目摘要>/` | `index.sqlite3` 保存参考索引和模块记录，目录中另有参考文件快照。 |
+| 用户配置 | `references/<项目摘要>/` | `index.sqlite3` 保存参考索引、隔离候选、固定模块包和项目模块。目录中另有参考文件快照。 |
+| 用户配置 | `module-library/<工作区摘要>/` | 仅保存经授权共享的逻辑模块包。按项目父目录隔离，撤回后停止新导入。 |
+| 项目 | `reuse/`、`candidates/design-*/` | 按工序保存的双项目计划，以及复核后单独生成的逻辑网表、配置、物料和来源记录。 |
 | 用户配置 | `canvas/<项目摘要>/` | 立创查看会话的归属和版本记录。 |
 | 用户配置 | `lessons.sqlite3`、`observations.sqlite3` | 前者保存跨项目工序经验，后者登记 H-08 按项目隔离的交付观察。 |
 | 用户配置 | `skill-defaults.json`、`capability-presets.json`、`capability-templates.json` | 按工序模板保存默认技能与插件、能力预设和用户自定义工序模板。 |
@@ -182,6 +184,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`ui/engineering/gateway.css`](../ui/engineering/gateway.css) | 实时 EDA 连接对话框和观察视图样式。 |
 | [`ui/engineering/gateway.js`](../ui/engineering/gateway.js) | 「工作区设置 → 实时 EDA」连接对话框：本机端口与令牌授权、观察、系统库检索和局部视图；连接不跨弹窗保留。 |
 | [`ui/engineering/inspector.js`](../ui/engineering/inspector.js) | BOM 与替代料核对、交互式装配图入口、电路拓扑、工程对比、模块匹配与组合、立创查看会话管理。 |
+| [`ui/engineering/module-fields.js`](../ui/engineering/module-fields.js) | 计算选区边界，编辑端口与报告，提取、复核并确认参考模块。 |
+| [`ui/engineering/module-library.js`](../ui/engineering/module-library.js) | 独立模块库、单次共享审批、导入、撤回、已存计划和组合缺口检索入口。 |
 | [`ui/engineering/pcb.js`](../ui/engineering/pcb.js) | PCB 布局布线工作台：重算、版本比较与差异图、交互式装配图、联合检查、原生 DRC 与 DFM 预检、原理图重排和 FreeCAD 导出，结果带来源标记。 |
 | [`ui/engineering/understanding.css`](../ui/engineering/understanding.css) | 工程理解弹窗与报告样式。 |
 | [`ui/engineering/understanding.js`](../ui/engineering/understanding.js) | 「工程理解」弹窗：选择本机图纸与资料，查看只读解析、对照结果与未验证项。 |
@@ -281,6 +285,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/ops/canvas_bridge.py`](../reda/ops/canvas_bridge.py) | 管理 Reda 创建的立创查看会话和临时副本，核对文档版本及会话归属后同步或关闭。 |
 | [`reda/ops/canvas_bridge.js`](../reda/ops/canvas_bridge.js) | 在立创编辑器内选择文档与图元，读取选区、渲染图像和原理图整页。 |
 | [`reda/ops/workbench.py`](../reda/ops/workbench.py) | 校验对话中的工程引用，支持多项目对照、器件查询与复用计划。 |
+| [`reda/ops/module_library.py`](../reda/ops/module_library.py) | 核验模块状态，按工作区共享，复查来源后原子导入并支持撤回。 |
+| [`reda/ops/module_references.py`](../reda/ops/module_references.py) | 管理项目内参考候选、补证、人工许可确认和正式模块登记。 |
 | [`reda/ops/schematic_generation.py`](../reda/ops/schematic_generation.py) | 用本地逻辑符号绘制可编辑的立创原理图草案，不伪造 ENET。 |
 | [`reda/ops/export_schematic.js`](../reda/ops/export_schematic.js) | 在编辑器中只读导出原理图 ENET；未保存、空白或无关文档不作为来源。 |
 | [`reda/acceptance/rvp02.py`](../reda/acceptance/rvp02.py) | RVP-02 合成离线故障实验，不是发布门槛。 |
@@ -460,6 +466,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/references/service.py`](../reda/references/service.py) | 为桌面、命令行和工序代理提供检索、检查、快照、分析、比较及选择入口。 |
 | [`reda/references/research.py`](../reda/references/research.py) | 使用公开关键词查询 Crossref 或 Brave，返回资料线索，不自动访问结果链接。 |
 | [`reda/references/hub.py`](../reda/references/hub.py) | AC-13/14 `engineering_search` 与 `verify_part_evidence` 工序入口，先查本地再按显式授权外查。 |
+| [`reda/references/module_input.py`](../reda/references/module_input.py) | 按固定文件恢复参考电路，复核许可、比较结果、规格和补充证据，禁止覆盖原有冲突。 |
 | [`reda/references/keywords.py`](../reda/references/keywords.py) | 批量查料与显式外部检索共用的公开检索词校验。 |
 | [`reda/references/part_evidence.py`](../reda/references/part_evidence.py) | AC-14 按完整订货号复核手册、封装引脚、同版工程证据及报价库存，不签发批准。 |
 
@@ -472,6 +479,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/hardware_ir/service.py`](../reda/hardware_ir/service.py) | 注册硬件操作、权限等级和参数入口，对接工程分析、候选编辑与复验。 |
 | [`reda/hardware_ir/system.py`](../reda/hardware_ir/system.py) | 把声明的模块、电源域和信号端口关联到工程引脚，复核电压及变更影响。 |
 | [`reda/hardware_ir/modules.py`](../reda/hardware_ir/modules.py) | 检测、提取、保存和查询版本化模块，核对端口并组合逻辑连接。 |
+| [`reda/hardware_ir/packages.py`](../reda/hardware_ir/packages.py) | 生成固定版本的逻辑模块包，保留选区引脚、物料、手册约束和验证依据，复算导入摘要。 |
 | [`reda/hardware_ir/matching.py`](../reda/hardware_ir/matching.py) | 解析模块来源，按接口方向和约束枚举可匹配的组合。 |
 | [`reda/hardware_ir/netlist.py`](../reda/hardware_ir/netlist.py) | 生成逻辑候选网表，回查原模块的实例和逐引脚网络分配。 |
 | [`reda/hardware_ir/parts.py`](../reda/hardware_ir/parts.py) | 检查项目提供的报价、供货时间和替代料兼容性，保留原 BOM。 |
@@ -909,6 +917,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/eda/test_schematic.py`](../tests/eda/test_schematic.py) | 原理图多页选择、结构反例、文件变化与命令行返回值。 |
 | [`tests/eda/test_schematic_generation.py`](../tests/eda/test_schematic_generation.py) | 原生图页生成、未接线或歧义输入拒绝、网表回读与来源变更后的失效处理。 |
 | [`tests/eda/test_synthesis.py`](../tests/eda/test_synthesis.py) | 模块匹配、报价汇总、组合预算、回读及过期来源拒绝。 |
+| [`tests/eda/test_ap_library.py`](../tests/eda/test_ap_library.py) | 本机工作区隔离、单次共享、跨项目导入与撤回、来源和包内容失效。 |
+| [`tests/eda/test_ap_matching.py`](../tests/eda/test_ap_matching.py) | 模块版本一致性、负载分配穷举对照和按组合缺口检索的授权边界。 |
+| [`tests/eda/test_ap_reuse.py`](../tests/eda/test_ap_reuse.py) | 双项目同路径计划执行与回读、原文件保护、写入期间来源变化。 |
 | [`tests/eda/test_t_schematic.py`](../tests/eda/test_t_schematic.py) | 原理图阅读顺序、锁定位置、引脚与未接脚核对及分支点。 |
 | [`tests/eda/test_w_schematic.py`](../tests/eda/test_w_schematic.py) | 原理图只读语义分组、跨页端口、页面容量与受保护模块。 |
 | [`tests/eda/test_y_schematic.py`](../tests/eda/test_y_schematic.py) | 多页原理图局部重排、全量回退和未改页面的引脚回读。 |
@@ -926,6 +937,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/analysis/test_ad_parts.py`](../tests/analysis/test_ad_parts.py) | 分批查料的缺项补查、部分命中、超时保留和跨批次冲突处理。 |
 | [`tests/analysis/test_an_divider.py`](../tests/analysis/test_an_divider.py) | 覆盖双路 512 个工况、单位和公差、单一候选失败、报告失效与读取权限。 |
 | [`tests/analysis/test_ao_selection.py`](../tests/analysis/test_ao_selection.py) | 验证开关状态表、额定输入、分组金额、候选排序和弱相关结果的使用边界。 |
+| [`tests/analysis/test_ap_references.py`](../tests/analysis/test_ap_references.py) | 用固定 GitHub 树与本地文件复验参考提取、隔离、补证、许可和组合。 |
 | [`tests/analysis/test_ah4_references.py`](../tests/analysis/test_ah4_references.py) | 参考工序的原生工具、实际草稿、权限和追问短回归。 |
 | [`tests/analysis/test_ah8_search.py`](../tests/analysis/test_ah8_search.py) | 检索授权、来源切换、敏感词拦截和证书校验。 |
 | [`tests/analysis/test_ai_catalog_design.py`](../tests/analysis/test_ai_catalog_design.py) | 当轮查料、紧凑接线、冲突来源、漏脚和显式针号。 |
@@ -1119,6 +1131,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/versions/AM-WORKFLOW.md`](versions/AM-WORKFLOW.md) | 说明 v1.13.0 的协作方式、分组答复、器件预检、同版登记、选板与隔离验收。 |
 | [`docs/versions/AN-ENGINEERING.md`](versions/AN-ENGINEERING.md) | 说明 v1.14.0 的独立分压、阻容与标签核验、查料、调研交接和隔离复验。 |
 | [`docs/versions/AO-SELECTION.md`](versions/AO-SELECTION.md) | 说明 v1.15.0 的门控选型、提案差异、工具额度和无依赖收尾，附离线核对方法。 |
+| [`docs/versions/AP-MODULES.md`](versions/AP-MODULES.md) | AP 版本的共享模块、跨项目复用计划、检索与参考待核区操作和验收。 |
 | [`docs/versions/AM-paths.csv`](versions/AM-paths.csv) | AM 整理时的完整旧路径与新路径对照，区别普通移动和内容相同的制造附件合并。 |
 | [`docs/versions/Q-AUTOMATION.md`](versions/Q-AUTOMATION.md) | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | [`docs/versions/README.md`](versions/README.md) | 按专题从版本与提交追溯到实现、测试、样板和发布物，列出合并前的两个源码检查点。 |

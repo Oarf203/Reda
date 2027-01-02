@@ -43,8 +43,31 @@
 .net-tree {margin-left:20px;border-left:2px solid #329c91;display:grid;justify-items:start}
 .net-tree button::before {content:'─ ';color:#329c91}
 .board-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.board-pair canvas {width:100%;display:block;cursor:crosshair}
+.board-pair.single {grid-template-columns:1fr}
+.board-pair canvas {width:100%;display:block;cursor:crosshair;touch-action:none}
 .board-pair textarea {font:12px Consolas,monospace}
+.board-pair section,.module-row>* {min-width:0;max-width:100%}
+.module-row {display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.module-row :is(input,select) {flex:1 1 140px;min-width:0;width:auto}
+.module-row button,.module-library button,.module-reference button {width:auto;flex:none}
+.module-row [aria-pressed=true] {color:var(--accent);box-shadow:inset 0 -3px var(--accent)}
+.module-library,.module-fields,.module-reference {overflow-wrap:anywhere;font-size:13px}
+.module-library > :is(p,div):empty,.module-fields > p:empty {display:none}
+.module-library > input[type=search] {width:100%;margin:6px 0}
+.module-library :is(input,select,textarea),.module-fields :is(input,select,textarea) {font-size:13px;box-sizing:border-box}
+.module-library .module-assembly,.module-confirm {border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.module-library details {margin:6px 0;overflow-wrap:anywhere}
+.module-library summary {cursor:pointer}
+.module-library :is(pre,code),.module-reference pre {max-height:280px;white-space:pre-wrap;overflow:auto}
+.module-library .module-entries {max-height:45vh;overflow:auto;padding-right:4px}
+.module-library .module-entries:has(.module-review[open]) {max-height:none}
+.module-fields .module-row :is(input,select) {flex:1 1 92px}
+.module-fields textarea {display:block;width:100%;min-height:54px;margin:6px 0}
+.module-library input[type=checkbox] {width:auto}
+.operations .module-library small {display:block;text-align:left;max-width:100%;color:var(--muted)}
+.module-library input[aria-label="最多尝试次数"] {max-width:82px}
+.module-library .module-assembly>.module-row input[aria-label^="物料"] {max-width:186px}
+@media (max-width:760px) { .board-pair {grid-template-columns:minmax(0,1fr)} }
 .chat-history {text-align:center}
 .chat-history button,.chat-retry {padding:4px 10px;font-size:12px;color:var(--accent)}
 .chat-history small {display:block}

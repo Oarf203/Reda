@@ -49,7 +49,8 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
     master = stage == 'project'
     readonly = run.readonly
     try:
-        security.deny_if(name in preferences(project,stage)['disabled'], '此代理已停用该插件')
+        disabled = preferences(project,stage)['disabled']
+        security.deny_if(name in disabled, '此代理已停用该插件')
         security.deny_if(readonly and name not in allowed, '后台分析只允许读取')
         if name=='publish_record' and (target:=context.get('_revision')):
             raise contracts.InvalidArguments(
@@ -79,11 +80,14 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
                 return Reuse(source,brief=row) if source else row
         if contracts.TOOLS[name].group=='search':
             from reda.references import hub
-            if readonly and name=='engineering_search':
+            if name=='engineering_search':
                 from reda.core.jsonio import parse_json
                 request = parse_json(args['params'])
-                if not isinstance(request,dict) or {'external','public_query'} & request.keys():
+                if readonly and (not isinstance(request,dict) or {'external','public_query'} & request.keys()):
                     raise security.AccessDenied('后台检索仅允许本地来源')
+                if 'module_query' in request:
+                    security.deny_if('module_preview' not in allowed or 'module_preview' in disabled,
+                                     '当前代理未启用模块组合预览')
             with security.guard(project,stage,security.classify(name),name,args):
                 data = hub.execute(project,stage,name,args['params'])
                 for path,digest in data.get('inputs',{}).items():

@@ -39,7 +39,7 @@ function searchLabel(data){
     partial_miss:'部分来源不可用，其余未匹配',pending:'等待联网授权'};
   const sources={brave:'Brave',github:'GitHub',crossref:'Crossref'};
   const status=data?.external_status;
-  if(!status||status==='not_requested')return {local_hit:'本地已找到',local_weak:'本地仅有弱相关线索',local_miss:'本地无匹配',local_incomplete:'本地检索不完整'}[data?.reason]||'';
+  if(!status||status==='not_requested')return {local_hit:'本地已找到',module_gap:'本地组合有缺口，未联网',local_weak:'本地仅有弱相关线索',local_miss:'本地无匹配',local_incomplete:'本地检索不完整'}[data?.reason]||'';
   const route=Array.isArray(data.attempts)?data.attempts.map(a=>sources[a.source]).filter(Boolean).join(' → '):'';
   const failed=data.attempts?.find?.(a=>a.status==='unavailable');
   const issue={timeout:'连接超时',tls_expired:'证书已过期',tls_verify:'证书校验失败',dns:'域名解析失败',http_429:'请求限流',

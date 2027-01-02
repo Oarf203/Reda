@@ -83,90 +83,87 @@ const inspector=(()=>{
         if(parts.length<90||marked.has(ref))ctx.fillText(ref,x,y-13);
       }
     }
-    const refs=el('input','',section);refs.placeholder='模块位号，用逗号分隔';
-    const update=()=>{marked.clear();for(const ref of refs.value.split(/[,，\s]+/).filter(Boolean))marked.add(ref);paint();};
-    refs.oninput=update;paint();
-    canvas.onclick=e=>{
-      const x=e.offsetX*680/canvas.clientWidth,y=e.offsetY*340/canvas.clientHeight;
-      const p=centers.find(p=>Math.hypot(x-p.x,y-p.y)<22);
-      if(!p)return;
-      if(marked.has(p.ref))marked.delete(p.ref);else marked.add(p.ref);
-      refs.value=[...marked].join(',');paint();
-      refs.dispatchEvent(new Event('input',{bubbles:true}));
+    el('small','点击切换器件，拖动框选，按住 Shift 可追加。',section);
+    const refs=moduleFields.input(section,'模块位号，用逗号分隔');
+    const count=el('small','',section);
+    const update=()=>{
+      marked.clear();
+      for(const ref of refs.value.split(/[,，\s]+/).filter(Boolean))marked.add(ref);
+      paint();
+      const nets=moduleFields.boundary(ir.nets,marked);
+      editor.set(nets);
+      count.textContent='已选 '+marked.size+' 个器件 · '+nets.external.length+' 个边界网络';
     };
+    function select(values){
+      refs.value=[...new Set(values)].join(',');
+      refs.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    let start;
+    const point=e=>({x:e.offsetX*680/canvas.clientWidth,y:e.offsetY*340/canvas.clientHeight});
+    canvas.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      start=point(e);canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointermove=e=>{
+      if(!start||!e.isPrimary)return;
+      const p=point(e);
+      paint();ctx.strokeStyle='#ffb269';ctx.lineWidth=3;
+      ctx.strokeRect(start.x,start.y,p.x-start.x,p.y-start.y);
+    };
+    canvas.onpointercancel=canvas.onlostpointercapture=()=>{start=null;paint();};
+    canvas.onpointerup=e=>{
+      if(!start||!e.isPrimary)return;
+      const a=start,b=point(e);start=null;
+      if(Math.hypot(a.x-b.x,a.y-b.y)<8){
+        const distance=p=>Math.hypot(b.x-p.x,b.y-p.y);
+        const p=[...centers].sort((l,r)=>distance(l)-distance(r))[0];
+        if(!p||distance(p)>22)return paint();
+        if(marked.has(p.ref))marked.delete(p.ref);else marked.add(p.ref);
+        select(marked);
+      }else{
+        const inside=centers.filter(p=>(p.x-a.x)*(p.x-b.x)<=0&&(p.y-a.y)*(p.y-b.y)<=0);
+        select([...(e.shiftKey?marked:[]),...inside.map(p=>p.ref)]);
+      }
+    };
+    const actions=container(section,'module-row');
+    actionButton(actions,'清空选区',()=>select([]));
+    const branches=ir.branches.filter(b=>b.refs?.length);
+    if(branches.length){
+      const picker=formField(actions,'按已识别支路选取',{choices:[['','按支路选择'],
+        ...branches.map((b,i)=>[String(i),b.kind+' · '+b.refs.join('、')])]});
+      picker.onchange=()=>{if(picker.value)select(branches[Number(picker.value)].refs);};
+    }
     const license=el('select','',section);
     for(const l of ['unknown','owned','MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','CC0-1.0'])license.add(new Option(l,l));
     license.title='模块许可';
     const details=detailBox(section,'端口和验证记录');
-    const ports=el('textarea','',details),records=el('textarea','',details);
-    ports.placeholder='{"VCC":{"direction":"in","type":"DC","voltage":[3,5],"ma":20}}';
-    records.placeholder='[{"status":"PASS","evidence":"报告路径","sha256":"文件摘要"}]';
-    el('small',ir.snapshot,details);
-    return ()=>({refs:[...marked],license:license.value,ports:JSON.parse(ports.value||'{}'),
-      records:JSON.parse(records.value||'[]').map(r=>({...r,snapshot:ir.snapshot}))});
+    const editor=moduleFields.ports(details,ir.snapshot);
+    refs.oninput=update;update();
+    return ()=>({refs:[...marked],license:license.value,...editor.read()});
   }
   function assembly(body,project,stage,board,a){
     const panel=detailBox(body,'模块库与自动组合','assembly');
     const invokeTool=(name,params)=>call(name,project,stage,params);
-    const list=el('div','',panel),form=el('div','',panel);
-    const labels=[];
-    function add(){
-      const i=el('input','',form);
-      i.placeholder='模块名称关键词';
-      i.ariaLabel='位置 M'+(labels.length+1);
-      labels.push(i);
-    }
-    add();add();
-    el('button','增加模块',panel).onclick=e=>{add();e.target.disabled=labels.length>=12;};
-    const budget=el('input','',panel);
-    budget.type='number';budget.min=1;budget.max=100;budget.value=24;budget.ariaLabel='最多尝试次数';
-    el('small','最多尝试次数',panel);
-    const cost=el('input','',panel);
-    cost.type='number';cost.min=0;cost.placeholder='物料上限（分，可选）';
-    const preview=el('button','比较组合方案',panel);
-    const output=el('div','',panel);
-    panel.oninput=()=>output.replaceChildren();
-    const refresh=loadPanel(panel,()=>invokeTool('module_list',{}),rows=>{
-      list.replaceChildren();
-      el('p',rows.length?rows.map(m=>m.name).join(' · '):'当前项目暂无模块',list);
-    },{failure:e=>{list.textContent=String(e);}});
-    preview.onclick=async()=>{
-      output.replaceChildren();
-      const target=el('div','',output);
-      const slots=Object.fromEntries(labels.map((i,k)=>['M'+(k+1),i.value.trim()]));
-      const args={slots,budget:budget.valueAsNumber};
-      if(cost.value)args.max_fen=cost.valueAsNumber;
-      preview.disabled=true;
-      try{
-        const r=await invokeTool('synthesis_plan',args);
-        if(!target.isConnected)return;
-        el('strong',r.status+' · '+r.scope,target);
-        if(r.missing.length)el('p','未找到模块 '+r.missing.join('、'),target);
-        for(const t of r.attempts){
-          const d=el('details','',target);
-          el('summary','方案 '+t.iteration+' · '+t.status+' · '+(t.score==null?
-            [...t.failures,...t.blocked,...t.unknown].join('，'):t.score+' 分 · '+(t.total_fen==null?'报价不全':t.total_fen+' 分钱')),d);
-          el('pre',JSON.stringify(t,null,2),d);
-        }
-        if(!r.candidate)return;
-        const best=r.candidate;
-        el('p','优选方案 '+best.choice.iteration+' · '+best.verification.pins+' 个引脚 · 采购 '+best.materials.status,target);
-        const save=el('button','保存候选网表',target);
-        save.onclick=buttonAction(save,async()=>{
-          const receipt=await invokeTool('synthesis_publish',{...args,plan_id:r.plan_id});
-          el('p',receipt.source+' · 工程基线 '+receipt.baseline.status,target);
-        },e=>el('p',String(e),target),{once:true});
-      }catch(e){target.textContent=String(e);}finally{preview.disabled=false;}
+    const state={};
+    const host=el('div','',panel);
+    let refresh;
+    panel.ontoggle=()=>{
+      if(!panel.open)return;
+      if(refresh)return refresh();
+      refresh=moduleLibrary.mount(host,project,stage,{state,search:(query,issue)=>{
+        if(project!==selectedProject||(selectedStage||'project')!==stage)throw new Error('项目或工序已变更，请重新打开模块库');
+        openOperations('reference_search',{query,issue,state});
+      }});
     };
     const reg=detailBox(panel,'从当前板提取模块');
-    const pair=container(reg,'board-pair');
+    const pair=container(reg,'board-pair single');
     const selection=overview(pair,project,a,new Set());
     const name=el('input','',reg);name.placeholder='模块名称';
     const save=el('button','保存到模块库',reg),status=el('p','',reg);
     save.onclick=buttonAction(save,async()=>{
       const item=await invokeTool('module_register',{board:spec(board),version:a.snapshot,name:name.value,selection:selection()});
       status.textContent=item.name+' · '+item.id+(item.undeclared.length?' · 未声明 '+item.undeclared.join('、'):'');
-      await refresh();
+      await refresh?.('','module_list');
     },e=>{status.textContent=String(e);});
   }
   function compare(body,project,stage,board,a){
@@ -218,7 +215,7 @@ const inspector=(()=>{
           const output=el('section','',receipt);
           try{
             const inputs={project:name,source:spec(source.board),target:spec(board),versions:[a.snapshot,b.snapshot],
-              left:left(),right:right(),connections:connections.value.split(/[,，]/).filter(Boolean).map(s=>s.split(/\s*(?:→|->)\s*/))};
+              left:left(),right:right(),connections:connections.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean).map(s=>s.split(/\s*(?:→|->)\s*/))};
             const plan=await call('reuse_plan',project,stage,inputs);
             if(!output.isConnected)return;
             const c=plan.check;
@@ -229,6 +226,7 @@ const inspector=(()=>{
             save.onclick=buttonAction(save,async()=>{
               const r=await call('reuse_save',project,stage,{...inputs,id:plan.id});
               el('p',r.file,output);
+              if(r.status==='PASS')moduleLibrary.saved(output,(name,args)=>call(name,project,stage,args),plan.id);
             },e=>el('p',String(e),output),{once:true});
           }catch(e){el('p',String(e),output);}
         };

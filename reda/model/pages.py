@@ -80,7 +80,8 @@ class Pages:
         result = dict(query_id=key,truncated=True,untrusted=True,authorized=False,
                       detail='用 query_detail 按 query_id 续读，可指定 code')
         result.update({k:data[k] for k in ('status','reason','mpn','limited','partial',
-                                           'external_status','external_attempted','external_source','attempts','skipped') if k in data})
+                                           'external_status','external_attempted','external_source','attempts','skipped',
+                                           'search','candidate_ids') if k in data})
         if data.get('external_status') and data.get('warnings'):
             result['warnings'] = [str(w)[:140] for w in data['warnings'][:3]]
         result['excerpt']=_prefix(raw,LIMIT-len(_json(result))-24)

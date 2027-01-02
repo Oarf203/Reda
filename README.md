@@ -1,6 +1,6 @@
 # Reda（许愿机）· 嘉立创 EDA 硬件开发工作台
 
-**源码版 v1.15.0（AO）** · **[Windows v1.12.0 下载](#windows-单文件版)** · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [AO 源码说明](docs/versions/AO-SELECTION.md) · [文档导航](docs/README.md)
+**源码版 v1.16.0（AP）** · **[Windows v1.12.0 下载](#windows-单文件版)** · [离线案例](#先跑一个离线案例) · [启动源码](#启动桌面开发版) · [AP 源码说明](docs/versions/AP-MODULES.md) · [文档导航](docs/README.md)
 
 Reda 把需求讨论、原理图、PCB 和交付检查放在同一个 Windows 工作台里。你可以让 AI 按 13 道工序协助设计，在图上查看焊盘连接，也可以从一份报告回到生成它的那次对话，确认它对应哪一版板子。
 
@@ -12,6 +12,14 @@ Reda 把需求讨论、原理图、PCB 和交付检查放在同一个 Windows �
 | 复核样板 | [PCB 工程与版次](projects/README.md) · [通用测试输入](examples/README.md) · [工序与文件对照](steps/README.md) |
 | 阅读源码 | [引擎](reda/README.md) · [界面](ui/README.md) · [测试分组](tests/README.md) · [逐文件说明](docs/FILES.md) |
 | 追溯变化 | [版本与验收](docs/versions/README.md) · [改动编号](docs/CHANGES.md) · [旧路径对照](docs/versions/AM-paths.csv) |
+
+## v1.16.0 源码版
+
+打开「设计工具 → 模块库」，还没有 PCB 的新项目也可以使用。老项目可在「工程视图 → 对比与复用」框选器件，填写端口、许可和接口报告，核对后共享给同一工作区的其他项目。
+
+例如电源只能提供 5 mA，传感器需要 20 mA，工作台会列出缺口。可以从这里跳到参考检索，先查本地。需要外查时，另填公开关键词并核对授权。已分析的参考电路可放入待核区，确认许可并通过核验后才进入项目模块库。
+
+[复用操作与验收](docs/versions/AP-MODULES.md)说明如何导入固定版本、补齐验证依据，以及将双项目复用计划保存为独立逻辑候选。原始项目和板文件保持不变。
 
 ## v1.15.0 源码版
 
@@ -166,6 +174,7 @@ cargo run --locked --manifest-path shell/Cargo.toml
 
 ## 近期更新
 
+- **[v1.16.0 · 源码](docs/versions/AP-MODULES.md)** 共享固定版本模块，复核参考电路，按组合缺口检索并生成逻辑候选。
 - **[v1.15.0 · 源码](docs/versions/AO-SELECTION.md)** 核对新手选型、清单金额与提案差异，显示工具余额，支持无依赖变更本地收尾。
 - **[v1.14.0 · 源码](docs/versions/AN-ENGINEERING.md)** 增加独立分压复算与阻容核对，改进查料、工具纠错、绘图标签与调研交接。
 - **[v1.13.0 · 源码](docs/versions/AM-WORKFLOW.md)** 增加协作偏好、分组问答和器件预检。绘图中断后可以核对已保存版本，工程视图按工序选择板文件。

@@ -3,13 +3,16 @@ import json
 import math
 import re
 from collections import defaultdict
+from decimal import Decimal
 
+from reda.core import security
 from reda.core.graph import reachable
 from reda.core.arguments import reject_if, require
 from reda.checks.electrical import _interval
 from reda.core.jsonio import _unique_object
 from reda.references.catalog import Index, fingerprint, sha
-from . import checked
+from reda.references import module_input
+from . import checked, packages, read
 
 REUSABLE = ('MIT','BSD-2-Clause','BSD-3-Clause','Apache-2.0','CC0-1.0','owned')
 
@@ -50,6 +53,9 @@ def extract(ir, refs, name, ports=None, license='unknown', records=None, rules=N
                   schematic=[link for link in ir['links'] if link['ref'] in chosen],
                   branches=[b for b in ir['branches'] if set(b['refs'])<=chosen],
                   checks=[c for c in ir['constraints'] if c['ref'] in chosen])
+    if 'origin' in ir:
+        require(license==ir['origin']['license'], '不能改变参考来源的许可')
+        result['origin'] = ir['origin']
     return dict(result,id=fingerprint(result))
 
 
@@ -76,31 +82,114 @@ def load(project,key):
     return item
 
 
-def _verified(project,module,record):
+def report_records(project, records):
+    """Resolve explicit project report paths. Never supply a verdict or a missing revision."""
+    require(isinstance(records,list) and len(records)<=32, '验证报告最多 32 份')
+    result = []
+    for entry in records:
+        if isinstance(entry,dict):
+            result.append(entry)
+            continue
+        require(isinstance(entry,str) and entry.startswith('checks/'), '报告路径须在本项目 checks/ 下')
+        path = checked(project,entry)
+        require(path.suffix.lower()=='.json' and path.stat().st_size<=1024**2, '报告须为 1 MiB 内的 JSON')
+        data = path.read_bytes()
+        report = json.loads(data,object_pairs_hook=_unique_object)
+        require(isinstance(report,dict) and report.get('status') in ('PASS','FAIL','UNVERIFIED')
+                and report.get('snapshot'), '报告缺少验证状态或快照')
+        result.append(dict(status=report['status'],snapshot=report['snapshot'],evidence=entry,sha256=sha(data)))
+    return result
+
+
+def resolve(project, key, models):
+    """Reconstruct each saved selection against one current, request-local source."""
+    module = load(project, key)
+    source = module['source']
+    if source.startswith('shared:'):
+        models[source] = packages.replay(project,module)
+        return module
+    if source not in models:
+        models[source] = (module_input.replay(project,module['origin']) if source.startswith('reference:')
+                          else read(project,source))
+    ir = models[source]
+    require(ir['snapshot'] == module['snapshot'], source+' 来源版本已变化')
+    current = extract(ir, list(module['components']), **{k: module[k] for k in
+                      ('name', 'ports', 'license', 'records', 'rules')})
+    require(current['id'] == key, source+' 模块内容与当前解析结果不一致')
+    return module
+
+
+def _same_fields(left,right):
+    """Reports may use 3.0 for 3, but JSON true and false are never numbers."""
+    if isinstance(right,dict):
+        return (isinstance(left,dict) and left.keys()==right.keys()
+                and all(_same_fields(left[k],v) for k,v in right.items()))
+    if isinstance(right,list):
+        return (isinstance(left,list) and len(left)==len(right)
+                and all(_same_fields(a,b) for a,b in zip(left,right)))
+    if type(right) in (int,float):
+        return type(left) in (int,float) and left==right
+    return type(left) is type(right) and left==right
+
+
+def proof(project,module,record):
     """Bind the report to both the source revision and the declared interface."""
     if record.get('status')!='PASS' or not record.get('sha256'):
-        return False
+        return None
     try:
-        path = checked(project,record['evidence'])
-        if path.suffix.lower()!='.json' or path.stat().st_size>1024**2:
-            return False
-        data = path.read_bytes()
-        if sha(data)!=record['sha256']:
-            return False
-        report = json.loads(data,object_pairs_hook=_unique_object)
-        return (isinstance(report,dict) and report.get('status')=='PASS'
+        if module['source'].startswith('shared:'):
+            report = module['proofs'][record['sha256']]
+        else:
+            path = checked(project,record['evidence'])
+            if path.suffix.lower()!='.json' or path.stat().st_size>1024**2:
+                return None
+            data = path.read_bytes()
+            if sha(data)!=record['sha256']:
+                return None
+            report = json.loads(data,object_pairs_hook=_unique_object)
+        if (isinstance(report,dict) and report.get('status')=='PASS'
                 and report.get('snapshot')==module['snapshot']
                 and report.get('refs')==sorted(module['components'])
-                and report.get('ports')==module['ports']
+                and _same_fields(report.get('ports'),module['ports'])
                 and ('parameters' not in module['rules'] or
-                     report.get('parameters')==module['rules']['parameters'])
-                and all(isinstance(report.get(k),str) and report[k].strip() for k in ('test','result')))
-    except (ValueError,OSError,RecursionError):
-        return False
+                     _same_fields(report.get('parameters'),module['rules']['parameters']))
+                and all(isinstance(report.get(k),str) and report[k].strip() for k in ('test','result'))):
+            return {k:report[k] for k in ('status','snapshot','refs','ports','test','result','parameters') if k in report}
+    except (ValueError,OSError,RecursionError,KeyError,TypeError):
+        return None
+
+
+def _verified(project,module,record):
+    return proof(project,module,record) is not None
+
+
+def review(project, module):
+    """One eligibility check for the inspector, sharing and composition."""
+    errors, unknown, blocked = [], [], []
+    if module['license'] not in REUSABLE:
+        blocked.append('许可范围未确认')
+    if module['undeclared'] or not module['ports']:
+        unknown.append('存在未声明端口或无端口')
+    if module.get('failures'):
+        blocked.append('来源工程存在未处理的基线错误')
+    if not module['records'] or not all(_verified(project,module,r) for r in module['records']):
+        unknown.append('模块验证证据缺失、版本变化或接口不匹配')
+    if any(c['status'].lower()=='fail' for c in module['checks']+module['records']):
+        errors.append('存在失败验证记录')
+    if any(c['status']=='unverified' for c in module['checks']):
+        unknown.append('供电约束未核实')
+    status = 'FAIL' if errors else 'BLOCKED' if blocked else 'UNVERIFIED' if unknown else 'PASS'
+    return dict(status=status, failures=errors, blocked=blocked, unknown=unknown,
+                level='L2' if status=='PASS' else 'L1', authorized=False)
 
 
 def compose(project,instances,connections):
-    return evaluate(instances,connections,lambda key:(project,load(project,key)))
+    models, cache = {}, {}
+    def lookup(key):
+        if key not in cache:
+            cache[key] = resolve(project, key, models)
+        return project, cache[key]
+    return evaluate(instances, connections, lookup)
 
 
 def evaluate(instances,connections,resolve):
@@ -108,22 +197,20 @@ def evaluate(instances,connections,resolve):
     if not isinstance(instances,dict) or not 2<=len(instances)<=64 or not isinstance(connections,list):
         raise ValueError('需要 2 至 64 个模块实例及连接清单')
     ports,components,bom,nets,resources = {},{},{},{},{}
-    errors,unknown,blocked = [],[],[]
+    errors,unknown,blocked,gaps = [],[],[],[]
     for alias,key in instances.items():
         require(re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,31}',alias), '模块实例名无效')
-        project,m = resolve(key)
-        if m['license'] not in REUSABLE:
-            blocked.append(alias+' 许可范围未确认')
-        if m['undeclared'] or not m['ports']:
-            unknown.append(alias+' 存在未声明端口或无端口')
-        if m.get('failures'):
-            blocked.append(alias+' 来源工程存在未处理的基线错误')
-        if not m['records'] or not all(_verified(project,m,r) for r in m['records']):
-            unknown.append(alias+' 模块验证证据缺失、版本变化或接口不匹配')
-        if any(c['status'].lower()=='fail' for c in m['checks']+m['records']):
-            errors.append(alias+' 存在失败验证记录')
-        if any(c['status']=='unverified' for c in m['checks']):
-            unknown.append(alias+' 供电约束未核实')
+        try:
+            project,m = resolve(key)
+        except (security.AccessDenied, security.ApprovalRequired):
+            raise
+        except (ValueError, OSError) as exc:
+            security.checkpoint()
+            return dict(status='BLOCKED', scope='模块来源、报告和接口', failures=[], unknown=[],
+                        blocked=[alias+' '+str(exc)], loads_ma={}, gaps=[], authorized=False)
+        status = review(project,m)
+        for dest, kind in ((blocked,'blocked'),(unknown,'unknown'),(errors,'failures')):
+            dest.extend(alias+' '+issue for issue in status[kind])
         for resource in m['rules'].get('exclusive',[]):
             if resource in resources:
                 errors.append(f'{alias} 和 {resources[resource]} 冲突 · {resource}')
@@ -135,7 +222,8 @@ def evaluate(instances,connections,resolve):
         for net,pins in m['nets'].items():
             nets[alias+'.'+net] = [alias+'.'+p for p in pins]
         ports.update({alias+'.'+n:p for n,p in m['ports'].items()})
-    targets,loads = {},defaultdict(float)
+    inputs_ready = not (errors or unknown or blocked)
+    targets,loads = {},defaultdict(Decimal)
     neighbors = {name:set() for name in instances}
     for pair in connections:
         if not isinstance(pair,list) or len(pair)!=2 or not all(k in ports for k in pair):
@@ -149,16 +237,33 @@ def evaluate(instances,connections,resolve):
         left,right = src.split('.')[0],dst.split('.')[0]
         neighbors[left].add(right)
         neighbors[right].add(left)
-        loads[src] += b['ma']
+        loads[src] += Decimal(str(b['ma']))
         if a['type']!=b['type']:
             errors.append(dst+' 接口类型不匹配')
+            gaps.append(dict(slot=left, port=src.split('.',1)[1], code='interface', required=b['type']))
         if a['voltage'][0]<b['voltage'][0] or a['voltage'][1]>b['voltage'][1]:
             errors.append(dst+' 电压范围不兼容')
+            gaps.append(dict(slot=left, port=src.split('.',1)[1], code='voltage', required=b['voltage'],
+                             actual=a['voltage'], type=b['type']))
+    output_types = defaultdict(set)
+    for name,p in ports.items():
+        if p['direction']=='out':
+            output_types[name.split('.',1)[0]].add(p['type'])
     for name,p in ports.items():
         if p['direction']=='in' and name not in targets:
             unknown.append(name+' 未连接输入')
-        if loads.get(name,0)>p['ma']:
+            receiver,net = name.split('.',1)
+            sources = output_types.keys()-{receiver}
+            if len(sources)==1 and p['type'] not in output_types[next(iter(sources))]:
+                gaps.append(dict(slot=next(iter(sources)),target=name,code='missing_output',
+                                 required=p['type'],voltage=p['voltage'],load_ma=p['ma']))
+            else:
+                gaps.append(dict(slot=receiver,port=net,code='unconnected',
+                                 type=p['type'],voltage=p['voltage'],load_ma=p['ma']))
+        if loads.get(name,0)>Decimal(str(p['ma'])):
             errors.append(name+' 总负载超过输出能力')
+            gaps.append(dict(slot=name.split('.',1)[0], port=name.split('.',1)[1], code='capacity',
+                             type=p['type'], voltage=p['voltage'], load_ma=float(loads[name]), capacity_ma=p['ma']))
     if not targets:
         unknown.append('无模块间有效连接')
     missing = instances.keys()-reachable(neighbors,[next(iter(instances))])
@@ -166,7 +271,8 @@ def evaluate(instances,connections,resolve):
         unknown.append('存在未接入组合的模块 · '+', '.join(sorted(missing)))
     status = 'FAIL' if errors else 'BLOCKED' if blocked else 'UNVERIFIED' if unknown else 'PASS'
     result = dict(status=status,scope='声明的模块接口与负载预算',failures=errors,blocked=blocked,
-                  unknown=unknown,loads_ma=dict(loads),authorized=False)
+                  unknown=unknown,loads_ma={key:float(ma) for key,ma in loads.items()},gaps=gaps,
+                  inputs_ready=inputs_ready,authorized=False)
     if status=='PASS':
         for dst,src in targets.items():
             nets[src].extend(nets.pop(dst))

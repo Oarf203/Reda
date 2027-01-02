@@ -119,7 +119,5 @@ def desktop(project,actor,params):
                         approval=dict(id=exc.approval_id,resource=str(exc).removeprefix('待审批：cloud · ')))
         remote = info.get('external') or {}
         if remote.get('source')=='github' and remote['results']:
-            pool = [index.get('candidate',r['id']) for r in remote['results']]
-            result = service._rank_pool(project,index,pool,result['query'],result['voltage'],
-                                        warnings,{},'','',{c['id'] for c in pool})
+            result = service.rank_repositories(project,index,remote['results'],result['query'],result['voltage'],warnings)
         return dict(result,**info,warnings=list(dict.fromkeys(warnings)))
