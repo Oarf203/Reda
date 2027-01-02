@@ -392,6 +392,36 @@ test('同一个提案只发送一个决定，失败时恢复选择，成功后�
   await yes.onclick();assert.equal(sent.length,2);
 });
 
+test('变更面板按当前导出显示依据勘误，只对无依赖的发起工序提供本地收尾',async()=>{
+  const controls=readFileSync(new URL('../../ui/controls.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../../ui/app.js',import.meta.url),'utf8');
+  const root=new Element('root'),sent=[];
+  const code=app.slice(app.indexOf("    const changes=detailBox($('#changes')"),app.indexOf("    const records=detailBox($('#records')"));
+  const change={status:'review',origin:'P0',owner:'P0',id:'good',key:'SPEC',base:1,current_version:2,target_version:2,
+    path:'spec.md',export_verified:true,signed:false,pending:[],affected:[],value:'原文',evidence:'实测',
+    difference:{summary:'正文未改，仅依据变化',added:[],removed:[],evidence_changed:true},previous_evidence:'估计'};
+  runInNewContext(controls+'\n'+code,{
+    $:()=>root,el:(...args)=>new Element(...args),project:'demo',stage:'',
+    data:{stages:[{id:'P0',engineering:{document:{file:'spec.md',status:'signed'}}}]},error:e=>{throw e;},
+    displayStage:()=>'',renderReferenceCycles(){},refreshDeliverables(){},
+    invoke:async(action,p,s,raw)=>{
+      if(action==='shared_status')return {records:[],untracked_stages:[],changes:[change,
+        {...change,id:'stale',stale:true},{...change,id:'manual',export_verified:false},
+        {...change,id:'review',affected:[['P4','SPEC']],pending:[['P4','SPEC']]}]};
+      sent.push([action,p,s,JSON.parse(raw)]);return {};
+    }
+  });
+  const panel=root.querySelector('details');panel.open=true;await panel.ontoggle();
+  assert.match(root.textContent,/正文未改，仅依据变化/);
+  assert.match(root.textContent,/同版导出已核实 · 未签认/);
+  assert.doesNotMatch(root.textContent,/已同版签认/);
+  assert.match(root.textContent,/估计.*实测/s);
+  assert.match(root.textContent,/当前导出未核实/);
+  const buttons=root.querySelectorAll('button');
+  assert.equal(buttons.length,1);await buttons[0].onclick();
+  assert.deepEqual(sent,[['resume_change','demo','P0',{id:'good',key:'SPEC',version:2}]]);
+});
+
 test('控件组只恢复本次临时锁定的项，重复项只算一次',()=>{
   const lock=runInNewContext(readFileSync(new URL('../../ui/controls.js',import.meta.url),'utf8')+'\nlockControls');
   const busy={disabled:true},free={disabled:false};

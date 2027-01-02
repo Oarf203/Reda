@@ -46,6 +46,15 @@ class Progress:
             if isinstance(reason,str) and re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,47}',reason):
                 info['reuse_reason'] = reason
         result = step['result']
+        if step['tool']=='find_devices' and step['status']=='completed' and isinstance(result,dict):
+            # Only counts and the known stop phase can go to the live view.
+            counts = result.get('counts',{})
+            lookup = {k:result[k] for k in ('unique','matched') if type(result.get(k)) is int}
+            lookup['partial'] = result.get('partial') is True
+            lookup['counts'] = {k:counts[k] for k in ('timeout','skipped','not_found') if type(counts.get(k)) is int}
+            if result.get('stop_phase') in ('open','ready','lookup'):
+                lookup['stop_phase'] = result['stop_phase']
+            info['lookup'] = lookup
         if step['tool']=='engineering_search' and step['status']=='completed' and isinstance(result,dict):
             info['search'] = {k:result[k] for k in ('reason','external_status','external_source','attempts','skipped')
                               if k in result}

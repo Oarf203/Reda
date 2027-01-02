@@ -6,6 +6,8 @@
 
 | 想检查什么 | 命令 |
 |---|---|
+| [AO 新手选型、改稿、工具额度和续读](../docs/versions/AO-SELECTION.md) | `python -B scripts/isolated_regression.py test_ao_selection test_ao_advice test_ao_changes test_ao_turns` |
+| [AN 分压、选料、工具和交接](../docs/versions/AN-ENGINEERING.md) | `python -B scripts/isolated_regression.py test_an_divider test_an_passives test_an_recovery test_ac_devices test_ad_parts test_an_labels test_an_handoff` |
 | 一个模块 | `python -B scripts/isolated_regression.py test_ak_trace` |
 | 指定类中的单个方法 | `python -B scripts/isolated_regression.py tests.analysis.test_engineering.EngineeringTests.test_fabrication` |
 | 一个功能目录 | `python -B scripts/isolated_regression.py discover -s tests/pcb -t .` |

@@ -169,6 +169,11 @@ def _ask(name, profile, question, context, history, memory, instructions, *, del
                         and len(calls)==1 and calls[0]['function'].get('name')=='shared_status' and not text.strip()):
                     # A retired, zero-argument list was requested again. No tool is executed.
                     result['_repeated_list'] = True
+                elif (isinstance(exc,InvalidCall) and exc.category=='undeclared' and context.get('_revision')
+                      and len(calls)==1 and calls[0]['function'].get('name')=='publish_record'
+                      and 'request_change' in context.get('_allowed',()) and not text.strip()):
+                    # Drop the entire proposal. Only the original target may be requested again.
+                    result['_draft_hint'] = '本轮仅修订指定原件，请使用 request_change，未新增记录。'
                 else:
                     raise RequestFailure('tool_call',str(exc)) from exc
             else:

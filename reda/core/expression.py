@@ -13,6 +13,13 @@ FUNCS = {k:getattr(math,k) for k in ('sqrt','sin','cos','log','log10','exp','hyp
 FUNCS.update(abs=abs,min=min,max=max)
 
 
+class CalculationError(ValueError):
+    """Local numeric failures, distinguished without parsing the error text."""
+    def __init__(self,message,code='calc_shape'):
+        super().__init__(message)
+        self.code = code
+
+
 @dataclass(frozen=True)
 class Formula:
     """Parse once per sweep. Neither bindings nor results are retained between cases."""
@@ -41,9 +48,9 @@ def calculate(code, *, variables=None):
               and node.func.id in FUNCS and not node.keywords):
             value = FUNCS[node.func.id](*(number(arg) for arg in node.args))
         else:
-            raise ValueError('仅支持数值运算')
+            raise CalculationError('仅支持数值运算')
         if not math.isfinite(value):
-            raise ValueError('数值溢出')
+            raise CalculationError('数值溢出','calc_limit')
         return value
 
     try:
@@ -51,9 +58,9 @@ def calculate(code, *, variables=None):
         size, assignments = len(program.text), 0
         for key, value in (variables or {}).items():
             if not isinstance(key, str) or not key.isascii() or not key.isidentifier() or keyword.iskeyword(key):
-                raise ValueError('无效的数值表达式')
+                raise CalculationError('无效的数值表达式')
             if type(value) is not float or not math.isfinite(value):
-                raise ValueError('仅支持数值运算')
+                raise CalculationError('仅支持数值运算')
             # Count the same "name=value\n" prefix as a literal assignment.
             # A signed float also consumes UnaryOp and USub, including -0.0.
             literal = repr(value)
@@ -61,14 +68,22 @@ def calculate(code, *, variables=None):
             assignments += 6 if literal.startswith('-') else 4
             env[key] = value
         if size>2048:
-            raise ValueError('计算式过长')
+            raise CalculationError('计算式过长','calc_limit')
         body, nodes = program.parsed
-        if not body or nodes+assignments>256 or not isinstance(body[-1],ast.Expr):
-            raise ValueError('需要以数值表达式结束，最多 256 个语法节点')
+        if nodes+assignments>256:
+            raise CalculationError('最多 256 个语法节点','calc_limit')
+        if not body or not isinstance(body[-1],ast.Expr):
+            raise CalculationError('需要以数值表达式结束')
         for line in body[:-1]:
             if not isinstance(line,ast.Assign) or len(line.targets)!=1 or not isinstance(line.targets[0],ast.Name):
-                raise ValueError('仅支持变量赋值')
+                raise CalculationError('仅支持变量赋值')
             env[line.targets[0].id] = number(line.value)
         return dict(value=number(body[-1].value))
-    except (SyntaxError,ArithmeticError,TypeError,RecursionError) as exc:
-        raise ValueError('无效的数值表达式') from exc
+    except CalculationError:
+        raise
+    except (OverflowError,RecursionError) as exc:
+        raise CalculationError('数值或嵌套层级超限','calc_limit') from exc
+    except (ArithmeticError,ValueError) as exc:
+        raise CalculationError('数值不在运算定义域内','calc_domain') from exc
+    except (SyntaxError,TypeError) as exc:
+        raise CalculationError('无效的数值表达式') from exc

@@ -161,10 +161,10 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`ui/chat/archify.css`](../ui/chat/archify.css) | 图解卡片、预览弹窗和导出菜单样式。 |
 | [`ui/chat/archify.js`](../ui/chat/archify.js) | 对话图解卡片、本地预览与导出；只接收 workflow 和 architecture，不开放脚本、文件路径或源码分析。 |
 | [`ui/chat/chat-actions.css`](../ui/chat/chat-actions.css) | 对话卡片布局、主题、选择状态与提交反馈。 |
-| [`ui/chat/chat-actions.js`](../ui/chat/chat-actions.js) | 根据本机待办显示问题、写入预览、单次审批和人工评审入口。 |
+| [`ui/chat/chat-actions.js`](../ui/chat/chat-actions.js) | 根据本机待办显示问题、封装提示、写入预览、单次审批和人工评审入口。 |
 | [`ui/chat/chat-history.js`](../ui/chat/chat-history.js) | 显示当前段、归档、交接和回执，按游标翻页，按轮次追加入库的新回复并保留阅读位置。 |
 | [`ui/chat/chat.js`](../ui/chat/chat.js) | 区分提问者与回复，处理代理选择、记忆、历史、流式发送、恢复、图纸引用、交付卡和来路侧栏入口。 |
-| [`ui/chat/tool-progress.js`](../ui/chat/tool-progress.js) | 渲染工具实时进度、重试状态、耗时与历史回执。 |
+| [`ui/chat/tool-progress.js`](../ui/chat/tool-progress.js) | 渲染工具实时进度、查料命中和停止阶段、重试、耗时与历史回执。 |
 | [`ui/chat/turn-deliveries.js`](../ui/chat/turn-deliveries.js) | 渲染方案、草稿和候选交付卡，按步骤核对当前版本和报告，从候选详情进入 DRC 与 CAM 课。 |
 | [`ui/chat/turn-inspector.css`](../ui/chat/turn-inspector.css) | 设置只读侧栏、交付卡、关联条目、文件预览和搜索结果的布局，适配三种主题。 |
 | [`ui/chat/turn-inspector.js`](../ui/chat/turn-inspector.js) | 在独立侧栏查看原文、关联轮次、工序委托、消息和分段目录，维护返回栈并丢弃过期结果。 |
@@ -211,6 +211,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | [`reda/checks/drc.py`](../reda/checks/drc.py) | 验证 PCB DRC 状态、计数和违规明细一致性。 |
 | [`reda/checks/study.py`](../reda/checks/study.py) | 数值工况扫描、硬约束筛选和多方案加权排序。 |
+| [`reda/checks/selection.py`](../reda/checks/selection.py) | 按给定门控行为、供电范围、必选条件和单价数量核对候选与分组合计。 |
 | [`reda/checks/engineering.py`](../reda/checks/engineering.py) | 供电、功耗、封装、布局和制造包五个检查器。 |
 | [`reda/checks/netlist.py`](../reda/checks/netlist.py) | 逐引脚对照导出网表与设计意图。 |
 | [`reda/core/arguments.py`](../reda/core/arguments.py) | 工具参数的基础类型、必填项、未知字段与参考检索参数校验。 |
@@ -263,7 +264,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | [`reda/checks/schematic.py`](../reda/checks/schematic.py) | 读取立创原理图页，检查符号、单元、导线、标签与引脚的几何关系。 |
 | [`reda/checks/topology.py`](../reda/checks/topology.py) | 从板级记录或网表建立逻辑连接图，识别支路、极性和供电关系。铜箔连通性另查 PCB 审计。 |
-| [`reda/checks/electrical.py`](../reda/checks/electrical.py) | 解析无源器件参数和单位，估算分压、RC、定时与负载，按器件工作范围检查供电。 |
+| [`reda/checks/electrical.py`](../reda/checks/electrical.py) | 解析无源器件参数和单位，可保留十进制标称值的精确分数，估算分压、RC、定时与负载并检查供电。 |
+| [`reda/checks/divider.py`](../reda/checks/divider.py) | 按独立分压支路枚举端点工况，计算误差、静态电流和建立时间，核对实接网络。 |
 | [`reda/checks/datasheet.py`](../reda/checks/datasheet.py) | 从本地 PDF 提取约束候选，保留页码和依据，校验人工确认后供电气检查使用。 |
 | [`reda/checks/ocr.ps1`](../reda/checks/ocr.ps1) | 调用 Windows OCR 识别指定页面图像，供扫描版手册提取使用。 |
 
@@ -294,6 +296,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/model/agent_tools.py`](../reda/model/agent_tools.py) | 登记主代理工具，转发工作流、硬件服务、技能调用、检索和草稿操作。 |
 | [`reda/model/agent_workspace.py`](../reda/model/agent_workspace.py) | 限定工程文本读取范围，管理代理草稿版本和回退，解释数值表达式。 |
 | [`reda/model/activation.py`](../reda/model/activation.py) | AC-03 按任务生成本轮工具菜单，管理短期资源租约；菜单不授予权限。 |
+| [`reda/model/advice.py`](../reda/model/advice.py) | 记录用户动手限制，组织初始选型问题，检查购买、极性、安装建议和清单行价。 |
 | [`reda/model/action_claims.py`](../reda/model/action_claims.py) | AH-45 比对审批、派工和入队说法与实际回执，标注缺乏依据的历史提示。 |
 | [`reda/model/assertions.py`](../reda/model/assertions.py) | AC-05/10 区分模型正文与本地回执，识别混写工具指令，并对常见完成声明做提示性核对。 |
 | [`reda/model/continuations.py`](../reda/model/continuations.py) | AC-04 审批后短期续跑断点与重试帧，绑定项目、代理、任务、模型、输入和审批。 |
@@ -314,13 +317,13 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/model/batches.py`](../reda/model/batches.py) | 只读派工批次去重、缺项补派和执行前输入版本核对。 |
 | [`reda/model/library.py`](../reda/model/library.py) | 统一旧版指令、技能包和 H-05 推荐条目，提供工具元数据与分组、按代理选择与禁用、多代理复制、全局默认值、能力预设、管理审计、版本生命周期、差异、自测与反馈汇总。 |
 | [`reda/model/native.py`](../reda/model/native.py) | 生成原生函数声明，校验调用 ID、工具名、参数与只读批次。 |
-| [`reda/model/catalog_design.py`](../reda/model/catalog_design.py) | AI-05 将当轮完整查料结果与分组接线行展开为原有器件和模块输入。 |
-| [`reda/model/part_queries.py`](../reda/model/part_queries.py) | 复用本轮已核验的查料结果，隔离同一料号的冲突记录，只把缺项交回受控查询入口。 |
+| [`reda/model/catalog_design.py`](../reda/model/catalog_design.py) | 将本轮查料和分组接线简表展开为器件与模块，带入可识别的标称值、公差及独立位号要求。 |
+| [`reda/model/part_queries.py`](../reda/model/part_queries.py) | 按批次、料号、偏移与摘要复用本轮详情，隔离冲突，列出缺项或提示准备设计。 |
 | [`reda/model/drawing_context.py`](../reda/model/drawing_context.py) | 刷新当前有效草图，核对答复引用的图纸摘要、引脚及网络数量。 |
 | [`reda/model/orchestrator.py`](../reda/model/orchestrator.py) | 驱动推理循环，控制可用工具、调用去重和最终回复。 |
 | [`reda/model/decide_args.py`](../reda/model/decide_args.py) | 工程决策的模型参数声明、旧输入合并、冲突检查、逐模式校验和原生调用历史转换。 |
 | [`reda/model/search_args.py`](../reda/model/search_args.py) | 工程联合检索的同层字段、旧版输入兼容和外发参数配对检查。 |
-| [`reda/model/reference_turn.py`](../reda/model/reference_turn.py) | 参考与对标的规格读取、交付引导和草稿保存回执核对。 |
+| [`reda/model/reference_turn.py`](../reda/model/reference_turn.py) | 读取调研报告、引导交付，按保存回执和当前工序核对交接与同版签认。 |
 | [`reda/model/turn_diagnostics.py`](../reda/model/turn_diagnostics.py) | 根据同会话回执解释重复请求、写入缺项和委托停止原因。 |
 | [`reda/model/turn_control.py`](../reda/model/turn_control.py) | 仅本轮有效的回执复用、重复写入防护和审批续跑。 |
 | [`reda/model/turn_evidence.py`](../reda/model/turn_evidence.py) | 识别原始派工和正式交付，过滤继承、回放或来源损坏的步骤，同事务写入定位索引并计算发布摘要。 |
@@ -356,13 +359,15 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/pipeline/board_evidence.py`](../reda/pipeline/board_evidence.py) | AI-13～17 核对布线、DRC 和制造资料中的同版 PCB、制造附件、配置与独立引脚意图。 |
 | [`reda/pipeline/board_selection.py`](../reda/pipeline/board_selection.py) | 按已核对的工序、绑定路径与文件摘要区分原理图同步板、布局板和布线板。 |
 | [`reda/pipeline/evidence.py`](../reda/pipeline/evidence.py) | 复核工序依赖、文件摘要、原生 BOM 来源与未实测标记，不改写项目状态。 |
+| [`reda/pipeline/divider_report.py`](../reda/pipeline/divider_report.py) | 从调研记录生成分压复算段，重算数值、核实摘要并阻止超限候选自动交接。 |
 | [`reda/pipeline/human_review.py`](../reda/pipeline/human_review.py) | 桌面预览及签认，绑定正文、旧版签认、原生工程、上游、共享输入及附件。 |
 | [`reda/pipeline/dashboard.py`](../reda/pipeline/dashboard.py) | 旧版桌面命令兼容入口。 |
 | [`reda/pipeline/lessons.py`](../reda/pipeline/lessons.py) | 从已闭环变更保存和检索跨项目经验。 |
 | [`reda/pipeline/progress.py`](../reda/pipeline/progress.py) | 按当前工序目录复核工程证据、签认、前置阻断与审查缺项。 |
-| [`reda/pipeline/prerequisites.py`](../reda/pipeline/prerequisites.py) | 核对原理图之前各工序的验收状态与产物摘要，防止上游变更后沿用旧结果。 |
+| [`reda/pipeline/prerequisites.py`](../reda/pipeline/prerequisites.py) | 核对原理图上游的验收与产物摘要，按权限复算当前调研稿中声明的分压约束。 |
 | [`reda/pipeline/rules.py`](../reda/pipeline/rules.py) | 解释验收规则、复核人工签认和哈希。 |
 | [`reda/pipeline/shared.py`](../reda/pipeline/shared.py) | 共享记录、版本引用、变更申请和影响传播。 |
+| [`reda/pipeline/record_changes.py`](../reda/pipeline/record_changes.py) | 按真实基版对照正文、依据、合并章节和导出状态，区分模型摘要与本地预览。 |
 | [`reda/pipeline/shared_graph.py`](../reda/pipeline/shared_graph.py) | 引用环检测、影响范围预览及人工解除后的复核项重算。 |
 | [`reda/pipeline/stages.py`](../reda/pipeline/stages.py) | 初始化工序、检查前置、更新状态与中断恢复。 |
 | [`reda/pipeline/shared_drafts.py`](../reda/pipeline/shared_drafts.py) | AC-06 从生效共享记录生成未签核交付草稿，保护人工编辑并拒绝覆盖受保护文件。 |
@@ -471,6 +476,7 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`reda/hardware_ir/netlist.py`](../reda/hardware_ir/netlist.py) | 生成逻辑候选网表，回查原模块的实例和逐引脚网络分配。 |
 | [`reda/hardware_ir/parts.py`](../reda/hardware_ir/parts.py) | 检查项目提供的报价、供货时间和替代料兼容性，保留原 BOM。 |
 | [`reda/components/__init__.py`](../reda/components/__init__.py) | 根据物理引脚、参数范围和有效报价筛选本地候选，再与器件库的符号、封装及几何信息核对。 |
+| [`reda/components/passives.py`](../reda/components/passives.py) | 按位号比对独立阻容要求、预选参数、库属性与 ENET，区分冲突和证据不足。 |
 | [`reda/hardware_ir/parameters.py`](../reda/hardware_ir/parameters.py) | 核对参数化阻容模块的许可与验证记录，按公式生成副本并回读。 |
 | [`reda/hardware_ir/synthesis.py`](../reda/hardware_ir/synthesis.py) | 在计算预算内比较组合与修正方案，重新验证后发布逻辑候选。 |
 | [`reda/hardware_ir/sheets.py`](../reda/hardware_ir/sheets.py) | 依据嵌入的引脚定义重排已有符号和连线，生成原理图预览或副本。 |
@@ -570,18 +576,18 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 |---|---|
 | [`reda/schematic/__init__.py`](../reda/schematic/__init__.py) | 原生原理图候选入口，与逻辑草图和制造签认分开。 |
 | [`reda/schematic/preflight.py`](../reda/schematic/preflight.py) | 绘制原生原理图前检查设计输入、独立逐脚意图和上游状态，列出缺项与后续工序，不启动编辑器。 |
-| [`reda/schematic/native.py`](../reda/schematic/native.py) | O-02/O-03 在新建的 Reda 所属工作区中调用原生编辑器，不接受模型提供的 JS 或会话 ID。 |
+| [`reda/schematic/native.py`](../reda/schematic/native.py) | 在新建的 Reda 工作区调用编辑器，分步计时并在超时后停批，不接受模型提供的 JS 或会话 ID。 |
 | [`reda/schematic/native.js`](../reda/schematic/native.js) | 在原生编辑器中试放器件、回读引脚和属性、检查料号匹配，并执行绘制和整图导出。 |
-| [`reda/schematic/layout.py`](../reda/schematic/layout.py) | 在原生编辑器坐标内做语义分页与有界正交布线。 |
+| [`reda/schematic/layout.py`](../reda/schematic/layout.py) | 按原生坐标做语义分页与有界正交布线，预判 Source 隐式标签冲突。 |
 | [`reda/schematic/semantics.py`](../reda/schematic/semantics.py) | 为原生渲染器提供有界语义提示，不从提示推导接线。 |
 | [`reda/schematic/review.py`](../reda/schematic/review.py) | 不调用编辑器的独立物理端点与已保存图纸检查。 |
 | [`reda/schematic/reflow.py`](../reda/schematic/reflow.py) | 可选的本地放置重排，旧图只提供坐标不提供判定。 |
-| [`reda/schematic/audit.py`](../reda/schematic/audit.py) | 从磁盘回读 EDA 输出，工具回执或 BOM 签名都不证明连通。 |
+| [`reda/schematic/audit.py`](../reda/schematic/audit.py) | 从磁盘回读 EDA 输出，分别核对连接、器件身份、阻容属性、图面、BOM 与焊盘。 |
 | [`reda/schematic/workflow.py`](../reda/schematic/workflow.py) | 构建不可变尝试，只有独立磁盘回读通过后才接受修订。 |
 | [`reda/schematic/tools.py`](../reda/schematic/tools.py) | 工序面向的小型 API，所有编辑限于当前项目。 |
 | [`reda/schematic/diagram.py`](../reda/schematic/diagram.py) | AC-15 为未验证草稿生成静态 SVG，用户文本只作为转义文本。 |
 | [`reda/schematic/draft.py`](../reda/schematic/draft.py) | AC-15 项目内 L0/L1 分级草图：预览与保存，不生成 ENET、不写签核记录。 |
-| [`reda/schematic/device_check.py`](../reda/schematic/device_check.py) | 在连线前核对器件库、试放后的引脚和封装属性，保留位号与差异。 |
+| [`reda/schematic/device_check.py`](../reda/schematic/device_check.py) | 在连线前核对器件库、阻容数值与公差、试放后的引脚及封装属性，保留位号与差异。 |
 | [`reda/schematic/registration.py`](../reda/schematic/registration.py) | 只读显示同版网表登记状态，在工序写锁内重新校验原生工程版本。 |
 
 ## 工程理解 Z-01–Z-32
@@ -789,6 +795,9 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/agent/test_ag_recovery.py`](../tests/agent/test_ag_recovery.py) | 六轮合成回放、断流降级、断点与权限、写入去重和样本边界。 |
 | [`tests/agent/test_am_recovery.py`](../tests/agent/test_am_recovery.py) | 用隔离编辑器复现绘图保存后超时，核对同版成果、输入漂移、已登记与继承回执。 |
 | [`tests/agent/test_am_guidance.py`](../tests/agent/test_am_guidance.py) | 覆盖分组问答、续读的版本和上下文绑定、缺失文件与权限隔离。 |
+| [`tests/agent/test_an_recovery.py`](../tests/agent/test_an_recovery.py) | 验证计算纠错、超额批次、本轮查料复用、过期、撤权和缺项提示。 |
+| [`tests/agent/test_ao_advice.py`](../tests/agent/test_ao_advice.py) | 用新手和自制两种路线核对问题、建议、危险操作拦截、价格和推荐依据。 |
+| [`tests/agent/test_ao_turns.py`](../tests/agent/test_ao_turns.py) | 检查工具余额、批次拒绝、原稿纠错、完整输入复用和恢复后的显式版次。 |
 | [`tests/agent/test_agent_eval.py`](../tests/agent/test_agent_eval.py) | 离线评分、模型缺失时的阻断，以及从修改建议到复验的证据交接。 |
 | [`tests/agent/test_agent_extensions.py`](../tests/agent/test_agent_extensions.py) | 联网审批、外部资料隔离、旧版 JSON 技能和并行派工。 |
 | [`tests/agent/test_agent_routing.py`](../tests/agent/test_agent_routing.py) | 模型继承与代理切换后的对话归属。 |
@@ -856,6 +865,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/workflow/test_ai_board_evidence.py`](../tests/workflow/test_ai_board_evidence.py) | PCB 与制造附件变更、清单路径、旧版文档和过期签认。 |
 | [`tests/workflow/test_am_board_selection.py`](../tests/workflow/test_am_board_selection.py) | 核对临时副本隔离、同版查板、过期证据、权限和手动选板。 |
 | [`tests/workflow/test_am_replay.py`](../tests/workflow/test_am_replay.py) | 临时工程内从两组需求、一次审批、绘图超时到网表登记和工程选版的完整回放。 |
+| [`tests/workflow/test_an_handoff.py`](../tests/workflow/test_an_handoff.py) | 离线回放调研复算、审批、交接、同版签认失效和查料后保存设计。 |
+| [`tests/workflow/test_ao_changes.py`](../tests/workflow/test_ao_changes.py) | 验证提案对照、正文要求、审批预览、受保护文件、签认读取和本地收尾。 |
 | [`tests/workflow/test_ai_first_article.py`](../tests/workflow/test_ai_first_article.py) | 首件演练禁签、旧通过失效、独立两脚样例的全部工序和补件复核。 |
 | [`tests/workflow/test_ak_delivery.py`](../tests/workflow/test_ak_delivery.py) | 验证长路径候选、回放去重和同版预览，覆盖板文件、源工程、约束、报告或发布索引异常时的失效处理。 |
 | [`tests/workflow/test_delivery.py`](../tests/workflow/test_delivery.py) | 交付草案、证据有效期、实测记录、导出复查与防覆盖。 |
@@ -884,6 +895,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/eda/test_am_registration.py`](../tests/eda/test_am_registration.py) | 验证网表登记只作用于当前项目、工序和同版 L3 原理图，检查停用、重复和过期分支。 |
 | [`tests/eda/test_am_precheck.py`](../tests/eda/test_am_precheck.py) | 覆盖跨页试放、真实引脚差异、封装与属性冲突、前置检查和最终 DRC 的边界。 |
 | [`tests/eda/test_am_native_timeout.py`](../tests/eda/test_am_native_timeout.py) | 模拟编辑器请求和进程超时，核对当前步骤、只读复核提示、停止重试、保留旧版及隐藏调用信息。 |
+| [`tests/eda/test_an_labels.py`](../tests/eda/test_an_labels.py) | 用多分支网对照 Source 隐式标签与 Canvas，检查局部重排范围和逐脚意图。 |
+| [`tests/eda/test_an_passives.py`](../tests/eda/test_an_passives.py) | 验证显式和简表选料、实值及虚报反例、原生网表属性和无源板供电检查适用性。 |
 | [`tests/eda/test_archify.py`](../tests/eda/test_archify.py) | 图解按需提示、输入校验、运行时隔离、预览与导出边界、源码分析与便携包清单。 |
 | [`tests/eda/test_board_versions.py`](../tests/eda/test_board_versions.py) | 模拟写入失败、误改网络和 Git 恢复。 |
 | [`tests/eda/test_canvas.py`](../tests/eda/test_canvas.py) | 画布引用、双向选区、过期视图、查看副本和会话清理。 |
@@ -911,6 +924,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`tests/analysis/test_ac_reference_hub.py`](../tests/analysis/test_ac_reference_hub.py) | AC-13/14：工程联合检索与器件证据核对。 |
 | [`tests/analysis/test_ad_handoff.py`](../tests/analysis/test_ad_handoff.py) | 对话交接时区分检索命中、引用与采纳，核对器件证据和当前有效草图。 |
 | [`tests/analysis/test_ad_parts.py`](../tests/analysis/test_ad_parts.py) | 分批查料的缺项补查、部分命中、超时保留和跨批次冲突处理。 |
+| [`tests/analysis/test_an_divider.py`](../tests/analysis/test_an_divider.py) | 覆盖双路 512 个工况、单位和公差、单一候选失败、报告失效与读取权限。 |
+| [`tests/analysis/test_ao_selection.py`](../tests/analysis/test_ao_selection.py) | 验证开关状态表、额定输入、分组金额、候选排序和弱相关结果的使用边界。 |
 | [`tests/analysis/test_ah4_references.py`](../tests/analysis/test_ah4_references.py) | 参考工序的原生工具、实际草稿、权限和追问短回归。 |
 | [`tests/analysis/test_ah8_search.py`](../tests/analysis/test_ah8_search.py) | 检索授权、来源切换、敏感词拦截和证书校验。 |
 | [`tests/analysis/test_ai_catalog_design.py`](../tests/analysis/test_ai_catalog_design.py) | 当轮查料、紧凑接线、冲突来源、漏脚和显式针号。 |
@@ -1102,6 +1117,8 @@ AC 系列起，保存策略前可先预览差异与受影响授权，等价策�
 | [`docs/versions/AL-LEARNING.md`](versions/AL-LEARNING.md) | 硬件学堂、工序与课程对照、四层板认网、公式前提、进度边界和实测结果。 |
 | [`docs/versions/AM-ORGANIZATION.md`](versions/AM-ORGANIZATION.md) | 记录 AK 与 AL 的合入边界、目录分类依据、保留项、迁移命令和实测结果。 |
 | [`docs/versions/AM-WORKFLOW.md`](versions/AM-WORKFLOW.md) | 说明 v1.13.0 的协作方式、分组答复、器件预检、同版登记、选板与隔离验收。 |
+| [`docs/versions/AN-ENGINEERING.md`](versions/AN-ENGINEERING.md) | 说明 v1.14.0 的独立分压、阻容与标签核验、查料、调研交接和隔离复验。 |
+| [`docs/versions/AO-SELECTION.md`](versions/AO-SELECTION.md) | 说明 v1.15.0 的门控选型、提案差异、工具额度和无依赖收尾，附离线核对方法。 |
 | [`docs/versions/AM-paths.csv`](versions/AM-paths.csv) | AM 整理时的完整旧路径与新路径对照，区别普通移动和内容相同的制造附件合并。 |
 | [`docs/versions/Q-AUTOMATION.md`](versions/Q-AUTOMATION.md) | Q 系列工程复核、模型任务路由、自动化工具、回放和后续计划。 |
 | [`docs/versions/README.md`](versions/README.md) | 按专题从版本与提交追溯到实现、测试、样板和发布物，列出合并前的两个源码检查点。 |

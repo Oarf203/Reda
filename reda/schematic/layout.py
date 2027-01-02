@@ -238,6 +238,14 @@ def label_box(pt, text):
     return [pt[0],pt[1],pt[0]+6*len(text),pt[1]+9]
 
 
+def label_point(line,explicit,native_labels):
+    if explicit:
+        return tuple(line[1])
+    if native_labels:
+        # Source places a visible default on the first segment of each wire.
+        return tuple((a+b)/2 for a,b in zip(line[0],line[1]))
+
+
 def route(ir,geometry,boxes,stubs=False,*,prefer_short=False,native_labels=False):
     reject_if(not geometry or set(geometry)!=set(boxes), '放置后位号不全')
     ends, nc, points = defaultdict(list), [], {}
@@ -357,11 +365,17 @@ def route(ir,geometry,boxes,stubs=False,*,prefer_short=False,native_labels=False
         for cost,tree in sorted(options):
             if prefer_short and cost > limit*(len(pins)-1):
                 break
+            before = len(texts)
             index = None
             if need_label:
                 index = next((i for i,line in enumerate(tree) if label(line[1],net)),None)
                 if index is None:
                     continue
+            if native_labels and not all(label(label_point(line,False,True),net)
+                                         for i,line in enumerate(tree) if i!=index):
+                # Only this tree is tentative. Keep previously routed nets and pin exits.
+                del texts[before:]
+                continue
             for i,line in enumerate(tree):
                 routes.append([net,line,i==index])
                 reserve(line,net)

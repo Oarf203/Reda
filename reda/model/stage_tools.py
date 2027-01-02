@@ -66,7 +66,7 @@ def input_status(project,stage,inputs):
     return dict(available_inputs=available,missing_inputs=missing)
 
 
-def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None, turn_id=None):
+def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=None, turn_id=None, revision=None):
     args = registry.validate(name,args)
     resource=name
     if name=='publish_record':
@@ -86,7 +86,7 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         if pages is None or name not in ('board_query','read_input'):
             if 'cursor' in args:
                 raise registry.InvalidArguments('续读仅限原问答')
-            return _execute(project,stage,name,args,snapshot,turn_id=turn_id,pages=pages)
+            return _execute(project,stage,name,args,snapshot,turn_id=turn_id,pages=pages,revision=revision)
         params = dict(args)
         cursor = params.pop('cursor',None)
         source = (snapshot,stage,name,params)
@@ -103,11 +103,15 @@ def execute(project, stage, name, args, *, snapshot=None, pages=None, deadline=N
         return result
 
 
-def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
+def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None,revision=None):
     spec = catalog(stage,project)
     reject_if(name not in spec['tools'] or not isinstance(args, dict), '该工序未登记此工具或参数无效')
     if name in ('activate_tools','query_detail','ask_user_question'):
         raise registry.InvalidArguments('此工具需要本轮会话')
+    if name in ('engineering_sweep','engineering_compare'):
+        from reda.checks import study
+        operation = study.sweep if name=='engineering_sweep' else study.compare
+        return operation(parse_json(args['params']))
     if registry.TOOLS[name].group=='search':
         from reda.references import hub
         return hub.execute(project,stage,name,args['params'])
@@ -188,9 +192,9 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
         return engineering.check(project,stage,snapshot=snapshot)
     if name in registry.SHARED:
         if snapshot is None:
-            return shared.operate(project,stage,name,args,turn_id=turn_id)
+            return shared.operate(project,stage,name,args,turn_id=turn_id,revision=revision)
         try:
-            return shared.operate(project,stage,name,args,turn_id=turn_id,
+            return shared.operate(project,stage,name,args,turn_id=turn_id,revision=revision,
                                   basis=(snapshot.dependencies,snapshot.record_heads))
         except shared.InputChanged as error:
             snapshot.reject_shared(error)
@@ -213,15 +217,12 @@ def _execute(project,stage,name,args,snapshot,*,turn_id=None,pages=None):
             position = (position[0] if position else 0,digest)
         return input_page(source,file,*position)
     reject_if(registry.TOOLS[name].group!='check', '缺少工序工具执行入口')
+    if name=='check_handoff':
+        from .reference_turn import check_handoff
+        return check_handoff(project)
     # Public numbers can move. Keep the durable state keys for dispatch/replay.
     labels = {key:dict(number=number,name=title)
               for number,(key,title) in stages.catalog.directory(project).items()}
-    if name=='check_handoff':
-        from reda.pipeline.progress import reviewed_states
-        row = reviewed_states(project,through=stage)[-1]
-        report = row['engineering']['document']
-        return dict(labels[stage],status=report['status'],file=report['file'],requires=row['engineering']['reasons'],
-                    revision=row['engineering']['revision'],approval='not_required',authorized=False)
     state = stages.run(project, stage)
     result = dict(labels[stage])
     result.update((key,state[key]) for key in ('id','status','requires','evidence') if key in state)

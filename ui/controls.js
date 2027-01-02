@@ -42,6 +42,24 @@ function detailBox(parent,title,className) {
   return box;
 }
 
+function recordPreview(parent,item){
+  if(item.stale)el('strong','基版已过期，请刷新后核对。',parent);
+  if(item.protected||item.unavailable)el('p','当前无法确认导出位置，请检查原文件和备用路径。',parent);
+  if(item.sections?.length){
+    const action=item.kind==='record'?(item.sections.length>1?'新增后与现有记录并存':'首次发布'):'采纳后替换原节';
+    el('p',[action,item.path,...item.sections].filter(Boolean).join(' · '),parent);
+  }
+  const diff=item.difference;
+  if(!diff)return;
+  el('strong',diff.summary,parent);
+  const {removed=[],added=[]}=diff;
+  if(removed.length||added.length){
+    const lines=detailBox(parent,'正文差异 · 移除 '+removed.length+' 行，新增 '+added.length+' 行');
+    el('pre',[...removed.map(line=>'− '+line),...added.map(line=>'+ '+line)].join('\n'),lines);
+  }
+  if(diff.evidence_changed&&item.previous_evidence)el('p','原依据 · '+item.previous_evidence,parent);
+}
+
 // Each mounted view owns its own generation. An old reply must never repaint a replacement.
 function panelRequests(root, active=()=>true) {
   let generation=0;

@@ -99,16 +99,48 @@ def observed(steps):
     return result
 
 
+def _proposal_answer(answer,steps,*,local=False):
+    """Let the ledger describe edits. Model prose can still answer independent questions."""
+    summaries = []
+    for step in steps:
+        if step['tool']!='request_change' or step['status'] not in ('proposed','unchanged'):
+            continue
+        data = step['result']
+        diff = data.get('difference')
+        if not diff or data.get('status')!=step['status'] or step.get('reused'):
+            continue
+        base = f"{data['key']} v{data['base']}"
+        if step['status']=='unchanged':
+            summaries.append(f"{base} 正文和依据均未改，未创建提案。")
+        else:
+            details = diff['summary']
+            if diff['body_changed']:
+                details += f"（正文新增 {diff['added_count']} 行，移除 {diff['removed_count']} 行）"
+            summaries.append(f"提案编号 {data['id']}，基版 {base}。{details}。待审批，尚未生效，未签认。")
+    if not summaries:
+        return answer
+    if local:
+        return '\n'.join([*summaries,answer])
+    # A proposed diff cannot attest to a paraphrased edit list or a later decision.
+    other = [s.strip() for s in re.split(r'(?<=[。！？；])|\n',answer) if s.strip()
+             and re.search(r'建议|请先|可以|注意|因为|原因|需要|做法|先把|然后|如果|还需|记得|先问|更合适|优先选|能看出|看不出|无法排除|不能证明',s)
+             and not re.search(r'正文|原稿|草稿|依据|提案|变更|修改|签认|采纳|批准|已|补[写上入]|加[入上]|写入|替换|删除|去掉|第.{1,5}节',s)]
+    return '\n'.join([*summaries,*other])
+
+
 def verify(result, steps, *, approval_resumed=False):
     result['observed'] = sorted(observed(steps))
     if result.get('status')=='unverified':
+        if result.get('reason')=='advice_conflict':
+            result['answer'] = _proposal_answer(result['answer'],steps,local=True)
         return
     answer = result['answer']
     if PROTOCOL.search(answer):
         result.update(status='unverified',reason='protocol_mismatch',
                       answer='模型把工具指令当作文字返回，未执行这条指令。请切换到原生函数调用，或让模型仅返回约定的 JSON。')
         return
-    answer = _claims_only(answer)
+    result['answer'] = _proposal_answer(answer,steps)
+    answer = _claims_only(result['answer'])
     unsupported = action_claims.unsupported(answer,steps,approval_resumed=approval_resumed)
     if unsupported:
         result.update(status='unverified',reason='missing_receipt',unsupported_action=unsupported,

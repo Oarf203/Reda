@@ -12,6 +12,14 @@ for(let i=0;i<55;i++){
   await wait(350);
 }
 if(!page || !project?.uuid || sch.parentProjectUuid!==project.uuid)throw Error('Unexpected schematic');
+const boardMatches=async()=>(await eda.dmt_Pcb.getAllPcbsInfo()).some(b=>b.uuid===a.pcb);
+if(a.action==='ready')return {ready:true,board:await boardMatches()};
+const timings_ms={library:0,geometry:0};
+async function timed(key,read){
+  const start=Date.now();
+  try{return await read()}
+  finally{timings_ms[key]+=Math.max(0,Date.now()-start)}
+}
 const id={projectId:project.uuid,schematicName:sch.name,pageName:page.name};
 async function open(uid){
   tab=await control.openDocument(uid);
@@ -28,13 +36,15 @@ async function open(uid){
 async function device(d){
   if(!d?.symbolUuid)return null;
   const prop=d.otherProperty||{};
-  const g=await eda.lib_Symbol.getGeometry(d.symbolUuid,d.libraryUuid);
+  const g=await timed('geometry',()=>eda.lib_Symbol.getGeometry(d.symbolUuid,d.libraryUuid));
   if(!g?.pins)return null;
   const pins=Object.fromEntries(g.pins.map(p=>[p.pinNumber,p.pinName||String(p.pinNumber)]));
   if(Object.keys(pins).length!==g.pins.length)throw Error('Duplicate physical pins');
   return {code:prop['Supplier Part'],mpn:prop['Manufacturer Part']||d.name,manufacturer:prop.Manufacturer,
     package:prop['Supplier Footprint']||d.footprintName,device:d.uuid,symbol:d.symbolUuid,
     footprint:d.footprintUuid,library:d.libraryUuid,source:prop.Datasheet||prop['Supplier Part'],
+    ...Object.fromEntries(['Value','Tolerance'].filter(k=>typeof prop[k]==='string' && prop[k].trim()
+        && prop[k].length<=64).map(k=>[k,prop[k]])),
     description:d.description,box:g.fullBBox,pins};
 }
 async function restoreValueName(actual,device) {
@@ -62,7 +72,8 @@ if(a.action==='lookup'||a.action==='devices'){
     const [obj,fn]=n.split('.');return typeof eda[obj]?.[fn]!=='function';
   })]));
   const codes=a.codes||(/^C[0-9]+$/.test(a.query)?[a.query]:
-    (await eda.lib_Device.search(a.query,undefined,undefined,undefined,8,1)).map(d=>d.otherProperty?.['Supplier Part']).filter(Boolean));
+    (await timed('library',()=>eda.lib_Device.search(a.query,undefined,undefined,undefined,8,1)))
+      .map(d=>d.otherProperty?.['Supplier Part']).filter(Boolean));
   const devices={};
   let limited=false,attempted=false;
   for(const code of new Set(codes)){
@@ -70,10 +81,11 @@ if(a.action==='lookup'||a.action==='devices'){
     // the editor is still usable for the next authorized search term.
     if(attempted && Date.now()>=lookupUntil){limited=true;break;}
     attempted=true;
-    const dev=await device(await eda.lib_Device.getByLcscIds(code));
+    const dev=await device(await timed('library',()=>eda.lib_Device.getByLcscIds(code)));
     if(dev && dev.code===code)devices[code]=dev;
   }
-  return {devices,missing,...(limited?{limited}:{}),board:(await eda.dmt_Pcb.getAllPcbsInfo()).some(b=>b.uuid===a.pcb)};
+  return {devices,missing,...(limited?{limited}:{}),board:await boardMatches(),
+          ...(a.action==='lookup'?{timings_ms}:{})};
 }
 if(a.action==='frame' && a.live){
   await open(a.page);

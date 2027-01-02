@@ -1,4 +1,5 @@
 """Nominal passive networks and sourced operating limits for a logical board."""
+from fractions import Fraction
 import math
 import re
 
@@ -6,8 +7,8 @@ from reda.core.arguments import reject_if, require
 from reda.core.jsonio import mapping
 
 
-def passive(text, kind):
-    """Return positive SI values only. Do not interpret part codes as markings."""
+def passive(text, kind, *, exact=False):
+    """Return positive SI values, preserving decimal markings as fractions on request."""
     if not isinstance(text, str):
         return None
     text = re.sub(r'(?<=\d)\s+(?=[a-zA-ZµμΩΩ])', '', text.strip()).replace('µ', 'u').replace('μ', 'u')
@@ -23,7 +24,8 @@ def passive(text, kind):
     number, scale, fraction = match.groups()
     if scale not in factors or (fraction and (not scale or '.' in number)):
         return None
-    value = float(number + ('.'+fraction if fraction else '')) * factors[scale]
+    digits = number + ('.'+fraction if fraction else '')
+    value = Fraction(digits)*Fraction(str(factors[scale])) if exact else float(digits)*factors[scale]
     return value if value > 0 else None
 
 

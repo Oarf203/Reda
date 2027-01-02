@@ -3,6 +3,7 @@ import json
 import re
 
 from reda.model import tool_registry
+from .contract_errors import CALC_ERRORS, HINTS, repeated_calculation
 
 
 def explanation(question,turns,stage='project',display=None):
@@ -144,6 +145,36 @@ def repeated_error(steps,base):
     return any(s.get('code')=='invalid_arguments' and errors.count(s['tool'])>1 for s in steps[base:])
 
 
+def calculation_hint(steps,allowed):
+    if not (code:=repeated_calculation(steps)):
+        return ''
+    hint = '\n连续两次计算出现同类错误。'+HINTS[code]+'保留已成功的值，不要重复失败参数。'
+    if 'engineering_sweep' in allowed:
+        hint += '多工况改用 engineering_sweep，提供 formula、bounds、cases。独立分压用 divider 和精确分数目标。'
+    return hint+'条件不足时列出缺项。'
+
+
+def correction_menu(allowed,steps=(),*,revision=False,question=''):
+    """Keep a single-call recovery focused. Never grant a tool missing from the permitted menu."""
+    from .activation import FAMILIES
+    common = {'ask_user_question','read_input','shared_status','lookup_record','publish_record',
+              'request_change','find_devices','query_detail','prepare_design','engineering_sweep',
+              'engineering_compare','engineering_search','workflow_plan','activate_tools','delegate','resume_change'}
+    if revision:
+        common = {'request_change','read_input','lookup_record','ask_user_question'}
+    elif steps and parts_ready(steps):
+        common = {'prepare_design','ask_user_question','lookup_record','read_input'}
+    else:
+        for prefix,pattern in FAMILIES.values():
+            if (steps and steps[-1]['tool'].startswith(prefix)) or re.search(pattern,question,re.I):
+                common.update(n for n in allowed if n.startswith(prefix))
+        common.update(n for n in allowed if n in question)
+    for step in steps:
+        if step['tool']=='activate_tools' and step['status']=='completed':
+            common.update(step['result'].get('tools',()))
+    return [name for name in allowed if name in common] or allowed
+
+
 def _drawing_summary(project,steps,inherited):
     """A published drawing can outlive the assistant turn. Never repeat a write here."""
     from .turn_evidence import digest, fresh
@@ -194,8 +225,31 @@ def _drawing_summary(project,steps,inherited):
     return retry if reg['state']!='ready' else summary+'请继续网表核对并登记工序，无需重新绘图。'
 
 
+def research_summary(project,result,steps,inherited):
+    from .reference_turn import saved_status
+    if status := saved_status(project,steps,inherited):
+        # Correct claims about this write without replacing advice or stop diagnostics.
+        answer = result['answer']
+        if not result.get('reason'):
+            claims = (r'交接|(?:移交|交给|交至)\s*(?:了|到)?\s*[「“]?(?:P\d+|需求|下游|下一)'
+                      r'|(?:已|未|待|完成)(?:经|同版|联合|人工)*签认|已保存调研报告 refs/refs\.md')
+            answer = ''.join(s for s in re.split(r'(?<=[。！？；\n])|(?<=，)(?=建议|需要|请核实|另请)',answer)
+                             if not re.search(claims,s))
+        result['answer'] = (status+'\n'+answer.strip()).strip()
+
+
+def parts_ready(steps):
+    last = steps[-1]
+    return (last['tool']=='query_detail' and last['status']=='completed'
+            and last['result'].get('next_action')=='prepare_design')
+
+
 def fallback(result,steps,*,project=None,stage=None,inherited=0):
     if result.get('reason') not in ('protocol_mismatch','invalid_arguments','no_progress','budget_limit','model_error'):
+        return
+    if result['reason']=='no_progress' and parts_ready(steps):
+        result['answer'] = ('本批候选详情已读完，重复请求已复用。请核对位号要求和逐脚网络，'
+                            '资料齐全后用 prepare_design 准备设计。查询编号仅限本轮使用。')
         return
     if stage=='P4' and project is not None:
         drawing = _drawing_summary(project,steps,inherited)
@@ -222,7 +276,7 @@ def fallback(result,steps,*,project=None,stage=None,inherited=0):
 _TYPES = {str:'string',list:'array',bool:'boolean',int:'integer',float:'number',dict:'object',type(None):'null'}
 _ENUMS = {'mode':('native','text'),
           'reason':('text_format','native_format','native_arguments','draft_arguments','batch_overflow','mixed','invalid_arguments',
-                    'call_id','batch_scope'),
+                    'call_id','batch_scope',*CALC_ERRORS),
           'shape':('dsml','xml','json_like','other','structured','empty')}
 
 

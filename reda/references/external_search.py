@@ -102,8 +102,9 @@ def desktop(project,actor,params):
     term = public_term(params['auto'])
     args = {k:v for k,v in params.items() if k!='auto'}
     result = service.run(project,actor,'reference_search',args)
-    if result['candidates'] or result['warnings']:
-        status = 'not_needed' if result['candidates'] else 'local_incomplete'
+    functional = any(c.get('relevance')!='weak' for c in result['candidates'])
+    if functional or result['warnings']:
+        status = 'not_needed' if functional else 'local_incomplete'
         return dict(result,external_attempted=False,external_status=status)
     with security.session(project,actor):
         index = Index(project)

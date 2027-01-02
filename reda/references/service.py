@@ -101,11 +101,13 @@ def _rank_pool(project,index,pool,query,voltage,warnings,anchor,similar,link,onl
             continue
         hits[cid] = dict(matched=matched,similarity=score,measured=info.get('measured',False),
                          content_hits=sorted(set(matched)-set(analysis.matches(query,candidate)[0])))
+        if analysis.weak_match(query,matched):
+            hits[cid].update(relevance='weak',hint=analysis.WEAK)
         identity = (candidate['source'],candidate['revision'] if candidate['source']!='ti' else candidate['origin'])
         unique.setdefault(identity,candidate)
     def priority(c):
         hit = hits[c['id']]
-        return -hit['similarity'],-len(hit['matched']),not hit['measured'],c['title'],c['id']
+        return hit.get('relevance')=='weak',-hit['similarity'],-len(hit['matched']),not hit['measured'],c['title'],c['id']
     ordered = sorted(unique.values(),key=priority)
     candidates = ordered[:20]
     if len(ordered)>20:
@@ -113,6 +115,9 @@ def _rank_pool(project,index,pool,query,voltage,warnings,anchor,similar,link,onl
     for c in candidates:
         index.save('candidate',c['id'],c)
     record = dict(query=query,voltage=voltage,ids=[c['id'] for c in candidates],warnings=warnings)
+    weak = {key:hits[key]['matched'] for key in record['ids'] if hits[key].get('relevance')=='weak'}
+    if weak:
+        record['weak_hits'] = weak
     if similar:
         record['similar'] = similar
     sid = fingerprint(record)[:20]
@@ -151,7 +156,8 @@ def compare(project,actor,index,sid):
         candidate = records['candidate',cid]
         report = records.get(('analysis',cid),{})
         has_board |= bool(report.get('boards'))
-        rows.append(analysis.evaluate(candidate,report,request['query'],request['voltage']))
+        rows.append(analysis.evaluate(candidate,report,request['query'],request['voltage'],
+                                      weak_hits=request.get('weak_hits',{}).get(cid)))
         evidence[cid] = fingerprint(report)
     gaps.extend(reasons_for(
         (len(rows)<3, '候选不足三项'),
@@ -225,7 +231,7 @@ def run(project,actor,name,params):
 def agent(project,stage,name,params):
     result = run(project,stage,name,params)
     if name=='reference_compare':
-        result['rows'] = [{k:r[k] for k in ('id','title','status','score','conflicts','analyzed','reuse','gates')}
+        result['rows'] = [{k:r[k] for k in ('id','title','status','score','conflicts','analyzed','reuse','gates','relevance')}
                           for r in result['rows']]
     if name=='reference_analyze':
         result['boards'] = [dict(file=b['file'],checks=b['constraints'],

@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from reda.core.arguments import InvalidArguments, RECORD_NOTE_LIMIT, RECORD_VALUE_LIMIT, require
 from reda.core.database import session as db_session
-from reda.pipeline import shared_drafts, shared_graph
+from reda.pipeline import record_changes, shared_drafts, shared_graph
 from reda.pipeline.catalog import ids
 
 
@@ -201,7 +201,7 @@ def _write_session(project, stage):
         yield db
 
 
-def operate(project, stage, action='shared_status', args=None, *, turn_id=None, basis=None):
+def operate(project, stage, action='shared_status', args=None, *, turn_id=None, basis=None, desktop=False, revision=None):
     args = args or {}
     export_owner = None
     with ExitStack() as exports, _write_session(project, stage) as db:
@@ -225,6 +225,8 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
                 c['decision_reason'] = decisions.get(c['id'])
                 if stage=='project' or stage in (c['origin'],heads[c['key']]['owner']) or any(p[0]==stage for p in c['affected']):
                     result.append(c);visible.add(c['key'])
+            if desktop:
+                record_changes.describe(project,db,stage,heads,result)
             facts = _facts(heads, changes, refs, stage)
             # Handoffs snapshot records. Discoverability must not pin an input
             # or create a downstream review dependency without cite_record.
@@ -280,10 +282,22 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
                         WHERE turn=? AND stage=? AND key=? AND base=?''',slot).fetchone()
                     if prior:
                         raise ValueError('本轮同一基版已经提交提案 '+prior[0]+'，未重复提交')
-                cid=uuid4().hex[:16];db.execute('INSERT INTO changes VALUES(?,?,?,?,?,?,?,?,?)',(cid,stage,key,head['version'],text(args,'value'),text(args,'reason'),evidence,'proposed','[]'))
+                value, reason = text(args,'value'), text(args,'reason')
+                diff = record_changes.difference(head,dict(value=value,evidence=evidence))
+                only = (revision or {}).get('only')
+                if only=='依据' and diff['body_changed'] or only=='正文' and diff['evidence_changed']:
+                    raise InvalidArguments(f'用户只要求修改{only}，请保留另一项原文。')
+                if revision and revision.get('require_body') and not diff['body_changed']:
+                    raise InvalidArguments('用户要求修改正文，候选正文与基版相同。请核对原文后提交完整新正文。')
+                result = dict(key=key, base=head['version'], difference=diff)
+                if not (diff['body_changed'] or diff['evidence_changed']):
+                    return dict(result,status='unchanged')
+                cid = uuid4().hex[:16]
+                db.execute('INSERT INTO changes VALUES(?,?,?,?,?,?,?,?,?)',
+                           (cid,stage,key,head['version'],value,reason,evidence,'proposed','[]'))
                 if turn_id:
                     db.execute('INSERT INTO turn_proposals VALUES(?,?,?,?,?)',(*slot,cid))
-                result={'id':cid,'status':'proposed'}
+                result.update(id=cid,status='proposed',target_version=head['version']+1)
         elif action == 'resolve_cycle':
             from reda.core import security
             security.deny_if(stage!='project' or security.ACTIVE.get() is not None, '仅限用户在项目共享需求中确认解除历史循环引用')
@@ -303,6 +317,8 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
                 status='review'
             db.execute('UPDATE changes SET status=?,affected=? WHERE id=?',(status,json.dumps(affected),c['id']))
             result={'id':c['id'],'status':status,'affected':affected,'reason':reason}
+            if accepted:
+                result.update(key=key,version=c['base']+1,difference=record_changes.difference(head,c))
         elif action=='review_output':
             c=next((c for c in changes if c['id']==args.get('id') and c['status']=='review'),None)
             if not c or [stage,key] not in c['pending']:raise ValueError('没有对应的待复核项')
@@ -315,7 +331,17 @@ def operate(project, stage, action='shared_status', args=None, *, turn_id=None, 
         elif action=='resume_change':
             c=next((c for c in changes if c['id']==args.get('id')),None)
             if not c or c['status']!='review' or c['origin']!=stage or c['pending']:raise ValueError('须由发起工序在复核完成后恢复')
-            text(args,'evidence');db.execute("UPDATE changes SET status='closed' WHERE id=?",(c['id'],));result={'id':c['id'],'status':'closed','resume_at':stage}
+            if desktop:
+                from reda.core.locks import writer
+                exports.enter_context(writer(project))
+                head = heads[c['key']]
+                require(not c['affected'] and args['key']==c['key'] and type(args['version']) is int
+                        and head['version']==args['version']==c['base']+1, '变更已过期或涉及下游复核')
+                require(record_changes.export_status(project,db,head['owner']).get('export_verified'),
+                        '当前草稿与生效记录不一致，请先核对')
+            text(args,'evidence')
+            db.execute("UPDATE changes SET status='closed' WHERE id=?",(c['id'],))
+            result={'id':c['id'],'status':'closed','resume_at':stage}
         else:raise ValueError('未知共享记录操作')
         if export_owner:
             result['draft'] = exports.enter_context(shared_drafts.publish(project, db, export_owner, heads))

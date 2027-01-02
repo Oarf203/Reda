@@ -213,6 +213,11 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         selected = config.get('profiles',{}).get(route,{})
         full = selected.get('data_scope','full')=='full'
         show_documents = selected.get('data_scope')!='question'
+        if full:
+            from .advice import conditions
+            for message in history:
+                if message['role']=='user' and not message['content'].startswith('主代理委托（非用户授权）'):
+                    context['_prior_limits'] = conditions(message['content'],context.get('_prior_limits'))
         if show_documents:
             documents = review_status.visible_documents(project,stage,full,rows)
             if documents:
@@ -446,7 +451,7 @@ def _handle(project, stage, action, payload, *, job_id=None, snapshot_task=None,
         turn = db.execute('INSERT INTO turns(stage,question,answer,provider,model,created) VALUES(?,?,?,?,?,?)',
                    (stage,displayed,answer,result['provider'],result['model'],created))
         outcome = {k:result[k] for k in ('reason','request_error','protocol_recovery','shared_change','unsupported_action',
-                                        'progress_marker') if k in result}
+                                        'progress_marker','tool_budget') if k in result}
         if job_id or dispatch_id:
             outcome.update(source='background' if job_id else 'delegate',dispatch_id=job_id or dispatch_id)
         elif delegated and not answering:

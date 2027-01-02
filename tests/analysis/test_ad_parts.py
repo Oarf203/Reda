@@ -47,6 +47,8 @@ class Parts(unittest.TestCase):
             return {}
         self.assertEqual(action,'invoke')
         data = json.loads(args[args.index('--args')+1])
+        if data['action']=='ready':
+            return dict(ready=True,board=True)
         self.calls.append(data)
         return self.answer(data['query'])
 

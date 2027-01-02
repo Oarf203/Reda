@@ -9,7 +9,7 @@ from reda.hardware_ir.document import Document, number
 from reda.hardware_ir.layout import units
 from reda.ops import evidence
 from .semantics import port_index, topology
-from .layout import DIR, intersects, label_box, translate
+from .layout import DIR, intersects, label_box, label_point, translate
 
 
 def freeze(ir, intent):
@@ -117,7 +117,7 @@ def check_page(expected, pins, nc, segments, labels, external=(), boxes=None, di
                 islands={n:len(v) for n,v in sorted(islands.items())})
 
 
-def planned(ir, intent, geometry, boxes, routes, nc, index):
+def planned(ir, intent, geometry, boxes, routes, nc, index, *, native_labels=False):
     pins, marks, directions = {}, {}, {}
     for ref,item in geometry.items():
         for pin in item['pins']:
@@ -128,7 +128,8 @@ def planned(ir, intent, geometry, boxes, routes, nc, index):
                 marks[item['primitiveId'],pin['pinId']] = key
     expected = {k:v for k,v in intent.items() if k.split('.')[0] in geometry}
     segments = [(net,tuple(a),tuple(b)) for net,line,_ in routes for a,b in zip(line,line[1:])]
-    labels = [(net,tuple(line[1])) for net,line,label in routes if label]
+    labels = [(net,pt) for net,line,label in routes
+              if (pt:=label_point(line,label,native_labels)) is not None]
     must_label = [n for n,v in index.items() if len(v['pages'])>1 or v['kind'] in ('power','ground')]
     return check_page(expected,pins,[marks.get(tuple(k)) for k in nc],segments,labels,must_label,boxes,directions)
 

@@ -44,6 +44,11 @@ class Batch(unittest.TestCase):
         self.assertEqual(args[:3],('--session','owned','--code-file'))
         self.assertEqual(args[3].name,'native.js')
         params = json.loads(args[args.index('--args')+1])
+        if params['action']=='ready':
+            self.calls[-1] = 'ready'
+            self.assertEqual(set(params),{'action','pcb','page','live'})
+            self.assertFalse(params['live'])
+            return self.ready(timeout)
         self.assertEqual(params['action'],'lookup')
         self.assertEqual(set(params),{'query','action','pcb','page','live'})
         self.assertFalse(params['live'])
@@ -51,12 +56,55 @@ class Batch(unittest.TestCase):
         self.process_timeout = timeout
         return self.answer(params['query'])
 
+    def ready(self,timeout):
+        return dict(ready=True,board=True)
+
+    def test_ready_does_not_consume_first_item_timeout_or_extend_deadline(self):
+        def wait(timeout):
+            self.assertLessEqual(timeout,25)
+            self.now += 11
+            return dict(ready=True,board=True)
+        self.ready = wait
+        def answer(query):
+            self.assertEqual(self.process_timeout,14)
+            self.now += 12
+            return dict(reply(query),timings_ms=dict(library=90,geometry=290,private='hidden'))
+        self.answer = answer
+        result = native.find_devices(['C1'],timeout_s=25)
+        self.assertEqual(result['outcome'],'complete')
+        self.assertEqual(result['results'][0]['status'],'ok')
+        self.assertEqual(result['timings_ms'],dict(open=0,ready=11000,lookup=12000,close=0,
+                                                    library=90,geometry=290))
+        self.assertNotIn('hidden',str(result))
+
+    def test_timeout_before_first_code_and_after_ready_both_stop_the_batch(self):
+        for phase in ('ready','lookup'):
+            self.calls.clear()
+            def fail(_):
+                raise native.driver.RequestTimeout('diagnostic')
+            with patch.object(self,phase if phase=='ready' else 'answer',side_effect=fail):
+                result = native.find_devices(['C1','C2','C3','C4'])
+            self.assertEqual(result['stop_phase'],phase)
+            self.assertEqual(result['counts'],dict(timeout=1,skipped=3))
+            self.assertEqual(result['outcome'],'timeout')
+            self.assertEqual(result['stop_reason'],'request_timeout')
+            self.assertEqual([r['status'] for r in result['results']],['timeout']+['skipped']*3)
+            self.assertFalse(result['devices'])
+            self.assertEqual(self.calls,['open','ready']+(['invoke'] if phase=='lookup' else [])+['session'])
+            self.assertFalse(self.manifest.exists())
+
+    def test_ready_must_confirm_board_before_lookup(self):
+        self.ready = lambda timeout: dict(ready=True,board=False)
+        with self.assertRaisesRegex(ValueError,'隔离会话'):
+            native.find_devices(['C123'])
+        self.assertEqual(self.calls,['open','ready','session'])
+
     def test_one_owner_dedup_query_and_device(self):
         seen = []
         self.answer = lambda q: seen.append(q) or reply('C100')
         result = native.find_devices('[" c100 ","C100","Ex100QDR","ex100qdr"]',timeout_s=10)
         self.assertEqual(seen,['C100','Ex100QDR'])
-        self.assertEqual(self.calls,['open','invoke','invoke','session'])
+        self.assertEqual(self.calls,['open','ready','invoke','invoke','session'])
         self.assertEqual(list(result['devices']),['C100'])
         self.assertEqual([r['codes'] for r in result['results']],[['C100'],['C100']])
         self.assertFalse(result['partial'] or result['authorized'] or self.manifest.parent.exists())
@@ -113,7 +161,7 @@ class Batch(unittest.TestCase):
         self.answer = answer
         result = native.find_devices(['C1','C2','C3'],per_query_s=2)
         self.assertEqual([r['status'] for r in result['results']],['ok','timeout','skipped'])
-        self.assertEqual(self.calls,['open','invoke','invoke','session'])
+        self.assertEqual(self.calls,['open','ready','invoke','invoke','session'])
         self.assertEqual(self.process_timeout,2)
         self.assertFalse(self.manifest.exists())
 
@@ -124,7 +172,7 @@ class Batch(unittest.TestCase):
             raise native.driver.RequestTimeout('diagnostic')
         self.answer = answer
         result = native.find_devices(['C1','C2','C3'])
-        self.assertEqual(self.calls,['open','invoke','invoke','session'])
+        self.assertEqual(self.calls,['open','ready','invoke','invoke','session'])
         self.assertEqual(result['stop_reason'],'request_timeout')
         self.assertEqual([r['status'] for r in result['results']],['ok','timeout','skipped'])
         self.assertEqual(list(result['devices']),['C1'])
@@ -160,7 +208,7 @@ class Batch(unittest.TestCase):
             self.answer = answer
             with self.assertRaises(exc):
                 native.find_devices(['C1','C2'])
-            self.assertEqual(self.calls,['open','invoke','session'])
+            self.assertEqual(self.calls,['open','ready','invoke','session'])
             self.assertFalse(self.manifest.exists())
 
     def test_unverified_session_never_invoked_or_closed(self):
@@ -176,7 +224,7 @@ class Batch(unittest.TestCase):
             self.answer = lambda q: bad
             with self.assertRaisesRegex(ValueError,'隔离会话'):
                 native.find_devices(['C1','C2'])
-            self.assertEqual(self.calls,['open','invoke','session'])
+            self.assertEqual(self.calls,['open','ready','invoke','session'])
 
     def test_stage_dispatch(self):
         from reda.model import stage_tools
@@ -185,7 +233,7 @@ class Batch(unittest.TestCase):
         stages.init(root)
         data = stage_tools.execute(root,'P3','find_devices',dict(queries='["C100","C100"]'))
         self.assertEqual(data['unique'],1)
-        self.assertEqual(self.calls,['open','invoke','session'])
+        self.assertEqual(self.calls,['open','ready','invoke','session'])
 
     def test_reject_invalid_batch_before_launch(self):
         for queries in ([],['C1']*33,['C1',True],[''],['https://example.invalid'],['a\nb'],

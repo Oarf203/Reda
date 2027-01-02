@@ -56,7 +56,7 @@ def render(root,folder,ir,intent,live,retry):
         missing=sorted(set(codes)-devices.keys())
         if missing:
             raise ValueError('器件库缺少真实料号 '+','.join(missing[:8]))
-        device_check.catalogue(ir,devices)
+        electrical = device_check.catalogue(ir,devices)
         staged, wiring = {}, {}
         def update(index,phase,**kw):
             progress(root,phase,page=index+1,total=len(pages),refs=pages[index],**kw)
@@ -73,11 +73,12 @@ def render(root,folder,ir,intent,live,retry):
             staged[index]=(geometry,boxes,local)
         progress(root,'checking_devices',count=len(ir['components']))
         checked_devices=device_check.check_rules(ir,go('check_devices').get('drc'))
+        checked_devices['passives'] = electrical
         for index in order:
             security.checkpoint()
             geometry,boxes,local=staged[index]
             routes,nc=layout.route(ir,geometry,boxes,retry,prefer_short=local,native_labels=not live)
-            planned[index]=review.planned(ir,intent,geometry,boxes,routes,nc,ports)
+            planned[index]=review.planned(ir,intent,geometry,boxes,routes,nc,ports,native_labels=not live)
             wiring[index]=(routes,nc)
         for index in order:
             routes,nc=wiring[index]

@@ -104,6 +104,11 @@ def execute(project,name,args):
         relative='design.json'
         result=dict(pages=pages,nets=len(ir['nets']),parts=len(ir['components']),
                     choices={k:v['chosen']['code'] for k,v in ir['components'].items()})
+        if 'divider_revision' in ir:
+            content['divider_revision'] = result['divider_revision'] = ir['divider_revision']
+        if 'requirements' in ir:
+            result['passives'] = dict(status='UNVERIFIED',required=len(ir['requirements']),
+                                      next='原生器件库和重开导出时核对标称值与公差')
         if 'reflow' in ir:
             _,result['reflow']=reflow.prepare(ir,pages,root/workflow.POINTER)
             result['ports']={n:v for n,v in ports.items() if len(v['pages'])>1}

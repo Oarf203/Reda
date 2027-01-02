@@ -90,6 +90,27 @@ def visible(state):
     return state['questions'][offset:offset+GROUP_SIZE]
 
 
+def reviewed(args,context,steps=()):
+    """Bind the actual displayed menu to the dialogue and native transcript alike."""
+    from . import advice
+    items = for_dialogue(args)['questions']
+    prompts = []
+    for item in items:
+        fields = [item['question'],item.get('reason',''),item.get('impact','')]
+        for option in item.get('options',[]):
+            fields.extend([option['label'],option.get('description','')])
+        if item.get('recommended'):
+            fields.append('推荐'+item['recommended'])
+        prompts.extend(fields)
+    text = '\n'.join(prompts)
+    advice.check_args(text,context,steps)
+    if first := advice.route(context,text):
+        items = first
+    else:
+        invalid_if(advice.component_choice(context,text),'已选贴装成品，请只确认实际使用或安装条件。')
+    return dict(questions=items)
+
+
 def bind(items):
     return [dict(q,id='q'+str(i+1)) for i,q in enumerate(items)]
 
@@ -123,7 +144,7 @@ def answers(items,values,*,allow_proposal=False):
             row['text'] = '待定'
         else:
             raise ValueError('请填写答复或明确选择待定')
-        if row['text'] in ('暂不回答','待定','以后决定','不确定','不知道','跳过'):
+        if row['text'] in ('暂不回答','待定','以后决定','不确定','不知道','跳过','不懂，帮我选','还没想好','其他或不确定'):
             row['status'] = 'unknown'
         rows.append(row)
     return rows

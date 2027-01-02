@@ -6,11 +6,11 @@ from reda.core import security
 from reda.core.database import session
 from reda.core.digest import policy_digest
 from reda.core.jsonio import parse_json
-from reda.pipeline import shared_drafts
+from reda.pipeline import record_changes
 from . import dialogue, segments, cloud_tasks, team_consent
 
 
-def _preview(row,state):
+def _preview(row,state,project):
     """Only show arguments which the pending grant actually binds."""
     from .stage_tools import request_from
     reply = state['frame'].get('reply') or {}
@@ -24,15 +24,22 @@ def _preview(row,state):
     if name=='pcb_build':
         return dict(path=args['board_file'],kind='pcb_build',plan_id=args['plan_id'],
                     content='在候选副本重铺、复验并导出检查资料。原板不变。')
-    if name=='publish_record':
-        primary,alternate = shared_drafts.targets(row['agent'])
-        return dict(path=primary,alternate=alternate,record=args['key'],content=args['value'],
+    if name in ('publish_record','request_change'):
+        from reda.pipeline.shared_drafts import targets
+        primary,alternate = targets(row['agent'])
+        data = dict(path=primary,alternate=alternate,record=args['key'],content=args['value'],
                     evidence=args['evidence'],kind='record')
+        if name=='request_change':
+            data.pop('path')
+            data.pop('alternate')
+            data.update(expected=args['version'],kind='proposal')
+        try:
+            data.update(record_changes.preview(project,row['agent'],args))
+        except (ValueError,OSError,sqlite3.Error):
+            data['unavailable'] = True
+        return data
     if name=='draft_edit':
         return dict(path=args['path'],content=args['text'],expected=args['expected'],kind='draft')
-    if name=='request_change':
-        return dict(record=args['key'],content=args['value'],evidence=args['evidence'],
-                    expected=args['version'],kind='proposal')
     return None
 
 
@@ -59,7 +66,7 @@ def _present(db,path,row,state,approval,project,thread):
         if len(state['questions'])>GROUP_SIZE:
             item.update(group=2 if state.get('group_answers') else 1,groups=2)
         return dict(item,kind='question',questions=visible(state))
-    preview = _preview(row,state)
+    preview = _preview(row,state,project)
     item.update(kind='approval',action=row['action'],resource=row['resource'],state=row['state'],
                 digest=row['digest'],preview=preview,task_allowed=cloud_tasks.matches(row,state),
                 policy=_policy(db,path,row['agent'],row['action'],row['resource']))

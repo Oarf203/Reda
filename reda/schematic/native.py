@@ -1,4 +1,5 @@
 """O-02/O-03. Only open fresh Reda-owned workspaces. No model-provided JS or session IDs."""
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 import json
@@ -53,7 +54,7 @@ def seed(folder, count=1):
 class NativeTimeout(ValueError):
     """Present the local step only. A renderer timeout does not cancel the operation."""
     def __init__(self,action,page):
-        labels = {'devices':'读取器件库','lookup':'查找器件','place':'试放器件','check_devices':'核对器件属性',
+        labels = {'ready':'确认图页就绪','devices':'读取器件库','lookup':'查找器件','place':'试放器件','check_devices':'核对器件属性',
                   'wire':'连线','frame':'读取绘图画面','export':'重开检查网表','sync':'同步 PCB'}
         self.detail = dict(action=action)
         where = ''
@@ -165,9 +166,13 @@ def _batch(count, terms, results, devices, conflicts, stop_reason=''):
         if conflicts.intersection(row['codes']):
             row.update(status='conflict',error='同一料号的库记录不一致',
                        codes=[k for k in row['codes'] if k not in conflicts])
-    batch = dict(requested=count,unique=len(terms),results=results,devices=devices,
-                 conflicts=sorted(conflicts),partial=any(r['status']!='ok' for r in results),
-                 timed_out=any(r['status'] in ('timeout','skipped') for r in results),
+    counts = Counter(r['status'] for r in results)
+    partial = counts['ok']!=len(terms)
+    timeouts = counts['timeout']+counts['skipped']
+    batch = dict(requested=count,unique=len(terms),results=results,devices=devices,counts=dict(counts),
+                 matched=sum(bool(r['codes']) and r['status'] in ('ok','limited') for r in results),
+                 outcome='timeout' if timeouts==len(terms) else 'partial' if partial else 'complete',
+                 conflicts=sorted(conflicts),partial=partial,timed_out=bool(timeouts),
                  untrusted=True,authorized=False)
     if stop_reason:
         batch['stop_reason'] = stop_reason
@@ -191,8 +196,13 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
     deadline = monotonic()+timeout_s
     results, devices, conflicts = [], {}, set()
     stop_reason = ''
+    times = dict(ready=0,lookup=0)
+    phase = 'open'
     with tempfile.TemporaryDirectory(prefix='Reda-G-') as tmp:
-        with editor(seed(Path(tmp).resolve()),deadline=deadline) as invoke:
+        path = seed(Path(tmp).resolve())
+        opened = monotonic()
+        with editor(path,deadline=deadline) as invoke:
+            times['open'] = round(1000*(monotonic()-opened))
             for term in terms:
                 security.checkpoint()
                 started = monotonic()
@@ -203,6 +213,17 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                 row = dict(query=term,codes=[])
                 results.append(row)
                 try:
+                    if len(results)==1:
+                        # Independent of the item allowance, still inside the absolute deadline.
+                        phase = 'ready'
+                        ready = invoke('ready',timeout_s=30)
+                        if ready.get('ready') is not True or ready.get('board') is not True:
+                            raise _SessionMismatch('隔离会话未确认图页和板卡')
+                        times['ready'] = round(1000*(monotonic()-started))
+                        started = monotonic()
+                        if started>=deadline:
+                            raise TimeoutError()
+                    phase = 'lookup'
                     # Cooperate between candidates, never shorten the hard process
                     # timeout: killing a CLI would invalidate the rest of the batch.
                     options = {}
@@ -211,6 +232,12 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                         options['lookupBudgetMs'] = max(1,int(share*700))
                     reply = invoke('lookup',query=term,timeout_s=per_query_s,**options)
                     found = _devices(reply,term)
+                    timing = reply.get('timings_ms')
+                    if isinstance(timing,dict):
+                        for key in ('library','geometry'):
+                            value = timing.get(key)
+                            if type(value) is int and 0<=value<=180000:
+                                times[key] = times.get(key,0)+value
                 except (security.AccessDenied,security.ApprovalRequired,PermissionError,_SessionMismatch):
                     raise
                 except (ValueError,OSError,TimeoutExpired) as exc:
@@ -222,10 +249,15 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                         r'time[ -]?out|timed out|超时',str(exc),re.I)
                     row.update(status='timeout' if timeout else 'error',
                                error='器件检索超时' if timeout else '器件检索失败或回执无效')
-                    if killed or isinstance(exc,NativeTimeout):
-                        stop_reason = 'process_timeout' if killed else 'request_timeout'
+                    if killed or isinstance(exc,NativeTimeout) or phase=='ready':
+                        if not timeout:
+                            raise _SessionMismatch('隔离会话未确认图页就绪') from exc
+                        stop_reason = ('process_timeout' if killed else
+                                       'request_timeout' if isinstance(exc,NativeTimeout) else 'batch_deadline')
                         break
                     continue
+                finally:
+                    times[phase] += round(1000*(monotonic()-started))
                 security.checkpoint()
                 if monotonic()>=min(deadline,started+per_query_s):
                     row.update(status='timeout',error='超过时限，已丢弃迟到结果')
@@ -239,7 +271,12 @@ def find_devices(queries, timeout_s=90, *, per_query_s=20):
                     row.update(status='limited',reason='candidate_budget')
                 if reply.get('missing'):
                     row['missing'] = reply['missing']
+            closing = monotonic()
+        times['close'] = round(1000*(monotonic()-closing))
     security.checkpoint()
     results.extend(dict(query=q,status='skipped',codes=[],error='超时后停止本批查询')
                    for q in terms[len(results):])
-    return _batch(count,terms,results,devices,conflicts,stop_reason)
+    batch = _batch(count,terms,results,devices,conflicts,stop_reason)
+    if stop_reason:
+        batch['stop_phase'] = phase
+    return dict(batch,timings_ms=times)

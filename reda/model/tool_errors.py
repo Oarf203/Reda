@@ -3,6 +3,7 @@ import errno
 from .contract_errors import Failure, HINTS, STOP
 
 from reda.core import security
+from reda.core.expression import CalculationError
 from reda.core.locks import Busy
 from reda.model import tool_registry
 from reda.pipeline.shared import RecordExists
@@ -24,6 +25,8 @@ def classify(name,exc):
         return Failure('access_denied',str(exc))
     if isinstance(exc,RecordExists):
         return Failure('record_exists',str(exc))
+    if isinstance(exc,CalculationError) and name in ('python_calc','engineering_sweep'):
+        return Failure(exc.code,str(exc))
     if isinstance(exc,tool_registry.InvalidArguments):
         return Failure('invalid_arguments',str(exc))
     if isinstance(exc,UnknownBoard):

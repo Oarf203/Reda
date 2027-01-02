@@ -4,10 +4,12 @@
 
 ## 先选版本
 
-**[源码版 v1.13.0](AM-WORKFLOW.md)** 包含自主拟案、器件预检、中断恢复与按工序选板。**[Windows 单文件版 v1.12.0](../../README.md#windows-单文件版)** 包含交付追溯和硬件学堂。AM-01 至 AM-10 的仓库整理已随 AL 归档。下面的提交链接保留各阶段的代码快照。
+**[源码版 v1.15.0](AO-SELECTION.md)** 支持门控选型复算、提案差异预览、工具余额和无依赖变更本地收尾。**[Windows 单文件版 v1.12.0](../../README.md#windows-单文件版)** 包含交付追溯和硬件学堂。AM-01 至 AM-10 的仓库整理已随 AL 归档。下面的提交链接保留各阶段的代码快照。
 
 | 版本与记录 | 实现入口 | 验证与交付 |
 |---|---|---|
+| [AO · v1.15.0](AO-SELECTION.md)  新手选型与变更核验 | [选型复算](../../reda/checks/selection.py) · [建议检查](../../reda/model/advice.py) · [变更对比](../../reda/pipeline/record_changes.py) | [提案与收尾](../../tests/workflow/test_ao_changes.py) · [余额和续读](../../tests/agent/test_ao_turns.py) · 源码版 |
+| [AN · v1.14.0](AN-ENGINEERING.md)  工程核验与工具效率 | [分压端点](../../reda/checks/divider.py) · [阻容核对](../../reda/components/passives.py) · [查料](../../reda/model/part_queries.py) | [交接与设计回放](../../tests/workflow/test_an_handoff.py) · [标签反例](../../tests/eda/test_an_labels.py) · 源码版 |
 | [AM · v1.13.0](AM-WORKFLOW.md)  设计协作与绘图恢复 | [协作偏好](../../reda/model/assistance.py) · [器件预检](../../reda/schematic/device_check.py) · [工序选板](../../reda/pipeline/board_selection.py) | [隔离回放](../../tests/workflow/test_am_replay.py) · [桌面验收](../../tests/desktop/test-workbench.mjs) · 源码版 |
 | [AM 仓库整理](AM-ORGANIZATION.md) | [检查脚本](../../scripts/check_repository.py) · [旧路径对照](AM-paths.csv) | [维护测试](../../tests/maintenance/test_repository.py) · [逐文件说明](../FILES.md) |
 | [AL · v1.12.0](AL-LEARNING.md)  工作台与硬件学堂 | [课程](../../ui/learning/hardware-lessons.js) · [认网与回图](../../ui/learning/learning.js) | [学堂测试](../../tests/ui/test-learning.mjs) · [认网截图](../proofs/screenshots/al-learning.png) · [Windows 发行说明](https://github.com/Oarf203/Reda/releases/tag/v1.12.0) · [开发快照](https://github.com/Oarf203/Reda/tree/07654f6e917d2c1bb874a1f1ae0ec72b59eb8e0a) |

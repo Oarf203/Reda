@@ -2,7 +2,9 @@
 import re
 from collections import defaultdict
 from reda.core.arguments import reject_if, require
-from reda.components import number
+from reda.components import number, passives
+from reda.checks import divider
+from reda.pipeline.prerequisites import current_divider
 from reda.core.digest import fingerprint
 from reda.hardware_ir.expansion import expand
 
@@ -18,9 +20,23 @@ def natural(name):
 
 def compile_design(design, root):
     """Keep drawing-only hints out of the physical hierarchy compiler."""
+    physical = {k:v for k,v in design.items() if k not in ('schematic','requirements','divider_revision')}
+    ir = expand(physical,root)
+    if 'requirements' in design:
+        ir['requirements'] = design['requirements']
+        passives.check(ir)
+    result = current_divider(root)
+    if 'divider_revision' in design and (not result or design['divider_revision']!=result['revision']):
+        raise ValueError('分压复算条件已变化，请按最新调研重新准备设计')
+    if result:
+        divider.bind(ir,result['inputs'])
+        ir['divider_revision'] = result['revision']
+        ir['requirements'] = passives.merge(ir.get('requirements',{}),result['requirements'])
+        passives.check(ir)
     if 'schematic' not in design:
-        return expand(design, root)
-    ir = expand({k:v for k,v in design.items() if k != 'schematic'}, root)
+        if len(physical)!=len(design):
+            ir['snapshot'] = fingerprint(design)
+        return ir
     hints = design['schematic']
     reject_if(not isinstance(hints, dict) or hints.keys() - {'symbols', 'nets', 'reflow'}, '原理图约束格式无效')
     if 'reflow' in hints:

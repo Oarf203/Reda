@@ -29,7 +29,7 @@ function approvalCard(panel,item,send,{active,messages}){
   const label=typeof actionNames==='undefined'?item.action:actionNames[item.action]||item.action;
   const title=!waiting&&preview?'已批准 · '+(preview.path||preview.record):
     preview?.kind==='pcb_build'?'允许生成并复验四层候选副本吗？':
-    preview?.kind==='record'?'允许发布记录并更新 '+preview.path+' 草稿吗？':
+    preview?.kind==='record'?'允许在 '+preview.path+' 新增记录吗？':
     preview?.kind==='draft'?'允许修改独立草稿 '+preview.path+' 吗？':
     preview?.kind==='proposal'?'允许提交记录 '+preview.record+' 的变更建议吗？':
     scoped?'允许使用云端模型吗？':search?'允许用这个公开词联网检索吗？':label+' · '+item.resource;
@@ -54,6 +54,7 @@ function approvalCard(panel,item,send,{active,messages}){
     el('p','已经批准，正在等你继续。'+risk,panel);
   }else el('p',item.policy,panel);
   if(preview){
+    recordPreview(panel,preview);
     const detail=chatDetail(panel,messages,preview.kind==='pcb_build'?'查看源板与方案编号':'查看拟写入内容 · '+Array.from(preview.content).length+' 字符');
     if(preview.kind==='pcb_build'){
       el('p','源板 · '+preview.path,detail);
@@ -63,7 +64,7 @@ function approvalCard(panel,item,send,{active,messages}){
     if(preview.expected)el('p','基于版本 '+preview.expected,detail);
     el('pre',preview.content,detail);
     if(preview.evidence)el('p','依据 · '+preview.evidence,detail);
-    if(preview.alternate)el('small','已有手工文件将保留，备用路径 '+preview.alternate+'。写入后仍需人工签认。',detail);
+    if(preview.alternate)el('small','保留手工文件，备用路径 '+preview.alternate+'。写入后仍需人工签认。',detail);
   }
   const selected=new Set();
   let task;
@@ -131,6 +132,10 @@ function chatActions(messages,project,stage,session,active,run){
     const note=[q.impact,q.reason&&(q.recommended?'推荐「'+q.recommended+'」 · ':'')+q.reason].filter(Boolean);
     if(note.length)el('p',note.join(/[。！？]$/.test(note[0])?' ':'。'),panel);
     const options=q.options||[];
+    const conflict=/(?<!\d)(?:0603|0805)\s*(?:封装|电阻|电容)?\s*(?:通孔|直插)|(?:通孔|直插)\s*(?:封装|电阻|电容)?\s*(?:0603|0805)(?!\d)/;
+    if([q.question,q.reason,q.impact,...options.flatMap(o=>[o.label,o.description])].some(t=>t&&conflict.test(t))){
+      el('p','封装需核对。0603 和 0805 通常指贴片尺寸，请确认通孔要求对应哪个位号。',panel);
+    }
     if(options.some(o=>o.description)){
       const compare=chatDetail(panel,messages,'对比方案');
       for(const o of options){

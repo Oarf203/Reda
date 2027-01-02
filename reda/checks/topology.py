@@ -70,6 +70,24 @@ class Circuit:
         self.checks = electrical.supply_checks(self, rules)
         self._recognize()
 
+    @property
+    def chip_supply(self):
+        """Exclude only known two-pin R/C parts, headers and test points."""
+        if self.checks:
+            return self.checks[0]['status']  # supply_checks orders failures and unknowns first
+        for ref,kind in self.kind.items():
+            count = len(self.pins[ref])
+            part = self.parts[ref]
+            if kind in ('resistor','capacitor') and count==2 and electrical.passive(part.get('value'),kind):
+                continue
+            if kind=='unknown' and re.fullmatch(r'TP\d+',ref,re.I) and count==1:
+                continue
+            if (kind=='unknown' and count and re.fullmatch(r'(?:J|P|CN)\d+',ref,re.I)
+                    and re.match(r'(?:HDR|HEADER|CONN?|PINHD|SOCKET)(?:[-_ ]|$)',part.get('footprint_name',''),re.I)):
+                continue
+            return 'unverified'
+        return 'not_applicable' if self.parts else 'unverified'
+
     def _forward(self, ref, anode, cathode):
         # Prefer explicit symbol pin names. Only assume a pinout for known parts.
         part = self.parts[ref]
@@ -242,7 +260,8 @@ class Circuit:
         status = ('fail' if any(row['status']=='fail' for row in checks) else
                   'pass' if checks and all(row['status']=='pass' for row in checks) else 'unverified')
         return dict(branches=found[:40], branch_count=len(found), connections=connections,
-                    constraints=checks, constraint_status=status, profile_source=self.profile_source,
+                    constraints=checks, constraint_status=status, chip_supply=self.chip_supply,
+                    profile_source=self.profile_source,
                     pin_count=len(selected), logical_pins=sum(map(len,self.pins.values())),
                     components=len(self.parts), nets=len(self.nets))
 

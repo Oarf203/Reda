@@ -24,6 +24,8 @@
 | 在 Windows 版先试 LED 限流，或跟着自己的图纸学硬件 | [硬件学堂与工作台](versions/AL-LEARNING.md) · [本地网页入口](../ui/learn.html) · [器件学习与认网](guides/ENGINEERING-VIEW.md#从器件学硬件) |
 | 不连接模型，先确认引擎能工作 | [呼吸灯的网表与 DRC 正反例](../README.md#先跑一个离线案例) |
 | 新建项目，配置模型和密钥 | [工作台操作](guides/WORKBENCH.md) · [调研与需求确认](versions/ah/AH8-RESEARCH.md) · [模型对话与评审](versions/ah/AH-DIALOGUE.md) |
+| 挑选柜门灯、复核清单合计、对比改稿和查看剩余额度 | [AO 选型与变更核验](versions/AO-SELECTION.md) · [工作台操作](guides/WORKBENCH.md#核对选型和改稿) |
+| 复算双通道分压、检查阻容错值或排查查料超时 | [AN 源码操作与验收](versions/AN-ENGINEERING.md) · [工作台核对步骤](guides/WORKBENCH.md#复算分压并核对阻容) |
 | 让 Reda 先拟案、分组回答问题，或继续核对已保存的网表 | [AM 源码操作与验收](versions/AM-WORKFLOW.md) · [工作台协作](guides/WORKBENCH.md#选择设计协作方式) |
 | 从工程文件回查委托、答复、审批和当前版本 | [AK 来路侧栏与交付卡](versions/AK-TRACE.md) · [长对话翻页](guides/WORKBENCH.md#从回复回查交付) |
 | 给代理派工、控制授权、处理中断 | [主代理指南](guides/AGENT.md) · [任务授权](versions/ah/AH7-APPROVALS.md) · [中断恢复](versions/AG-RECOVERY.md) · [技能与插件](guides/SKILL-ENGINE.md) |

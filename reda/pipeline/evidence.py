@@ -38,10 +38,17 @@ def research_state(project,template_hash):
     if not (project/REPORT).is_file():
         return row
     try:
-        raw,_ = read_review_body(project,REPORT)
+        raw,body = read_review_body(project,REPORT)
         versions,pending = shared.current_inputs(project,'P1')
     except (OSError,ValueError):
         return dict(row,status='blocked',requires=['请核对调研报告、文件权限和共享输入。报告应为 256 KiB 以内的非空 UTF-8 文本。'])
+    from .divider_report import verify
+    try:
+        result = verify(body)
+    except ValueError as exc:
+        return dict(row,status='blocked',requires=['独立分压未核验 · '+str(exc)[:200]])
+    if result:
+        row['divider_revision'] = result['revision']
     if pending:
         return dict(row,status='blocked',requires=['请先复核调研引用的共享变更：'+'、'.join(pending)])
     return dict(row,status='passed',template_sha256=template_hash,artifacts={REPORT:sha(raw)},

@@ -153,6 +153,13 @@ def summarize(name,result) -> ToolResult:
                     selected=result['selected'],selected_engine=result['selected_engine'],
                     engines=result['engines'],blockers=result['blockers'][:5],authorized=False,
                     native_drc=result['native_drc'],failures=result['result']['failures'][:5])
+    if name=='engineering_sweep' and result.get('model')=='divider':
+        short = {k:v for k,v in result.items() if k not in ('inputs','requirements','worst')}
+        if json_size(short)>_RECEIPT_LIMIT:
+            short['channels'] = {n:dict(target=p['target'],error_pct=p['error_pct']) for n,p in short['channels'].items()}
+            if json_size(short)>_RECEIPT_LIMIT:
+                short.pop('source',None)
+        return short
     if name in ('hardware_module_plan','engineering_sweep','engineering_compare'):
         hidden = ('inputs','parameters') if name=='hardware_module_plan' else ('inputs',)
         return {k:v for k,v in result.items() if k not in hidden}
@@ -289,10 +296,30 @@ def _compact(value, name=None):
         value = summarize(name,value)
     if name=='engineering_decide' and isinstance(value,dict) and value.get('mode')=='wish' and 'replies' in value:
         return summarize(name,value)
+    if name=='engineering_sweep' and isinstance(value,dict) and value.get('model') in ('divider','selection'):
+        value = summarize(name,value)
     value = _public_questions(value)
     raw = json.dumps(value,ensure_ascii=False)
     if len(raw)<=_RECEIPT_LIMIT:
         return value
+    if name=='request_change' and 'difference' in value:
+        diff = {k:v for k,v in value['difference'].items() if k not in ('added','removed')}
+        return dict(value,difference=diff,truncated=True)
+    if name=='engineering_sweep' and value.get('model')=='selection':
+        short = dict(value,truncated=True,options={},ranking=[],hint='仅显示部分候选，请按小组核对缺失项。')
+        short.pop('source',None)
+        options = value.get('options',{})
+        ranked = value.get('ranking',[])
+        for key in dict.fromkeys([*ranked,*options]):
+            short['options'][key] = options[key]
+            if key in ranked:
+                short['ranking'].append(key)
+            if json_size(short)>_RECEIPT_LIMIT:
+                del short['options'][key]
+                if key in ranked:
+                    short['ranking'].pop()
+                break
+        return short
     if name=='verify_fabrication' and isinstance(value,dict) and isinstance(value.get('details'),list):
         short = _fabrication_summary(value)
         if json_size(short)<=_RECEIPT_LIMIT:
@@ -304,11 +331,20 @@ def _compact(value, name=None):
         short['truncated'] = True
         if json_size(short)<=_RECEIPT_LIMIT:
             return short
-    if name=='draw_native' and isinstance(value,dict) and value.get('level')=='L3':
+    if name=='check_netlist' and isinstance(value,dict) and isinstance(value.get('evidence'),dict) and value['evidence'].get('level')=='L3':
+        short = dict(value,truncated=True,evidence=_compact(value['evidence'],'audit_native'))
+        if json_size(short)<=_RECEIPT_LIMIT:
+            return short
+    if name in ('draw_native','audit_native') and isinstance(value,dict) and value.get('level')=='L3':
         # Keep the verifiable identity even if the part-rule findings exceed the chat allowance.
         short = {k:value[k] for k in ('scope','status','level','manifest','revision','next','authorized',
                  'release','hardware','review','pages','parts','pins','pads','nets','checks','device_check','error',
-                 'reused','replayed') if k in value}
+                 'chip_supply','reused','replayed') if k in value}
+        if isinstance(value.get('passives'),dict):
+            facts = value['passives']
+            short['passives'] = {k:facts[k] for k in ('status','applicable','total','checked','scope') if k in facts}
+            if isinstance(value.get('device_check'),dict):
+                short['device_check'] = {k:v for k,v in value['device_check'].items() if k!='passives'}
         if isinstance(value.get('pending'),list):
             short['pending_count'] = len(value['pending'])
             short['pending'] = [s[:100] for s in value['pending'][:3] if isinstance(s,str)]
@@ -318,7 +354,7 @@ def _compact(value, name=None):
     if name=='prepare_design' and isinstance(value,dict) and 'error' not in value:
         # A long choices table must not hide the versioned drawing command.
         short = {k:value[k] for k in ('file','revision','parts','nets','can_draw','next','actions',
-                                     'missing','preflight') if k in value}
+                                     'missing','preflight','divider_revision','passives') if k in value}
         if isinstance(value.get('pages'),list):
             short['page_count'] = len(value['pages'])
         short.update(truncated=True,details='按 file 读取完整设计，绘图只采用 actions 中的参数')
@@ -492,6 +528,45 @@ def _intact_reads(steps, budget=12000):
     return keep
 
 
+def rendered_record(record,control,snapshot,stage,allowed):
+    """Reuse the body, not the lookup. Require complete verified bytes in this live turn."""
+    from reda.core import security
+    from reda.core.digest import sha
+    from reda.pipeline import shared_drafts
+    from . import stage_tools
+    steps = control.steps
+    owner = record['owner']
+    if (record['historical'] or 'read_input' not in allowed or stage=='project' or
+            not snapshot.sources or not any(s['tool']=='read_input' for s in steps)):
+        return
+    project = snapshot.project
+    paths = set(shared_drafts.targets(owner)) & snapshot.sources.keys()
+    if not paths or security.denied_actions(project,stage,{'read'},include_approval=True):
+        return
+    spec = stage_tools.catalog(stage,project)
+    if 'read_input' not in spec['tools']:
+        return
+    keep = {i for i in _intact_reads(steps) if i>=control.inherited and not steps[i].get('reused')}
+    for path in paths.intersection(spec['inputs']):
+        digest = snapshot.sources[path]
+        sources = sorted((steps[i]['result']['start_byte'],i) for i in keep
+                         if steps[i]['result']['file']==path and steps[i]['result']['sha256']==digest)
+        if not sources:
+            continue
+        with security.guard(project,stage,'read',path,dict(file=path)):
+            if stage=='P0' and path=='refs/refs.md':
+                from .reference_turn import research_input
+                if research_input(project,snapshot)[0]!=digest:
+                    continue
+            body = shared_drafts.managed_bytes(project,owner,path,record=record)
+        if body is None or sha(body)!=digest or body.decode('utf-8-sig')!=''.join(
+                steps[i]['result']['excerpt'] for _,i in sources):
+            continue
+        meta = {k:record[k] for k in ('key','version','current_version','historical','owner')}
+        return dict(meta,file=path,sha256=digest,body_source_steps=[i+1 for _,i in sources],
+                    hint='本版正文和依据已随文件完整读取。仅需原始字段时显式传 version 和 offset=0。')
+
+
 def text_receipts(steps):
     keep = _intact_reads(steps)
     return [dict(step,result=model_result(step) if i==len(steps)-1 or i in keep else _brief(step))
@@ -548,7 +623,7 @@ def record_step(project, stage, snapshot, updates, receipts, name, args, outcome
     compact = _compact(receipt,name)
     step = dict(tool=name,result=compact,**metadata)
     if name=='request_change' and status=='proposed' and type(args.get('version')) is int:
-        # The accepted proposal receipt only contains its id and status.
+        # Preserve the top-level base for older clients and compact receipts.
         step['base'] = args['version']
     targets = [args[k] for k in ('file','key','path') if isinstance(args.get(k),str)]
     if isinstance(receipt,dict):

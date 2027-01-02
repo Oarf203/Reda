@@ -218,9 +218,30 @@ def _dashboard(action, project='', stage='', artifact=''):
     if action in ('jobs','cancel_job','retry_job'):
         from reda.model.jobs import manage
         return manage(directory,action,artifact)
-    if action in ('shared_status', 'decide_change', 'resolve_cycle'):
+    if action in ('shared_status', 'decide_change', 'resolve_cycle', 'resume_change'):
         from reda.pipeline import shared
-        return shared.operate(directory, stage, action, json.loads(artifact or '{}'))
+        args = parse_json(artifact or '{}')
+        if action=='resume_change':
+            from reda.core.preferences import preferences
+            from reda.model.activation import lease
+            security.deny_if(security.ACTIVE.get() is not None or recycle.hidden(directory)
+                             or stage not in stages.catalog.ids(directory) or stages.is_skipped(directory,stage)
+                             or action in preferences(directory,stage)['disabled']
+                             or security.denied_actions(directory,stage,{'read'},include_approval=True),
+                             '仅可在有权限的原发起工序本地收尾')
+            require(isinstance(args,dict) and set(args)=={'id','key','version'}, '需要当前变更编号、记录和版次')
+            args['evidence'] = '用户在变更面板确认无下游复核，核对当前导出后本地收尾，不代签。'
+            with lease(directory,action):
+                return shared.operate(directory,stage,action,args,desktop=True)
+        view = shared.operate(directory,stage,action,args,desktop=True)
+        if action=='shared_status' and any(c.get('export_verified') for c in view['changes']):
+            from reda.model.review_status import visible_documents
+            docs = {(d['key'],d['file']):d for d in visible_documents(directory,stage,stage=='project')}
+            for change in view['changes']:
+                doc = docs.get((change.get('owner'),change.get('path')))
+                if doc and change.get('export_verified'):
+                    change['signed'] = doc['status']=='signed' or bool(doc.get('joint_signed'))
+        return view
     if action in ('turn_delivery','turn_page','turn_trace'):
         if action == 'turn_delivery':
             from reda.engine.delivery_review import check as read

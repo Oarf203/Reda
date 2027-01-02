@@ -64,6 +64,8 @@ class Pages:
             body = raw.encode()
         if len(body)>ENTRY_BYTES:
             return dict(truncated=True,reason='结果超过缓存上限，请缩小查询范围',authorized=False)
+        if name=='find_devices' and 'timings_ms' in data:
+            body = _json({k:v for k,v in data.items() if k!='timings_ms'}).encode()
         key = hashlib.sha256(name.encode()+b'\0'+body).hexdigest()
         with self.lock:
             self.queries.pop(key,None)
@@ -96,11 +98,30 @@ class Pages:
         return dict(query_id=query_id,code=code,untrusted=True,authorized=False,
                     **page(raw,hashlib.sha256(raw.encode()).hexdigest(),offset))
 
+    @staticmethod
+    def matches_detail(device,digest):
+        return hashlib.sha256(_json(device).encode()).hexdigest()==digest
+
     def note_record(self,snapshot,stage,page):
         if page.get('truncated') and type(page.get('next_offset')) is int:
             key = (snapshot,stage,page['key'],page['next_offset'])
             with self.lock:
                 self.record_versions.setdefault(key,set()).add(page['version'])
+
+    @staticmethod
+    def resume_hint(steps):
+        """Describe the actual next request. Never turn a prior receipt into a live binding."""
+        pages = {}
+        for step in steps:
+            if step['tool']=='lookup_record' and step['status']=='completed':
+                row = step['result']
+                if isinstance(row.get('key'),str) and type(row.get('version')) is int:
+                    pages[row['key'],row['version']] = row.get('next_offset')
+        pending = [dict(key=k,version=v,offset=n) for (k,v),n in pages.items() if type(n) is int and n>0]
+        if pending:
+            return '\n恢复后续读须显式传入对应的 lookup_record 参数，旧游标无效。'+json.dumps(
+                pending[-3:],ensure_ascii=False,separators=(',',':'))
+        return ''
 
     def complete(self,snapshot,stage,name,args):
         """Use only live page bindings. Leave all other arguments for strict validation."""

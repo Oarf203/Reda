@@ -9,7 +9,7 @@ from reda.model.dispatch import _dispatch, execute, retry_read
 from reda.model.receipts import (_compact, _brief, _model_wire, current as validate_snapshot,
                                  operation_index, record_step, text_receipts)
 from reda.model.turn_control import TurnControl, Reuse
-from reda.model.turn_goals import completion
+from reda.model.turn_goals import completion, revision_target
 from reda.caba.turn_progress import assess
 from reda.model.tool_progress import Progress
 from reda.model import activation, proposals, assertions, decide_args, health, request_errors, turn_guidance
@@ -159,10 +159,19 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                   'user_inputs 是用户答复草稿，unknown 仍待定。勿重问、代答或把建议当作已确认。用户答复不代替授权、签认或实测。')
         if master:
             guide += ' 若有独立且已获委托的只读分析，可先用 delegate_background 入队，再提问。'
-    if 'publish_record' in eligible and not readonly:
-        guide += (' 需要保存成果时调用 publish_record，正文和依据须符合各自的字数限制。较长报告按主题分为不同编号。'
-                  '已有记录用 request_change，待审或驳回不增加版本。不要在正文里预写本记录的新版本号，系统会在生效时生成。')
-    from . import reference_turn
+    if not readonly and ('request_change' in eligible or 'publish_record' in eligible):
+        guide += (' 首次创建或独立附录用 publish_record，会与已有各节并存。修订用 request_change 传原键、当前版本和完整新正文。'
+                  '只按 difference 描述实际变化。待审或驳回不写入文件，不预写新版本号。')
+        if target := revision_target(stage,question,context.get('shared',{})):
+            if 'requested_base' in target and not resume:
+                return dict(provider='Reda',model='本地核对',status='unverified',reason='snapshot_changed',
+                            answer=f"指定的基版是 {target['key']} v{target['requested_base']}，当前为 v{target['version']}。"
+                                   '请先核对要修改的版本。本轮未提交变更。')
+            context['_revision'] = target
+            guide += (f" 本轮修订 {target['path']} 的 {target['key']} v{target['version']}，禁止另建并行正文。"
+                      '资料足够时直接提交一条变更，不要等待用户再说继续。')
+    from . import advice, reference_turn
+    guide += advice.prepare(context,question,stage,first_turn)
     references = stage=='P1' and reference_turn.PATH in spec.get('inputs',())
     groups = activation.menus(eligible,question)
     opened = set(frame.get('opened',[]))
@@ -198,10 +207,16 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                     if k not in opened and 'activate_tools' not in disabled and not readonly}
         hidden = {n for tools in deferred.values() for n in tools}
         allowed = [name for name in eligible if name not in disabled and name not in hidden] if remaining else []
-        listed = (references and deferred_call is None and 'shared_status' in allowed
+        if context.get('_revision') and 'publish_record' in allowed:
+            allowed.remove('publish_record')
+        focused = context.get('_focused') or recovery and recovery.get('reason')=='batch_overflow'
+        listed = ((references or focused) and deferred_call is None and 'shared_status' in allowed
                   and control.shared_listed())
         if listed:
             allowed.remove('shared_status')
+        if focused:
+            context['_focused'] = True
+            allowed = turn_guidance.correction_menu(allowed,receipts,revision=bool(context.get('_revision')),question=question)
         context['_shared_listed'] = listed
         context = {**context,'capabilities':dict(spec,tools=allowed)}
         if 'read_input' in allowed:
@@ -224,7 +239,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         if deferred and remaining:
             prompt += ' 需要专用能力时先用 activate_tools(group) 加载：'+ '、'.join(deferred)+'。'
         prompt += f' 本轮剩余 {remaining} 次工具额度；收到回执后可继续下一批，不必让用户重复说继续。'
-        width = min(remaining,1 if recovery else batch_size)
+        width = min(remaining,1 if recovery or context.get('_focused') else batch_size)
         if native:
             context.update(_wire=_model_wire(wire,receipts),_batch_limit=width,_allowed=allowed)
             prompt += f' 每次模型响应最多调用 {width} 个工具。'
@@ -246,7 +261,14 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             context.pop('tool_error',None)
         if receipts and remaining:
             prompt += '\n先核对 operation_index。本轮已提交的提案只报告编号和待审状态，不换措辞重复写入。'
+            if resume and 'lookup_record' in allowed:
+                prompt += pages.resume_hint(receipts)
+            if context.get('_revision_reminder'):
+                prompt += '\n实际工具额度仍有剩余。按原请求核对基版并提出修改。缺必要信息时说明缺口。'
             prompt += turn_guidance.argument_hint(receipts[-1],allowed)
+            prompt += turn_guidance.calculation_hint(receipts,allowed)
+            if 'prepare_design' in allowed and turn_guidance.parts_ready(receipts):
+                prompt += '\n本批候选详情已读完。需要设计时用 prepare_design 的 query_ids 和 sheets，缺少位号要求或逐脚网络时只询问缺项。'
         if redirect and remaining and references:
             prompt += '\n停止重复查询。需要撰写时用已获证据整理稿件，缺具体输入请一次说明；不得声称尚未完成的操作。'
         elif redirect and remaining:
@@ -304,9 +326,17 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             if retry:
                 context['_reference_retry'] = True
                 continue
-            stop('no_progress', reference_turn.stalled(receipts,listed=True))
+            stop('no_progress', reference_turn.stalled(receipts,listed=True) if references else
+                 '已取得同版共享清单，未重复查询。请核对已有回执和未完成的操作。')
             break
         if not calls and not issue:
+            if (context.get('_revision') and not context.get('_revision_reminder')
+                    and not replay and not readonly and 'request_change' in allowed and receipts
+                    and all(s['tool'] in contracts.BATCH_READS and s['status']=='completed' for s in receipts)
+                    and result.get('status')!='unverified' and budget.false_limit(result['answer'])
+                    and not budget.stop_reason(1)):
+                context.update(_revision_reminder=True,_focused=True)
+                continue
             break
         if plain:
             stop('protocol_mismatch', '本轮已禁用工具。模型返回了调用指令，未执行。')
@@ -370,6 +400,7 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
             if retried is None:
                 break
             receipt, elapsed, attempts = retried
+            offered = receipt.pop('_offered',None) if name=='ask_user_question' else None
             asking = (name=='ask_user_question' and receipt.get('status')=='input_required')
             if asking:
                 items, previous_answers = receipt.pop('items'),receipt.pop('previous')
@@ -393,9 +424,9 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                                    (receipt, elapsed), parallel, i+1, len(calls), attempts, base+i+1)
                 control.remember(name,args,step,snapshot)
             status = step['status']
-            if step.get('code')=='invalid_arguments':
+            if step.get('code') in ('invalid_arguments',*turn_guidance.CALC_ERRORS):
                 record(project,stage,'tool_diagnostic',
-                       turn_guidance.diagnostic(native,'invalid_arguments',base+i+1,call=calls[i]))
+                       turn_guidance.diagnostic(native,step['code'],base+i+1,call=calls[i]))
                 # Preserve the protocol ID pair without replaying rejected input.
                 if native and 'function' in assistant['tool_calls'][i]:
                     assistant['tool_calls'][i]['function']['arguments'] = '{}'
@@ -406,10 +437,9 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                         block['function']['arguments'] = decide_args.model_arguments(args)
                     elif name=='engineering_search':
                         block['function']['arguments'] = contracts.validate(name,args)['params']
-                    elif name=='ask_user_question':
-                        # Replay only the choices actually offered to the user.
-                        from .questions import for_dialogue
-                        block['function']['arguments'] = json.dumps(for_dialogue(args),ensure_ascii=False)
+                    elif offered and 'function' in block:
+                        # Include the normalized choices for any cached answers in the same call.
+                        block['function']['arguments'] = json.dumps(offered,ensure_ascii=False)
                     elif args is not proposal.calls[i][1] and 'function' in block:
                         block['function']['arguments'] = json.dumps(args,ensure_ascii=False)
                 if master and turn_guidance.matches_plan(question,calls[i],step):
@@ -485,6 +515,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
         break
     if recovery:
         result['protocol_recovery'] = recovery
+    budget.report(result,receipts)
+    advice.verify(result,context,receipts)
     assertions.verify(result,receipts,approval_resumed=approval_resumed)
     if result.get('status')!='unverified' and context.get('review_documents'):
         from . import review_status
@@ -496,6 +528,8 @@ def respond(project, stage, context, infer, wake, *, readonly=False, profile=Non
                 stop('review_conflict', review_status.describe(doc)+'\n签认记录不列在交付文件中，无需委派代理补写。')
     if receipts:
         turn_guidance.fallback(result,receipts,project=project,stage=stage,inherited=inherited)
+        if references and not readonly:
+            turn_guidance.research_summary(project,result,receipts,inherited)
         result['steps'] = receipts
         result['answer'] += '\n\n执行回执\n' + '\n'.join(json.dumps(r,ensure_ascii=False) for r in receipts)
     return result

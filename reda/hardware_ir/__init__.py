@@ -203,7 +203,8 @@ def _assemble(root,source,files,standalone):
     for check in circuit.checks:
         if check['status']!='pass':
             (errors if check['status']=='fail' else missing).append(check['ref']+' '+check['reason'])
-    if not circuit.checks:
+    chip_supply = circuit.chip_supply
+    if not circuit.checks and chip_supply!='not_applicable':
         missing.append('无已核验的芯片供电条件')
     if not circuit.nets:
         missing.append('无已连网络')
@@ -221,6 +222,6 @@ def _assemble(root,source,files,standalone):
                 nets={n:sorted(p) for n,p in circuit.nets.items()},rails=circuit.voltages,
                 manual_evidence=manual_evidence,
                 datasheets={k.strip().upper():v for k,v in config.get('datasheets',{}).items()},
-                constraints=circuit.checks,branches=circuit.branches,bom=parts or {
+                chip_supply=chip_supply,constraints=circuit.checks,branches=circuit.branches,bom=parts or {
                     r:{k:p.get(k,'') for k in ('mpn','value','package')} for r,p in components.items()},
                 baseline=baseline(errors, missing))

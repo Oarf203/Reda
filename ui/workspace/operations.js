@@ -338,6 +338,8 @@ function openOperations(initial = 'workflow') {
       const group=container(content,'reference-item');
       const label = `${c.title}${score}${row.status?' · '+state[row.status]:''}`;
       el('strong',label,group);
+      const weak=(row.relevance||c.relevance)==='weak';
+      if(weak)el('p','弱相关 · 仅命中通用词，不能作为适配依据',group).className='scope-note';
       const features=[c.content_hits?.length?'内容命中 '+c.content_hits.join('、'):'',
         c.similarity?'拓扑相似度 '+Math.round(100*c.similarity)+'%':'',c.measured?'有实测通过声明':''].filter(Boolean);
       if(features.length)el('small',features.join(' · '),group);
@@ -358,7 +360,7 @@ function openOperations(initial = 'workflow') {
       button('查看来源','reference_inspect');
       if (!c.cached) button(c.source==='local'?'缓存':'下载','reference_fetch');
       if (c.cached || c.source==='local') button('分析','reference_analyze');
-      if (row.analyzed && row.status!=='fail') {
+      if (row.analyzed && row.status!=='fail' && !weak) {
         const reason = refField(bar,'拟选理由',600);
         reason.value = reasons.get(c.id)||'';
         const submit = el('button','生成交接材料',bar);

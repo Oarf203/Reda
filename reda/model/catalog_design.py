@@ -2,7 +2,8 @@
 import re
 from reda.core.arguments import InvalidArguments, invalid_if
 from reda.core.jsonio import mapping
-from reda.components import verify_device
+from reda.components import passives, verify_device
+from .part_queries import device_index
 
 
 def _nets(ref, tokens, pins):
@@ -21,16 +22,11 @@ def _nets(ref, tokens, pins):
 
 def expand_rows(data, history):
     ids = data.get('query_ids')
-    invalid_if(set(data)-{'query_ids','sheets','schematic'} or not isinstance(ids,list)
+    invalid_if(set(data)-{'query_ids','sheets','schematic','requirements','divider_revision'} or not isinstance(ids,list)
                or not 1<=len(ids)<=6 or any(not isinstance(key,str) or key not in history for key in ids)
                or len(set(ids))!=len(ids), 'query_ids 必须来自本轮完整的 find_devices 回执，不能混入其他设计输入')
-    known, conflicts = {}, set()
-    for key in ids:
-        batch = history[key]
-        conflicts.update(batch['conflicts'])
-        for code,part in batch['devices'].items():
-            if known.setdefault(code,part)!=part:
-                conflicts.add(code)
+    _,conflicts = device_index(history)
+    known = {code:part for key in ids for code,part in history[key]['devices'].items()}
     modules, instances, offers, used = {}, {}, {}, set()
     for sheet,lines in mapping(data.get('sheets'),'sheets').items():
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9]{0,15}',sheet) or not isinstance(lines,list) or not lines:
@@ -49,6 +45,8 @@ def expand_rows(data, history):
                 raise InvalidArguments('查库资料不全 '+code)
             offer = {k:device[k] for k in ('code','pins','source','mpn','package')}
             verify_device(offer,device)
+            if ratings:=passives.ratings(ref,device):
+                offer['ratings'] = ratings
             offers[code] = offer
             nets = _nets(ref,tokens,mapping(device['pins'],code))
             ports.update(filter(None,nets.values()))
@@ -56,6 +54,7 @@ def expand_rows(data, history):
         modules[sheet] = dict(source='project',license='owned',ports=sorted(ports),parts=parts)
         instances[sheet] = dict(module=sheet,ports={n:n for n in sorted(ports)})
     result = dict(offers=offers,modules=modules,instances=instances)
-    if 'schematic' in data:
-        result['schematic'] = data['schematic']
+    for key in ('schematic','requirements','divider_revision'):
+        if key in data:
+            result[key] = data[key]
     return result

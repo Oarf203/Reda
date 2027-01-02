@@ -12,7 +12,7 @@ from . import decision
 _VOLATILE = frozenset({
     'query_id', 'from_query_id', 'evidence_id', 'input_digest', 'call_id', 'tool_call_id',
     'cursor', 'next', 'cached', 'reused', 'reused_from', 'attempts', 'ms',
-    'time', 'time_ms', 'at', 'ts', 'timestamp', 'timestamp_ms', 'created', 'updated',
+    'time', 'time_ms', 'timings_ms', 'at', 'ts', 'timestamp', 'timestamp_ms', 'created', 'updated',
     'created_at', 'updated_at', 'started_at', 'finished_at', 'elapsed', 'elapsed_ms',
     'elapsed_s', 'duration', 'duration_ms', 'duration_s', 'latency_ms',
 })

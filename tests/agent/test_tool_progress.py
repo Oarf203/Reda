@@ -37,6 +37,16 @@ class ToolProgressTests(unittest.TestCase):
                 self.assertEqual(self.ask()['steps'][0]['status'],'completed')
         self.assertEqual(self.events(),[])
 
+    def test_lookup_stream_reports_coverage_without_terms_or_parts(self):
+        from reda.model.tool_progress import Progress
+        lookup = dict(unique=4,matched=0,partial=True,stop_phase='ready',counts=dict(timeout=1,skipped=3))
+        result = dict(lookup,devices={'C1':'private'},pending_queries=['private'],
+                      counts=dict(lookup['counts'],private='hidden'))
+        Progress('P6').finish(1,dict(tool='find_devices',status='completed',result=result))
+        event, = self.events()
+        self.assertEqual(event['lookup'],lookup)
+        self.assertNotIn('private',str(event))
+
     def test_retry_is_one_step_and_does_not_publish_contents(self):
         execute = stage_tools.execute
         def flaky(*args,**kwargs):

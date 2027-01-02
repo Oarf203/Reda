@@ -131,9 +131,11 @@ def render(snapshot, selected, reason, plans, practices, sources):
 
 
 def publish(project,index,snapshot,key,reason):
+    from .analysis import weak_match, WEAK
     rows = snapshot['rows']
     selected = next((row for row in rows if row['id']==key),None)
     reject_if(not selected or not selected['analyzed'] or selected['conflicts'], '仅能拟选已分析且没有已知硬冲突的本轮候选')
+    reject_if(selected.get('relevance')=='weak' or weak_match(snapshot['query'],selected.get('matched',[])), WEAK)
     plans, practices, sources, documents = {}, [], {}, {}
     for row in rows:
         cid = row['id']

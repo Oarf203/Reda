@@ -950,19 +950,48 @@ function render() {
     const showChanges=loadPanel(changes,()=>invoke('shared_status',project,stage||'project'),view=>{
       body.replaceChildren();
       if(!stage)renderReferenceCycles(body,project,data,view,showChanges);
-      for(const record of view.records)el('p',`${record.key}@${record.version} · ${displayStage(data,record.owner)}　${record.value}`,body);
-      for(const change of view.changes){
-        el('p',`${displayStage(data,change.origin)} 提议修改 ${change.key}@${change.base} → ${change.value}。${change.reason}　证据：${change.evidence}`,body);
-        el('small',`${change.status} · 待复核 ${change.pending.map(([s,k])=>displayStage(data,s)+'/'+k).join('、')||'无'} · 返回 ${displayStage(data,change.origin)}`,body);
+      for(const record of view.records){
+        const current=detailBox(body,`${record.key} v${record.version} · 生效中 · ${displayStage(data,record.owner)}`);
+        el('pre',record.value,current);
+        el('p','依据 · '+record.evidence,current);
+      }
+      const states={proposed:'待审，尚未写入',review:'已采纳，待收尾',closed:'已收尾',rejected:'已驳回，原稿不变'};
+      for(const change of [...view.changes].reverse()){
+        const {origin,key,id,status,base,target_version:version}=change;
+        const entry=detailBox(body,`${key} v${base} → v${version||base+1} · ${states[status]||status}`);
+        entry.open=['proposed','review'].includes(status);
+        el('small',displayStage(data,origin)+' · '+id+' · '+(change.reason||''),entry);
+        recordPreview(entry,change);
+        const content=detailBox(entry,'查看提案全文');
+        el('pre',change.value,content);
+        el('p','提案依据 · '+change.evidence,entry);
+        if(change.decision_reason)el('p','决定理由 · '+change.decision_reason,entry);
+        if(status==='review'||status==='closed'){
+          const sign=change.signed===true?'已同版签认':change.signed===false?'未签认':'签认状态请查工序';
+          const verified=!change.stale&&change.export_verified;
+          el('small',verified?change.path+' · 同版导出已核实 · '+sign:
+            '当前导出未核实，请核对版本和文件。',entry);
+          const pending=change.pending.map(([s,k])=>displayStage(data,s)+'/'+k);
+          el('p','待复核 · '+(pending.join('、')||'无'),entry);
+          if(status==='review'&&verified&&!pending.length&&!change.affected.length&&(!stage||stage===origin)){
+            actionButton(entry,'本地收尾，不签认',async()=>{
+              if(!entry.isConnected||!changes.open||!entry.open)return;
+              await invoke('resume_change',project,origin,JSON.stringify({id,key,version}));
+              await showChanges();
+            },{once:true});
+          }
+        }
         if(!stage && change.status==='proposed'){
-          const why=formField(body,'决定理由',{placeholder:'决定理由'});
+          const why=formField(entry,'决定理由',{placeholder:'决定理由'});
           const choices=[why];
           for(const [label,accept] of [['采纳',true],['驳回',false]]){
-            choices.push(actionButton(body,label,async()=>{
+            if(accept&&(change.stale||change.protected))continue;
+            choices.push(actionButton(entry,label,async()=>{
               if(!why.isConnected||!changes.open)return;
               const request={id:change.id,accept,reason:why.value};
               const result=await invoke('decide_change',project,'project',JSON.stringify(request));
-              await Promise.all([showChanges(),refreshDeliverables(project,result)]);
+              await refreshDeliverables(project,result);
+              await showChanges();
             },{once:true,lock:choices}));
           }
         }

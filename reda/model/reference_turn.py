@@ -22,6 +22,8 @@ def research_input(project,snapshot):
     if pending:
         raise ValueError('请先在调研工序复核共享输入的变化')
     raw,body = read_review_body(project,PATH)
+    from reda.pipeline.divider_report import verify
+    verify(body)
     digest = sha(raw)
     if snapshot is not None:
         snapshot.pin_input(PATH,digest)
@@ -62,6 +64,11 @@ def guide(context,steps,allowed):
     keys.update(r[0] for r in visible.get('record_index',{}).get('heads',[]) if r[2]=='P1')
     parts = ['你负责调研和可行性分析。从用户原话和已有事实出发，无需先有需求规格。'
              '交付文档为 refs/refs.md。shared_status 只列清单，truncated 表示省略正文，重复查询不会补全。']
+    if 'engineering_sweep' in allowed:
+        parts.append('通用词命中的 weak 候选只作检索线索，不能当作适配依据。未给数量时不要自行把电池类型写成节数。')
+        parts.append('独立分压与对地电容先用 engineering_sweep 的 divider 模型复算。'
+                     '交付时在 REFS 的 value 独占一行写 @divider 加空格及原 params JSON，系统生成数值和摘要，'
+                     '不要改写计算结论。缺少有效容值范围时先说明未核验，单个候选失败不能推断全部不可行。')
     if 'lookup_record' in allowed:
         parts.append('可以用 lookup_record 按已有编号补读，不能用待生成的输出路径查询。')
     if any(s['tool'] in ('reference_select','publish_record') and s['status']=='completed' for s in steps):
@@ -95,17 +102,67 @@ def stalled(steps,*,listed=False):
     return detail
 
 
+def check_handoff(project):
+    """Use the desktop's verified row. Only include joint status when both stages allow reads."""
+    from reda.pipeline import progress, stages
+    key, target = catalog.RESEARCH, catalog.REQUIREMENTS
+    security.deny_if(security.denied_actions(project,key,{'read'},include_approval=True),'请先核对调研读取权限')
+    cards = stages.card_snapshot(project)
+    if key not in cards:
+        raise ValueError('调研工序已停用，请先恢复调研')
+    joint = target in cards and not security.denied_actions(project,target,{'read'},include_approval=True)
+    rows = progress.reviewed_states(project,cards=cards,through=target if joint else key)
+    row = next(r for r in rows if r['id']==key)
+    state = row['engineering']
+    doc = state['document']
+    result = dict(number=doc['stage'],name=doc['name'],status=doc['status'],file=doc['file'],
+                  requires=state['reasons'],revision=state['revision'],approval='not_required',authorized=False)
+    if doc['status']=='handed_off':
+        result['sha256'] = row['artifacts'][PATH]
+        if joint and rows[-1]['status']!='skipped':
+            result.update(confirmation_stage=doc['confirmation_stage'],joint_signed=doc['joint_signed'])
+    return result
+
+
+def _saved(step):
+    from .turn_evidence import digest
+    data = step.get('result',{})
+    if not isinstance(data,dict) or not isinstance(data.get('key'),str) or type(data.get('version')) is not int:
+        return False
+    draft = data.get('draft') or {}
+    return (step.get('tool')=='publish_record' and step.get('status')=='completed'
+            and not step.get('truncated') and not step.get('reused') and not step.get('replayed')
+            and data['version']>0 and not data.get('truncated') and not data.get('reused') and not data.get('replayed')
+            and data.get('status','completed')=='completed' and 'error' not in data
+            and isinstance(draft,dict) and draft.get('stage')=='P1' and draft.get('path')==PATH
+            and draft.get('status')=='draft' and not draft.get('alternate') and 'error' not in draft
+            and step.get('targets')==[data.get('key'),PATH] and digest(draft.get('sha256')))
+
+
+def saved_status(project,steps,inherited):
+    from .turn_evidence import fresh
+    latest = next((data for _,step,data in reversed(list(fresh(steps,inherited))) if _saved(step)),None)
+    if not latest:
+        return
+    saved = f"已保存调研报告 {PATH}（{latest['key']} v{latest['version']}）。"
+    retry = saved+'无法核实当前版本的交接状态，请刷新工序并核对报告。'
+    try:
+        current = check_handoff(project)
+    except (OSError,ValueError,KeyError):
+        return retry
+    if current['status']=='blocked':
+        return saved+'交接受阻。'+'、'.join(current['requires'][:2])
+    if current.get('sha256')!=latest['draft']['sha256'] or 'confirmation_stage' not in current:
+        return retry
+    signed = '两份文档已同版签认。' if current['joint_signed'] else '待两份文档同版签认。'
+    return saved+f"调研稿已交给 {current['confirmation_stage']} 需求确认，"+signed
+
+
 def draft_answer(question,step):
     """Close a single-document request with its real write result. Leave compound work open."""
     if not re.fullmatch(r'(?:请|你|帮我|请帮我)?(?:做完|完成|补齐|生成|保存|写|重写|重新写)(?:一份)?'
                         r'(?:P\d+)?(?:调研和可行性分析|调研|可行性分析|参考与对标|对标|参考)?(?:报告|文档|草稿|材料|refs/refs\.md)?(?:嘛|吧)?'
                         r'(?:[，,]在干什么)?[。？！!?]*',re.sub(r'\s+','',question or ''),re.I):
         return None
-    if step.get('status')!='completed' or step.get('truncated') or step.get('reused'):
-        return None
-    data = step['result']
-    draft = data.get('draft') or {}
-    if (step['tool']=='publish_record' and draft.get('stage')=='P1' and draft.get('path')==PATH
-            and draft.get('status')=='draft' and PATH in step.get('targets',[])
-            and re.fullmatch('[0-9a-f]{64}',draft.get('sha256',''))):
-        return f"已保存调研报告 {PATH}（{data['key']} v{data['version']}）。请进入「需求确认」查看调研摘要、回答关键问题，最后一次核对调研和需求。"
+    if _saved(step):
+        return f"已保存调研报告 {PATH}。"

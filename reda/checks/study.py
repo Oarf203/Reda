@@ -21,6 +21,12 @@ def _records(values):
 
 def sweep(params):
     """Run one scalar formula over bounded input cases, with explicit tolerances."""
+    if isinstance(params,dict) and params.get('model')=='selection':
+        from .selection import review
+        return review(params,sweep,compare)
+    if isinstance(params,dict) and params.get('model')=='divider':
+        from .divider import sweep as divider_sweep
+        return divider_sweep(params)
     reject_if(not isinstance(params,dict) or set(params)!={'formula','bounds','cases'}, '需要 formula、bounds 和 cases')
     formula = params['formula']
     bounds = params['bounds']

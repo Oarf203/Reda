@@ -51,11 +51,15 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
     try:
         security.deny_if(name in preferences(project,stage)['disabled'], '此代理已停用该插件')
         security.deny_if(readonly and name not in allowed, '后台分析只允许读取')
+        if name=='publish_record' and (target:=context.get('_revision')):
+            raise contracts.InvalidArguments(
+                f"新增会让两份正文并存。请改用 request_change 修订 {target['key']} v{target['version']}。")
         security.deny_if(name not in allowed or not contracts.in_scope(name,scope), '当前代理或外发范围不允许使用此工具')
         if name=='ask_user_question':
             from . import dialogue, continuations, questions
-            items = questions.for_dialogue(args)['questions']
-            return dialogue.propose(project,stage,items,context,scope,continuations._inputs)
+            offered = questions.reviewed(args,context,control.steps if control else ())
+            result = dialogue.propose(project,stage,offered['questions'],context,scope,continuations._inputs)
+            return dict(result,_offered=offered)
         args = contracts.validate(name,args,contracts.parameters(name,spec.get('inputs')))
         if master and name in ('delegate','followup_task','delegate_background'):
             from .review_status import validate_assignment
@@ -69,7 +73,10 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             return activate(project,stage,args,context)
         if name=='query_detail':
             with security.guard(project,stage,'read',name,args):
-                return pages.detail(**args)
+                from .part_queries import detail
+                from .turn_control import Reuse
+                row,source = detail(pages,control.steps if control else [],args,allowed)
+                return Reuse(source,brief=row) if source else row
         if contracts.TOOLS[name].group=='search':
             from reda.references import hub
             if readonly and name=='engineering_search':
@@ -113,6 +120,10 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             record = (stage_tools.shared.operate(project,stage,name,args) if master else
                       stage_tools.execute(project,stage,name,args))
             snapshot.pin_record(record['key'],record['current_version'])
+            if control and 'offset' not in args:
+                from .receipts import rendered_record
+                if covered := rendered_record(record,control,snapshot,stage,allowed):
+                    return covered
             from .pages import record_page
             page = record_page(record,args.get('offset',0))
             pages.note_record(snapshot,stage,page)
@@ -217,6 +228,10 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot,pages=pages)
         if name in ('move_candidate','pcb_build'):
             return stage_tools.execute(project,stage,name,args,snapshot=snapshot)
+        if name in ('publish_record','request_change'):
+            from .advice import check_args
+            check_args('\n'.join(args.get(k,'') for k in ('value','evidence','reason')),
+                       context,control.steps if control else ())
         if name=='publish_record':
             # Only use locators already disclosed to this stage. The database
             # still checks uniqueness inside the write transaction.
@@ -225,10 +240,14 @@ def execute(run: ExecutionContext, name, args, scope, *, allowed, spec, snapshot
             if (any(row['key']==key for row in visible.get('records',[])) or
                     any(row[0]==key for row in visible.get('record_index',{}).get('heads',[]))):
                 raise stage_tools.shared.RecordExists(f'本轮已有记录 {key}，未重复发布')
+        if name=='request_change' and (target:=context.get('_revision')):
+            if args['key']!=target['key'] or args['version']!=target['version']:
+                raise contracts.InvalidArguments(f"本轮修订对象是 {target['key']} v{target['version']}，未提交其他变更")
         shared_write = name in contracts.SHARED and name not in ('lookup_record','shared_status')
         if shared_write:
             turn_id = control.turn_id if name=='request_change' and control is not None else None
-            receipt = stage_tools.execute(project,stage,name,args,snapshot=snapshot,turn_id=turn_id)
+            receipt = stage_tools.execute(project,stage,name,args,snapshot=snapshot,turn_id=turn_id,
+                                          revision=context.get('_revision'))
         elif name=='verify_fabrication':
             receipt = stage_tools.execute(project,stage,name,args,snapshot=snapshot)
         else:

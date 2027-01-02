@@ -6,7 +6,7 @@ from reda.checks import netlist,schematic
 from reda.ops import evidence
 from reda.core.digest import file_sha
 from reda.core.jsonio import load_json, parse_json
-from reda.components import verify_device
+from reda.components import passives, verify_device
 from reda.hardware_ir.document import Document
 from reda.hardware_ir.symbol_units import units
 from . import review
@@ -91,7 +91,7 @@ def _identity(sources,kind,uid,device):
                 sources.get((kind.upper(),uid))==expected+'|'+device['library'])
 
 
-def verify_net(ir, enet, intent, drc, devices=None, *, folder=None):
+def verify_net(ir, enet, intent, drc, devices=None, *, folder=None, electrical=None):
     review.freeze(ir,intent)
     result=netlist.compare(enet,intent)
     if result['status']!='pass':
@@ -126,6 +126,9 @@ def verify_net(ir, enet, intent, drc, devices=None, *, folder=None):
             if (pin.get('name') or n)!=chosen['pins'][n]:
                 raise ValueError('引脚功能不符 '+ref+'.'+n)
     reject_if(actual.keys()!=ir['components'].keys(), '器件缺失')
+    comparison = passives.check(ir,devices,{c['props']['Designator']:c['props'] for c in enet['components'].values()})
+    if electrical is not None:
+        electrical.update(comparison)
     return actual
 
 
@@ -171,7 +174,8 @@ def audit(folder,ir,intent):
     report=load_json(folder/'report.json')
     reject_if(report.get('reopen')!=dict(enet_sha256=file_sha((folder/'actual.json')),
               intent_sha256=review.freeze(ir,intent)['intent_sha256']), '缺少同版重开网表证据，请重新生成并检查')
-    parts=verify_net(ir,enet,intent,report['drc'],report['devices'],folder=folder)
+    electrical = {}
+    parts=verify_net(ir,enet,intent,report['drc'],report['devices'],folder=folder,electrical=electrical)
     native_parts(folder,ir,report,parts)
     pages=sorted((folder/'sch').rglob('*.esch2'))
     for path in pages:
@@ -188,7 +192,8 @@ def audit(folder,ir,intent):
         raise ValueError('Hardware IR 冲突 '+str(model['baseline'])[:260])
     result = dict(status='pass',scope='engineering_schematic',level='L3',pages=len(pages),parts=len(parts),
                 nets=len(ir['nets']),pins=len(intent),pads=count,release='BLOCKED',hardware='UNVERIFIED',
-                pending=model['baseline']['unknown'],authorized=False,review='PENDING',
+                pending=model['baseline']['unknown']+electrical['unknown'],passives=electrical,
+                chip_supply=model['chip_supply'],authorized=False,review='PENDING',
                 checks=['devices','reopen','netlist','schematic_drc','readback','bom','pcb_pads'],
                 missing=['运行 check_netlist 登记工序，另需人工核对并签认当前版本的物料与封装'])
     if 'reflow' in ir:

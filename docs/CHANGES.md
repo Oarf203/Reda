@@ -455,6 +455,25 @@ fix(O-16): 修复图页重排后引脚定位偏移
 | 2026-12-31 | AM-16 | 设计任务与授权 | 让用户在新建时选择辅助程度，复用项目正式授权和撤销机制，明确预授权的范围及仍需确认的动作。 | Q-02、AH-07 | [协作偏好](../reda/model/assistance.py) · [授权回归](../tests/workspace/test_am_assistance.py) · [安全中心交互](../tests/workspace/test_ac_security_ui.py) |
 | 2026-12-31 | AM-17 | 自主设计回放与源码版 | 脱敏复跑复杂项目的中断、选版及预检场景，验证相邻反例、版本一致性和本机资料隔离。 | AM-11～AM-16、AM-18 | [源码验收](versions/AM-WORKFLOW.md#源码验收记录) · [隔离回放](../tests/workflow/test_am_replay.py) · [桌面交互](../tests/desktop/test-workbench.mjs) |
 | 2026-12-31 | AM-18 | 原生接口超时 | 原生调用超时时提示实际步骤，隔离未确认的结果，终止同轮自动重画和当前批次查料。保留上一版，隐藏内部调用信息。 | AM-11、AM-15、AM-17 | [接口与进程超时](../tests/eda/test_am_native_timeout.py) · [按批查料](../tests/analysis/test_ac_devices.py) |
+| 2027-01-01 | AN-01 | 分压工况复算 | 由独立上下臂、负载和有效电容生成端点工况，核对分数目标、总电流与建立时间，报告按输入摘要复算。 | AM-17、Q-04 | 已通过 · [工况与报告反例](../tests/analysis/test_an_divider.py) |
+| 2027-01-01 | AN-02 | 阻容选料核实 | 简表与显式设计共用位号要求，比对库属性及导出网表，拒绝错值或超差，缺证据时列明缺项。 | AM-15、AN-01 | 已通过 · [五组对照](../tests/eda/test_an_passives.py) · [原生复核](versions/AN-ENGINEERING.md#隔离验收) |
+| 2027-01-01 | AN-03 | 工具纠错 | 数值工具按原因反馈，连续同类错误及时引导纠正，超额批次保持整批不执行。 | AM-12 | 已通过 · [计算与协议回放](../tests/agent/test_an_recovery.py) |
+| 2027-01-01 | AN-04 | 查料详情去重 | 识别同轮同版已读页，保留正常分页、权限核对与冲突检查，详情完整后提示设计入口。 | AM-12、AN-02 | 已通过 · [分页、撤权、复用与冲突](../tests/agent/test_an_recovery.py) |
+| 2027-01-01 | AN-05 | 查料分步计时 | 区分就绪、查料、几何及会话开关，保留总截止时间与超时后停批。 | AM-18 | 已通过 · [就绪与超时](../tests/analysis/test_ac_devices.py) · [实时进度](../tests/agent/test_tool_progress.py) |
+| 2027-01-01 | AN-06 | 隐式标签与局部重排 | Source 模式预判隐式标签，只调整冲突网络，继续执行重开和导出核查。 | AM-15 | 已通过 · [隐式标签与跨页核对](../tests/eda/test_an_labels.py) |
+| 2027-01-01 | AN-07 | 调研交接与复核提示 | 按有效回执反馈交接和同版签认状态，提示封装冲突和供电核对适用范围。 | AM-11、AM-16 | 已通过 · [交接复核](../tests/workflow/test_an_handoff.py) · [封装提示](../tests/ui/test-chat.mjs) |
+| 2027-01-01 | AN-08 | 工程核验源码版 | 隔离复现分压项目、验证兼容性，核对版本与逐文件说明。 | AN-01 至 AN-07 | 已通过 · [源码、回归与原生复验](versions/AN-ENGINEERING.md#隔离验收) |
+| 2027-01-01 | AN-09 | 分压验收边界 | 误差、总静态电流恰好等于限值时通过，收紧到下一可表示数时拦截。保留建立时间的严格小于要求。 | 修复 AN-01 | 已通过 · [边界复算](../tests/analysis/test_an_divider.py) |
+| 2027-01-01 | AO-01 | 选型和试装核对 | 按门开关状态、供电区间和硬条件核对候选，分组复算行价，拦截可识别的危险步骤。 | AN-01、AM-16 | 已通过 · [计算正反例](../tests/analysis/test_ao_selection.py) · [清单和建议](../tests/agent/test_ao_advice.py) |
+| 2027-01-01 | AO-02 | 提案正文与依据 | 在同一事务内区分正文和依据变化，完全相同不建提案，采纳后回读导出。 | AC-06 | 已通过 · [变更与原稿对照](../tests/workflow/test_ao_changes.py) |
+| 2027-01-01 | AO-03 | 新手问题和检索 | 按成品或自制意愿整理初始问题，单独标记只命中泛词的资料，排除其推荐和交接。 | AM-12、AM-16 | 已通过 · [问题卡](../tests/agent/test_ao_advice.py) · [弱相关对照](../tests/analysis/test_ao_selection.py) |
+| 2027-01-01 | AO-04 | 原稿修订与新增预览 | 明确修订时绑定已知原键和基版，区分替换与新增，预览合并章节、差异及受保护路径。 | AO-02 | 已通过 · [原稿与附录](../tests/workflow/test_ao_changes.py) · [工作台](../tests/ui/test-workspace.mjs) |
+| 2027-01-01 | AO-05 | 工具额度与超限恢复 | 以实际计数说明余额，拒绝整批超限调用，纠错后保持单调用和原授权边界。 | AN-03 | 已通过 · [原生调用和额度](../tests/agent/test_ao_turns.py) |
+| 2027-01-01 | AO-06 | 同版读取与本地收尾 | 完整且同版的输入可引用已读页，恢复时显式指定版本。无依赖收尾核对原工序、权限和导出，不代签。 | AN-04、AO-02 | 已通过 · [分页与恢复](../tests/agent/test_ao_turns.py) · [收尾反例](../tests/workflow/test_ao_changes.py) |
+
+v1.15.0 为 [AO 源码里程碑](versions/AO-SELECTION.md)，覆盖 AO-01 至 AO-06。工作台操作见[核对选型和改稿](guides/WORKBENCH.md#核对选型和改稿)。
+
+v1.14.0 为 [AN 源码里程碑](versions/AN-ENGINEERING.md)，覆盖 AN-01 至 AN-09 的工程核验、工具效率与隔离复验。公开 Windows 程序仍为 v1.12.0。
 
 v1.13.0 为 [AM 源码里程碑](versions/AM-WORKFLOW.md)，覆盖 AM-11 至 AM-18 的设计协作、绘图恢复与同版核对。
 

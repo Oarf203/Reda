@@ -21,7 +21,9 @@ ALIASES = (('呼吸灯','呼吸','breathing','breath','ramp_led'), ('运放','op
            ('闪烁','blink','switched_led'), ('分压','divider'), ('usb-c','type-c','typec'))
 
 
-ALIASES += (('逆变器','inverter'),('全桥','full_bridge','full bridge','h-bridge'),
+ALIASES += (('门磁','磁控开关','门磁开关','door contact','reed switch'),
+            ('柜灯','衣柜灯','cabinet light','closet light'),('柜门','门控','door switch','door sensor'),
+            ('逆变器','inverter'),('全桥','full_bridge','full bridge','h-bridge'),
             ('单极性spwm','unipolar spwm','spwm'),('数字pi','digital pi'),
             ('温湿度','temperature humidity'),('损耗优化','power loss'),('锂电池','li-ion'),
             ('蓝牙','bluetooth'),('wi-fi','wifi'),('无线','wireless'),('低功耗','low power'))
@@ -47,6 +49,16 @@ def matches(query, candidate, extra=''):
     groups = terms(query)
     matched = [g[0] for g in groups if any(t in text for t in g)]
     return matched, len(groups)
+
+
+_GENERIC = {'led','灯','电池','电源','供电','干电池','发光二极管','battery','power','aa','aaa','usb','电阻','电容'}
+WEAK = '弱相关，仅命中通用词，缺少功能或使用情景依据'
+
+
+def weak_match(query, matched):
+    """A generic query is still searchable. A specific use case needs a specific match."""
+    return bool(matched and all(term.casefold() in _GENERIC for term in matched)
+                and any(group[0] not in _GENERIC and not group[0].isdigit() for group in terms(query)))
 
 
 def design_part(check, *, source):
@@ -146,12 +158,17 @@ def analyze(index, candidate, files):
     return result
 
 
-def evaluate(candidate, report, query, voltage):
+def evaluate(candidate, report, query, voltage, *, weak_hits=()):
     boards = report.get('boards',[])
     facts = report.get('facts',{})
     kinds = {f['kind'] for f in candidate['files']}
     branches = sorted({b['kind'] for board in boards for b in board['branches']})
     matched, count = matches(query,candidate,' '.join(branches+[b.get('content','') for b in boards]))
+    # A summary can omit the board text that produced a generic hit. Losing
+    # that excerpt alone must never improve the classification.
+    if not matched and weak_hits:
+        matched = weak_hits
+    weak = weak_match(query,matched)
     checks = [c for b in boards for c in b['constraints']]
     conflicts = [f"{c['ref']} {c['model']} · {c['reason']}，实际 {c.get('actual_v','未知')} V，推荐 "
                  f"{c.get('recommended_v','未知')} V" for c in checks if c['status']=='fail']
@@ -162,7 +179,8 @@ def evaluate(candidate, report, query, voltage):
         conflicts.append(f'目标供电 {voltage} V 超出参考输入 {actual} V')
     pending.extend(reasons_for(
         (voltage and not actual, '缺少参考输入电压范围，不能将芯片电源轨当作整板输入'),
-        (not checks, '缺少可核实的芯片供电检查'),
+        (not checks, '纯无源电路不适用芯片供电检查，需独立核对负载和阻容条件'
+         if boards and all(b.get('chip_supply')=='not_applicable' for b in boards) else '缺少可核实的芯片供电检查'),
         (not boards or not any(b.get('components') and b.get('nets') for b in boards), '缺少可解析的 PCB 或网表'),
         ('呼吸灯' in matched and 'switched_led' in branches and 'ramp_led' not in branches, '仅识别到开关驱动，未证实渐变'),
     ))
@@ -181,7 +199,7 @@ def evaluate(candidate, report, query, voltage):
     def award(key, value, reason):
         points[key] = dict(points=value,limit=WEIGHTS[key],reason=reason)
 
-    coverage = len(matched)/max(count,1)
+    coverage = 0 if weak else len(matched)/max(count,1)
     award('function',round(25*coverage),'关键词命中 '+', '.join(matched))
     award('electrical',20 if level=='pass' else 0, '；'.join(conflicts+pending) or '已检查的供电条件符合')
     material = sorted(kinds.intersection({'pcb','schematic','manual','guide','netlist','bom','project'}))
@@ -195,6 +213,7 @@ def evaluate(candidate, report, query, voltage):
         award(key,WEIGHTS[key] if ok else 0,
               f"{entry.get('status','unverified')} · {entry['source']} · {entry['result']}" if entry else '无来源记录')
     gates = reasons_for(
+        (weak, WEAK),
         (candidate['policy']=='research_only', '许可仅限研究'),
         (facts.get('safety',{}).get('status')!='pass', '缺少安全检查通过记录'),
         (not matched, '缺少功能匹配依据'),
@@ -206,9 +225,9 @@ def evaluate(candidate, report, query, voltage):
                 reuse='blocked' if gates else 'pending_review',gates=gates,
                 score=None if conflicts else sum(v['points'] for v in points.values()),
                 conflicts=conflicts,pending=pending,branches=branches,breakdown=points,
-                analyzed=bool(report),facts=facts,matched=matched)
+                analyzed=bool(report),facts=facts,matched=matched,relevance='weak' if weak else 'candidate')
 
 
 def rank(rows):
-    return sorted(rows,key=lambda r: (r['status']=='fail',r.get('reuse')=='blocked',
+    return sorted(rows,key=lambda r: (r['status']=='fail',r.get('relevance')=='weak',r.get('reuse')=='blocked',
                                       -(r['score'] or 0),r['title'],r['id']))

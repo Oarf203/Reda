@@ -604,6 +604,24 @@ test('询问卡片分页、多选、暂缓与自填独立于输入草稿，双�
   assert.equal(view.messages.querySelector('.chat-actions').hidden,true);
 });
 
+test('封装矛盾只提示核对，保留原选项和回答编号',async()=>{
+  for(const [question,label,warning] of [
+    ['0603/0805 通孔电阻？','确认',true],['请选择封装','通孔 0805',true],
+    ['0805 贴片，J1 通孔','0805 贴片',false],['连接器用通孔还是贴片？','0805',false],
+  ]){
+    const data=thread(1,[turn(1)]);
+    data.pending=[{id:'part',kind:'question',agent:'P0',turn:1,route:'local',task:'需求',
+      questions:[{id:'q7',question,options:[{label},{label:'重新确认'}]}]}];
+    const ui=fixture(data),view=await ui.open();
+    assert.equal(view.messages.textContent.includes('封装需核对'),warning);
+    assert.ok(view.messages.textContent.includes(question));
+    assert.equal(ui.calls.length,1);
+    ui.handle=async action=>action==='chat_respond'?{}:thread();
+    await view.messages.button('重新确认').click();
+    assert.deepEqual(ui.calls[1].data,{id:'part',answers:{q7:{selected:[1]}}});
+  }
+});
+
 test('自主拟案只发送本题的拟案请求，不替用户接受推荐项',async()=>{
   const data=thread(1,[turn(1)]);
   data.pending=[{id:'draft',kind:'question',agent:'P0',turn:1,route:'local',task:'需求',assistance:'autonomous',
@@ -642,9 +660,10 @@ test('只用实时待办生成审批按钮，预览按文本显示，拒绝只�
   assert.ok(!view.messages.button('仅允许本次并继续'));
   data.pending=[{kind:'approval',id:'trusted',agent:'P0',action:'project',state:'pending',
     digest:'abcdef',resource:'publish_record',route:'local',turn:1,expires:12345,
-    preview:{kind:'record',path:'spec.md',content:'<span>拟写入</span>'}}];
+    preview:{kind:'record',path:'spec.md',content:'<span>拟写入</span>',sections:['SPEC v1','APPENDIX v1']}}];
   view=await ui.open();
   assert.ok(view.messages.textContent.includes('<span>拟写入</span>'));
+  assert.match(view.messages.textContent,/新增.*并存.*SPEC v1.*APPENDIX v1/s);
   ui.handle=async action=>action==='chat_respond'?{rejected:true}:thread();
   await view.messages.button('拒绝').click();
   assert.deepEqual(ui.calls.at(-2).data,{id:'trusted',choice:'rejected',digest:'abcdef'});
@@ -855,19 +874,54 @@ test('流式回复里的模拟审批会先等核对，最终显示本地结论',
   assert.equal(view.messages.querySelectorAll('.chat-action').length,0);
 });
 
+test('操作建议先核对，选型状态和真实余额按本地回执显示',async()=>{
+  const ui=fixture(),view=await ui.open();
+  view.question.input('柜灯怎么选');
+  const sent=view.send.click(),req=ui.requests[0];
+  req.frame({delta:'请把正负极'});req.frame({delta:'对调试一下。'});
+  assert.doesNotMatch(view.outgoing.textContent,/对调试/);
+  assert.match(view.outgoing.textContent,/正在核对供电/);
+  const outcome={tool_budget:{used:8,limit:12,remaining:4}};
+  const selection={tool:'engineering_sweep',status:'FAIL',result:{model:'selection',kind:'series',status:'FAIL',
+    states:[{door:'open',on:false,expected:true},{door:'closed',on:true,expected:false}],
+    totals:{required:[34,59],optional:[0,0],spare:[2,3],all:[36,62]},
+    options:{甲:{status:'FAIL',violations:['hold']},乙:{status:'PASS'},丙:{status:'UNVERIFIED',missing:['door']}},
+    failures:['开门动作与目标相反'],authorized:false}};
+  const reply=turn(1,{question:'柜灯怎么选',answer:'请先核对两种状态。',steps:[selection],outcome});
+  ui.current=thread(1,[reply]);req.resolve(reply);await sent;
+  const text=view.messages.textContent;
+  assert.match(text,/8\/12 次，剩余 4 次/);
+  assert.match(text,/开门.*目标亮.*断路/);
+  assert.match(text,/关门.*目标灭.*通路/);
+  assert.match(text,/甲.*持续照明.*乙.*满足给定条件.*丙.*按门控制/);
+  assert.match(text,/必选 34–59 元.*备件 2–3 元.*合计 36–62 元/);
+});
+
 test('项目进度变化时保留工具展开状态，查料全部超时或跳过时不显示完成',async()=>{
-  const partial={tool:'find_devices',status:'completed',result:{unique:7,partial:true,counts:{timeout:5,skipped:2}}};
+  const partial={tool:'find_devices',status:'completed',result:{unique:7,partial:true,counts:{timeout:5,skipped:2},stop_phase:'ready'}};
   const data=thread(1,[turn(1,{steps:[partial]})]);
   const ui=fixture(data),view=await ui.open();
   const trace=view.messages.querySelector('.tool-trace');
   trace.open=true;
   assert.match(trace.textContent,/未取得查询结果 · 5 项超时 · 2 项跳过/);
+  assert.match(trace.textContent,/停止于编辑器就绪/);
   assert.doesNotMatch(trace.textContent,/批量查料 · 完成/);
   data.turns[0].history_flag='progress_changed';
   await view.reload.onclick();
   assert.equal(view.messages.querySelector('.tool-trace'),trace);
   assert.ok(trace.open);
   assert.match(view.messages.textContent,/项目进度已有变化/);
+});
+
+test('批量查料逐项计数，同一次进度区分就绪、检索和查到料号',async()=>{
+  const lookup={unique:4,matched:0,partial:true,counts:{timeout:1,skipped:3}};
+  const steps=['ready','lookup'].map(stop_phase=>({tool:'find_devices',status:'completed',result:{...lookup,stop_phase}}));
+  steps.push({tool:'find_devices',status:'completed',result:{unique:4,matched:4,partial:false}});
+  const ui=fixture(thread(1,[turn(1,{steps})])),view=await ui.open();
+  const text=view.messages.querySelector('.tool-trace').textContent;
+  assert.match(text,/1 项超时 · 3 项跳过 · 0\/4 命中 · 停止于编辑器就绪/);
+  assert.match(text,/0\/4 命中 · 停止于检索器件/);
+  assert.match(text,/查询已返回 · 4\/4 命中/);
 });
 
 test('调研报告即使收到旧评审提示也不能单独签认',async()=>{

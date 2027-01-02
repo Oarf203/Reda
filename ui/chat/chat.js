@@ -47,7 +47,9 @@ function chatAnswer(box,turn){
 
 function streamingText(value,interrupted=false){
   const text=readableChatText(value);
-  if(/待审批|等待审批|approval_required|已(?:经)?(?:入队|派工|派发|委派)|派了\s*P\d+|状态\s*[:：]?\s*queued/i.test(text))
+  if(/电池|反接|反装|装反|接反|正负极?(?:对调|调换|互换)|[倒反](?:着|过来|向)(?:装|接|放|插)|干簧管|常[开闭]触点|购物清单|先买齐|直接下单/.test(text))
+    return interrupted?'回复中断，操作建议尚未核对。':'正在核对供电和操作建议…';
+  if(/待审批|等待审批|approval_required|已(?:经)?(?:入队|派工|派发|委派|补入|补写|修订|修改)|派了\s*P\d+|状态\s*[:：]?\s*queued|工具(?:调用)?(?:次数|额度|上限|预算|用完)|提案|变更建议/i.test(text))
     return interrupted?'回复已中断，相关操作未核实。':'正在核对操作记录…';
   return text;
 }
@@ -73,6 +75,9 @@ function showChatTurn(parent,turn,scope=null){
   if(turn.incomplete)el('small','部分历史记录无法解读，请核对原始资料。',row);
   turnInspector.entry(row,turn,scope);
   if(turn.steps?.length)renderToolTrace(row,turn.steps);
+  const quota=turn.outcome?.tool_budget;
+  if(quota&&[quota.used,quota.limit,quota.remaining].every(n=>Number.isSafeInteger(n)&&n>=0)&&quota.used+quota.remaining===quota.limit)
+    el('small','本轮工具额度已计入 '+quota.used+'/'+quota.limit+' 次，剩余 '+quota.remaining+' 次。重试和复用也计入额度。',row);
   const u=turn.usage;
   if(!u)return;
   const p=u.prompt,c=u.cached;

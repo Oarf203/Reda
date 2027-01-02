@@ -39,27 +39,49 @@ def database_path(project):
     return checked_path(project, '.pipeline/shared.sqlite3', internal=True)
 
 
-def managed_bytes(project, owner, relative):
+def manifest(db, owner):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shared_drafts'").fetchone():
+        return db.execute('SELECT * FROM shared_drafts WHERE stage=?', (owner,)).fetchone()
+
+
+def owner_rows(db, owner):
+    return db.execute('''SELECT * FROM records AS r WHERE owner=? AND version=(
+        SELECT max(version) FROM records WHERE key=r.key) ORDER BY key''', (owner,)).fetchall()
+
+
+def verified_bytes(project, owner, rows, entry):
+    if not rows or not entry or 'versions' not in entry.keys() or entry['path'] not in targets(owner):
+        return None
+    try:
+        versions = json.loads(entry['versions'])
+    except (TypeError,ValueError):
+        return None
+    if (versions!={r['key']:r['version'] for r in rows}
+            or any(type(v) is not int for v in versions.values())):
+        return None
+    content = _recorded_content(owner, rows, entry['sha256'])
+    file = checked_path(project, entry['path'])
+    if (sha(content)==entry['sha256'] and file.is_file() and file.stat().st_size==len(content)
+            and file.read_bytes()==content):
+        return content
+
+
+def managed_bytes(project, owner, relative, *, record=None):
     """For a downstream producer taking over its own output slot, never a manual file."""
     from reda.core.database import session
     database = database_path(project)
     if not database.exists() or relative not in targets(owner):
         return None
     with session(database,readonly=True) as db:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shared_drafts'").fetchone():
-            return None
-        manifest = db.execute('SELECT sha256 FROM shared_drafts WHERE stage=? AND path=?',
-                              (owner,relative)).fetchone()
-        if not manifest:
-            return None
         import sqlite3
         db.row_factory = sqlite3.Row
-        rows = db.execute('''SELECT * FROM records AS r WHERE owner=? AND version=(
-            SELECT max(version) FROM records WHERE key=r.key) ORDER BY key''',(owner,)).fetchall()
-        content = _recorded_content(owner,rows,manifest[0])
-        file = checked_path(project,relative)
-        if rows and sha(content)==manifest[0] and file.is_file() and file.read_bytes()==content:
-            return content
+        db.execute('BEGIN')
+        entry = manifest(db, owner)
+        if entry and entry['path']==relative:
+            rows = owner_rows(db,owner)
+            if record and not any(all(record.get(k)==r[k] for k in ('key','owner','version','value','evidence')) for r in rows):
+                return None
+            return verified_bytes(project, owner, rows, entry)
     return None
 
 
@@ -114,15 +136,24 @@ def render(owner, rows, *, legacy=False, flat=False):
         return output.getvalue().encode('utf-8-sig')
     status = '待人工复核，未签核' if legacy else '生成时未签核，当前签认状态请查同版工序记录'
     lines = [f'# {title}草稿 · {status}', '']
+    section = None
     for r in rows:
         # The references reader treats every non-heading line in spec.md as
         # a requirement. Keep attribution separate from acceptance criteria.
-        value = _markdown(r['value']) if legacy or flat else _paragraphs(r['value'])
+        content = r['value']
+        if owner=='P1' and not (legacy or flat) and '@divider' in content:
+            from .divider_report import extract
+            content,block = extract(content)
+            reject_if(section and block,'调研报告只支持一个独立分压模型')
+            section = section or block
+        value = _markdown(content) if legacy or flat else _paragraphs(content)
         basis = _markdown(r['evidence'])
         if not legacy and not flat:
             basis = re.sub(r'^依据[：:]\s*(?=.+)', '', basis)
         lines.extend([f"## {_markdown(r['key'])} · v{r['version']} · 共享记录 {owner}",
                       '', '### 依据：' + basis, '', '- ' + value, ''])
+    if section:
+        lines.extend([section,''])
     return '\n'.join(lines).encode('utf8')
 
 
@@ -147,9 +178,8 @@ def _destination(project, owner, previous, old_rows):
             continue
         # The database can arrive with an imported project. Its hash alone
         # must not authorize replacement of arbitrary user content.
-        expected = _recorded_content(owner,old_rows,previous['sha256'])
-        if (sha(expected) == previous['sha256'] and path.stat().st_size == len(expected)
-                and path.read_bytes() == expected):
+        expected = verified_bytes(project, owner, old_rows, previous)
+        if expected is not None:
             return name, path, expected
     raise ValueError('草稿与备用路径均受保护，已保留原文件')
 
@@ -164,8 +194,7 @@ def publish(project, db, owner, before):
         previous = db.execute('SELECT * FROM shared_drafts WHERE stage=?', (owner,)).fetchone()
         old_rows = sorted((r for r in before.values() if r['owner'] == owner), key=lambda r: r['key'])
         name, path, old = _destination(project, owner, previous, old_rows)
-        rows = db.execute('''SELECT * FROM records AS r WHERE owner=? AND version=(
-            SELECT max(version) FROM records WHERE key=r.key) ORDER BY key''', (owner,)).fetchall()
+        rows = owner_rows(db, owner)
         data = render(owner, rows)
         digest = sha(data)
         versions = {r['key']: r['version'] for r in rows}
@@ -189,7 +218,8 @@ def publish(project, db, owner, before):
                 reject_if(path.read_bytes() != old, '草稿已被编辑，请刷新')
                 os.replace(temp, path)
             try:
-                yield dict(stage=owner, path=name, sha256=digest, status='draft',
+                reject_if(checked_path(project,name).read_bytes()!=data, '草稿回读不一致，请重新核对')
+                yield dict(stage=owner, path=name, sha256=digest, status='draft', verified=True,
                            count=len(rows), alternate=name != targets(owner)[0])
             except BaseException:
                 if checked_path(project, name).is_file() and path.read_bytes() == data:

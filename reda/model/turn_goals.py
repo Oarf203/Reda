@@ -4,6 +4,50 @@ import re
 from reda.pipeline.shared_drafts import targets as draft_paths
 
 
+def revision_target(stage, question, visible):
+    """Resolve intent from the user's request and disclosed heads, never from a proposed new name."""
+    text = re.sub(r'\s+', '', question)
+    # A field-specific restriction does not cancel an independent edit to the other field.
+    fixed = re.compile(r'(?:不要|无需|别|勿|禁止|不)(?:修改|改|动|更新)(正文|依据)|(正文|依据)(?:保持不变|不动|别动|不要改|不改)')
+    preserve = {a or b for a,b in fixed.findall(text)}
+    if len(preserve)>1:
+        return
+    text = fixed.sub('',text)
+    change = re.search(r'修改|修正|[仅只]改|改写|改成|改为|改一下|更新|替换|换成|重写|修订|重新整理|不要另|别另|不另|提变更', text)
+    if not change or re.search(r'(?:怎么|如何|别|不要|无需|不必|不能|勿|暂不|禁止)(?:再|直接)?(?:修|改|更新|换|重写|替换)'
+                               r'|只(?:讨论|解释|分析|看看)|先别动|不动原稿',text):
+        return
+    if re.search(r'(?<!不要)(?<!不)(?<!别)(?<!勿)(?:新增|另建|添加|单独|另存|独立).{0,12}(?:附录|章节|记录|文件|清单)', text):
+        return
+    rows = [(r['key'],r['version'],r['owner']) for r in visible.get('records',())]
+    rows.extend(visible.get('record_index',{}).get('heads',()))
+    owned = {key:v for key,v,owner in rows if owner==stage}
+    named = [k for k in owned if re.search(r'(?<![a-z0-9_.-])'+re.escape(k)+r'(?![a-z0-9_.-])',question,re.I)]
+    if len(named)>1:
+        return
+    default = {'P0':'SPEC','P1':'REFS'}.get(stage)
+    target = {'P0':'需求|规格|试装单','P1':'调研|报告|选购单'}.get(stage)
+    document = target and re.search(target+'|原稿|这版|原文|原记录|原来那份|现有草稿',text)
+    key = named[0] if named else default if document and default in owned else None
+    if key is None and len(owned)==1 and re.search('原稿|原来|原记录|原需求|原报告|不另建',text):
+        key = next(iter(owned))
+    if key:
+        body = bool(re.search(r'正文.{0,8}(?:换|改|重写|补|写清)|(?:改|换|重写|补充).{0,5}正文|正文和.{0,4}依据',text)
+                    and not re.search(r'只改依据|仅改依据|不改正文|正文(?:保持)?不[变改动]',text))
+        result = dict(key=key,version=owned[key],path=draft_paths(stage)[0],require_body=body)
+        only = re.search(r'(?:只|仅)(?:改|修改|修正|更新|重写)(?:开头的?)?(正文|依据)(?![和及与、])',text)
+        if only or preserve:
+            field = only[1] if only else '依据' if '正文' in preserve else '正文'
+            result.update(only=field,require_body=field=='正文')
+        base = re.search(rf'(?:{re.escape(key)}的?|基于|基版为?|以|从)(?:v([1-9]\d{{0,17}})|第([1-9]\d{{0,17}})版)(?!\d|\.\d)',
+                         text,re.I)
+        if base and not re.search('(?:写成|改成|改为|更新为|升到|替换为|提交|提出)$',text[:base.start()]):
+            version = int(base[1] or base[2])
+            if version!=owned[key]:
+                result['requested_base'] = version
+        return result
+
+
 _START = r'请?(?:帮我)?(?:[只仅](?:需|要求)?)?'
 _ONE = r'[一1](?:份|个|次)'
 _PUNCT = '，,。；;！!、\n'
@@ -139,7 +183,7 @@ def _draft(text, step, key):
                     rf'(?:[一1]份)?(?:{subject}的?)?草稿(?:到{re.escape(path)})?(?:即可)?', text)
     if goal and (_limits(text[goal.end():]) or _DEFER.fullmatch(text[goal.end():])):
         if stage=='P1' and path=='refs/refs.md':
-            return f'已保存调研报告 {path}（{key} v{data["version"]}）。请在「需求确认」汇总调研结果，最后一起核对两份文档。'
+            return f'已保存调研报告 {path}（{key} v{data["version"]}）。'
         return f'已保存草稿 {path}（{key} v{data["version"]}）。待人工复核，未签认、未放行。'
     return None
 

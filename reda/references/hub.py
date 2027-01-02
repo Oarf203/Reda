@@ -160,14 +160,19 @@ def engineering_search(project, actor, query, *, kind='all', voltage='', limit=8
             hits = list(_local(root,actor,index,terms,kind,voltage,warnings))
         except sqlite3.Error as exc:
             raise ValueError('本地检索索引不可用') from exc
-        hits.sort(key=lambda h:(bool(h.get('conflicts')),h['title'].casefold()!=terms[0].casefold(),
+        for hit in hits:
+            if analysis.weak_match(query,hit['matched']):
+                hit.update(relevance='weak',hint=analysis.WEAK)
+        hits.sort(key=lambda h:(h.get('relevance')=='weak',bool(h.get('conflicts')),h['title'].casefold()!=terms[0].casefold(),
                                 h['source'] in ('ti','github'),-len(h['matched'])))
         reason = 'local_hit' if hits else 'local_incomplete' if warnings else 'local_miss'
-        if external and reason=='local_miss':
+        if hits and all(h.get('relevance')=='weak' for h in hits):
+            reason = 'local_incomplete' if warnings else 'local_weak'
+        if external and reason in ('local_miss','local_weak'):
             security.checkpoint()
             lookup = external_search.lookup(root,actor,index,external,public_query,warnings)
         else:
-            status = 'not_requested' if not external else 'not_needed' if hits else 'local_incomplete'
+            status = 'not_requested' if not external else 'not_needed' if reason=='local_hit' else 'local_incomplete'
             lookup = dict(external=None,external_attempted=False,external_status=status)
         limited = len(hits)>limit
         remote = lookup['external']

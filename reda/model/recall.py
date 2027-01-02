@@ -302,6 +302,22 @@ def _fit_receipts(steps, budget):
         omitted = len(steps)-len(rows)
         return [*rows,dict(omitted_steps=omitted)] if omitted else rows
 
+    if steps and steps[0].get('tool')=='lookup_record':
+        # Text mode has no persistent native wire. Preserve the cited pages as
+        # one unit or tell the caller explicitly that raw fields are needed.
+        result = steps[0]['result']
+        sources = result.get('body_source_steps')
+        if sources and all(type(n) is int and 0<n<len(steps) for n in sources):
+            group = [steps[0]]
+            for n in sources:
+                row = steps[-n]['result']
+                if 'excerpt' not in row or row.get('sha256')!=result.get('sha256'):
+                    break
+                group.append(dict(tool='read_input',number=n,result=dict(excerpt=row['excerpt'],file=row['file'])))
+            if len(group)==len(sources)+1 and len(_encode(page(group)))<=budget:
+                return page(group)
+            hint = '当前窗口未包含完整原文。如需正文，显式传 key、version 及 offset=0 重新读取。'
+            steps = [dict(steps[0],result=dict(result,hint=hint)),*steps[1:]]
     recent = []
     for i,step in enumerate(steps):
         if i and priority(step):

@@ -3,6 +3,9 @@
 
 HINTS = {
     'input_required':'请在对话中答复，已排队的独立分析可继续运行。',
+    'calc_shape':'仅支持逐行赋值，最后一行写一个数值表达式。不要使用列表、循环或 import。',
+    'calc_domain':'检查分母非零、对数参数为正、平方根参数非负及输入单位。不要跳过失败工况。',
+    'calc_limit':'计算式限 2048 字、256 个语法节点。分批计算，先检查指数和量级。',
     'invalid_arguments':'按工具声明修正参数，不要重复原请求。',
     'unknown_board':'先列出板文件，再用返回的相对路径指定 board_file。',
     'missing_input':'请先补齐工序输入，再重新检查。',
@@ -20,6 +23,16 @@ HINTS = {
     'tool_failed':'请核对工具输入和工程状态。',
 }
 STOP = {'record_exists','approval_required','input_required','reconcile_pending','write_failed','snapshot_changed','dispatch_failed'}
+
+
+CALC_ERRORS = ('calc_shape','calc_domain','calc_limit')
+
+
+def repeated_calculation(steps):
+    if len(steps)>=2:
+        a,b = steps[-2:]
+        if a['tool']==b['tool'] and a.get('code')==b.get('code') in CALC_ERRORS:
+            return b['code']
 
 
 class Failure(dict):

@@ -28,4 +28,5 @@ def verify(model, snapshot) -> VerificationResult:
     if snapshot != model['snapshot']:
         return dict(status='BLOCKED', reason='工程版本变化', snapshot=model['snapshot'])
     return dict(model['baseline'], snapshot=snapshot, files=model['files'],
-                constraints=model['constraints'], branches=model['branches'], authorized=False)
+                constraints=model['constraints'], chip_supply=model.get('chip_supply','unverified'),
+                branches=model['branches'], authorized=False)

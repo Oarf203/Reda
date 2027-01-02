@@ -1,7 +1,7 @@
 """Compare staged placements with chosen parts. No wires, substitution, or sign-off."""
 from collections import Counter
 
-from reda.components import verify_device
+from reda.components import passives, verify_device
 from .audit import _drc_summary
 
 
@@ -34,6 +34,13 @@ def catalogue(ir,devices):
                     expected,actual = n+' '+str(expected.get(n)),n+' '+str(actual.get(n))
                 raise Mismatch('library',ref,code,field,expected,actual)
         verify_device(chosen,device)
+    try:
+        return passives.check(ir,devices)
+    except passives.Conflict as exc:
+        code = ir['components'][exc.refs[0]]['chosen']['code']
+        failure = Mismatch('library','、'.join(exc.refs[:12]),code,'阻容标称值与公差',exc.expected,exc.actual)
+        failure.detail.update(ref=exc.refs[0],refs=exc.refs)
+        raise failure from exc
 
 
 def placed(ir,geometry,refs):

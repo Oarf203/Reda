@@ -8,6 +8,7 @@ from uuid import uuid4
 from reda.core import security
 from reda.core.digest import sha
 from reda.model import stage_tools, tool_registry
+from .contract_errors import HINTS, repeated_calculation
 from reda.pipeline import shared
 
 
@@ -44,6 +45,7 @@ def slot(name,args):
 class Reuse:
     source: int | None
     turn: int | None = None
+    brief: dict | None = None
 
 
 def _plan_observation(project,stage,key,result,*,save=False):
@@ -72,6 +74,7 @@ def _plan_observation(project,stage,key,result,*,save=False):
 class TurnControl:
     def __init__(self,project,stage,steps,frame,previous=None):
         self.project, self.stage, self.steps = project,stage,steps
+        self.inherited = len(steps)
         state = frame.get('control',{})
         self.turn_id = state.get('turn_id') or uuid4().hex
         self.cache = dict(state.get('cache',{}))
@@ -127,6 +130,10 @@ class TurnControl:
         batch = set()
         for name,args in calls:
             signature = digest([name,args])
+            if name=='python_calc' and (source:=self.seen.get(signature)) and source>=len(self.steps)-1:
+                if (code:=repeated_calculation(self.steps)) and self.steps[-1]['tool']==name:
+                    self.audit('stop','duplicate_call',(name,args),len(self.steps)+1,source)
+                    return f'第 {source} 步同一计算已失败，本次未重算。'+HINTS[code]
             if name=='read_input' and signature in self.absent:
                 status = stage_tools.input_status(self.project,self.stage,[args['file']])
                 if args['file'] in status.get('missing_inputs',()):
@@ -244,6 +251,8 @@ class TurnControl:
         number = len(self.steps)
         signature = digest([name,args])
         previous = self.seen.setdefault(signature,number)
+        if name=='python_calc' and step.get('code'):
+            self.seen[signature] = number
         if name=='read_input' and set(args)=={'file'}:
             if step.get('code')=='missing_input':
                 self.absent[signature] = number
@@ -256,6 +265,8 @@ class TurnControl:
             self.slots[target] = number
         if step['status']!='completed' or kind(name) not in ('snapshot','compute','live'):
             return
+        if name=='lookup_record' and step['result'].get('body_source_steps'):
+            return  # A rendered view is not a raw record page or an access grant.
         key = self._key(name,args,snapshot)
         if key:
             self.cache[key] = number
@@ -279,6 +290,8 @@ class TurnControl:
         if parallel:
             meta['parallel'] = True
         step = {k:v for k,v in source.items() if k not in ('parallel','retry_reason','reused_from_turn')}
+        if hit.brief is not None:
+            step['result'] = hit.brief
         step.update(meta)
         self.steps.append(step)
         record(self.project,self.stage,'tool',dict(name=step['tool'],status=step['status'],
